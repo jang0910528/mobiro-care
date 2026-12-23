@@ -1,0 +1,157 @@
+import { Battery, Camera, CircleDot, ClipboardCheck, Disc3, Droplet, FileText, Paintbrush, Search, ShoppingBag, Snowflake, Sparkles, Star, Sun, Truck, Wrench, X, CarFront, Waves, Upload } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { api, ApiError, fileUrl, upload, useAction, useApp, type Row } from './lib.tsx'
+
+const ICONS: Record<string, typeof Wrench> = { droplet: Droplet, 'circle-dot': CircleDot, battery: Battery, snowflake: Snowflake, clipboard: ClipboardCheck, disc: Disc3, wrench: Wrench, paint: Paintbrush, wash: Waves, sparkles: Sparkles, sun: Sun, camera: Camera, bag: ShoppingBag, truck: Truck, search: Search, tow: CarFront }
+export const ICON_NAMES = Object.keys(ICONS)
+export const CatIcon = ({ name, size = 24 }: { name?: string; size?: number }) => { const I = ICONS[name ?? ''] ?? Wrench; return <I size={size} strokeWidth={1.75} aria-hidden /> }
+
+/** 차량번호판. 앱 전체에서 차량을 가리키는 유일한 표식 */
+export const Plate = ({ children, big }: { children: ReactNode; big?: boolean }) => <span className={'plate' + (big ? ' big' : '')}>{children}</span>
+export const Stars = ({ value, count }: { value: number | null; count?: number }) => {
+  const { t } = useApp()
+  return value ? <span className="stars"><Star size={15} fill="currentColor" aria-hidden /> <b>{Number(value).toFixed(1)}</b>{count != null && <span className="muted"> ({count})</span>}</span> : <span className="muted">{t('no_reviews')}</span>
+}
+const TONE: Record<string, string> = { requested: 'wait', awaiting_approval: 'warn', disputed: 'bad', cancelled: 'off', no_show: 'off', closed: 'ok', paid: 'ok', completed: 'ok', approved: 'ok', due: 'warn', waived: 'off', open: 'wait', receiving: 'go', closed_waiting: 'warn', expired: 'off', selected: 'ok', applied: 'wait', reviewing: 'wait', needs_info: 'warn', rejected: 'bad', suspended: 'bad', blocked: 'bad', deleted: 'off', dormant: 'off', reported: 'bad', hidden: 'off', answered: 'ok', active: 'ok', visible: 'ok' }
+export const Status = ({ s, ns = 'st' }: { s: string; ns?: string }) => { const { t } = useApp(); return <span className={'status ' + (TONE[s] ?? 'go')}>{t(`${ns}.${s}`)}</span> }
+export const Photo = ({ id, icon, alt = '', className = '' }: { id?: string | null; icon?: string; alt?: string; className?: string }) =>
+  id ? <img className={'photo ' + className} src={fileUrl(id)} alt={alt} loading="lazy" decoding="async" /> : <span className={'photo none ' + className} aria-hidden><CatIcon name={icon} size={26} /></span>
+
+export function Btn({ busy, kind = '', children, ...p }: { busy?: boolean; kind?: string } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button type="button" {...p} className={`btn ${kind} ${p.className ?? ''}`} disabled={busy || p.disabled} aria-busy={busy || undefined}>{busy && <span className="spinner small" aria-hidden />}{children}</button>
+}
+export function Load({ q, children, empty }: { q: { data?: any; error?: ApiError; reload: () => void }; children: (d: any) => ReactNode; empty?: ReactNode }) {
+  const { t } = useApp()
+  if (q.error) return <div className="state" role="alert"><p>{t('err.' + q.error.code)}</p><Btn kind="line" onClick={q.reload}>{t('retry')}</Btn></div>
+  if (q.data === undefined) return <div className="skeleton" role="status" aria-label={t('loading')}><i /><i /><i /></div>
+  if (empty && Array.isArray(q.data) && !q.data.length) return <div className="state">{empty}</div>
+  return <>{children(q.data)}</>
+}
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const id = useId()
+  const { t } = useApp()
+  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal() }, [])
+  return (
+    <dialog ref={ref} className="sheet" aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => e.target === ref.current && onClose()}>
+      <div className="sheet-in"><header><h2 id={id}>{title}</h2><button type="button" className="icon" onClick={onClose} aria-label={t('close')}><X size={22} /></button></header>{children}</div>
+    </dialog>
+  )
+}
+export const Lang = () => {
+  const { lang, setLang } = useApp()
+  return <div className="lang" role="group" aria-label="Ngôn ngữ / 언어">{(['vi', 'ko'] as const).map((l) => <button type="button" key={l} aria-pressed={lang === l} onClick={() => setLang(l)}>{l === 'vi' ? 'Tiếng Việt' : '한국어'}</button>)}</div>
+}
+
+/* ── 선언형 폼 ── */
+export type F = {
+  k: string; label: string; type?: 'text' | 'area' | 'int' | 'money' | 'date' | 'select' | 'check' | 'tags' | 'multi' | 'files' | 'photo' | 'tel' | 'email' | 'password' | 'num'
+  opts?: [string | number, string][]; req?: boolean; hint?: string; kind?: string; half?: boolean; min?: string | number; max?: string | number; accept?: string; show?: (v: Row) => boolean; auto?: string
+}
+export function Form({ fields, init = {}, submit, onSubmit, children, foot }: { fields: F[]; init?: Row; submit: string; onSubmit: (v: Row) => Promise<unknown>; children?: (v: Row, set: (k: string, x: any) => void) => ReactNode; foot?: ReactNode }) {
+  const { t } = useApp()
+  const [v, setV] = useState<Row>(() => Object.fromEntries(fields.map((f) => [f.k, init[f.k] ?? ({ check: false, tags: [], multi: [], files: [] } as Row)[f.type ?? ''] ?? (f.type === 'select' && f.req ? f.opts?.[0]?.[0] : '') ?? ''])))
+  const [bad, setBad] = useState<{ msg: string; fields: string[] } | null>(null)
+  const [uploading, setUploading] = useState(0)
+  const { busy, run } = useAction()
+  const id = useId()
+  const set = (k: string, x: any) => setV((o) => ({ ...o, [k]: x }))
+  const shown = fields.filter((f) => !f.show || f.show(v))
+  const send = (e: React.FormEvent) => {
+    e.preventDefault()
+    setBad(null)
+    const out: Row = {}
+    for (const f of shown) {
+      const x = v[f.k]
+      out[f.k] = ['int', 'money', 'num'].includes(f.type ?? '') ? (x === '' || x == null ? null : Number(x)) : ['date', 'photo'].includes(f.type ?? '') ? x || null : f.type === 'files' ? x.map((y: Row) => y.id) : f.type === 'select' && x === '' ? null : x
+      if (f.req && f.type === 'multi' && !x.length) return setBad({ msg: t('err.invalid_input'), fields: [f.k] })
+    }
+    run(async () => {
+      try { await onSubmit(out) } catch (err) {
+        if (err instanceof ApiError) setBad({ msg: err.code === 'cancelled' ? '' : t('err.' + err.code), fields: err.fields })
+        else throw err
+      }
+    })
+  }
+  const pick = async (f: F, files: FileList | null) => {
+    if (!files?.length) return
+    setUploading((n) => n + 1)
+    setBad(null)
+    try {
+      for (const file of Array.from(files)) {
+        const r = await upload(f.kind!, file)
+        setV((o) => ({ ...o, [f.k]: f.type === 'photo' ? r.id : [...o[f.k], r].slice(0, 8) }))
+      }
+    } catch (e) { setBad({ msg: t('err.' + (e as ApiError).code), fields: [f.k] }) } finally { setUploading((n) => n - 1) }
+  }
+  const input = (f: F) => {
+    const base = { id: id + f.k, required: f.req, 'aria-invalid': bad?.fields.includes(f.k) || undefined, 'aria-describedby': f.hint ? id + f.k + 'h' : undefined }
+    const on = (e: React.ChangeEvent<any>) => set(f.k, e.target.value)
+    switch (f.type) {
+      case 'area': return <textarea {...base} rows={3} value={v[f.k]} onChange={on} />
+      case 'select': return <select {...base} value={v[f.k] ?? ''} onChange={(e) => { const o = f.opts!.find((x) => String(x[0]) === e.target.value); set(f.k, o ? o[0] : '') }}>{(!f.req || (v[f.k] ?? '') === '') && <option value="">-</option>}{f.opts!.map(([a, b]) => <option key={a} value={a}>{b}</option>)}</select>
+      case 'int': return <input {...base} type="number" inputMode="numeric" step="1" min={f.min ?? 0} max={f.max} value={v[f.k]} onChange={on} />
+      case 'num': return <input {...base} type="number" inputMode="decimal" step="any" min={f.min} max={f.max} value={v[f.k]} onChange={on} />
+      case 'money': return <input {...base} type="text" inputMode="numeric" value={v[f.k] === '' || v[f.k] == null ? '' : Number(v[f.k]).toLocaleString('vi-VN')} onChange={(e) => { const d = e.target.value.replace(/\D/g, '').slice(0, 11); set(f.k, d === '' ? '' : Number(d)) }} />
+      case 'tags': return <input {...base} type="text" defaultValue={v[f.k].join(', ')} onChange={(e) => set(f.k, e.target.value.split(',').map((x) => x.trim()).filter(Boolean))} />
+      case 'multi': return <div className="chips" id={base.id}>{f.opts!.map(([a, b]) => <label key={a} className="chip"><input type="checkbox" checked={v[f.k].includes(a)} onChange={(e) => set(f.k, e.target.checked ? [...v[f.k], a] : v[f.k].filter((x: any) => x !== a))} />{b}</label>)}</div>
+      case 'files': case 'photo': {
+        const list: Row[] = f.type === 'photo' ? (v[f.k] ? [{ id: v[f.k], mime: 'image/' }] : []) : v[f.k]
+        return <div className="files">
+          {list.map((x) => <span key={x.id} className="thumb">{x.mime.startsWith('image/') ? <img src={fileUrl(x.id)} alt="" /> : x.mime.startsWith('video/') ? <video src={fileUrl(x.id)} muted playsInline /> : <FileText />}<button type="button" aria-label={t('remove')} onClick={() => set(f.k, f.type === 'photo' ? '' : list.filter((y) => y !== x))}><X size={14} /></button></span>)}
+          <label className="pick">{uploading ? <span className="spinner small" /> : <Upload size={20} aria-hidden />}<span>{t('attach')}</span><input id={base.id} type="file" accept={f.accept ?? 'image/*'} multiple={f.type === 'files'} onChange={(e) => { pick(f, e.target.files); e.target.value = '' }} /></label>
+        </div>
+      }
+      default: return <input {...base} type={f.type ?? 'text'} min={f.min} max={f.max} autoComplete={f.auto ?? 'off'} value={v[f.k] ?? ''} onChange={on} />
+    }
+  }
+  return (
+    <form className="form" onSubmit={send}>
+      {shown.map((f) => f.type === 'check'
+        ? <label key={f.k} className="check"><input type="checkbox" checked={v[f.k]} required={f.req} onChange={(e) => set(f.k, e.target.checked)} /><span>{f.label}{f.hint && <small>{f.hint}</small>}</span></label>
+        : <div key={f.k} className={'field' + (f.half ? ' half' : '') + (bad?.fields.includes(f.k) ? ' bad' : '')}><label htmlFor={id + f.k}>{f.label}{f.req && <span className="req" aria-hidden> *</span>}</label>{input(f)}{f.hint && <small id={id + f.k + 'h'}>{f.hint}</small>}</div>)}
+      {children?.(v, set)}
+      {bad?.msg && <p className="error" role="alert">{bad.msg}</p>}
+      {foot}
+      <Btn type="submit" busy={busy} disabled={!!uploading} className="wide">{submit}</Btn>
+    </form>
+  )
+}
+
+export function Files({ list }: { list: Row[] }) {
+  if (!list?.length) return null
+  return <div className="files">{list.map((x) => x.mime.startsWith('video/') ? <video key={x.id} src={fileUrl(x.id)} controls playsInline preload="metadata" /> : <a key={x.id} className="thumb" href={fileUrl(x.id)} target="_blank" rel="noopener">{x.mime.startsWith('image/') ? <img src={fileUrl(x.id)} alt="" loading="lazy" /> : <FileText aria-label="PDF" />}</a>)}</div>
+}
+
+/* ── 로그인·가입: 세 화면이 함께 쓴다 ── */
+export function Login({ done, emailOnly, legal }: { done?: () => void; emailOnly?: boolean; legal?: string }) {
+  const { t, lang, boot, refresh } = useApp()
+  const [step, setStep] = useState<Row>({ s: emailOnly ? 'email' : 'phone' })
+  const finish = async () => { await refresh(); done?.() }
+  const country = boot.countries[0].code
+  if (step.s === 'email') return <>
+    <Form key="e" submit={t('login')} fields={[{ k: 'email', label: t('f.email'), type: 'email', req: true, auto: 'username' }, { k: 'password', label: t('f.password'), type: 'password', req: true, auto: 'current-password' }]} onSubmit={async (v) => { await api('POST', '/auth/login', v); await finish() }} />
+    {!emailOnly && <button type="button" className="link" onClick={() => setStep({ s: 'phone' })}>{t('login.use_phone')}</button>}
+  </>
+  if (step.s === 'phone') return <>
+    {!boot.otp && <p className="note warn">{t('err.otp_unavailable')}</p>}
+    <Form key="p" submit={t('login.send_code')} fields={[{ k: 'phone', label: t('f.phone'), type: 'tel', req: true, auto: 'tel', hint: t('login.phone_hint') }]} onSubmit={async (v) => { const r = await api('POST', '/auth/otp/request', { ...v, country, lang }); setStep({ s: 'code', phone: v.phone, dev: r.devCode }) }} />
+    <button type="button" className="link" onClick={() => setStep({ s: 'email' })}>{t('login.use_email')}</button>
+  </>
+  if (step.s === 'code') return <>
+    {step.dev && <p className="note warn">{t('login.dev_code', { code: step.dev })}</p>}
+    <Form key="c" submit={t('login.verify')} fields={[{ k: 'code', label: t('login.code', { phone: step.phone }), req: true, auto: 'one-time-code', type: 'tel' }]} onSubmit={async (v) => { const r = await api('POST', '/auth/otp/verify', { phone: step.phone, country, code: v.code.trim() }); if (r.signupTicket) setStep({ s: 'signup', ticket: r.signupTicket }); else await finish() }} />
+    <button type="button" className="link" onClick={() => setStep({ s: 'phone' })}>{t('login.change_phone')}</button>
+  </>
+  return <Form key="s" submit={t('signup')} init={{ lang }} fields={[{ k: 'name', label: t('f.name'), req: true, auto: 'name' }, { k: 'lang', label: t('f.lang'), type: 'select', req: true, opts: [['vi', 'Tiếng Việt'], ['ko', '한국어']] }, { k: 'terms', type: 'check', req: true, label: t('consent.terms') }, { k: 'privacy', type: 'check', req: true, label: t('consent.privacy') }, { k: 'marketing', type: 'check', label: t('consent.marketing') }]}
+    foot={legal && <a className="link" href={legal} target="_blank" rel="noopener">{t('consent.read')}</a>}
+    onSubmit={async (v) => { await api('POST', '/auth/signup', { ...v, ticket: step.ticket, country, source: sessionStorage.getItem('source') || undefined }); await finish() }} />
+}
+export const Timeline = ({ events, tz }: { events: Row[]; tz?: string }) => {
+  const { t, date } = useApp()
+  return <ol className="events">{events.map((e, i) => <li key={i}><time>{date(e.at, { time: true, tz })}</time><b>{t('st.' + e.to_status)}</b><span className="muted">{e.actor ?? t('actor.' + e.actor_role)}{e.note && ` (${t('note.' + e.note) === 'note.' + e.note ? e.note : t('note.' + e.note)})`}</span></li>)}</ol>
+}
+export function Notifications({ items }: { items: Row[] }) {
+  const { t, date, lang } = useApp()
+  return <>{items.map((n) => <span key={n.id} className={'notice' + (n.read_at ? '' : ' new')}><b>{t('nt.' + n.type, { ...n.params, service: n.params['service_' + lang] })}</b><time className="muted">{date(n.created_at, { time: true })}</time></span>)}</>
+}

@@ -1,0 +1,87 @@
+// 화면 확인용 데모 데이터. 모두 is_test=true 이므로 실제 통계에서 제외된다. 운영환경에서는 실행되지 않는다.
+import { randomBytes } from 'node:crypto'
+import { addDays, cfg, hashPassword, localDate, localToUtc, one, pool, q, tx, type Row } from './core.ts'
+import { insertBooking, move, type User } from './bookings.ts'
+import { migrate } from './migrate.ts'
+
+if (cfg.prod) throw new Error('데모 데이터는 운영환경에 넣을 수 없습니다')
+await migrate()
+if (await one(`SELECT 1 FROM users WHERE email='khach@demo.care'`)) {
+  console.log('데모 데이터가 이미 있습니다')
+  process.exit(0)
+}
+const password = process.env.DEMO_PASSWORD || randomBytes(6).toString('base64url')
+const hash = await hashPassword(password)
+const user = async (email: string, name: string, role: string, lang = 'vi', phone: string | null = null) =>
+  (await one('INSERT INTO users (email,password_hash,name,role,lang,phone,is_test,source) VALUES ($1,$2,$3,$4,$5,$6,true,$7) RETURNING *', [email, hash, name, role, lang, phone, role === 'customer' ? 'demo' : null])) as User
+await user('admin@demo.care', 'Demo Admin', 'super_admin', 'ko')
+const kh = await user('khach@demo.care', 'Khách Demo', 'customer', 'vi', '+84901000001')
+const k2 = await user('khach2@demo.care', '데모 고객', 'customer', 'ko', '+84901000002')
+
+const hours = JSON.stringify(Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, d ? ['08:00', '18:00'] : ['08:00', '12:00']])))
+const shops: Row[] = []
+for (const [i, s] of ([
+  ['Gara Demo Phú Mỹ Hưng', 5, 10.7302, 106.7189, 'Đường mẫu số 1, Quận 7', true, true],
+  ['Gara Demo Tân Quy', 5, 10.7411, 106.7098, 'Đường mẫu số 2, Quận 7', true, false],
+  ['Gara Demo Bến Thành', 1, 10.7721, 106.6982, 'Đường mẫu số 3, Quận 1', false, false],
+  ['Gara Demo Thảo Điền', 10, 10.8028, 106.7391, 'Đường mẫu số 4, Thủ Đức', true, true],
+] as const).entries()) {
+  const owner = await user(`gara${i + 1}@demo.care`, `Chủ gara ${i + 1}`, 'shop_owner')
+  const shop = (await one(`INSERT INTO shops (status,name,biz_no,representative,contact_name,phone,address,region_id,lat,lng,ev,verified,recommended,hours,slot_capacity,description_vi,description_ko,equipment,mechanics,warranty,brands,is_test,approved_at,category_ids,auto_confirm)
+    VALUES ('approved',$1,$2,'Demo','Demo',$3,$4,$5,$6,$7,$8,$9,$10,$11,2,'Gara mẫu để xem thử giao diện.','화면 확인용 데모 정비소입니다.','Cầu nâng 2 trụ, máy đọc lỗi',5,'3 tháng hoặc 5.000 km',$12,true,now(),'{1,2,3,4,5,6,7,8}',$13) RETURNING *`,
+    [s[0], `DEMO-${i + 1}`, `+8490100001${i}`, s[4], s[1], s[2], s[3], s[6], s[5], i === 0, hours, ['Toyota', 'Hyundai', 'Kia', 'Mazda'], i === 1]))!
+  await q(`INSERT INTO shop_members VALUES ($1,$2,'owner')`, [shop.id, owner.id])
+  shops.push(Object.assign(shop, { owner }))
+  const p = (cat: number, ko: string, vi: string, price: number, type: string, min: number, brand = '', promo: number | null = null, options: Row[] = []) =>
+    q('INSERT INTO products (shop_id,category_id,name_ko,name_vi,price,price_type,duration_min,part_brand,promo_price,options,warranty) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)', [shop.id, cat, ko, vi, price + i * 40000, type, min, brand, promo && promo + i * 40000, JSON.stringify(options), type === 'quote' ? '' : '3 tháng'])
+  await p(1, '합성 엔진오일 4L 교체', 'Thay dầu tổng hợp 4L', 950000, 'fixed', 45, 'Demo Oil 5W-30', i % 2 ? null : 820000, [{ name_ko: '오일 필터 교체', name_vi: 'Thay lọc dầu', price: 180000 }, { name_ko: '에어 필터 교체', name_vi: 'Thay lọc gió động cơ', price: 250000 }])
+  await p(3, '배터리 교체 45Ah', 'Thay ắc quy 45Ah', 1450000, 'fixed', 30, 'Demo Battery')
+  await p(4, '에어컨 점검·청소', 'Vệ sinh, kiểm tra điều hòa', 600000, 'from', 90)
+  await p(9, '실내외 세차', 'Rửa xe trong và ngoài', 150000, 'fixed', 45)
+  await p(8, '범퍼 도색', 'Sơn cản xe', 0, 'quote', 480)
+}
+const today = localDate(new Date(), 'Asia/Ho_Chi_Minh')
+const car = async (u: User, make: string, model: string, year: number, plate: string, km: number, primary = true) =>
+  (await one(`INSERT INTO vehicles (user_id,make,model,year,fuel,plate,mileage,is_primary,insurance_expiry,inspection_expiry) VALUES ($1,$2,$3,$4,'gasoline',$5,$6,$7,$8,$9) RETURNING *`, [u.id, make, model, year, plate, km, primary, addDays(today, 24), addDays(today, 190)]))!
+const v1 = await car(kh, 'Toyota', 'Vios', 2021, '51K-000.01', 46320)
+await car(kh, 'Kia', 'Seltos', 2023, '51K-000.02', 12800, false)
+const v2 = await car(k2, 'Hyundai', 'Tucson', 2022, '51K-000.03', 31500)
+await q('INSERT INTO maintenance_records (vehicle_id,category_id,date,mileage,cost,shop_name) VALUES ($1,1,$2,42500,980000,$3),($1,4,$2,42500,600000,$3)', [v1.id, addDays(today, -95), 'Gara Demo Tân Quy'])
+
+const FLOW = ['confirmed', 'checked_in', 'inspecting', 'in_repair', 'completed', 'paid', 'closed'] as const
+let n = 0
+async function trade(u: User, v: Row, shop: Row, cat: number, daysAgo: number, until: string, review?: [number, string]) {
+  await tx(async (db) => {
+    const p = (await one('SELECT * FROM products WHERE shop_id=$1 AND category_id=$2', [shop.id, cat], db))!
+    const start = localToUtc(addDays(today, -daysAgo), `${String(8 + (n % 9)).padStart(2, '0')}:00`, 'Asia/Ho_Chi_Minh')
+    const price = p.promo_price ?? p.price
+    let b = await insertBooking(db, u, { code: `DEMO-${String(++n).padStart(3, '0')}`, kind: 'instant', user_id: u.id, shop_id: shop.id, vehicle_id: v.id, vehicle: { make: v.make, model: v.model, trim: '', year: v.year, fuel: v.fuel, mileage: v.mileage }, category_id: cat, product_id: p.id, title_ko: p.name_ko, title_vi: p.name_vi, options: '[]', currency: 'VND', slot_start: start, slot_end: new Date(start.getTime() + p.duration_min * 60e3), status: 'requested', checkin_code: '246810', price_type: p.price_type, price_initial: price, price_approved: price, source: 'demo', idempotency_key: 'demo-' + n, is_test: true })
+    if (until === 'cancelled') b = await move(db, b, 'cancelled', 'customer', u, { cancel_reason: 'Đổi lịch' })
+    else if (until !== 'requested') for (const s of FLOW) {
+      b = await move(db, b, s, s === 'closed' ? 'customer' : 'shop', s === 'closed' ? u : shop.owner, s === 'paid' ? { price_final: price, payment_method: 'cash' } : {})
+      if (s === until) break
+    }
+    if (daysAgo > 0) {
+      await db.query(`UPDATE bookings SET created_at=$2::timestamptz-interval '1 day', confirmed_at=$2::timestamptz-interval '20 hours', checked_in_at=CASE WHEN checked_in_at IS NOT NULL THEN $2 END, completed_at=CASE WHEN completed_at IS NOT NULL THEN $2::timestamptz+interval '1 hour' END, paid_at=CASE WHEN paid_at IS NOT NULL THEN $2::timestamptz+interval '1 hour' END, closed_at=CASE WHEN closed_at IS NOT NULL THEN $2::timestamptz+interval '2 hours' END WHERE id=$1`, [b.id, start])
+      await db.query(`UPDATE commissions SET due_date=$2 WHERE booking_id=$1`, [b.id, addDays(today, 14 - daysAgo)])
+    }
+    if (review) await db.query('INSERT INTO reviews (booking_id,shop_id,user_id,price,quality,kindness,punctual,clean,overall,body) VALUES ($1,$2,$3,$4,$4,5,$4,4,$4,$5)', [b.id, shop.id, u.id, review[0], review[1]])
+  })
+}
+await trade(k2, v2, shops[0], 1, 24, 'closed', [5, 'Thay dầu nhanh, báo giá rõ ràng. (đánh giá mẫu)'])
+await trade(k2, v2, shops[1], 9, 19, 'closed', [4, '예약 시간에 바로 시작했습니다. (데모 후기)'])
+await trade(k2, v2, shops[0], 4, 13, 'closed')
+await trade(k2, v2, shops[3], 3, 9, 'cancelled')
+await trade(k2, v2, shops[0], 9, 6, 'closed', [5, 'Sạch sẽ, nhân viên thân thiện. (đánh giá mẫu)'])
+await trade(k2, v2, shops[2], 1, 3, 'closed')
+await trade(k2, v2, shops[1], 3, 0, 'in_repair')
+await trade(k2, v2, shops[0], 1, -1, 'requested')
+await q(`UPDATE commissions SET status='paid', settled_at=now() WHERE id IN (SELECT id FROM commissions ORDER BY due_date LIMIT 2)`)
+await q(`INSERT INTO banners (title_ko,title_vi,body_ko,body_vi,link,position,sponsored,sort) VALUES ('엔진오일 교체 할인','Ưu đãi thay dầu động cơ','데모 배너입니다','Banner mẫu','/gara?category=1','top',true,1)`)
+await q(`INSERT INTO notices (title_ko,title_vi,body_ko,body_vi) VALUES ('데모 환경 안내','Môi trường thử nghiệm','화면 확인용 데이터입니다. 실제 정비소가 아닙니다.','Dữ liệu dùng để xem thử. Không phải gara thật.')`)
+await pool.query('DELETE FROM notifications WHERE user_id=$1', [k2.id])
+console.log(`데모 계정 비밀번호: ${password}
+  고객   khach@demo.care
+  업체   gara1@demo.care ~ gara4@demo.care
+  관리자 admin@demo.care`)
+await pool.end()

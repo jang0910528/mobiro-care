@@ -1,0 +1,71 @@
+import Fastify from 'fastify'
+import cookie from '@fastify/cookie'
+import helmet from '@fastify/helmet'
+import multipart from '@fastify/multipart'
+import statics from '@fastify/static'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { ZodError } from 'zod'
+import { AppError, cfg, fail, one, q, sha } from './core.ts'
+import type { User } from './bookings.ts'
+import { COOKIE } from './http.ts'
+import authRoutes from './auth.ts'
+import publicRoutes from './public.ts'
+import customerRoutes from './customer.ts'
+import partnerRoutes from './partner.ts'
+import adminRoutes from './admin.ts'
+import fileRoutes from './files.ts'
+
+export async function build(opts: { logger?: boolean } = {}) {
+  // 프록시 1단 뒤에서만 X-Forwarded-For를 신뢰
+  const app = Fastify({ logger: opts.logger ?? false, trustProxy: (cfg.prod ? 1 : false) as any, bodyLimit: 256 * 1024 })
+  await app.register(cookie)
+  await app.register(multipart, { limits: { fileSize: 50 * 1024 * 1024, files: 1 } })
+  const tileHost = new URL(cfg.mapTiles.replace('{s}', 'a').replace(/\{.\}/g, '0')).origin
+  await app.register(helmet, {
+    contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:', tileHost], mediaSrc: ["'self'", 'blob:'], styleSrc: ["'self'", "'unsafe-inline'"], scriptSrc: ["'self'"], connectSrc: ["'self'"], frameAncestors: ["'none'"], upgradeInsecureRequests: cfg.prod ? [] : null } },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' }, crossOriginEmbedderPolicy: false,
+    hsts: cfg.prod,
+  })
+
+  app.decorateRequest('user', null)
+  app.decorateRequest('tokenHash', '')
+  app.decorateRequest('elevated', false)
+  app.addHook('onRequest', async (req) => {
+    if (!req.url.startsWith('/api/')) return
+    // 쿠키 인증이므로 다른 출처에서 온 변경 요청을 거부(CSRF)
+    if (!['GET', 'HEAD'].includes(req.method) && req.headers.origin && req.headers.origin !== cfg.origin) fail(403, 'bad_origin')
+    const t = req.cookies[COOKIE]
+    if (!t) return
+    req.tokenHash = sha(t)
+    const s = await one(`SELECT u.*, s.elevated_until > now() AS elevated FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now() AND s.revoked_at IS NULL AND u.status='active'`, [req.tokenHash])
+    if (!s) return
+    req.elevated = !!s.elevated
+    req.user = s as User
+    if (Date.now() - s.last_active_at.getTime() > 10 * 60e3) await q('UPDATE users SET last_active_at=now() WHERE id=$1', [s.id])
+  })
+  app.setErrorHandler((e: any, req, reply) => {
+    if (e instanceof AppError) return reply.code(e.status).send({ error: e.code })
+    if (e instanceof ZodError) return reply.code(400).send({ error: 'invalid_input', fields: e.issues.map((i) => i.path.join('.')) })
+    if (e.code === 'FST_REQ_FILE_TOO_LARGE') return reply.code(413).send({ error: 'file_too_large' })
+    if (e.code === '23505') return reply.code(409).send({ error: 'duplicate' })
+    if (e.statusCode && e.statusCode < 500) return reply.code(e.statusCode).send({ error: 'invalid_input' })
+    req.log.error(e)
+    if (!opts.logger) console.error(e)
+    return reply.code(500).send({ error: 'server_error' })
+  })
+
+  app.get('/api/health', async () => ({ ok: !!(await one('SELECT 1')) }))
+  for (const r of [authRoutes, publicRoutes, customerRoutes, partnerRoutes, adminRoutes, fileRoutes]) await app.register(r)
+
+  const dist = resolve(import.meta.dirname, '../dist')
+  if (existsSync(dist)) {
+    await app.register(statics, { root: dist, setHeaders: (res: any, path) => void (res.setHeader ?? res.header).call(res, 'cache-control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache') })
+    app.setNotFoundHandler((req, reply) => {
+      if (req.url.startsWith('/api/') || !['GET', 'HEAD'].includes(req.method) || /\.\w+$/.test(req.url.split('?')[0])) return reply.code(404).send({ error: 'not_found' })
+      const page = /^\/(partner|admin)(\/|\?|$)/.exec(req.url)?.[1] ?? 'index'
+      return reply.sendFile(`${page}.html`)
+    })
+  }
+  return app
+}

@@ -1,0 +1,9 @@
+node_modules
+dist
+.env
+deploy/.env.*
+!deploy/.env.example
+uploads
+*.log
+backups
+test/ui/shots

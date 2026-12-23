@@ -1,0 +1,34 @@
+# 실행: docker compose --env-file deploy/.env.production -p care-prod -f deploy/compose.yml up -d
+# 스테이징은 다른 env 파일, 다른 -p 이름(=다른 DB 볼륨), 다른 서버 또는 포트로 분리한다.
+services:
+  db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment: { POSTGRES_USER: care, POSTGRES_DB: mobiro_care, POSTGRES_PASSWORD: "${DB_PASSWORD:?}" }
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U care -d mobiro_care"], interval: 10s, retries: 6 }
+  app:
+    image: mobiro-care:${VERSION:?}
+    build: ..
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      PUBLIC_ORIGIN: https://${DOMAIN:?}
+      DATABASE_URL: postgres://care:${DB_PASSWORD:?}@db:5432/mobiro_care
+      APP_SECRET: ${APP_SECRET:?}
+      SMS_WEBHOOK_URL: ${SMS_WEBHOOK_URL:-}
+      SMS_WEBHOOK_TOKEN: ${SMS_WEBHOOK_TOKEN:-}
+      MAP_TILE_URL: ${MAP_TILE_URL:-}
+      MAP_ATTRIBUTION: ${MAP_ATTRIBUTION:-}
+      MOBIRO_SSO_EXCHANGE_URL: ${MOBIRO_SSO_EXCHANGE_URL:-}
+      MOBIRO_SSO_CLIENT_ID: ${MOBIRO_SSO_CLIENT_ID:-}
+      MOBIRO_SSO_CLIENT_SECRET: ${MOBIRO_SSO_CLIENT_SECRET:-}
+      MOBIRO_RETURN_URL: ${MOBIRO_RETURN_URL:-}
+    volumes: [uploads:/data/uploads]
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { DOMAIN: "${DOMAIN:?}" }
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy:/data]
+volumes: { db: {}, uploads: {}, caddy: {} }

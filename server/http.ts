@@ -1,0 +1,34 @@
+import type { FastifyReply, FastifyRequest } from 'fastify'
+import { z } from 'zod'
+import { AppError, fail, must, one } from './core.ts'
+import type { User } from './bookings.ts'
+
+declare module 'fastify' {
+  interface FastifyRequest { user: User | null; tokenHash: string; elevated: boolean }
+}
+export const COOKIE = 'care_session'
+export const uuid = z.uuid()
+export const idOf = (req: FastifyRequest) => uuid.parse((req.params as any).id)
+export const day = z.iso.date()
+export const money = z.number().int().min(0).max(100_000_000_000)
+export const text = (max: number, min = 0) => z.string().trim().min(min).max(max)
+
+export function need(req: FastifyRequest, ...roles: string[]): User {
+  if (!req.user) throw new AppError(401, 'login_required')
+  if (roles.length && !roles.includes(req.user.role)) throw new AppError(403, 'forbidden')
+  return req.user
+}
+/** 수수료·정산·권한 등 주요 작업은 최근 10분 내 비밀번호 재확인이 필요 */
+export function needElevated(req: FastifyRequest, ...roles: string[]): User {
+  const u = need(req, ...roles)
+  if (!req.elevated) fail(403, 'elevation_required')
+  return u
+}
+export async function shopOf(req: FastifyRequest, ownerOnly = false) {
+  const u = need(req)
+  const shop = must(await one(`SELECT s.*, m.role AS member_role, c.timezone, c.currency FROM shop_members m JOIN shops s ON s.id=m.shop_id JOIN countries c ON c.code=s.country WHERE m.user_id=$1`, [u.id]), 'no_shop')
+  if (ownerOnly && shop.member_role !== 'owner') fail(403, 'forbidden')
+  return { u, shop }
+}
+export const sendCsv = (reply: FastifyReply, name: string, body: string) =>
+  reply.header('content-type', 'text/csv; charset=utf-8').header('content-disposition', `attachment; filename="${name}.csv"`).send(body)

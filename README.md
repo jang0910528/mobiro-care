@@ -1,0 +1,38 @@
+# MOBIRO Care
+
+자동차 정비 예약·비교견적 플랫폼. 고객 앱(`/`), 정비소 앱(`/partner`), 관리자(`/admin`)가 하나의 서버에서 제공됩니다. 기존 MOBIRO와 소스·DB·배포가 분리되어 있고, 연동은 API로만 합니다.
+
+## 바로 실행
+
+Node 22.18 이상, PostgreSQL 16이 필요합니다.
+
+```bash
+npm ci
+createdb mobiro_care                 # 접속 정보는 .env의 DATABASE_URL
+cp .env.example .env
+npm run build
+DEMO_PASSWORD=원하는비밀번호 npm run db:seed-demo
+npm start                            # http://localhost:4000
+```
+
+데모 계정: `khach@demo.care`(고객), `gara1@demo.care`(정비소), `admin@demo.care`(관리자). 데모 데이터는 통계에서 제외되고, 운영 모드에서는 넣을 수 없습니다.
+
+## 폴더
+
+| 경로 | 내용 |
+|---|---|
+| `server/` | API 서버. 예약·금액·권한 판정은 모두 여기서 합니다 |
+| `web/` | 고객·정비소·관리자 화면 |
+| `shared/` | 예약 상태 규칙, 한국어·베트남어 문구 |
+| `db/migrations/` | DB 구조. 서버 시작 시 새 파일만 순서대로 적용 |
+| `scripts/`, `deploy/` | 백업·복구, 배포 설정 |
+| `test/` | API·번역·브라우저 시험 |
+
+## 문서
+
+- [제안서: 범위, 기술, 외부 비용, 유지보수](docs/PROPOSAL.md)
+- [환경 구성·배포·롤백·백업](docs/OPERATIONS.md)
+- [API](docs/API.md) / [DB 구조](docs/DATABASE.md)
+- [시험 항목과 결과](docs/TESTS.md)
+- [관리자 매뉴얼](docs/MANUAL_ADMIN.md) / [정비소 매뉴얼 한국어](docs/MANUAL_PARTNER.ko.md) / [Tiếng Việt](docs/MANUAL_PARTNER.vi.md)
+- [기존 MOBIRO 연동 안내](docs/MOBIRO_INTEGRATION.md)

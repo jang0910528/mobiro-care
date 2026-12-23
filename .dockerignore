@@ -1,0 +1,10 @@
+node_modules
+dist
+.env*
+deploy/.env*
+uploads
+backups
+*.log
+.git
+test
+docs

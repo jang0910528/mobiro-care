@@ -1,0 +1,89 @@
+POST /api/auth/otp/request|인증번호 발송(번호당 45초 간격, 시간당 5회)
+POST /api/auth/otp/verify|인증번호 확인. 기존 회원이면 로그인, 새 번호면 가입용 임시 확인값 반환
+POST /api/auth/signup|약관 동의와 함께 가입
+POST /api/auth/login|이메일·비밀번호 로그인
+POST /api/auth/elevate|비밀번호 재확인(10분 유효)
+POST /api/auth/logout|현재 세션 종료
+POST /api/auth/mobiro|MOBIRO 일회용 코드 로그인. 연동 설정 전에는 503
+GET /api/me|내 정보와 연동 상태
+PATCH /api/me|이름·언어·이메일·비밀번호·마케팅 동의 변경
+GET /api/me/export|내 데이터 내려받기(JSON)
+DELETE /api/me|탈퇴. 진행 중 거래가 있으면 거부
+GET /api/bootstrap|국가·지역·카테고리·번역 수정분·지도 설정
+GET /api/home|홈 배너·추천 업체·상품·공지
+GET /api/shops|업체 검색(지역 또는 위치, 카테고리, 가격, 예약 가능일, 정렬)
+GET /api/shops/:id|업체 상세, 상품, 후기
+GET /api/shops/:id/slots|날짜별 예약 가능 시간
+GET /api/vehicles|내 차량과 다음 정비 시기
+POST /api/vehicles|차량 등록
+PUT /api/vehicles/:id|차량 수정
+POST /api/vehicles/:id/primary|대표 차량 지정
+DELETE /api/vehicles/:id|차량 삭제(거래 기록은 유지)
+GET /api/vehicles/:id/records|정비 기록과 누적 비용
+POST /api/vehicles/:id/records|직접 정비 기록 추가
+POST /api/bookings|즉시 예약
+GET /api/bookings|내 예약 목록
+GET /api/bookings/:id|예약 상세, 체크인 코드, 진행 기록
+POST /api/bookings/:id/cancel|입고 전 취소
+POST /api/bookings/:id/extras/:extra|추가 견적 승인 또는 거절
+POST /api/bookings/:id/confirm-payment|결제 확인 후 거래 완료
+POST /api/bookings/:id/dispute|분쟁 접수
+POST /api/bookings/:id/review|후기 작성(완료 거래당 1회)
+POST /api/reviews/:id/report|후기 신고
+POST /api/quote-requests|비교견적 요청
+GET /api/quote-requests|내 견적 요청 목록
+GET /api/quote-requests/:id|받은 견적 비교
+POST /api/quote-requests/:id/select|견적 선택 후 예약 생성
+POST /api/quote-requests/:id/cancel|견적 요청 취소
+GET /api/inquiries|내 문의
+POST /api/inquiries|문의 등록
+GET /api/notifications|알림 최근 60건
+POST /api/notifications/read|알림 모두 읽음
+POST /api/files|사진·영상·서류 올리기(multipart). 이미지는 다시 인코딩해 위치정보를 제거
+GET /api/files/:id|파일 보기. 비공개 파일은 관련 당사자만
+DELETE /api/files/:id|아직 연결되지 않은 내 파일 삭제
+POST /api/partner/apply|입점 신청·보완 제출
+GET /api/partner/shop|내 업체 정보
+PUT /api/partner/shop|업체 정보·영업시간·자동 확정 설정
+POST /api/partner/staff|직원 추가
+DELETE /api/partner/staff/:id|직원 제외
+GET /api/partner/dashboard|처리할 일, 매출, 오늘 예약
+GET /api/partner/bookings|예약 목록
+GET /api/partner/bookings/:id|예약 상세
+POST /api/partner/bookings/:id/move|상태 변경(확정·점검·정비·완료·거절·미방문)
+POST /api/partner/bookings/:id/checkin|고객의 6자리 코드로 입고 확인
+POST /api/partner/bookings/:id/extras|추가 정비 승인 요청
+POST /api/partner/bookings/:id/payment|현장 결제 등록(승인 금액 초과 불가)
+GET /api/partner/requests|입찰 가능한 견적 요청
+GET /api/partner/requests/:id|견적 요청 상세(고객 연락처·번호판 비공개)
+PUT /api/partner/requests/:id/bid|견적 제출·수정(수정 이력 보관)
+GET /api/partner/products|상품 목록
+POST /api/partner/products|상품 등록
+PUT /api/partner/products/:id|상품 수정
+DELETE /api/partner/products/:id|상품 삭제
+GET /api/partner/settlement|매출·수수료 내역
+GET /api/partner/settlement.csv|정산 CSV
+POST /api/partner/commissions/:id/dispute|수수료 이의제기
+GET /api/partner/customers|거래 고객 목록
+GET /api/partner/reviews|받은 후기
+POST /api/partner/reviews/:id/reply|후기 답글
+GET /api/admin/list/:name|목록·검색·CSV(users, shops, bookings, requests, commissions, policies, reviews, inquiries, audit)
+GET /api/admin/kpi|운영 지표. 비율마다 분자·분모 포함
+GET /api/admin/shops/:id|업체 상세와 심사 서류
+POST /api/admin/shops/:id|심사 결과, 인증·추천·거래 제한
+POST /api/admin/users/:id|회원 제한, 권한 변경(권한은 최고 관리자)
+GET /api/admin/bookings/:id|예약 상세(열람 기록 남음)
+POST /api/admin/bookings/:id/resolve|분쟁 처리, 거래 확정 또는 취소
+GET /api/admin/requests/:id|견적 요청과 전체 입찰
+POST /api/admin/commissions/:id|납부 확인·면제·금액 조정·되돌리기
+POST /api/admin/policies|수수료 정책 추가(기존 정책은 종료 처리)
+DELETE /api/admin/policies/:id|수수료 정책 종료
+POST /api/admin/reviews/:id|후기 숨김·복원
+POST /api/admin/inquiries/:id|문의 답변
+GET /api/admin/content/:kind|콘텐츠 조회(categories, banners, notices, regions)
+POST /api/admin/content/:kind|콘텐츠 추가
+PUT /api/admin/content/:kind/:id|콘텐츠 수정
+DELETE /api/admin/content/:kind/:id|콘텐츠 삭제
+GET /api/admin/settings|운영 설정 조회
+PUT /api/admin/settings|운영 설정 변경
+PUT /api/admin/translations|화면 문구 수정

@@ -1,0 +1,84 @@
+# 환경 구성·배포·롤백·백업
+
+## 환경 분리
+
+| | 개발 | 스테이징 | 운영 |
+|---|---|---|---|
+| 설정 파일 | `.env` | `deploy/.env.staging` | `deploy/.env.production` |
+| DB | `mobiro_care` | 별도 서버 또는 별도 볼륨 | 별도 서버 |
+| `NODE_ENV` | development | production | production |
+| 데모 데이터 | 가능 | 불가 | 불가 |
+
+자동 시험은 이름이 `_test`로 끝나는 DB만 사용하고, 실행할 때마다 그 DB를 비웁니다. 설정 파일은 커밋하지 않습니다.
+
+## 환경변수
+
+| 이름 | 필수 | 설명 |
+|---|---|---|
+| `PUBLIC_ORIGIN` | 예 | 서비스 주소. 변경 요청의 출처 검사와 보안 쿠키에 사용 |
+| `DATABASE_URL` | 예 | PostgreSQL 접속 주소 |
+| `APP_SECRET` | 예 | 32자 이상. 짧으면 운영 모드에서 시작하지 않음 |
+| `UPLOAD_DIR` | 예 | 업로드 폴더. 반드시 영구 디스크 |
+| `SMS_WEBHOOK_URL`, `SMS_WEBHOOK_TOKEN` | 고객 가입에 필요 | 아래 참고 |
+| `MAP_TILE_URL`, `MAP_ATTRIBUTION` | 권장 | 상용 지도 타일 주소와 출처 표기 |
+| `MOBIRO_*` | 아니요 | [연동 안내](MOBIRO_INTEGRATION.md) |
+
+### 문자 발송
+
+서버는 인증번호를 보낼 때 `SMS_WEBHOOK_URL`로 아래 요청을 보내고, 2xx 응답을 성공으로 봅니다. 계약한 문자 업체의 형식이 다르면 `server/auth.ts`의 `sendSms`만 고치면 됩니다.
+
+```
+POST <SMS_WEBHOOK_URL>
+Authorization: Bearer <SMS_WEBHOOK_TOKEN>
+{"to":"+84901234567","message":"[MOBIRO Care] Ma xac thuc 123456, hieu luc 5 phut."}
+```
+
+**설정하지 않으면 운영환경에서 신규 가입이 불가능합니다.** 화면에는 발송할 수 없다는 안내가 나옵니다.
+
+## 배포
+
+Docker가 설치된 서버 한 대 기준입니다. 도메인을 서버로 연결하고 80·443 포트를 엽니다. HTTPS 인증서는 Caddy가 자동 발급합니다.
+
+```bash
+cp deploy/.env.example deploy/.env.production    # 값 채우기
+C="docker compose --env-file deploy/.env.production -p care-prod -f deploy/compose.yml"
+$C build && $C up -d
+$C ps                                            # app이 healthy인지 확인
+curl https://<도메인>/api/health                  # {"ok":true}
+
+# 최초 1회: 최고 관리자 만들기(비밀번호 12자 이상, 셸 기록에 남지 않게 입력)
+read -rs ADMIN_PASSWORD && export ADMIN_PASSWORD
+$C exec -e ADMIN_EMAIL=you@example.com -e ADMIN_PASSWORD app node server/create-admin.ts
+```
+
+DB 구조 변경은 서버 시작 시 자동 적용됩니다. 앱은 프록시 한 단계 뒤에 있다고 가정하므로 CDN 등을 앞에 추가하면 `server/app.ts`의 `trustProxy` 값도 맞춰야 합니다. 여러 대로 늘리려면 업로드 폴더를 공유 저장소로 옮겨야 합니다.
+
+### 새 버전 배포
+
+1. 백업을 실행합니다.
+2. `deploy/.env.production`의 `VERSION`을 올립니다. 이전 번호의 이미지는 지우지 않습니다.
+3. `$C build && $C up -d` 후 상태를 확인합니다. 재시작하는 동안 수 초 정도 접속이 끊길 수 있습니다.
+
+### 롤백
+
+1. `VERSION`을 이전 번호로 되돌리고 `$C up -d --no-build app`을 실행합니다.
+2. DB 구조 변경은 자동으로 되돌아가지 않습니다. 그래서 새 마이그레이션은 이전 버전도 함께 동작하도록 **추가만** 하고, 열·테이블 삭제는 다음 배포로 미룹니다.
+3. 데이터가 손상된 경우에만 백업을 새 DB에 복구한 뒤 `DATABASE_URL`을 바꿉니다. 백업 이후의 거래는 사라지므로 먼저 기존 DB를 보관하세요.
+
+## 백업과 복구
+
+```bash
+DATABASE_URL=... UPLOAD_DIR=... scripts/backup.sh /백업/폴더
+DATABASE_URL=<빈 새 DB> UPLOAD_DIR=<빈 새 폴더> scripts/restore.sh /백업/폴더/<시각>
+```
+
+- PostgreSQL 16 클라이언트(`pg_dump`, `pg_restore`, `psql`)가 필요합니다. compose 구성에서는 DB 포트를 외부에 열지 않으므로, 같은 Docker 네트워크와 업로드 볼륨에 연결된 `postgres:16` 컨테이너에서 실행하세요.
+- 복구는 비어 있는 대상에만 실행되며 기존 데이터를 덮어쓰지 않습니다.
+- 권장: 매일 자동 실행, 다른 지역에 암호화 보관, 분기마다 복구 연습. **자동 실행과 외부 보관은 서버가 정해진 뒤 설정해야 합니다.**
+- 백업에는 개인정보가 들어 있습니다. 탈퇴한 회원의 정보도 보관 기간 동안 남으므로 보관 기간을 정책으로 정하세요.
+
+## 점검
+
+- `/api/health`는 DB 연결까지 확인합니다. 외부 감시 서비스를 연결하세요.
+- 서버는 1분마다 자동 거래 완료, 견적 마감, 방문·정비·보험 알림을 처리합니다. 로그의 `job failed`를 감시하세요.
+- `APP_SECRET`을 바꾸면 발송 중인 인증번호가 무효가 됩니다.

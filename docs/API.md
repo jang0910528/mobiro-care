@@ -1,0 +1,132 @@
+# API
+
+`scripts/api-doc.py`가 서버 코드에서 생성합니다. 직접 고치지 말고 경로를 바꾼 뒤 다시 실행하세요.
+
+- 기본 주소: `https://<도메인>`. 요청·응답은 JSON, 금액은 정수(VND), 시각은 UTC ISO 8601.
+- 인증: 로그인하면 HttpOnly 쿠키 `care_session`이 발급됩니다. 토큰을 URL이나 본문으로 주고받지 않습니다.
+- 변경 요청(POST/PUT/PATCH/DELETE)은 `Origin`이 서비스 주소와 같아야 합니다. 다르면 `403 bad_origin`.
+- 오류: `{"error":"코드","fields":[...]}`. 코드별 문구는 `shared/i18n/*.json`의 `err.*`에 있습니다.
+- 비밀번호 재확인: `403 elevation_required`를 받으면 `/api/auth/elevate` 후 10분 안에 다시 요청합니다.
+- 중복 방지: 예약·견적 요청은 `idempotency_key`(UUID)를 받습니다. 같은 키로 다시 보내면 처음 만든 건이 돌아옵니다.
+- 가격 변동: 화면에 보인 합계(`expected_total`)가 서버 계산과 다르면 `409 price_changed`이며 예약되지 않습니다.
+- 입력 칸은 서버 검증 규칙(zod) 원문입니다. 주요 오류: 401 로그인 필요, 403 권한 없음, 404 없음, 409 상태 충돌, 429 요청 과다.
+
+
+## 회원·인증
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `POST /api/auth/otp/request` | 공개 | 인증번호 발송(번호당 45초 간격, 시간당 5회) | `{ phone: text(20, 8), country: z.string().default('VN'), lang: z.enum(['vi', 'ko']).default('vi') }` |
+| `POST /api/auth/otp/verify` | 공개 | 인증번호 확인. 기존 회원이면 로그인, 새 번호면 가입용 임시 확인값 반환 | `{ phone: text(20, 8), country: z.string().default('VN'), code: z.string().regex(/^\d{6}$/) }` |
+| `POST /api/auth/signup` | 공개 | 약관 동의와 함께 가입 | `{ ticket: z.string(), ...profile, terms: z.literal(true), privacy: z.literal(true), marketing: z.boolean(), country: z.string().default('VN'), source: text(60).optional() }` |
+| `POST /api/auth/login` | 공개 | 이메일·비밀번호 로그인 | `{ email: z.email().toLowerCase(), password: z.string().max(128) }` |
+| `POST /api/auth/elevate` | 로그인 | 비밀번호 재확인(10분 유효) | `{ password: z.string().max(128) }` |
+| `POST /api/auth/logout` | 공개 | 현재 세션 종료 |  |
+| `POST /api/auth/mobiro` | 공개 | MOBIRO 일회용 코드 로그인. 연동 설정 전에는 503 | `{ code: z.string().min(16).max(256) }` |
+| `GET /api/me` | 공개 | 내 정보와 연동 상태 |  |
+| `PATCH /api/me` | 로그인 | 이름·언어·이메일·비밀번호·마케팅 동의 변경 | `{ name: profile.name.optional(), lang: profile.lang.optional(), marketing: z.boolean().optional(), email: z.email().toLowerCase().optional(), password: password.optional(), currentPassword: z.string().optional() }` |
+| `GET /api/me/export` | 로그인 | 내 데이터 내려받기(JSON) |  |
+| `DELETE /api/me` | 로그인 | 탈퇴. 진행 중 거래가 있으면 거부 |  |
+
+## 공개 조회
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `GET /api/bootstrap` | 공개 | 국가·지역·카테고리·번역 수정분·지도 설정 |  |
+| `GET /api/home` | 공개 | 홈 배너·추천 업체·상품·공지 | `{ region: z.coerce.number().int().default(1) }` |
+| `GET /api/shops` | 공개 | 업체 검색(지역 또는 위치, 카테고리, 가격, 예약 가능일, 정렬) | `{ region: z.coerce.number().int().optional(), lat: z.coerce.number().optional(), lng: z.coerce.number().optional(), category: z.coerce.number().int().optional(), kind: z.enum(['official', 'independent']).optional(), brand: z.string().max(40).optional(), ev: z.string().optional(), verified: z.string().optional(), q: z.string().max(60).optional(), max: z.coerce.number().optional(), date: z.iso.date().optional(), sort: z.enum(['distance', 'price', 'rating', 'recommended']).default('distance'), }` |
+| `GET /api/shops/:id` | 공개 | 업체 상세, 상품, 후기 |  |
+| `GET /api/shops/:id/slots` | 공개 | 날짜별 예약 가능 시간 | `{ date: z.iso.date(), product: uuid.optional() }` |
+
+## 고객
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `GET /api/vehicles` | 로그인 | 내 차량과 다음 정비 시기 |  |
+| `POST /api/vehicles` | 로그인 | 차량 등록 |  |
+| `PUT /api/vehicles/:id` | 로그인 | 차량 수정 |  |
+| `POST /api/vehicles/:id/primary` | 로그인 | 대표 차량 지정 |  |
+| `DELETE /api/vehicles/:id` | 로그인 | 차량 삭제(거래 기록은 유지) |  |
+| `GET /api/vehicles/:id/records` | 로그인 | 정비 기록과 누적 비용 |  |
+| `POST /api/vehicles/:id/records` | 로그인 | 직접 정비 기록 추가 | `{ category_id: z.number().int(), date: day, mileage: z.number().int().min(0).max(3_000_000), cost: z.number().int().min(0).default(0), shop_name: text(80).default(''), note: text(300).default('') }` |
+| `POST /api/bookings` | 로그인 | 즉시 예약 | `{ product_id: uuid, vehicle_id: uuid, options: z.array(z.number().int().min(0)).max(20).default([]), date: day, time: z.string().regex(/^\d\d:\d\d$/), notes: text(500).default(''), expected_total: z.number().int(), key }` |
+| `GET /api/bookings` | 로그인 | 내 예약 목록 |  |
+| `GET /api/bookings/:id` | 로그인 | 예약 상세, 체크인 코드, 진행 기록 |  |
+| `POST /api/bookings/:id/cancel` | 로그인 | 입고 전 취소 | `{ reason: text(300).default('') }` |
+| `POST /api/bookings/:id/extras/:extra` | 로그인 | 추가 견적 승인 또는 거절 | `{ approve: z.boolean() }` |
+| `POST /api/bookings/:id/confirm-payment` | 로그인 | 결제 확인 후 거래 완료 |  |
+| `POST /api/bookings/:id/dispute` | 로그인 | 분쟁 접수 | `{ reason: text(1000, 5) }` |
+| `POST /api/bookings/:id/review` | 로그인 | 후기 작성(완료 거래당 1회) | `{ price: star, quality: star, kindness: star, punctual: star, clean: star, overall: star, body: text(1000).default(''), files: fileIds }` |
+| `POST /api/reviews/:id/report` | 로그인 | 후기 신고 | `{ reason: text(300, 2) }` |
+| `POST /api/quote-requests` | 로그인 | 비교견적 요청 | `{ vehicle_id: uuid, region_id: z.number().int(), category_id: z.number().int(), items: text(300, 2), symptom: text(2000).default(''), since: text(100).default(''), desired_date: day.nullish(), mobile: z.boolean().default(false), notes: text(1000).default(''), files: fileIds, mileage: z.number().int().min(0).max(3_000_000).optional(), parent_id: uuid.nullish(), key }` |
+| `GET /api/quote-requests` | 로그인 | 내 견적 요청 목록 |  |
+| `GET /api/quote-requests/:id` | 로그인 | 받은 견적 비교 |  |
+| `POST /api/quote-requests/:id/select` | 로그인 | 견적 선택 후 예약 생성 | `{ bid_id: uuid, date: day, time: z.string().regex(/^\d\d:\d\d$/), expected_total: z.number().int() }` |
+| `POST /api/quote-requests/:id/cancel` | 로그인 | 견적 요청 취소 |  |
+| `GET /api/inquiries` | 로그인 | 내 문의 |  |
+| `POST /api/inquiries` | 로그인 | 문의 등록 | `{ ref_code: text(20).transform((s) => s.toUpperCase()).default(''), body: text(2000, 5) }` |
+| `GET /api/notifications` | 로그인 | 알림 최근 60건 |  |
+| `POST /api/notifications/read` | 로그인 | 알림 모두 읽음 |  |
+
+## 파일
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `POST /api/files` | 로그인 | 사진·영상·서류 올리기(multipart). 이미지는 다시 인코딩해 위치정보를 제거 | `{ kind: z.enum(KINDS) }` |
+| `GET /api/files/:id` | 공개 파일은 누구나, 그 외 당사자 | 파일 보기. 비공개 파일은 관련 당사자만 |  |
+| `DELETE /api/files/:id` | 로그인 | 아직 연결되지 않은 내 파일 삭제 |  |
+
+## 정비소
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `POST /api/partner/apply` | 로그인 | 입점 신청·보완 제출 |  |
+| `GET /api/partner/shop` | 업체 구성원 | 내 업체 정보 |  |
+| `PUT /api/partner/shop` | 업체 대표 | 업체 정보·영업시간·자동 확정 설정 |  |
+| `POST /api/partner/staff` | 업체 대표 | 직원 추가 | `{ phone: text(20, 8) }` |
+| `DELETE /api/partner/staff/:id` | 업체 대표 | 직원 제외 |  |
+| `GET /api/partner/dashboard` | 업체 구성원 | 처리할 일, 매출, 오늘 예약 |  |
+| `GET /api/partner/bookings` | 업체 구성원 | 예약 목록 | `{ date: day.optional(), status: z.string().optional() }` |
+| `GET /api/partner/bookings/:id` | 업체 구성원 | 예약 상세 |  |
+| `POST /api/partner/bookings/:id/move` | 업체 구성원 | 상태 변경(확정·점검·정비·완료·거절·미방문) | `{ to: z.enum(['confirmed', 'inspecting', 'in_repair', 'completed', 'cancelled', 'no_show']), note: text(300).default('') }` |
+| `POST /api/partner/bookings/:id/checkin` | 업체 구성원 | 고객의 6자리 코드로 입고 확인 | `{ code: z.string().regex(/^\d{6}$/) }` |
+| `POST /api/partner/bookings/:id/extras` | 업체 구성원 | 추가 정비 승인 요청 | `{ description: text(1000, 3), parts: money, labor: money, files: fileIds }` |
+| `POST /api/partner/bookings/:id/payment` | 업체 구성원 | 현장 결제 등록(승인 금액 초과 불가) | `{ amount: money, discount: money.default(0), method: z.enum(['cash', 'transfer', 'card']), files: fileIds }` |
+| `GET /api/partner/requests` | 업체 구성원 | 입찰 가능한 견적 요청 |  |
+| `GET /api/partner/requests/:id` | 업체 구성원 | 견적 요청 상세(고객 연락처·번호판 비공개) |  |
+| `PUT /api/partner/requests/:id/bid` | 업체 구성원 | 견적 제출·수정(수정 이력 보관) | `{ items: text(1000, 2), parts: money, labor: money, extra: money.default(0), part_type: z.enum(['oem', 'aftermarket', 'mixed', 'none']), part_maker: text(80).default(''), duration_hours: z.number().int().min(1).max(2000), available_from: day, warranty: text(300).default(''), comment: text(1000).default(''), valid_until: day, may_change: z.boolean() }` |
+| `GET /api/partner/products` | 업체 구성원 | 상품 목록 |  |
+| `POST /api/partner/products` | 업체 대표 | 상품 등록 |  |
+| `PUT /api/partner/products/:id` | 업체 대표 | 상품 수정 |  |
+| `DELETE /api/partner/products/:id` | 업체 대표 | 상품 삭제 |  |
+| `GET /api/partner/settlement` | 업체 대표 | 매출·수수료 내역 |  |
+| `GET /api/partner/settlement.csv` | 업체 대표 | 정산 CSV |  |
+| `POST /api/partner/commissions/:id/dispute` | 업체 대표 | 수수료 이의제기 | `{ note: text(1000, 5) }` |
+| `GET /api/partner/customers` | 업체 구성원 | 거래 고객 목록 |  |
+| `GET /api/partner/reviews` | 업체 구성원 | 받은 후기 |  |
+| `POST /api/partner/reviews/:id/reply` | 업체 구성원 | 후기 답글 | `{ reply: text(1000, 1) }` |
+
+## 관리자
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `GET /api/admin/list/:name` | 운영 관리자 | 목록·검색·CSV(users, shops, bookings, requests, commissions, policies, reviews, inquiries, audit) |  |
+| `GET /api/admin/kpi` | 운영 관리자 | 운영 지표. 비율마다 분자·분모 포함 | `{ days: z.coerce.number().int().min(1).max(730).default(30), test: z.string().optional() }` |
+| `GET /api/admin/shops/:id` | 운영 관리자 | 업체 상세와 심사 서류 |  |
+| `POST /api/admin/shops/:id` | 운영 관리자 | 심사 결과, 인증·추천·거래 제한 | `{ status: z.enum(['reviewing', 'needs_info', 'approved', 'rejected', 'suspended']).optional(), note: text(1000).default(''), verified: z.boolean().optional(), recommended: z.boolean().optional(), restricted: z.boolean().optional() }` |
+| `POST /api/admin/users/:id` | 운영 관리자(권한 변경은 최고 관리자) + 비밀번호 재확인 | 회원 제한, 권한 변경(권한은 최고 관리자) | `{ status: z.enum(['active', 'blocked']).optional(), role: z.enum(['customer', 'inspector', 'admin']).optional(), reason: text(300, 2) }` |
+| `GET /api/admin/bookings/:id` | 운영 관리자 | 예약 상세(열람 기록 남음) |  |
+| `POST /api/admin/bookings/:id/resolve` | 운영 관리자 + 비밀번호 재확인 | 분쟁 처리, 거래 확정 또는 취소 | `{ to: z.enum(['closed', 'cancelled']), amount: money.optional(), method: z.enum(['cash', 'transfer', 'card']).optional(), note: text(1000, 2) }` |
+| `GET /api/admin/requests/:id` | 운영 관리자 | 견적 요청과 전체 입찰 |  |
+| `POST /api/admin/commissions/:id` | 운영 관리자 + 비밀번호 재확인 | 납부 확인·면제·금액 조정·되돌리기 | `{ action: z.enum(['paid', 'waive', 'reopen', 'adjust']), amount: money.optional(), note: text(500).default('') }` |
+| `POST /api/admin/policies` | 최고 관리자 + 비밀번호 재확인 | 수수료 정책 추가(기존 정책은 종료 처리) | `{ country: z.enum(['VN', 'KR']).default('VN'), category_id: z.number().int().nullish(), shop_id: z.uuid().nullish(), min_amount: money.default(0), rate: z.number().min(0).max(100), note: text(300).default('') }` |
+| `DELETE /api/admin/policies/:id` | 최고 관리자 + 비밀번호 재확인 | 수수료 정책 종료 |  |
+| `POST /api/admin/reviews/:id` | 운영 관리자 | 후기 숨김·복원 | `{ status: z.enum(['visible', 'hidden']), note: text(300).default('') }` |
+| `POST /api/admin/inquiries/:id` | 운영 관리자 | 문의 답변 | `{ reply: text(3000, 1) }` |
+| `GET /api/admin/content/:kind` | 운영 관리자 | 콘텐츠 조회(categories, banners, notices, regions) |  |
+| `POST /api/admin/content/:kind` | 운영 관리자 | 콘텐츠 추가 |  |
+| `PUT /api/admin/content/:kind/:id` | 운영 관리자 | 콘텐츠 수정 |  |
+| `DELETE /api/admin/content/:kind/:id` | 운영 관리자 | 콘텐츠 삭제 |  |
+| `GET /api/admin/settings` | 운영 관리자 | 운영 설정 조회 |  |
+| `PUT /api/admin/settings` | 최고 관리자 + 비밀번호 재확인 | 운영 설정 변경 |  |
+| `PUT /api/admin/translations` | 운영 관리자 | 화면 문구 수정 | `{ key: text(100, 1), lang: z.enum(['vi', 'ko']), value: text(5000) }` |

@@ -1,0 +1,191 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import { z } from 'zod'
+import { COOKIE, need, text } from './http.ts'
+import { AppError, audit, cfg, checkPassword, digits, fail, hashPassword, hmac, must, one, q, safeEq, sha, token, track, tx, type Db, type Row } from './core.ts'
+import { ACTIVE } from '../shared/status.ts'
+
+const SESSION_DAYS = 30
+async function startSession(db: Db, reply: FastifyReply, user: Row) {
+  const t = token()
+  const hours = ['admin', 'super_admin'].includes(user.role) ? 12 : SESSION_DAYS * 24
+  await db.query(`INSERT INTO sessions (token_hash,user_id,expires_at) VALUES ($1,$2,now()+$3*interval '1 hour')`, [sha(t), user.id, hours])
+  reply.setCookie(COOKIE, t, { httpOnly: true, sameSite: 'lax', secure: cfg.origin.startsWith('https'), path: '/', maxAge: hours * 3600 })
+}
+export async function normalizePhone(raw: string, country: string) {
+  const c = must(await one('SELECT * FROM countries WHERE code=$1 AND active', [country]), 'invalid_phone')
+  let p = raw.replace(/[\s().-]/g, '')
+  p = p.startsWith('+') ? p : c.dial_code + p.replace(/^0/, '')
+  if (!new RegExp(c.phone_pattern).test(p)) fail(400, 'invalid_phone')
+  return p
+}
+async function sendSms(phone: string, message: string) {
+  const r = await fetch(cfg.smsUrl, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${cfg.smsToken}` }, body: JSON.stringify({ to: phone, message }), signal: AbortSignal.timeout(8000) }).catch(() => null)
+  if (!r?.ok) fail(502, 'sms_failed')
+}
+async function throttle(key: string, max: number) {
+  const r = await one(`SELECT count(*) n FROM login_attempts WHERE key=$1 AND at>now()-interval '15 minutes'`, [key])
+  if (r!.n >= max) fail(429, 'too_many_requests')
+}
+const strike = (key: string) => q('INSERT INTO login_attempts (key) VALUES ($1)', [key])
+
+const profile = { name: text(60, 1), lang: z.enum(['vi', 'ko']) }
+const password = z.string().min(8).max(128)
+
+export async function me(req: FastifyRequest) {
+  const u = req.user
+  if (!u) return { user: null }
+  const shop = await one('SELECT s.id, s.name, s.status, m.role FROM shop_members m JOIN shops s ON s.id=m.shop_id WHERE m.user_id=$1', [u.id])
+  const unread = (await one('SELECT count(*) n FROM notifications WHERE user_id=$1 AND read_at IS NULL', [u.id]))!.n
+  return { user: { id: u.id, name: u.name, phone: u.phone, email: u.email, lang: u.lang, country: u.country, role: u.role, marketing: u.marketing_consent, hasPassword: !!u.password_hash }, shop, unread }
+}
+
+export default async function (app: FastifyInstance) {
+  app.post('/api/auth/otp/request', async (req) => {
+    const b = z.object({ phone: text(20, 8), country: z.string().default('VN'), lang: z.enum(['vi', 'ko']).default('vi') }).parse(req.body)
+    const phone = await normalizePhone(b.phone, b.country)
+    if (!cfg.smsUrl && !cfg.otpEcho) fail(503, 'otp_unavailable')
+    const code = digits(6)
+    await tx(async (db) => {
+      await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['otp:' + phone])
+      const n = must(await one(`SELECT count(*) FILTER (WHERE phone=$1) n, count(*) FILTER (WHERE phone=$1 AND created_at>now()-interval '45 seconds') recent, count(*) FILTER (WHERE ip=$2) by_ip
+        FROM otp_codes WHERE created_at>now()-interval '1 hour' AND (phone=$1 OR ip=$2)`, [phone, req.ip], db))
+      if (n.recent > 0 || n.n >= 5 || n.by_ip >= 100) fail(429, 'too_many_requests')
+      await db.query(`INSERT INTO otp_codes (phone,code_hash,ip,expires_at) VALUES ($1,$2,$3,now()+interval '5 minutes')`, [phone, hmac(phone + code), req.ip])
+    })
+    if (cfg.smsUrl) await sendSms(phone, b.lang === 'ko' ? `[MOBIRO Care] 인증번호 ${code} (5분 이내 입력)` : `[MOBIRO Care] Ma xac thuc ${code}, hieu luc 5 phut.`)
+    return { ok: true, ...(cfg.otpEcho && !cfg.smsUrl ? { devCode: code } : {}) }
+  })
+
+  app.post('/api/auth/otp/verify', async (req, reply) => {
+    const b = z.object({ phone: text(20, 8), country: z.string().default('VN'), code: z.string().regex(/^\d{6}$/) }).parse(req.body)
+    const phone = await normalizePhone(b.phone, b.country)
+    // 시도 횟수를 먼저 올리고 커밋하므로 병렬 추측으로 제한을 우회할 수 없다
+    const otp = await one(`UPDATE otp_codes SET attempts=attempts+1 WHERE id=(SELECT id FROM otp_codes WHERE phone=$1 ORDER BY created_at DESC LIMIT 1) AND expires_at>now() AND verified_at IS NULL AND attempts<5 RETURNING *`, [phone])
+    if (!otp || !safeEq(otp.code_hash, hmac(phone + b.code))) return fail(400, 'otp_wrong')
+    const claimed = await one('UPDATE otp_codes SET verified_at=now() WHERE id=$1 AND verified_at IS NULL RETURNING id', [otp.id])
+    if (!claimed) fail(400, 'otp_wrong')
+    const user = await one('SELECT * FROM users WHERE phone=$1', [phone])
+    if (user) {
+      if (user.status !== 'active') fail(403, 'account_blocked')
+      await startSession({ query: (s, p) => q(s, p).then((rows) => ({ rows, rowCount: rows.length })) }, reply, user)
+      return { ok: true }
+    }
+    const ticket = token()
+    await q(`UPDATE otp_codes SET ticket_hash=$2, expires_at=now()+interval '15 minutes' WHERE id=$1`, [otp.id, sha(ticket)])
+    return { signupTicket: ticket }
+  })
+
+  app.post('/api/auth/signup', async (req, reply) => {
+    const b = z.object({ ticket: z.string(), ...profile, terms: z.literal(true), privacy: z.literal(true), marketing: z.boolean(), country: z.string().default('VN'), source: text(60).optional() }).parse(req.body)
+    await tx(async (db) => {
+      const otp = await one('UPDATE otp_codes SET used_at=now() WHERE ticket_hash=$1 AND used_at IS NULL AND expires_at>now() RETURNING phone', [sha(b.ticket)], db)
+      if (!otp) return fail(400, 'ticket_expired')
+      const u = must(await one('INSERT INTO users (phone,name,lang,country,marketing_consent,source) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *', [otp.phone, b.name, b.lang, b.country, b.marketing, b.source || null], db)) as any
+      for (const [type, granted] of [['terms', true], ['privacy', true], ['marketing', b.marketing]]) await db.query('INSERT INTO consents (user_id,type,version,granted) VALUES ($1,$2,$3,$4)', [u.id, type, cfg.termsVersion, granted])
+      await track(db, 'signup', u, '', { source: b.source })
+      await startSession(db, reply, u)
+    })
+    return { ok: true }
+  })
+
+  app.post('/api/auth/login', async (req, reply) => {
+    const b = z.object({ email: z.email().toLowerCase(), password: z.string().max(128) }).parse(req.body)
+    await throttle('login:' + b.email, 8)
+    await throttle('ip:' + req.ip, 40)
+    const u = await one('SELECT * FROM users WHERE email=$1', [b.email])
+    if (!(await checkPassword(b.password, u?.password_hash))) {
+      await Promise.all([strike('login:' + b.email), strike('ip:' + req.ip)])
+      return fail(400, 'login_wrong')
+    }
+    if (u!.status !== 'active') fail(403, 'account_blocked')
+    await tx((db) => startSession(db, reply, u!))
+    return { ok: true }
+  })
+  app.post('/api/auth/elevate', async (req) => {
+    const u = need(req)
+    const b = z.object({ password: z.string().max(128) }).parse(req.body)
+    await throttle('elevate:' + u.id, 5)
+    if (!(await checkPassword(b.password, u.password_hash))) {
+      await strike('elevate:' + u.id)
+      fail(400, 'login_wrong')
+    }
+    await q(`UPDATE sessions SET elevated_until=now()+interval '10 minutes' WHERE token_hash=$1`, [req.tokenHash])
+    return { ok: true }
+  })
+  app.post('/api/auth/logout', async (req, reply) => {
+    if (req.tokenHash) await q('UPDATE sessions SET revoked_at=now() WHERE token_hash=$1', [req.tokenHash])
+    reply.clearCookie(COOKIE, { path: '/' })
+    return { ok: true }
+  })
+
+  // 2단계 기존 MOBIRO 통합 로그인. 일회용 코드를 서버 간 통신으로 교환하며, 설정 전에는 꺼져 있다.
+  app.post('/api/auth/mobiro', async (req, reply) => {
+    if (!cfg.ssoUrl || !cfg.ssoSecret) fail(503, 'integration_disabled')
+    const b = z.object({ code: z.string().min(16).max(256) }).parse(req.body)
+    const r = await fetch(cfg.ssoUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client_id: cfg.ssoId, client_secret: cfg.ssoSecret, code: b.code }), signal: AbortSignal.timeout(5000) }).catch(() => null)
+    if (!r?.ok) return fail(502, 'integration_failed')
+    const id = z.object({ userId: z.string().min(1).max(100), name: text(60, 1), phone: z.string(), phoneVerified: z.boolean(), lang: z.enum(['vi', 'ko']).default('vi'), country: z.string().default('VN') }).parse(await r.json())
+    const phone = id.phoneVerified ? await normalizePhone(id.phone, id.country) : null
+    await tx(async (db) => {
+      let u = await one('SELECT * FROM users WHERE mobiro_user_id=$1 FOR UPDATE', [id.userId], db)
+      // 인증된 전화번호가 같고 아직 다른 MOBIRO 계정에 연결되지 않은 경우에만 연결
+      if (!u && phone) u = await one('UPDATE users SET mobiro_user_id=$1 WHERE phone=$2 AND mobiro_user_id IS NULL RETURNING *', [id.userId, phone], db)
+      // 동의 없이 신규 회원을 만들지 않는다: 약관 동의가 포함된 일반 가입으로 안내
+      if (!u) return fail(409, 'signup_required')
+      if (u.status !== 'active') fail(403, 'account_blocked')
+      await startSession(db, reply, u)
+    })
+    return { ok: true }
+  })
+
+  app.get('/api/me', me)
+  app.patch('/api/me', async (req) => {
+    const u = need(req)
+    const b = z.object({ name: profile.name.optional(), lang: profile.lang.optional(), marketing: z.boolean().optional(), email: z.email().toLowerCase().optional(), password: password.optional(), currentPassword: z.string().optional() }).parse(req.body)
+    if ((b.email || b.password) && u.password_hash) {
+      await throttle('elevate:' + u.id, 5)
+      if (!(await checkPassword(b.currentPassword ?? '', u.password_hash))) {
+        await strike('elevate:' + u.id)
+        fail(400, 'login_wrong')
+      }
+    }
+    await tx(async (db) => {
+      await db.query('UPDATE users SET name=COALESCE($2,name), lang=COALESCE($3,lang), marketing_consent=COALESCE($4,marketing_consent), email=COALESCE($5,email), password_hash=COALESCE($6,password_hash) WHERE id=$1',
+        [u.id, b.name, b.lang, b.marketing, b.email, b.password ? await hashPassword(b.password) : null])
+      if (b.password) await db.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND token_hash<>$2 AND revoked_at IS NULL', [u.id, req.tokenHash])
+      if (b.marketing !== undefined && b.marketing !== u.marketing_consent) await db.query(`INSERT INTO consents (user_id,type,version,granted) VALUES ($1,'marketing',$2,$3)`, [u.id, cfg.termsVersion, b.marketing])
+    })
+    return { ok: true }
+  })
+  app.get('/api/me/export', async (req, reply) => {
+    const u = need(req)
+    const data = {
+      profile: await one('SELECT name,phone,email,lang,country,marketing_consent,created_at FROM users WHERE id=$1', [u.id]),
+      consents: await q('SELECT type,version,granted,at FROM consents WHERE user_id=$1', [u.id]),
+      vehicles: await q('SELECT * FROM vehicles WHERE user_id=$1 AND deleted_at IS NULL', [u.id]),
+      quoteRequests: await q('SELECT code,items,symptom,notes,status,created_at FROM quote_requests WHERE user_id=$1', [u.id]),
+      bookings: await q('SELECT code,title_ko,title_vi,status,slot_start,price_final,created_at FROM bookings WHERE user_id=$1', [u.id]),
+      reviews: await q('SELECT overall,body,created_at FROM reviews WHERE user_id=$1', [u.id]),
+      inquiries: await q('SELECT ref_code,body,reply,created_at FROM inquiries WHERE user_id=$1', [u.id]),
+    }
+    await audit({ query: (s, p) => q(s, p).then((rows) => ({ rows, rowCount: rows.length })) }, u.id, 'pii.export_self', u.id, {}, req.ip)
+    return reply.header('content-disposition', 'attachment; filename="mobiro-care-my-data.json"').send(data)
+  })
+  app.delete('/api/me', async (req, reply) => {
+    const u = need(req)
+    await tx(async (db) => {
+      if (await one('SELECT 1 FROM shop_members WHERE user_id=$1', [u.id], db)) fail(409, 'partner_cannot_leave')
+      if (['admin', 'super_admin'].includes(u.role)) throw new AppError(409, 'forbidden')
+      if (await one('SELECT 1 FROM bookings WHERE user_id=$1 AND status=ANY($2)', [u.id, ACTIVE], db)) fail(409, 'active_bookings')
+      // 거래·정산 기록은 남기되 개인을 식별하는 값은 지운다
+      await db.query(`UPDATE users SET phone=NULL,email=NULL,password_hash=NULL,name='—',mobiro_user_id=NULL,marketing_consent=false,status='deleted',deleted_at=now() WHERE id=$1`, [u.id])
+      await db.query(`UPDATE vehicles SET plate='—',vin=NULL,mobiro_vehicle_id=NULL,is_primary=false,deleted_at=now() WHERE user_id=$1`, [u.id])
+      await db.query(`UPDATE quote_requests SET symptom='',notes='',status=CASE WHEN status='open' THEN 'cancelled' ELSE status END WHERE user_id=$1`, [u.id])
+      await db.query('DELETE FROM notifications WHERE user_id=$1', [u.id])
+      await db.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1', [u.id])
+      await audit(db, u.id, 'user.delete_self', u.id, {}, req.ip)
+    })
+    reply.clearCookie(COOKIE, { path: '/' })
+    return { ok: true }
+  })
+}

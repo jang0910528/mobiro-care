@@ -1,0 +1,153 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import ko from '../../shared/i18n/ko.json'
+import vi from '../../shared/i18n/vi.json'
+
+export type Row = Record<string, any>
+export type Lang = 'vi' | 'ko'
+export class ApiError extends Error {
+  code: string
+  fields: string[]
+  constructor(code: string, fields: string[] = []) { super(code); this.code = code; this.fields = fields }
+}
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** 조회는 통신 실패 시 두 번 더 시도한다. 변경 요청은 자동 재시도하지 않는다(중복 처리 방지 키가 있는 화면에서 사용자가 다시 누른다). */
+export async function api<T = any>(method: string, path: string, body?: unknown): Promise<T> {
+  const tries = method === 'GET' ? 3 : 1
+  for (let i = 0; ; i++) {
+    let r: Response
+    try {
+      r = await fetch('/api' + path, { method, credentials: 'same-origin', signal: AbortSignal.timeout(body instanceof FormData ? 120_000 : 15_000), headers: body && !(body instanceof FormData) ? { 'content-type': 'application/json' } : {}, body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined })
+    } catch {
+      if (i + 1 < tries) { await wait(500 * (i + 1)); continue }
+      throw new ApiError('network')
+    }
+    const j = await r.json().catch(() => null)
+    if (r.ok) return j as T
+    if (r.status >= 502 && i + 1 < tries) { await wait(700); continue }
+    throw new ApiError(j?.error ?? 'server_error', j?.fields)
+  }
+}
+export async function upload(kind: string, file: File): Promise<{ id: string; mime: string }> {
+  const f = new FormData()
+  f.append('file', file)
+  return api('POST', `/files?kind=${kind}`, f)
+}
+export const fileUrl = (id: string) => `/api/files/${id}`
+
+type App = {
+  lang: Lang; setLang: (l: Lang) => void
+  t: (key: string, params?: Row) => string
+  /** 데이터의 name_ko / name_vi 중 현재 언어 */
+  L: (row: Row | undefined | null, field: string) => string
+  boot: Row; me: Row | null; shop: Row | null; unread: number
+  refresh: () => Promise<void>
+  toast: (msg: string, bad?: boolean) => void
+  money: (v: number | null | undefined, currency?: string) => string
+  date: (v: string | Date | null | undefined, opts?: { time?: boolean; tz?: string; long?: boolean }) => string
+  cat: (id: number) => Row | undefined
+}
+const Ctx = createContext<App>(null!)
+export const useApp = () => useContext(Ctx)
+const DICT: Record<Lang, Record<string, string>> = { ko, vi }
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [lang, setLangState] = useState<Lang>(() => (localStorage.getItem('lang') === 'ko' ? 'ko' : 'vi'))
+  const [boot, setBoot] = useState<Row | null>(null)
+  const [session, setSession] = useState<Row>({ user: undefined })
+  const [failed, setFailed] = useState(false)
+  const [msg, setMsg] = useState<{ text: string; bad?: boolean; id: number } | null>(null)
+  const chosen = useRef(!!localStorage.getItem('lang'))
+
+  const refresh = useCallback(async () => {
+    const s = await api('GET', '/me')
+    setSession(s)
+    if (s.user && !chosen.current) setLangState(s.user.lang)
+  }, [])
+  const load = useCallback(() => {
+    setFailed(false)
+    Promise.all([api('GET', '/bootstrap').then(setBoot), refresh()]).catch(() => setFailed(true))
+  }, [refresh])
+  useEffect(load, [load])
+  useEffect(() => { document.documentElement.lang = lang }, [lang])
+  useEffect(() => {
+    if (!msg) return
+    const id = setTimeout(() => setMsg(null), 3500)
+    return () => clearTimeout(id)
+  }, [msg])
+  // 앱이 백그라운드에서 돌아오면 세션과 알림 수를 갱신
+  useEffect(() => {
+    const f = () => document.visibilityState === 'visible' && refresh().catch(() => {})
+    document.addEventListener('visibilitychange', f)
+    return () => document.removeEventListener('visibilitychange', f)
+  }, [refresh])
+
+  const app = useMemo<App | null>(() => {
+    const over = new Map((boot?.translations ?? []).map((x: Row) => [`${x.lang}:${x.key}`, x.value]))
+    const t = (key: string, params: Row = {}) => String(over.get(`${lang}:${key}`) ?? DICT[lang][key] ?? key).replace(/\{(\w+)\}/g, (_, k) => String(params[k] ?? ''))
+    return {
+      lang, t, boot: boot ?? {}, me: session.user ?? null, shop: session.shop ?? null, unread: session.unread ?? 0, refresh,
+      setLang: (l) => {
+        chosen.current = true
+        localStorage.setItem('lang', l)
+        setLangState(l)
+        if (session.user) api('PATCH', '/me', { lang: l }).catch(() => {})
+      },
+      L: (row, f) => row?.[`${f}_${lang}`] || row?.[`${f}_${lang === 'ko' ? 'vi' : 'ko'}`] || '',
+      toast: (text, bad) => setMsg({ text, bad, id: Date.now() }),
+      // 통화는 언어가 아니라 서비스 국가를 따른다
+      money: (v, c = 'VND') => (v == null ? '-' : new Intl.NumberFormat(c === 'KRW' ? 'ko-KR' : 'vi-VN', { style: 'currency', currency: c, maximumFractionDigits: 0 }).format(v)),
+      date: (v, o = {}) => {
+        if (!v) return '-'
+        const plain = typeof v === 'string' && v.length === 10
+        return new Intl.DateTimeFormat(lang === 'ko' ? 'ko-KR' : 'vi-VN', { timeZone: plain ? 'UTC' : o.tz ?? 'Asia/Ho_Chi_Minh', month: o.long ? 'long' : '2-digit', day: '2-digit', ...(o.long ? { weekday: 'short' } : { year: 'numeric' }), ...(o.time ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}) }).format(new Date(v))
+      },
+      cat: (id) => boot?.categories.find((c: Row) => c.id === id),
+    }
+  }, [lang, boot, session, refresh])
+
+  if (failed) return <div className="fullpage"><p>{app!.t('err.network')}</p><button className="btn" onClick={load}>{app!.t('retry')}</button></div>
+  if (!boot || session.user === undefined) return <div className="fullpage" role="status" aria-label="Loading"><div className="spinner" /></div>
+  return <Ctx.Provider value={app!}>{children}<div className="toasts" role="status" aria-live="polite">{msg && <div key={msg.id} className={'toast' + (msg.bad ? ' bad' : '')}>{msg.text}</div>}</div></Ctx.Provider>
+}
+
+export function useApi<T = any>(path: string | null) {
+  const [s, set] = useState<{ data?: T; error?: ApiError; path?: string | null }>({})
+  const [n, bump] = useState(0)
+  useEffect(() => {
+    if (!path) return
+    let live = true
+    api<T>('GET', path).then((data) => live && set({ data, path }), (error) => live && set({ error, path }))
+    return () => { live = false }
+  }, [path, n])
+  const reload = useCallback(() => bump((x) => x + 1), [])
+  const fresh = s.path === path
+  return { data: fresh ? s.data : undefined, error: fresh ? s.error : undefined, reload }
+}
+
+/** 버튼 한 번에 요청 한 번. 처리 중에는 다시 눌러도 무시한다. */
+export function useAction() {
+  const { t, toast } = useApp()
+  const busyRef = useRef(false)
+  const [busy, setBusy] = useState(false)
+  const run = useCallback(async (fn: () => Promise<unknown>, done?: string) => {
+    if (busyRef.current) return false
+    busyRef.current = true
+    setBusy(true)
+    try {
+      await fn()
+      if (done) toast(done)
+      return true
+    } catch (e) {
+      if (!(e instanceof ApiError)) throw e
+      if (e.code !== 'cancelled') toast(t('err.' + e.code), true)
+      return false
+    } finally {
+      busyRef.current = false
+      setBusy(false)
+    }
+  }, [t, toast])
+  return { busy, run }
+}
+export const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''))
+export const isoDay = (offset = 0, tz = 'Asia/Ho_Chi_Minh') => new Date(Date.now() + offset * 864e5).toLocaleDateString('sv-SE', { timeZone: tz })
