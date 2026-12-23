@@ -45,7 +45,7 @@ export default function Home() {
       {car ? <div className="mycar">
         <div className="who">{cars.data!.length > 1 ? <span className="platepick"><Plate big>{car.plate}</Plate><select aria-label={t('choose_vehicle')} value={car.id} onChange={(e) => setPick(e.target.value)}>{cars.data!.map((v) => <option key={v.id} value={v.id}>{v.plate}, {v.make} {v.model}</option>)}</select></span> : <Plate big>{car.plate}</Plate>}<Link to={`/garage/${car.id}`}>{car.make} {car.model}<small>{car.year}</small></Link></div>
         <Gauge car={car} />
-      </div> : <Link to={me ? '/garage/new' : '/garage'} className="mycar add"><Plate big>51K-000.00</Plate><span><b>{t('home.add_car')}</b>{t('home.add_car_why')}</span><Plus aria-hidden /></Link>}
+      </div> : me && !cars.data && !cars.error ? <div className="mycar" style={{ minHeight: 170 }} aria-busy="true" /> : <Link to={me ? '/garage/new' : '/garage'} className="mycar add"><Plate big>51K-000.00</Plate><span><b>{t('home.add_car')}</b>{t('home.add_car_why')}</span><Plus aria-hidden /></Link>}
       <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); nav('/gara?q=' + encodeURIComponent(String(new FormData(e.currentTarget).get('q') ?? ''))) }}><Search size={20} aria-hidden /><input name="q" type="search" placeholder={t('search.ph')} aria-label={t('search.ph')} /></form>
     </header>
     <main>

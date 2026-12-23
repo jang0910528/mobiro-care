@@ -7,3 +7,4 @@ uploads
 *.log
 backups
 test/ui/shots
+dist-preview

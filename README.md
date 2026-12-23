@@ -36,3 +36,11 @@ npm start                            # http://localhost:4000
 - [시험 항목과 결과](docs/TESTS.md)
 - [관리자 매뉴얼](docs/MANUAL_ADMIN.md) / [정비소 매뉴얼 한국어](docs/MANUAL_PARTNER.ko.md) / [Tiếng Việt](docs/MANUAL_PARTNER.vi.md)
 - [기존 MOBIRO 연동 안내](docs/MOBIRO_INTEGRATION.md)
+
+## 서버 없이 보는 미리보기
+
+`preview/`는 녹화한 서버 응답으로 고객, 정비소, 관리자 화면을 보여 주는 정적 페이지입니다. 앱 소스는 그대로 쓰고, 예시 거래 한 건만 진행됩니다. 저장, 가입, 지도 배경은 되지 않습니다.
+
+- 빌드: `npm run build:preview` (결과는 `dist-preview/`)
+- 화면이나 API가 바뀌면 데모 데이터를 넣은 `care_preview` DB에서 `node preview/record.ts`로 다시 녹화
+- 점검: `dist-preview`를 정적 서버로 띄우고 `BASE_URL=주소 node preview/walk.ts`

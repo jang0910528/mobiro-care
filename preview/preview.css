@@ -1,0 +1,10 @@
+html, body { height: 100%; overflow: hidden } #root { height: 100dvh; display: flex; flex-direction: column }
+.pv { flex: none; background: #fff; border-bottom: 1px solid var(--line); padding: calc(6px + env(safe-area-inset-top)) 12px 8px; display: grid; gap: 6px; z-index: 30 }
+.pv button { border: 0; background: none; min-height: 40px } .pv-row { display: flex; justify-content: space-between; gap: 8px }
+.pv-tabs { display: flex; background: var(--wash); border-radius: 8px; padding: 3px } .pv-tabs button { padding: 0 14px; border-radius: 6px; min-height: 38px; position: relative } .pv-tabs [aria-pressed=true] { background: var(--navy); color: #fff; font-weight: 600 }
+.pv-tabs i { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: #ff7a59 } .pv-reset { color: var(--muted); font-size: .875rem }
+.pv .pv-step { display: flex; align-items: center; gap: 10px; text-align: left; background: #fff0da; color: #6b3500; border-radius: 8px; padding: 7px 12px; font-size: .875rem; line-height: 1.4 } .pv-step span { flex: 1 } .pv-step em { font-style: normal; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap }
+.pv-box { flex: 1; min-height: 0; overflow: auto; position: relative } .pv-box .app, .pv-box .desk { min-height: 100% } .pv-box .desk aside { height: 100% }
+@media (min-width: 861px) { .pv-box .desk { height: 100% } .pv-box .desk > aside { position: sticky } }
+@media (max-width: 860px) { .pv-box .desk aside { height: auto } }
+.pv-note { margin: 0; font-size: .75rem; color: var(--muted) } .pv-note b { color: var(--navy) }

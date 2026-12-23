@@ -5,5 +5,5 @@
     "allowImportingTsExtensions": true, "erasableSyntaxOnly": true, "verbatimModuleSyntax": true,
     "resolveJsonModule": true, "types": ["node", "vite/client"]
   },
-  "include": ["server", "shared", "web", "test", "vite.config.ts"]
+  "include": ["preview", "server", "shared", "web", "test", "vite.config.ts"]
 }

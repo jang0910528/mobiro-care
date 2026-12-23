@@ -11,6 +11,7 @@
     "dev:web": "vite",
     "build": "vite build",
     "start": "node --env-file-if-exists=.env server/index.ts",
+    "build:preview": "vite build -c preview/vite.config.ts",
     "db:migrate": "node --env-file-if-exists=.env server/migrate.ts",
     "db:seed-demo": "node --env-file-if-exists=.env server/seed-demo.ts",
     "admin:create": "node --env-file-if-exists=.env server/create-admin.ts",
