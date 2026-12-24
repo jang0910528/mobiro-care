@@ -36,7 +36,7 @@ export async function sendToShops(db: Db, r: Row) {
 }
 
 export default async function (app: FastifyInstance) {
-  // 내 차고
+  // 예약용 차량
   app.get('/api/vehicles', async (req) => {
     const u = need(req)
     const rows = await q(`SELECT v.*, (SELECT f.id FROM files f WHERE f.kind='vehicle' AND f.ref_id=v.id ORDER BY created_at DESC LIMIT 1) AS photo FROM vehicles v WHERE user_id=$1 AND deleted_at IS NULL ORDER BY is_primary DESC, created_at`, [u.id])
@@ -302,13 +302,10 @@ export async function runJobs() {
     }
     for (const b of await q(`SELECT * FROM bookings WHERE status='confirmed' AND slot_start < now()-$1::int*interval '1 hour'`, [s.overdue_visit_hours], db))
       await notifyShop(db, b.shop_id, 'shop_visit_overdue', { code: b.code }, `/bookings/${b.id}`, `overdue:${b.id}`)
-    for (const [col, type] of [['insurance_expiry', 'insurance_due'], ['inspection_expiry', 'inspection_due']])
-      for (const v of await q(`SELECT id,user_id,plate,${col} AS d FROM vehicles WHERE deleted_at IS NULL AND reminders AND ${col} BETWEEN CURRENT_DATE AND CURRENT_DATE+30`, [], db))
-        await notify(db, v.user_id, type, { plate: v.plate, date: v.d }, `/garage/${v.id}`, `${type}:${v.id}:${v.d}`)
-    for (const r of await q(`SELECT * FROM (SELECT DISTINCT ON (r.vehicle_id,r.category_id) v.id,v.user_id,v.plate,v.mileage,r.id AS rec,c.name_ko,c.name_vi,(r.date+make_interval(months=>c.interval_months))::date AS due,r.mileage+c.interval_km AS km
+    for (const r of await q(`SELECT * FROM (SELECT DISTINCT ON (r.vehicle_id,r.category_id) v.id,v.user_id,v.plate,v.mileage,r.id AS rec,r.category_id,c.name_ko,c.name_vi,(r.date+make_interval(months=>c.interval_months))::date AS due,r.mileage+c.interval_km AS km
         FROM maintenance_records r JOIN vehicles v ON v.id=r.vehicle_id JOIN categories c ON c.id=r.category_id WHERE v.deleted_at IS NULL AND v.reminders ORDER BY r.vehicle_id,r.category_id,r.date DESC,r.mileage DESC) t
         WHERE due<=CURRENT_DATE+14 OR km<=mileage+300`, [], db))
-      await notify(db, r.user_id, 'service_due', { plate: r.plate, service_ko: r.name_ko, service_vi: r.name_vi }, `/garage/${r.id}`, `service:${r.rec}`)
+      await notify(db, r.user_id, 'service_due', { plate: r.plate, service_ko: r.name_ko, service_vi: r.name_vi }, `/gara?category=${r.category_id}`, `service:${r.rec}`)
     for (const c of await q(`SELECT c.*, b.code FROM commissions c JOIN bookings b ON b.id=c.booking_id WHERE c.status='due' AND due_date<CURRENT_DATE`, [], db))
       await notifyShop(db, c.shop_id, 'shop_commission_overdue', { code: c.code }, '/settlement', `commission:${c.id}`)
     await db.query(`DELETE FROM login_attempts WHERE at<now()-interval '1 day'`)

@@ -25,7 +25,7 @@ export function QuoteNew() {
   return <Page title={t('quote.new')}><div className="pad"><p className="lead">{t('quote.how')}</p><Load q={cars}>{(cs: Row[]) => {
     const id = car ?? p?.vehicle_id ?? cs[0]?.id
     const v = cs.find((x) => x.id === id)
-    return <><h2>{t('choose_vehicle')}</h2><VehiclePick cars={cs} value={id} onChange={setCar} />{v && <Form key={id} submit={t('quote.send')} init={{ mileage: v.mileage, region_id: p?.region_id ?? region, category_id: p?.category_id ?? (wanted || quoteCats[0]?.id), items: p?.items, symptom: p?.symptom, since: p?.since, mobile: p?.mobile, notes: p?.notes }} fields={[
+    return <><h2>{t('choose_vehicle')}</h2><VehiclePick cars={cs} value={id} onChange={setCar} reload={cars.reload} />{v && <Form key={id} submit={t('quote.send')} init={{ mileage: v.mileage, region_id: p?.region_id ?? region, category_id: p?.category_id ?? (wanted || quoteCats[0]?.id), items: p?.items, symptom: p?.symptom, since: p?.since, mobile: p?.mobile, notes: p?.notes }} fields={[
       { k: 'category_id', label: t('f.category'), type: 'select', req: true, opts: cats.map((c: Row) => [c.id, L(c, 'name')]) },
       { k: 'items', label: t('quote.items'), req: true, hint: t('quote.items_hint') },
       { k: 'symptom', label: t('quote.symptom'), type: 'area' }, { k: 'since', label: t('quote.since') },

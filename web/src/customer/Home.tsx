@@ -1,10 +1,9 @@
-import { BadgeCheck, MapPin, Plus, Search } from 'lucide-react'
+import { BadgeCheck, MapPin, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useApi, useApp, type Row } from '../lib.tsx'
-import { CatIcon, Load, Photo, Plate, Stars } from '../ui.tsx'
+import { CatIcon, Load, Photo, Stars } from '../ui.tsx'
 import { fileUrl } from '../lib.tsx'
-import { Gauge } from './Garage.tsx'
 import { BellLink } from './main.tsx'
 
 export const useRegion = (): [number, (id: number) => void] => {
@@ -30,22 +29,15 @@ export const ShopRow = ({ s, picked }: { s: Row; picked?: boolean }) => {
 }
 
 export default function Home() {
-  const { t, L, me, boot, lang, date } = useApp()
+  const { t, L, boot, date } = useApp()
   const [region, setRegion] = useRegion()
   const home = useApi(`/home?region=${region}`)
-  const cars = useApi<Row[]>(me ? '/vehicles' : null)
-  const [pick, setPick] = useState<string>()
   const nav = useNavigate()
-  const car = cars.data?.find((v) => v.id === pick) ?? cars.data?.[0]
   const banner = (pos: string) => home.data?.banners.filter((b: Row) => b.position === pos).map((b: Row) => (
     <Link key={b.id} to={b.link} className="banner">{b.photo && <img src={fileUrl(b.photo)} alt="" />}<span><b>{L(b, 'title')}</b>{L(b, 'body')}</span>{b.sponsored && <em className="ad">{t('ad')}</em>}</Link>))
   return <>
     <header className="hero">
       <div className="top"><Link to="/" className="logo">MOBIRO<span>Care</span></Link><RegionSelect value={region} onChange={setRegion} /><BellLink /></div>
-      {car ? <div className="mycar">
-        <div className="who">{cars.data!.length > 1 ? <span className="platepick"><Plate big>{car.plate}</Plate><select aria-label={t('choose_vehicle')} value={car.id} onChange={(e) => setPick(e.target.value)}>{cars.data!.map((v) => <option key={v.id} value={v.id}>{v.plate}, {v.make} {v.model}</option>)}</select></span> : <Plate big>{car.plate}</Plate>}<Link to={`/garage/${car.id}`}>{car.make} {car.model}<small>{car.year}</small></Link></div>
-        <Gauge car={car} />
-      </div> : me && !cars.data && !cars.error ? <div className="mycar" style={{ minHeight: 170 }} aria-busy="true" /> : <Link to={me ? '/garage/new' : '/garage'} className="mycar add"><Plate big>51K-000.00</Plate><span><b>{t('home.add_car')}</b>{t('home.add_car_why')}</span><Plus aria-hidden /></Link>}
       <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); nav('/gara?q=' + encodeURIComponent(String(new FormData(e.currentTarget).get('q') ?? ''))) }}><Search size={20} aria-hidden /><input name="q" type="search" placeholder={t('search.ph')} aria-label={t('search.ph')} /></form>
     </header>
     <main>

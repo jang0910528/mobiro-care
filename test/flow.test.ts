@@ -66,7 +66,7 @@ describe('회원·인증', () => {
   it('기존 MOBIRO 연동은 설정 전까지 비활성', async () => err(await new Client().post('/auth/mobiro', { code: 'x'.repeat(20) }), 503, 'integration_disabled'))
 })
 
-describe('차고·입점·검색', () => {
+describe('차량·입점·검색', () => {
   it('여러 차량과 대표 차량, 다른 회원 차량 접근 차단', async () => {
     const c = await withCar()
     const v2 = await c.ok('POST', '/vehicles', { ...car, plate: '59A-999.99' })

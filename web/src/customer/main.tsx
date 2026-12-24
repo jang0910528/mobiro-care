@@ -1,4 +1,4 @@
-import { ArrowLeft, Bell, CalendarCheck, CarFront, House, Store, UserRound } from 'lucide-react'
+import { ArrowLeft, Bell, CalendarCheck, House, Store, UserRound } from 'lucide-react'
 import { StrictMode, useEffect, useRef, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
@@ -10,7 +10,6 @@ import { Shop, Shops } from './Shops.tsx'
 import { Book } from './Book.tsx'
 import { Activity, Booking } from './Bookings.tsx'
 import { QuoteDetail, QuoteNew } from './Quotes.tsx'
-import { Garage, Vehicle, VehicleEdit } from './Garage.tsx'
 import { Legal, Me, Notices, Support } from './Me.tsx'
 
 const q0 = new URLSearchParams(location.search)
@@ -51,7 +50,7 @@ function Shell() {
     api('POST', '/auth/mobiro', { code }).then(refresh, (e) => { toast(t('err.' + e.code), true); if (e.code === 'signup_required') nav('/me') })
   }, [refresh, toast, t, nav])
   const embed = sessionStorage.getItem('embed') && boot.mobiro.returnUrl
-  const tabs = [['/', House, 'nav.home'], ['/gara', Store, 'nav.shops'], ['/bookings', CalendarCheck, 'nav.activity'], ['/garage', CarFront, 'nav.garage'], ['/me', UserRound, 'nav.me']] as const
+  const tabs = [['/', House, 'nav.home'], ['/gara', Store, 'nav.shops'], ['/bookings', CalendarCheck, 'nav.activity'], ['/me', UserRound, 'nav.me']] as const
   return (
     <div className="app">
       {embed && <a className="return" href={boot.mobiro.returnUrl}>{t('back_to_mobiro')}</a>}
@@ -64,10 +63,6 @@ function Shell() {
         <Route path="/bookings/:id" element={<Auth><Booking /></Auth>} />
         <Route path="/quotes/new" element={<Auth><QuoteNew /></Auth>} />
         <Route path="/quotes/:id" element={<Auth><QuoteDetail /></Auth>} />
-        <Route path="/garage" element={<Auth><Garage /></Auth>} />
-        <Route path="/garage/new" element={<Auth><VehicleEdit /></Auth>} />
-        <Route path="/garage/:id" element={<Auth><Vehicle /></Auth>} />
-        <Route path="/garage/:id/edit" element={<Auth><VehicleEdit /></Auth>} />
         <Route path="/me" element={<Auth><Me /></Auth>} />
         <Route path="/support" element={<Auth><Support /></Auth>} />
         <Route path="/notifications" element={<Auth><Alerts /></Auth>} />

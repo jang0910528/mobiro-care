@@ -1,14 +1,28 @@
+import { Pencil } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { api, isoDay, newKey, useAction, useApi, useApp, type Row } from '../lib.tsx'
-import { Btn, Load, Plate } from '../ui.tsx'
+import { Btn, Form, Load, Plate, Sheet } from '../ui.tsx'
 import { ProductPrice } from './Home.tsx'
 import { Page } from './main.tsx'
 
-export function VehiclePick({ cars, value, onChange }: { cars: Row[]; value?: string; onChange: (id: string) => void }) {
-  const { t } = useApp()
-  if (!cars.length) return <div className="state"><p>{t('empty.vehicles')}</p><Link className="btn" to="/garage/new?back=1">{t('add_vehicle')}</Link></div>
-  return <div className="carpick" role="radiogroup" aria-label={t('choose_vehicle')}>{cars.map((v) => <label key={v.id}><input type="radio" name="car" checked={value === v.id} onChange={() => onChange(v.id)} /><Plate>{v.plate}</Plate><span>{v.make} {v.model}<small className="muted">{v.year}</small></span></label>)}</div>
+/** 예약과 견적에 쓸 차량. 차량 관리는 기존 MOBIRO의 내 차고가 맡고, 여기서는 정비소에 전달할 정보만 받는다. */
+export function VehiclePick({ cars, value, onChange, reload }: { cars: Row[]; value?: string; onChange: (id?: string) => void; reload: () => void }) {
+  const { t, toast } = useApp()
+  const [edit, setEdit] = useState<Row | null>(null)
+  const { busy, run } = useAction()
+  const done = (id?: string) => { setEdit(null); onChange(id); reload(); toast(t('ok.saved')) }
+  return <>
+    {cars.length > 0 && <div className="carpick" role="radiogroup" aria-label={t('choose_vehicle')}>{cars.map((v) => <div key={v.id}><label><input type="radio" name="car" checked={value === v.id} onChange={() => onChange(v.id)} /><Plate>{v.plate}</Plate><span>{v.make} {v.model}<small className="muted">{v.year}</small></span></label><button type="button" className="icon" aria-label={`${t('edit')} ${v.plate}`} onClick={() => setEdit(v)}><Pencil size={18} /></button></div>)}</div>}
+    {!cars.length && <p className="muted">{t('vehicle.why')}</p>}
+    <Btn kind={cars.length ? 'line small' : ''} onClick={() => setEdit({})}>{t('add_vehicle')}</Btn>
+    {edit && <Sheet title={t(edit.id ? 'edit' : 'add_vehicle')} onClose={() => setEdit(null)}><Form submit={t('save')} init={edit.id ? edit : { reminders: true, fuel: 'gasoline' }} fields={[
+      { k: 'plate', label: t('f.plate'), req: true, hint: '51K-123.45' }, { k: 'make', label: t('f.make'), req: true, half: true, hint: 'Toyota, Hyundai, VinFast' }, { k: 'model', label: t('f.model'), req: true, half: true, hint: 'Vios, Accent, VF 5' },
+      { k: 'year', label: t('f.year'), type: 'int', req: true, min: 1970, max: new Date().getFullYear() + 1, half: true }, { k: 'mileage', label: t('f.mileage'), type: 'int', req: true, half: true },
+      { k: 'fuel', label: t('f.fuel'), type: 'select', req: true, opts: ['gasoline', 'diesel', 'hybrid', 'ev', 'lpg'].map((x) => [x, t('fuel.' + x)]) }, { k: 'reminders', label: t('f.reminders'), type: 'check', hint: t('reminders_hint') },
+    ]} onSubmit={async (x) => { const v = await api(edit.id ? 'PUT' : 'POST', '/vehicles' + (edit.id ? '/' + edit.id : ''), { ...edit, ...x }); done(v.id) }} />
+      {edit.id && <Btn kind="line" className="wide" busy={busy} onClick={() => confirm(t('vehicle.delete_ask')) && run(async () => { await api('DELETE', `/vehicles/${edit.id}`); done() })}>{t('vehicle.delete')}</Btn>}</Sheet>}
+  </>
 }
 export function SlotPick({ shop, product, from = isoDay(), date, time, onChange }: { shop: string; product?: string; from?: string; date: string; time: string; onChange: (date: string, time: string) => void }) {
   const { t } = useApp()
@@ -43,7 +57,7 @@ export function Book() {
     }).then((ok) => { if (!ok) q.reload() })
     return <>
       <section className="bookhead"><h2>{L(p, 'name')}</h2><p className="muted">{d.shop.name}, {d.shop.address}</p><ProductPrice p={p} /></section>
-      <section><h2>{t('choose_vehicle')}</h2><Load q={cars}>{(cs) => <VehiclePick cars={cs} value={carId} onChange={setCar} />}</Load></section>
+      <section><h2>{t('choose_vehicle')}</h2><Load q={cars}>{(cs) => <VehiclePick cars={cs} value={carId} onChange={setCar} reload={cars.reload} />}</Load></section>
       {p.options.length > 0 && <section><h2>{t('f.options')}</h2>{p.options.map((o: Row, i: number) => <label key={i} className="check row"><input type="checkbox" checked={opts.includes(i)} onChange={(e) => setOpts(e.target.checked ? [...opts, i] : opts.filter((x) => x !== i))} /><span>{L(o, 'name')}</span><b>+{money(o.price)}</b></label>)}</section>}
       <section><h2>{t('choose_time')}</h2><SlotPick shop={shop!} product={p.id} {...when} onChange={(date, time) => setWhen({ date, time })} /></section>
       <section><div className="field"><label htmlFor="n">{t('f.notes')}</label><textarea id="n" rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>

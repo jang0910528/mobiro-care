@@ -41,13 +41,19 @@ const step = async (n: string, f: () => Promise<void>) => { const t = Date.now()
 try {
   const c = await open(390, 844, 'vi'), g = await open(1280, 860, 'ko', 1), a = await open(1360, 900, 'ko', 1)
   let code = ''
-  await step('고객: 로그인, 홈(베트남어)', async () => { await login(c, '/me', 'khach@demo.care'); await c.goto(BASE + '/'); await c.locator('.odo').waitFor(); await check(c, 'c1-home-vi') })
+  await step('고객: 로그인, 홈(베트남어)', async () => { await login(c, '/me', 'khach@demo.care'); await c.goto(BASE + '/'); await c.locator('.quotecta').waitFor(); await check(c, 'c1-home-vi') })
   await step('고객: 검색·지도', async () => { await c.goto(BASE + '/gara?category=1'); await c.locator('.region select').selectOption('5'); await c.locator('.shoprow', { hasText: 'Phú Mỹ Hưng' }).first().waitFor(); await check(c, 'c2-shops'); await c.locator('.bar .icon').click(); await c.locator('.pin').first().waitFor(); await check(c, 'c3-map') })
   await step('고객: 업체 상세 → 예약', async () => {
     await c.locator('.shoprow', { hasText: 'Phú Mỹ Hưng' }).click(); await c.locator('.product').first().waitFor(); await check(c, 'c4-shop')
     await c.locator('.product .btn').first().click(); await c.locator('.slots').waitFor()
     await c.locator('.days button').nth(1).click(); await c.locator('.slots button:not(:disabled)').nth(3).click()
     await c.locator('.check.row input').first().check(); await check(c, 'c5-book')
+    const cars = await c.locator('.carpick input').count(); await c.locator('.carpick + .btn').click(); await c.locator('dialog form').waitFor(); await check(c, 'c5b-car')
+    for (const [i, x] of ['51K-777.77', 'Honda', 'City', '2022', '12000'].entries()) await c.locator('dialog form input:not([type=checkbox])').nth(i).fill(x)
+    await c.locator('dialog form button[type=submit]').click(); await c.locator('dialog').waitFor({ state: 'detached' }); await c.locator('.carpick input').nth(cars).waitFor()
+    if (!(await c.locator('.carpick label', { hasText: '777.77' }).locator('input').isChecked())) problems.push('새 차량이 선택되지 않음')
+    if (!(await c.locator('.slots [aria-pressed=true]').count())) problems.push('차량 입력 후 예약 시간이 사라짐')
+    await c.locator('.carpick button').nth(cars).click(); await c.locator('dialog .btn.line').last().click(); await c.locator('dialog').waitFor({ state: 'detached' }); await c.locator('.carpick input').nth(cars).waitFor({ state: 'detached' })
     await c.locator('.dock button').dblclick(); await c.waitForURL(/bookings\/[0-9a-f-]{36}/); await c.locator('.jobhead').waitFor(); await check(c, 'c6-requested')
   })
   const bookingUrl = c.url()
@@ -93,7 +99,7 @@ try {
     await a.goto(BASE + '/admin/shops'); await a.locator('tbody .link').first().click(); await a.locator('dialog .flags').waitFor(); await check(a, 'a3-shop')
   })
   await step('화면 크기·한국어', async () => {
-    const urls = ['/', '/gara', '/bookings', '/bookings?tab=quotes', '/garage', '/garage/new', '/me', '/support', '/notifications', '/notices', '/legal', bookingUrl.replace(BASE, '')]
+    const urls = ['/', '/gara', '/bookings', '/bookings?tab=quotes', '/me', '/support', '/notifications', '/notices', '/legal', bookingUrl.replace(BASE, '')]
     await c.evaluate(() => localStorage.setItem('lang', 'ko'))
     // 폭마다 새 탭을 열어 동시에 검사한다(같은 로그인 세션)
     const tab = async (from: any, width: number, list: string[], ready: string, name: (u: string) => string, shot: (u: string) => boolean) => {
