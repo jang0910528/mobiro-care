@@ -4,7 +4,6 @@ import { Link, useNavigate } from 'react-router'
 import { isoDay, useApi, useApp, type Row } from '../lib.tsx'
 import { Page, BellLink } from '../shell.tsx'
 import { Btn, CarArt, Lang, Load, Stars } from '../ui.tsx'
-import { GradeMark } from './Report.tsx'
 import { Face } from './Experts.tsx'
 import { BookingCard } from './Bookings.tsx'
 
@@ -93,19 +92,16 @@ function ExpertStrip() {
 }
 export default function Home() {
   const { t, me } = useApp()
-  const ex = useApi('/check/example')
   document.title = 'MOBIRO CHECK'
-  const quick = [['/experts', UserRoundCheck, 'ck.q_experts'], ['/example', FileCheck2, 'ck.q_example'], ['#price', Tag, 'ck.q_price'], ['/guide', BookOpenText, 'ck.q_guide'], ['/support', MessageCircleQuestion, 'ck.q_support']] as const
+  const quick = [['/experts', UserRoundCheck, 'ck.q_experts'], ['/example', FileCheck2, 'ck.q_example'], ['/price', Tag, 'ck.q_price'], ['/guide', BookOpenText, 'ck.q_guide'], ['/support', MessageCircleQuestion, 'ck.q_support']] as const
   return <main className="home">
     <header className="top"><b className="logo">MOBIRO <span>CHECK</span></b><Lang short />{me && <BellLink />}</header>
     {me && <Ongoing />}
     <div className="intro"><div className="intro-head"><h1>{t('ck.hero')}</h1><CarArt /></div><Finder title={t('ck.finder')} /></div>
-    <nav className="quick" aria-label={t('ck.quick')}>{quick.map(([to, I, k]) => { const x = <><I size={30} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></>; return to[0] === '#' ? <a key={k} href={to}>{x}</a> : <Link key={k} to={to}>{x}</Link> })}</nav>
+    <nav className="quick" aria-label={t('ck.quick')}>{quick.map(([to, I, k]) => <Link key={k} to={to}><I size={30} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></Link>)}</nav>
     <ExpertStrip />
     <div className="cards">
       <section><h2>{t('ck.how')}</h2><Steps /><Link className="btn soft wide" to="/guide">{t('ck.guide_more')}<ChevronRight size={18} aria-hidden /></Link></section>
-      <section className="see-report"><h2>{t('cr.home')}</h2><p className="muted">{t('cr.home_d')}</p>{ex.data && <div className="sampled"><p className="tagline">{t('cr.example')}</p><GradeMark r={ex.data.report.content.result} /></div>}<Link className="btn soft wide" to="/example">{t('cr.example_open')}<ChevronRight size={18} aria-hidden /></Link></section>
-      <section id="price"><h2>{t('ck.price')}</h2><Prices /></section>
       <section><h2>{t('ck.looks')}</h2><BodyMap /></section>
       <section className="faq"><h2>{t('ck.faq')}</h2>{[1, 2, 3, 4, 5].map((n) => <details key={n}><summary>{t(`ck.q${n}`)}</summary><p>{t(`ck.a${n}`)}</p></details>)}</section>
     </div>
@@ -116,6 +112,10 @@ export function RefundRules() {
   const { t, money } = useApp()
   const q = useCatalog()
   return <table className="tariff"><tbody>{(['full', 'fee', 'none', 'expert'] as const).map((k) => <tr key={k}><th scope="row">{t(`ck.rf_${k}`)}</th><td>{k === 'fee' ? (q.data?.cancelFee ? t('ck.rf_minus', { fee: money(q.data.cancelFee) }) : t('ck.rf_all')) : t(k === 'none' ? 'ck.rf_zero' : 'ck.rf_all')}</td></tr>)}</tbody></table>
+}
+export function PriceList() {
+  const { t } = useApp()
+  return <Page title={t('ck.price')}><section><Prices /></section><section><Link className="btn wide" to="/experts">{t('ck.find')}</Link></section></Page>
 }
 export function Guide() {
   const { t } = useApp()

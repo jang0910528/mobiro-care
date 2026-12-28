@@ -41,6 +41,7 @@ await c.route(/\/Map-.*\.js/, async (r: any) => { await new Promise((ok) => setT
 try {
   await step('고객: 조건을 골라 전문가를 찾는다', async () => {
     await c.goto(CHECK + '/'); await c.locator('.finder').waitFor(); await check(c, 'k1-home', true)
+    await c.locator('.quick a[href="/price"]').click(); await c.locator('table.tariff tr').first().waitFor(); await check(c, 'k1-price'); await c.goBack(); await c.locator('.finder').waitFor()
     await c.locator('.finder select[name=make]').selectOption('Toyota')
     await c.locator('.finder select[name=model]').selectOption({ label: 'Vios' })
     await c.locator('.finder select[name=region]').selectOption('5')
@@ -61,7 +62,7 @@ try {
     bookingPath = new URL(c.url()).pathname
   })
   await step('화면 크기와 두 언어', async () => {
-    const urls = ['/', '/guide', '/experts', '/bookings', '/me', '/support', '/notifications', '/legal', bookingPath]
+    const urls = ['/', '/guide', '/price', '/experts', '/bookings', '/me', '/support', '/notifications', '/legal', bookingPath]
     const state = await c.context().storageState()
     await Promise.all(([[320, 'vi'], [390, 'vi'], [768, 'ko'], [1280, 'ko']] as const).map(async ([w, lang]) => {
       const ctx = await browser.newContext({ viewport: { width: w, height: 800 }, storageState: state, serviceWorkers: 'block' })
