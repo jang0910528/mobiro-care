@@ -1735,5 +1735,15 @@
  "err.draft_unread": "AI가 쓴 초안을 읽었는지 확인해 주세요.",
  "ci.no_names": "이름, 전화번호, 번호판은 적지 마세요. 리포트가 가족이나 판매자에게 공유될 수 있습니다.",
  "csa.late": "고객이 취소했습니다. {name}에 정보를 보내지 마세요. 이미 보냈다면 기록해야 삭제를 알릴 할 일이 남습니다.",
- "err.customer_left": "탈퇴한 고객의 예약에는 AI를 쓰지 않습니다. 의견을 직접 써 주세요."
+ "err.customer_left": "탈퇴한 고객의 예약에는 AI를 쓰지 않습니다. 의견을 직접 써 주세요.",
+ "ck.ongoing": "진행 중인 검수",
+ "ck.see_all": "전체 보기",
+ "ck.next_step": "다음: {v}",
+ "ck.f_all": "전체",
+ "ck.quick": "바로가기",
+ "ck.q_experts": "전문가 찾기",
+ "ck.q_example": "예시 리포트",
+ "ck.q_price": "가격 보기",
+ "ck.q_guide": "이용 안내",
+ "ck.q_support": "문의하기"
 }

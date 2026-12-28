@@ -38,9 +38,9 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     </dialog>
   )
 }
-export const Lang = () => {
+export const Lang = ({ short }: { short?: boolean }) => {
   const { lang, setLang } = useApp()
-  return <div className="lang" role="group" aria-label="Ngôn ngữ / 언어">{(['vi', 'ko'] as const).map((l) => <button type="button" key={l} aria-pressed={lang === l} onClick={() => setLang(l)}>{l === 'vi' ? 'Tiếng Việt' : '한국어'}</button>)}</div>
+  return <div className="lang" role="group" aria-label="Ngôn ngữ / 언어">{(['vi', 'ko'] as const).map((l) => <button type="button" key={l} aria-pressed={lang === l} aria-label={l === 'vi' ? 'Tiếng Việt' : '한국어'} onClick={() => setLang(l)}>{short ? l.toUpperCase() : l === 'vi' ? 'Tiếng Việt' : '한국어'}</button>)}</div>
 }
 
 /* ── 선언형 폼 ── */

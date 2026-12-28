@@ -6,6 +6,7 @@ import { AppProvider, useApp } from '../lib.tsx'
 import { Alerts, Auth } from '../shell.tsx'
 import '../style.css'
 import './check.css'
+import './app.css'
 import Home, { Guide } from './Home.tsx'
 import { Expert, Experts } from './Experts.tsx'
 import { Book } from './Book.tsx'
@@ -22,7 +23,9 @@ function Shell() {
   const loc = useLocation()
   useEffect(() => { scrollTo(0, 0) }, [loc.pathname])
   const tabs = [['/', House, 'nav.home'], ['/experts', UsersRound, 'ck.nav_experts'], ['/bookings', CalendarCheck, 'ck.mine'], ['/me', UserRound, 'nav.me']] as const
-  return <div className="app">
+  // 예약을 고르고 적는 동안에는 아래 메뉴 대신 진행 단추만 둔다
+  const focus = /^\/(book|experts)\/./.test(loc.pathname)
+  return <div className={'app' + (focus ? ' focus' : '')}>
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/guide" element={<Guide />} />
@@ -40,7 +43,7 @@ function Shell() {
       <Route path="/legal" element={<Legal />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
-    <nav className="tabs" aria-label="Menu">{tabs.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={23} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav>
+    {!focus && <nav className="tabs" aria-label="Menu">{tabs.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={23} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav>}
   </div>
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><AppProvider service="check"><BrowserRouter><Shell /></BrowserRouter></AppProvider></StrictMode>)

@@ -8,9 +8,10 @@ import { Alerts, Auth, BellLink, Page } from '../shell.tsx'
 import { Btn, Files, Form, Hours, Lang, Load, Sheet, Status, Timeline, type F } from '../ui.tsx'
 import '../style.css'
 import './check.css'
+import './app.css'
 import { Inspect, LocalJobs, FieldPanel, ProReport, useSync } from './Inspect.tsx'
 import { leaveSafely } from './store.ts'
-import { carName, Left, usePolling } from './Bookings.tsx'
+import { carName, CarTile, Left, usePolling } from './Bookings.tsx'
 import { useCatalog } from './Home.tsx'
 import { PayLine, Payouts } from './Payouts.tsx'
 
@@ -35,7 +36,7 @@ const Banner = ({ e }: { e: Row }) => {
 }
 function Job({ b }: { b: Row }) {
   const { t, L, date, money } = useApp()
-  return <Link className="job" to={`/bookings/${b.id}`}><span className="grow"><b>{carName(b)}</b><span>{date(b.slot_start, { time: true })}</span><span className="small muted">{L(b, 'region')}, {t(`ck.mode_${b.mode}`)}</span>{b.status === 'requested' && <span className="small warn-text"><Left until={b.accept_by} /></span>}</span><span className="end"><Status s={b.status} ns="cst" />{!['cancelled', 'no_show'].includes(b.status) && <b>{money(b.share)}</b>}</span></Link>
+  return <Link className="job" to={`/bookings/${b.id}`}><CarTile /><span className="grow"><b>{carName(b)}</b><span>{date(b.slot_start, { time: true })}</span><span className="small muted">{L(b, 'region')}, {t(`ck.mode_${b.mode}`)}</span>{b.status === 'requested' && <span className="small warn-text"><Left until={b.accept_by} /></span>}</span><span className="end"><Status s={b.status} ns="cst" />{!['cancelled', 'no_show'].includes(b.status) && <b>{money(b.share)}</b>}</span></Link>
 }
 function Home() {
   const { t, me, refresh, toast } = useApp()

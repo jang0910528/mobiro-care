@@ -1,17 +1,11 @@
-/* MOBIRO CHECK: 검수 표시용 노란 분필과 남색 잉크. 노란색은 첫 화면과 '지금 할 일'에만 쓴다 */
-:root { --navy: #17225c; --navy2: #2b3a8c; --teal: #2437a6; --mint: #7c8cf0; --wash: #f0f2fa; --line: #d4d8ea; --ink: #141b3f; --muted: #545c80; --chalk: #ffcd1c; --chalk2: #fff3c4 }
-.app, .tabs { max-width: none } .app > main:not(.home), .app > .bar { max-width: 760px; margin-inline: auto } .tabs { padding-inline: max(0px, calc(50% - 380px)) }
-.top { display: flex; align-items: center; gap: 8px; min-height: 60px } .top .logo { margin-right: auto; white-space: nowrap } .top .logo span { color: inherit; font-weight: 400 } .top .lang { border-color: var(--navy) } .top .lang button { background: none; padding-inline: 10px } .top .lang [aria-pressed=true] { background: var(--navy) }
-.chero { background: var(--chalk); color: var(--navy); padding: 0 20px 28px } .chero-in { max-width: 1040px; margin: auto } .chero h1 { font-size: clamp(1.75rem, 1.2rem + 2vw, 2.625rem); line-height: 1.22; letter-spacing: -.025em; text-wrap: balance; margin: 6px 0 14px }
-.chero-grid { display: grid; gap: 18px }
+/* MOBIRO CHECK: 모비로 앱과 같은 파랑. 카드, 둥근 단추, 떠 있는 아래 메뉴는 app.css */
+:root { --navy: #2f5df0; --navy2: #2450cf; --teal: #2f5df0; --mint: #8eaeff; --wash: #edf2ff; --line: #e4e8f1; --ink: #161b26; --muted: #5a6475; --chalk: #dfe8ff; --chalk2: #e6edfd; --page: #f4f5fa }
 /* 차체 도면: 눌러서 그 자리에서 무엇을 보는지 확인한다 */
 .body-map { position: relative; max-width: 560px } .body-map svg { display: block; width: 100%; height: auto; overflow: visible } .body-map path, .body-map circle, .body-map line { fill: none; stroke: var(--navy); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round } .body-map .skin { fill: #fff }
 .body-map button { position: absolute; width: 44px; height: 44px; translate: -50% -50%; border: 0; background: none; display: grid; place-items: center; padding: 0 } .body-map button::before { content: ''; width: 18px; height: 18px; border-radius: 50%; background: var(--chalk); border: 3px solid var(--navy) } .body-map button[aria-pressed=true]::before { width: 28px; height: 28px; background: var(--navy); box-shadow: 0 0 0 4px var(--chalk) }
 .point { min-height: 4.6em; margin-top: 8px; max-width: 46ch } .point b { display: block }
-.finder { background: #fff; color: var(--ink); border-radius: 12px; padding: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-content: start } .finder h2 { grid-column: 1/-1 } .finder .btn { grid-column: 1/-1; min-height: 52px } .finder .field { min-width: 0 }
 .field select, .field input { min-width: 0 } label.field { font-weight: 600; font-size: .9375rem } label.field :is(input, select, textarea) { font-weight: 400; font-size: 1rem } label.field small { font-weight: 400 } .field input[type=date] { padding-inline: 8px }
 .slots + .field { margin-top: 20px } .end .status { white-space: normal; text-align: right }
-.home > section { max-width: 1040px; margin: auto; padding: 40px 20px 0 } .home h2 { font-size: 1.375rem; letter-spacing: -.015em; margin-bottom: 14px }
 .steps { list-style: none; display: grid; counter-reset: s } .steps li { counter-increment: s; display: grid; grid-template-columns: 44px 1fr; padding-bottom: 20px; position: relative } .steps li::before { content: counter(s); width: 30px; height: 30px; border-radius: 50%; background: var(--navy); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: .9375rem; z-index: 1 } .steps li:not(:last-child)::after { content: ''; position: absolute; left: 14px; top: 30px; bottom: 0; width: 2px; background: var(--line) } .steps b { display: block; line-height: 30px } .steps span { color: var(--muted); font-size: .9375rem }
 .tariff { width: 100%; border-collapse: collapse } .tariff th { text-align: left; font-weight: 600; padding: 13px 12px 13px 0 } .tariff th small { display: block; font-weight: 400; color: var(--muted) } .tariff td { text-align: right; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums } .tariff tr { border-bottom: 1px solid var(--line) } .tariff .soon { color: var(--muted); font-weight: 400 }
 .expert { display: flex; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line); align-items: flex-start } .expert .grow { display: grid; gap: 3px } .expert .cost { text-align: right; flex: none; font-variant-numeric: tabular-nums } .expert .cost b { display: block }
@@ -29,11 +23,9 @@
 .payslip { border: 1.5px solid var(--navy); border-radius: 10px; margin: 16px 20px 0; padding: 18px; display: grid; gap: 14px } .payslip .amount { font-size: 1.75rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums } .payslip img { width: 220px; max-width: 100%; height: auto; margin: auto } .copyrow { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 8px } .copyrow small { color: var(--muted); grid-column: 1/-1 } .copyrow b { font-size: 1.0625rem; font-variant-numeric: tabular-nums }
 .compare { display: grid; gap: 14px } .compare > div { border-top: 4px solid var(--navy); padding-top: 12px }
 @media (min-width: 820px) {
-  .chero { padding-bottom: 48px } .chero-grid { grid-template-columns: 1.25fr 1fr; gap: 48px; align-items: end }
-  .steps { grid-template-columns: repeat(5, 1fr); gap: 20px } .steps li { display: block; padding: 0 } .steps li:not(:last-child)::after { left: 30px; right: -20px; top: 14px; bottom: auto; width: auto; height: 2px } .steps b { line-height: 1.4; margin: 12px 0 4px }
   .experts-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px } .compare { grid-template-columns: 1fr 1fr; gap: 28px }
 }
-@media (max-width: 380px) { .chero { padding-inline: 14px } .finder { padding: 14px } .top .lang button { padding-inline: 7px; font-size: .8125rem } .top .bell { min-width: 36px } }
+@media (max-width: 380px) { .top .lang button { padding-inline: 7px; font-size: .8125rem } .top .bell { min-width: 36px } }
 /* 현장 검수: 한 손으로 누를 수 있게 답 단추를 크게 둔다 */
 .syncline { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; background: var(--wash); padding: 9px 20px; font-size: .9375rem; min-height: 44px } .syncline.warn { background: var(--warnbg); color: var(--warn) } .syncline .link { margin-left: auto; padding: 0 0 0 8px; color: inherit; flex: none } .syncline svg { flex: none }
 .inspect .dock { bottom: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)) } .inspect progress { width: 100%; height: 8px; appearance: none; border: 0; border-radius: 4px; overflow: hidden; background: var(--line) } .inspect progress::-webkit-progress-bar { background: var(--line) } .inspect progress::-webkit-progress-value { background: var(--navy) } .inspect progress::-moz-progress-bar { background: var(--navy) } .inspect .left { color: var(--warn); font-weight: 600; font-size: .875rem; white-space: nowrap }
@@ -45,4 +37,4 @@
 .fee { display: grid; grid-template-columns: 1fr 130px; gap: 10px; align-items: center; min-height: 48px } .fee > input { min-height: 42px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; text-align: right; min-width: 0; width: 100% } .field summary { min-height: 44px; padding: 10px 0; font-weight: 600; cursor: pointer }
 .next .two .btn { min-width: 0 }
 .pro .hour input[type=time] { padding-inline: 6px; min-width: 0 } .pro .hour input::-webkit-calendar-picker-indicator { margin-left: 0 }
-.lang button { white-space: nowrap } @media (max-width: 360px) { .chero .lang { flex: none } .chero .lang button { padding-inline: 6px; font-size: .75rem } .chero .logo { font-size: .9375rem; white-space: nowrap } }
+.lang button { white-space: nowrap }

@@ -1,10 +1,12 @@
+import { BookOpenText, ChevronRight, FileCheck2, MessageCircleQuestion, Tag, UserRoundCheck } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { isoDay, useApi, useApp, type Row } from '../lib.tsx'
 import { Page, BellLink } from '../shell.tsx'
-import { Btn, Lang, Load } from '../ui.tsx'
+import { Btn, Lang, Load, Stars } from '../ui.tsx'
 import { GradeMark } from './Report.tsx'
-import { ExpertRow } from './Experts.tsx'
+import { Face } from './Experts.tsx'
+import { BookingCard, CarArt } from './Bookings.tsx'
 
 export const useCatalog = () => useApi('/check/catalog')
 
@@ -69,21 +71,44 @@ export function Prices() {
 }
 export const Steps = () => { const { t } = useApp(); return <ol className="steps">{[1, 2, 3, 4, 5].map((n) => <li key={n}><div><b>{t(`ck.step${n}`)}</b><span>{t(`ck.step${n}_d`)}</span></div></li>)}</ol> }
 
+/** 진행 중인 예약. 앱을 다시 열었을 때 가장 먼저 찾는 것이라 맨 위에 둔다 */
+function Ongoing() {
+  const { t } = useApp()
+  const q = useApi<Row[]>('/check/bookings')
+  const live = (q.data ?? []).filter((b) => !['completed', 'cancelled', 'no_show'].includes(b.status))
+  if (!live.length) return null
+  return <div className="block"><div className="blockhead"><h2>{t('ck.ongoing')}</h2><Link to="/bookings">{t('ck.see_all')}<ChevronRight size={18} aria-hidden /></Link></div><BookingCard b={live[0]} next /></div>
+}
+const FILTERS = { all: () => true, ev: (e: Row) => e.ev, hcm: (e: Row) => e.regions?.some((r: Row) => r.city === 'HCM'), hn: (e: Row) => e.regions?.some((r: Row) => r.city === 'HN') } as const
+const FILTER_NAME = { all: 'ck.f_all', ev: 'ck.sees_ev', hcm: 'ck.city_hcm', hn: 'ck.city_hn' } as const
+function ExpertStrip() {
+  const { t, money } = useApp()
+  const q = useApi('/check/experts')
+  const [f, setF] = useState<keyof typeof FILTERS>('all')
+  return <div className="block"><div className="blockhead"><h2>{t('ck.experts')}</h2><Link to="/experts">{t('ck.see_all')}<ChevronRight size={18} aria-hidden /></Link></div>
+    <Load q={q}>{(d) => { const list = d.experts.filter(FILTERS[f]).slice(0, 8); return <>
+      <div className="pills" role="group" aria-label={t('ck.sort')}>{(Object.keys(FILTERS) as (keyof typeof FILTERS)[]).map((k) => <button type="button" key={k} aria-pressed={f === k} onClick={() => setF(k)}>{t(FILTER_NAME[k])}</button>)}</div>
+      {list.length ? <div className="xstrip">{list.map((e: Row) => <Link key={e.id} className="xcard" to={`/experts/${e.id}`}><Face e={e} /><b>{e.name}</b><span className="small muted">{t('ck.career_years', { n: e.career_years })}</span>
+        <span className="small">{e.stats.reviews ? <Stars value={e.stats.rating} count={e.stats.reviews} /> : <span className="fresh">{t('cv.new')}</span>}</span>{e.brands.length > 0 && <span className="small muted clip">{e.brands.join(', ')}</span>}{e.price != null && <b className="amount">{money(e.price)}</b>}</Link>)}</div> : <p className="state">{t('ck.no_experts_yet')}</p>}</> }}</Load></div>
+}
 export default function Home() {
   const { t, me } = useApp()
   const ex = useApi('/check/example')
-  const q = useApi('/check/experts')
   document.title = 'MOBIRO CHECK'
+  const quick = [['/experts', UserRoundCheck, 'ck.q_experts'], ['/example', FileCheck2, 'ck.q_example'], ['#price', Tag, 'ck.q_price'], ['/guide', BookOpenText, 'ck.q_guide'], ['/support', MessageCircleQuestion, 'ck.q_support']] as const
   return <main className="home">
-    <div className="chero"><div className="chero-in">
-      <div className="top"><b className="logo">MOBIRO <span>CHECK</span></b><Lang />{me && <BellLink />}</div>
-      <div className="chero-grid"><div><h1>{t('ck.hero')}</h1><BodyMap /></div><Finder title={t('ck.finder')} /></div>
-    </div></div>
-    <section><h2>{t('ck.how')}</h2><Steps /><Link className="link" to="/guide">{t('ck.guide_more')}</Link></section>
-    <section className="see-report"><div><h2>{t('cr.home')}</h2><p>{t('cr.home_d')}</p><Link className="btn line" to="/example">{t('cr.example_open')}</Link></div>{ex.data && <div><p className="sample">{t('cr.example')}</p><GradeMark r={ex.data.report.content.result} /></div>}</section>
-    <section><h2>{t('ck.price')}</h2><Prices /></section>
-    <section><h2>{t('ck.experts')}</h2><Load q={q}>{(d) => d.experts.length ? <><div className="experts-2">{d.experts.slice(0, 4).map((e: Row) => <ExpertRow key={e.id} e={e} to={`/experts/${e.id}`} />)}</div><Link className="link" to="/experts">{t('ck.all_experts')}</Link></> : <p className="muted">{t('ck.no_experts_yet')}</p>}</Load></section>
-    <section className="faq"><h2>{t('ck.faq')}</h2>{[1, 2, 3, 4, 5].map((n) => <details key={n}><summary>{t(`ck.q${n}`)}</summary><p>{t(`ck.a${n}`)}</p></details>)}</section>
+    <header className="top"><b className="logo">MOBIRO <span>CHECK</span></b><Lang short />{me && <BellLink />}</header>
+    {me && <Ongoing />}
+    <div className="intro"><div className="intro-head"><h1>{t('ck.hero')}</h1><CarArt /></div><Finder title={t('ck.finder')} /></div>
+    <nav className="quick" aria-label={t('ck.quick')}>{quick.map(([to, I, k]) => { const x = <><I size={30} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></>; return to[0] === '#' ? <a key={k} href={to}>{x}</a> : <Link key={k} to={to}>{x}</Link> })}</nav>
+    <ExpertStrip />
+    <div className="cards">
+      <section><h2>{t('ck.how')}</h2><Steps /><Link className="btn soft wide" to="/guide">{t('ck.guide_more')}<ChevronRight size={18} aria-hidden /></Link></section>
+      <section className="see-report"><h2>{t('cr.home')}</h2><p className="muted">{t('cr.home_d')}</p>{ex.data && <div className="sampled"><p className="tagline">{t('cr.example')}</p><GradeMark r={ex.data.report.content.result} /></div>}<Link className="btn soft wide" to="/example">{t('cr.example_open')}<ChevronRight size={18} aria-hidden /></Link></section>
+      <section id="price"><h2>{t('ck.price')}</h2><Prices /></section>
+      <section><h2>{t('ck.looks')}</h2><BodyMap /></section>
+      <section className="faq"><h2>{t('ck.faq')}</h2>{[1, 2, 3, 4, 5].map((n) => <details key={n}><summary>{t(`ck.q${n}`)}</summary><p>{t(`ck.a${n}`)}</p></details>)}</section>
+    </div>
     <footer className="cfoot"><Link to="/guide">{t('ck.guide')}</Link><Link to="/support">{t('support')}</Link><Link to="/legal">{t('legal')}</Link><a href="/pro">{t('ck.for_experts')}</a></footer>
   </main>
 }

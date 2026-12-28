@@ -8,7 +8,7 @@ const mark = (s: string) => createHmac('sha256', cfg.secret || 'dev').update('tr
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 const page = (next: string, wrong: boolean) => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MOBIRO CHECK 시험용</title>
-<style>body{font:16px/1.6 system-ui,sans-serif;color:#14251f;max-width:360px;margin:18vh auto 0;padding:0 20px}h1{font-size:22px;margin:0 0 4px}input,button{font:inherit;width:100%;min-height:48px;box-sizing:border-box;border-radius:8px}input{border:1px solid #9aa5a0;padding:0 12px;margin:4px 0 12px}button{border:0;background:#ffcd1c;font-weight:700}p{margin:0 0 20px}.bad{color:#b3261e}</style></head>
+<style>body{font:16px/1.6 system-ui,sans-serif;color:#161b26;background:#f4f5fa;max-width:360px;margin:18vh auto 0;padding:0 20px}h1{font-size:22px;margin:0 0 4px}input,button{font:inherit;width:100%;min-height:48px;box-sizing:border-box;border-radius:14px}input{border:1px solid #9aa5a0;padding:0 12px;margin:4px 0 12px}button{border:0;background:#315ff2;color:#fff;font-weight:700}p{margin:0 0 20px}.bad{color:#b3261e}</style></head>
 <body><h1>MOBIRO 시험용 사이트</h1><p>받은 접속 암호를 넣어 주세요. / Nhập mã truy cập.</p>${wrong ? '<p class="bad" role="alert">암호가 맞지 않습니다. / Mã không đúng.</p>' : ''}
 <form method="post" action="/trial"><input type="hidden" name="next" value="${esc(next)}"><label>접속 암호<input name="code" required autocomplete="off" autocapitalize="none" autofocus></label><button>들어가기</button></form></body></html>`
 

@@ -1,4 +1,4 @@
-import { Star } from 'lucide-react'
+import { ArrowRight, CalendarDays, ChevronRight, Star } from 'lucide-react'
 import QR from 'qrcode'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
@@ -20,11 +20,27 @@ export function Left({ until }: { until: string }) {
   const m = Math.max(0, Math.ceil((Date.parse(until) - Date.now()) / 60_000))
   return <>{m ? t('ck.time_left', { h: Math.floor(m / 60), m: m % 60, at: date(until, { time: true }) }) : t('ck.time_over')}</>
 }
-export function Mine() {
+const NEXT: Record<string, string> = { requested: 'accepted', accepted: 'confirmed', confirmed: 'inspecting', inspecting: 'reporting', reporting: 'completed' }
+/** 차 그림. 뜻이 없는 장식이라 읽지 않는다 */
+export const CarArt = () => <svg className="car-art" viewBox="0 0 640 214" aria-hidden>
+  <ellipse className="shade" cx="322" cy="204" rx="290" ry="9" />
+  <path className="skin" d="M46 168 C36 164 36 128 50 118 C62 110 104 106 152 102 C192 70 228 52 292 50 L372 50 C428 52 462 74 500 98 L572 108 C600 114 608 136 604 164 L544 168 A44 44 0 0 0 456 168 L194 168 A44 44 0 0 0 106 168 Z" />
+  <path className="glass" d="M176 100 C206 76 236 65 290 64 L290 102 Z M304 64 L370 64 C412 66 438 80 468 102 L304 102 Z" />
+  <path className="lamp" d="M50 124 C64 122 76 124 84 130 L48 136 Z M604 128 L578 124 L580 134 L605 138 Z" />
+  <circle className="tyre" cx="150" cy="170" r="34" /><circle className="hub" cx="150" cy="170" r="17" /><circle className="tyre" cx="500" cy="170" r="34" /><circle className="hub" cx="500" cy="170" r="17" />
+</svg>
+export const CarTile = () => <span className="tile"><CarArt /></span>
+/** 고객의 예약 한 건. next를 주면 다음 단계도 보여 준다 */
+export function BookingCard({ b, next }: { b: Row; next?: boolean }) {
   const { t, date, money } = useApp()
+  return <Link to={`/bookings/${b.id}`} className="job card"><CarTile /><span className="grow"><b className="name">{carName(b)}</b><Status s={b.status} ns="cst" />{next && NEXT[b.status] && <span className="then"><ArrowRight size={18} aria-hidden /><span>{t('ck.next_step', { v: t(`cst.${NEXT[b.status]}`) })}</span></span>}
+    <span className="small muted withicon"><CalendarDays size={17} aria-hidden />{date(b.slot_start, { time: true })}</span>{!next && <span className="small muted between"><span>{b.expert_name}</span><b>{money(b.total)}</b></span>}</span><ChevronRight size={22} className="muted" aria-hidden /></Link>
+}
+export function Mine() {
+  const { t } = useApp()
   const q = useApi<Row[]>('/check/bookings')
   usePolling(q.reload)
-  return <Page title={t('ck.mine')} back={false}><div className="rows"><Load q={q} empty={<><p>{t('ck.no_bookings')}</p><Link className="btn" to="/experts">{t('ck.find')}</Link></>}>{(d) => d.map((b: Row) => <Link key={b.id} to={`/bookings/${b.id}`} className="job"><span className="grow"><b>{carName(b)}</b><span>{date(b.slot_start, { time: true })}</span><span className="small muted">{b.expert_name}</span></span><span className="end"><Status s={b.status} ns="cst" /><span>{money(b.total)}</span></span></Link>)}</Load></div></Page>
+  return <Page title={t('ck.mine')} back={false}><div className="stack"><Load q={q} empty={<><p>{t('ck.no_bookings')}</p><Link className="btn" to="/experts">{t('ck.find')}</Link></>}>{(d) => d.map((b: Row) => <BookingCard key={b.id} b={b} />)}</Load></div></Page>
 }
 function Copy({ label, value, children }: { label: string; value: string; children?: ReactNode }) {
   const { t, toast } = useApp()
