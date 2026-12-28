@@ -79,9 +79,22 @@ await trade(k2, v2, shops[0], 1, -1, 'requested')
 await q(`UPDATE commissions SET status='paid', settled_at=now() WHERE id IN (SELECT id FROM commissions ORDER BY due_date LIMIT 2)`)
 await q(`INSERT INTO banners (title_ko,title_vi,body_ko,body_vi,link,position,sponsored,sort) VALUES ('엔진오일 교체 할인','Ưu đãi thay dầu động cơ','데모 배너입니다','Banner mẫu','/gara?category=1','top',true,1)`)
 await q(`INSERT INTO notices (title_ko,title_vi,body_ko,body_vi) VALUES ('데모 환경 안내','Môi trường thử nghiệm','화면 확인용 데이터입니다. 실제 정비소가 아닙니다.','Dữ liệu dùng để xem thử. Không phải gara thật.')`)
+
+// MOBIRO CHECK: 가격, 입금 계좌, 승인된 전문가. 이름과 금액은 모두 예시다
+for (const [code, price] of Object.entries({ small: 900_000, mid: 1_100_000, large: 1_400_000, premium: 1_900_000 })) await q('UPDATE check_classes SET price=$2 WHERE code=$1', [code, price])
+for (const [k, v] of Object.entries({ check_open: true, check_contract_price: 200_000, check_cancel_fee: 200_000, check_bank: { bin: '970436', bank: 'Demo Bank', account: '0000000000', name: 'MOBIRO DEMO' } }))
+  await q('UPDATE settings SET value=$2 WHERE key=$1', [k, JSON.stringify(v)])
+const hanoi = (await q(`SELECT id FROM regions WHERE city='HN' ORDER BY sort LIMIT 6`)).map((r) => r.id)
+for (const [i, [years, brands, ev, regions]] of ([[12, ['Toyota', 'Honda'], false, [1, 2, 5, 10]], [8, ['VinFast', 'Hyundai'], true, [5, 10]], [17, ['Mercedes-Benz', 'Ford'], false, hanoi]] as const).entries()) {
+  const u = await user(`chuyengia${i + 1}@demo.care`, `Chuyên gia Demo ${i + 1}`, 'customer', 'vi', `+8490200001${i}`)
+  const e = (await one(`INSERT INTO check_experts (user_id,intro,career_years,career,certificates,brands,equipment,ev,not_dealer,hours,status,approved_at,is_test)
+    VALUES ($1,'Hồ sơ mẫu để xem thử giao diện.',$2,'Kỹ thuật viên sửa chữa ô tô (dữ liệu mẫu)','Kỹ sư ô tô (dữ liệu mẫu)',$3,$4,$5,true,$6,'approved',now(),true) RETURNING id`, [u.id, years, brands, ['paint_gauge', 'scanner', 'tread_gauge', ...(ev ? ['battery_tester'] : [])], ev, hours]))!
+  for (const [n, r] of regions.entries()) await q('INSERT INTO check_expert_regions VALUES ($1,$2,$3)', [e.id, r, n * 50_000])
+}
 await pool.query('DELETE FROM notifications WHERE user_id=$1', [k2.id])
 console.log(`데모 계정 비밀번호: ${password}
   고객   khach@demo.care
   업체   gara1@demo.care ~ gara4@demo.care
+  전문가 chuyengia1@demo.care ~ chuyengia3@demo.care (CHECK)
   관리자 admin@demo.care`)
 await pool.end()

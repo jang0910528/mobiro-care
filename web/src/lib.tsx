@@ -40,6 +40,7 @@ type App = {
   t: (key: string, params?: Row) => string
   /** 데이터의 name_ko / name_vi 중 현재 언어 */
   L: (row: Row | undefined | null, field: string) => string
+  service?: 'check'
   boot: Row; me: Row | null; shop: Row | null; unread: number
   refresh: () => Promise<void>
   toast: (msg: string, bad?: boolean) => void
@@ -86,7 +87,7 @@ export function AppProvider({ children, service }: { children: ReactNode; servic
     const over = new Map((boot?.translations ?? []).map((x: Row) => [`${x.lang}:${x.key}`, x.value]))
     const t = (key: string, params: Row = {}) => String(over.get(`${lang}:${key}`) ?? DICT[lang][key] ?? key).replace(/\{(\w+)\}/g, (_, k) => String(params[k] ?? ''))
     return {
-      lang, t, boot: boot ?? {}, me: session.user ?? null, shop: session.shop ?? null, unread: session.unread ?? 0, refresh,
+      lang, t, service, boot: boot ?? {}, me: session.user ?? null, shop: session.shop ?? null, unread: session.unread ?? 0, refresh,
       setLang: (l) => {
         chosen.current = true
         localStorage.setItem('lang', l)
@@ -104,7 +105,7 @@ export function AppProvider({ children, service }: { children: ReactNode; servic
       },
       cat: (id) => boot?.categories.find((c: Row) => c.id === id),
     }
-  }, [lang, boot, session, refresh])
+  }, [lang, boot, session, refresh, service])
 
   if (failed) return <div className="fullpage"><p>{app!.t('err.network')}</p><button className="btn" onClick={load}>{app!.t('retry')}</button></div>
   if (!boot || session.user === undefined) return <div className="fullpage" role="status" aria-label="Loading"><div className="spinner" /></div>

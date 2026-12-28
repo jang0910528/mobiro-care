@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router'
 import { useApi, useApp, type Row } from '../lib.tsx'
 import { CatIcon, Load, Photo, Stars } from '../ui.tsx'
 import { fileUrl } from '../lib.tsx'
-import { BellLink } from './main.tsx'
+import { BellLink } from '../shell.tsx'
 
 export const useRegion = (): [number, (id: number) => void] => {
   const { boot } = useApp()

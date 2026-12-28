@@ -1,0 +1,26 @@
+import { ArrowLeft, Bell } from 'lucide-react'
+import { useEffect, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { api, useApi, useApp, type Row } from './lib.tsx'
+import { Lang, Load, Login, Notifications } from './ui.tsx'
+
+export function Page({ title, children, back = true, action }: { title: string; children: ReactNode; back?: boolean; action?: ReactNode }) {
+  const nav = useNavigate()
+  const { t, service } = useApp()
+  const loc = useLocation()
+  useEffect(() => { document.title = `${title} | ${service === 'check' ? 'MOBIRO CHECK' : 'MOBIRO Care'}` }, [title, service])
+  // 외부에서 바로 들어온 화면은 되돌아갈 기록이 없으므로 홈으로
+  return <><header className="bar">{back && <button type="button" className="icon" aria-label={t('back')} onClick={() => (loc.key === 'default' ? nav('/') : nav(-1))}><ArrowLeft size={22} /></button>}<h1>{title}</h1>{action}</header><main>{children}</main></>
+}
+export function Auth({ children }: { children: ReactNode }) {
+  const { me, t, service } = useApp()
+  if (me) return children
+  return <Page title={t('login')}><div className="pad narrow"><p className="lead">{t(service === 'check' ? 'ck.login_why' : 'login.why')}</p><Login legal="/legal" /><Lang /></div></Page>
+}
+export function Alerts() {
+  const { t, refresh } = useApp()
+  const q = useApi<Row[]>('/notifications')
+  useEffect(() => { if (q.data?.some((n) => !n.read_at)) api('POST', '/notifications/read').then(refresh).catch(() => {}) }, [q.data, refresh])
+  return <Page title={t('notifications')}><div className="rows"><Load q={q} empty={<p>{t('empty.notifications')}</p>}>{(d) => d.map((n: Row) => n.link ? <Link key={n.id} to={n.link}><Notifications items={[n]} /></Link> : <Notifications key={n.id} items={[n]} />)}</Load></div></Page>
+}
+export const BellLink = () => { const { unread, t } = useApp(); return <Link to="/notifications" className="icon bell" aria-label={t('notifications')}><Bell size={22} />{unread > 0 && <i>{unread > 9 ? '9+' : unread}</i>}</Link> }

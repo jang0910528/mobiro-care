@@ -5,7 +5,7 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { TRACK } from '../../../shared/status.ts'
 import { api, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Files, Form, Load, Plate, Sheet, Stars, Status, Timeline } from '../ui.tsx'
-import { Page } from './main.tsx'
+import { Page } from '../shell.tsx'
 
 export function Activity() {
   const { t, L, date, money, cat } = useApp()

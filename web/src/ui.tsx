@@ -12,7 +12,7 @@ export const Stars = ({ value, count }: { value: number | null; count?: number }
   const { t } = useApp()
   return value ? <span className="stars"><Star size={15} fill="currentColor" aria-hidden /> <b>{Number(value).toFixed(1)}</b>{count != null && <span className="muted"> ({count})</span>}</span> : <span className="muted">{t('no_reviews')}</span>
 }
-const TONE: Record<string, string> = { requested: 'wait', awaiting_approval: 'warn', disputed: 'bad', cancelled: 'off', no_show: 'off', closed: 'ok', paid: 'ok', completed: 'ok', approved: 'ok', due: 'warn', waived: 'off', open: 'wait', receiving: 'go', closed_waiting: 'warn', expired: 'off', selected: 'ok', applied: 'wait', reviewing: 'wait', needs_info: 'warn', rejected: 'bad', suspended: 'bad', blocked: 'bad', deleted: 'off', dormant: 'off', reported: 'bad', hidden: 'off', answered: 'ok', active: 'ok', visible: 'ok' }
+const TONE: Record<string, string> = { requested: 'wait', accepted: 'warn', awaiting_approval: 'warn', disputed: 'bad', cancelled: 'off', no_show: 'off', closed: 'ok', paid: 'ok', completed: 'ok', approved: 'ok', due: 'warn', waived: 'off', open: 'wait', receiving: 'go', closed_waiting: 'warn', expired: 'off', selected: 'ok', applied: 'wait', reviewing: 'wait', needs_info: 'warn', rejected: 'bad', suspended: 'bad', blocked: 'bad', deleted: 'off', dormant: 'off', reported: 'bad', hidden: 'off', answered: 'ok', active: 'ok', visible: 'ok' }
 export const Status = ({ s, ns = 'st' }: { s: string; ns?: string }) => { const { t } = useApp(); return <span className={'status ' + (TONE[s] ?? 'go')}>{t(`${ns}.${s}`)}</span> }
 export const Photo = ({ id, icon, alt = '', className = '' }: { id?: string | null; icon?: string; alt?: string; className?: string }) =>
   id ? <img className={'photo ' + className} src={fileUrl(id)} alt={alt} loading="lazy" decoding="async" /> : <span className={'photo none ' + className} aria-hidden><CatIcon name={icon} size={26} /></span>
@@ -147,9 +147,9 @@ export function Login({ done, emailOnly, legal }: { done?: () => void; emailOnly
     foot={legal && <a className="link" href={legal} target="_blank" rel="noopener">{t('consent.read')}</a>}
     onSubmit={async (v) => { await api('POST', '/auth/signup', { ...v, ticket: step.ticket, country, source: sessionStorage.getItem('source') || undefined }); await finish() }} />
 }
-export const Timeline = ({ events, tz }: { events: Row[]; tz?: string }) => {
+export const Timeline = ({ events, tz, ns = 'st' }: { events: Row[]; tz?: string; ns?: string }) => {
   const { t, date } = useApp()
-  return <ol className="events">{events.map((e, i) => <li key={i}><time>{date(e.at, { time: true, tz })}</time><b>{t('st.' + e.to_status)}</b><span className="muted">{e.actor ?? t('actor.' + e.actor_role)}{e.note && ` (${t('note.' + e.note) === 'note.' + e.note ? e.note : t('note.' + e.note)})`}</span></li>)}</ol>
+  return <ol className="events">{events.map((e, i) => <li key={i}><time>{date(e.at, { time: true, tz })}</time><b>{t(`${ns}.${e.to_status}`)}</b><span className="muted">{e.actor ?? t('actor.' + e.actor_role)}{e.note && ` (${t('note.' + e.note) === 'note.' + e.note ? e.note : t('note.' + e.note)})`}</span></li>)}</ol>
 }
 export function Notifications({ items }: { items: Row[] }) {
   const { t, date, lang } = useApp()
