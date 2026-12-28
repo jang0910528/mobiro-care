@@ -1,6 +1,6 @@
 # DB 구조
 
-원본은 `db/migrations/001_init.sql`(구조)과 `002_base_data.sql`(기초 데이터), `003_check.sql`(MOBIRO CHECK)입니다. 금액은 정수, 시각은 UTC로 저장합니다.
+원본은 `db/migrations/001_init.sql`(구조)과 `002_base_data.sql`(기초 데이터), `003_check.sql`·`004_check_inspection.sql`(MOBIRO CHECK)입니다. 금액은 정수, 시각은 UTC로 저장합니다.
 
 | 묶음 | 테이블 | 핵심 |
 |---|---|---|
@@ -15,6 +15,8 @@
 | CHECK 기준 | `check_classes`, `check_models` | 차급별 검수비와 차종. 하노이 지역은 `regions.services`로 CHECK에만 표시 |
 | CHECK 전문가 | `check_experts`, `check_expert_regions` | 회원 한 명당 전문가 정보 하나, 지역별 출장비 |
 | CHECK 예약 | `check_bookings`, `check_booking_events` | 신청 당시 금액과 수수료율을 고정 |
+| CHECK 검수 | `check_checklists`, `check_inspections`, `check_answers`, `check_photos` | 체크리스트는 판 단위로 보관. 답은 기기가 매긴 순번이 더 큰 것만 받아 재전송해도 결과가 같음 |
+| CHECK 리포트 | `check_reports`, `check_disputes`, `check_reviews` | 발행한 판은 수정·삭제 불가. 회원이 탈퇴하면 번호판과 차대번호(`private`)만 비움 |
 | CHECK 장부 | `check_ledger`, `check_bank_refs` | 입금·환불 기록은 추가만 가능. 정정은 반대 금액으로 |
 
 ## DB가 직접 막는 것
@@ -38,8 +40,11 @@ requested → confirmed → checked_in → inspecting → in_repair → complete
 CHECK 예약은 별도 상태를 씁니다.
 
 ```
-requested(전문가 응답 대기) → accepted(입금 대기) → confirmed(확정) → 2단계에서 검수·리포트
+requested(전문가 응답 대기) → accepted(입금 대기) → confirmed(확정) → inspecting(현장 검수) → reporting(리포트 작성) → completed(완료)
+                                                                                                      ↕ disputed(문제 제기)
 ```
+
+리포트를 고쳐 새 판을 낼 때는 상태가 바뀌지 않고 `check_inspections.revising_at`에 표시합니다. 문제 제기에서 전액 환불로 결정하면 `cancelled`, 그 밖에는 `completed`가 됩니다.
 
 취소는 `cancelled`, 전문가 불참은 `no_show`입니다. 규칙은 `shared/check.ts`에 있습니다. 돌려줄 돈은 `check_bookings.refund_due`에 남고, 환불을 등록하면 줄어듭니다.
 

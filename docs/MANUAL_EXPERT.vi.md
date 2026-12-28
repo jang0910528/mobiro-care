@@ -15,6 +15,25 @@ Truy cập địa chỉ CHECK, thêm `/pro` ở cuối.
 3. Khi đã nhận tiền, bạn có thông báo **đã xác nhận**. Lúc này bạn thấy địa chỉ, số điện thoại của khách và người bán.
 4. Nếu không đi được, hãy bấm **Hủy lịch** ngay. Khách được hoàn toàn bộ tiền. Hủy nhiều lần có thể bị tạm dừng hoạt động.
 
+## Kiểm tra tại chỗ
+
+1. Trước khi đi, khi còn mạng, hãy mở lịch hẹn và bấm **Chuẩn bị đi kiểm tra**. Sau đó bạn có thể kiểm tra cả khi mất mạng. Số điện thoại không được lưu trên máy, hãy xem trước.
+2. Bạn có thể bấm **Bắt đầu kiểm tra** từ 1 giờ trước giờ hẹn. Nếu dòng xe, đời xe hoặc nhiên liệu khác thực tế, hãy sửa trước.
+3. Mở từng phần và trả lời. **Lỗi** cần ít nhất 1 ảnh và cụm từ hoặc ghi chú. **Chưa rõ** cần lý do. Hạng mục thường có thể đánh dấu tốt cùng lúc. Hạng mục an toàn và quan trọng phải trả lời từng mục.
+4. Chụp đủ 9 ảnh bắt buộc, nhập số km trên đồng hồ, rồi bấm **Kết thúc kiểm tra tại chỗ**.
+
+Trạng thái lưu luôn hiện ở đầu màn hình. Nếu còn mục **chưa gửi**, hãy mở ứng dụng ở nơi có mạng. Đăng xuất hoặc xóa dữ liệu trình duyệt trước khi gửi hết sẽ làm mất nội dung còn lại.
+
+Muốn làm tiếp trên điện thoại khác, hãy bấm **Tiếp tục trên thiết bị này** trên máy đó. Máy cũ sẽ không ghi được nữa.
+
+## Báo cáo
+
+**Trong 48 giờ** sau khi kết thúc kiểm tra, hãy viết nhận xét chung, ký tên và phát hành. Xếp loại được tính tự động và không sửa được.
+
+Khách xem được ngay sau khi phát hành và nội dung được khóa. Nếu có sai sót, trong 7 ngày hãy bấm **Sửa báo cáo**, ghi lý do và phát hành bản mới. Khách vẫn xem được bản cũ.
+
+Trong 3 ngày sau khi phát hành, khách có thể gọi hỏi bạn. Nếu khách khiếu nại, hãy trả lời trong lịch hẹn. Mobiro là bên quyết định. Bạn được trả lời mỗi đánh giá một lần.
+
 ## Tiền bạn nhận
 
 Phí kiểm tra và phí hỗ trợ hợp đồng trừ hoa hồng, cộng phí đi lại. Phí đi lại không tính hoa hồng. Không nhận tiền trực tiếp từ khách.

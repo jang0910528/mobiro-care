@@ -71,6 +71,7 @@ export const Steps = () => { const { t } = useApp(); return <ol className="steps
 
 export default function Home() {
   const { t, me } = useApp()
+  const ex = useApi('/check/example')
   const q = useApi('/check/experts')
   document.title = 'MOBIRO CHECK'
   return <main className="home">
@@ -79,7 +80,7 @@ export default function Home() {
       <div className="chero-grid"><div><h1>{t('ck.hero')}</h1><BodyMap /></div><Finder title={t('ck.finder')} /></div>
     </div></div>
     <section><h2>{t('ck.how')}</h2><Steps /><Link className="link" to="/guide">{t('ck.guide_more')}</Link></section>
-    <section className="see-report"><div><h2>{t('cr.home')}</h2><p>{t('cr.home_d')}</p><Link className="btn line" to="/example">{t('cr.example_open')}</Link></div><GradeMark r={{ grade: 'B', score: 81.4, caps: [], counts: { ok: 105, caution: 8, defect: 3, unknown: 4, na: 0 } }} /></section>
+    <section className="see-report"><div><h2>{t('cr.home')}</h2><p>{t('cr.home_d')}</p><Link className="btn line" to="/example">{t('cr.example_open')}</Link></div>{ex.data && <div><p className="sample">{t('cr.example')}</p><GradeMark r={ex.data.report.content.result} /></div>}</section>
     <section><h2>{t('ck.price')}</h2><Prices /></section>
     <section><h2>{t('ck.experts')}</h2><Load q={q}>{(d) => d.experts.length ? <><div className="experts-2">{d.experts.slice(0, 4).map((e: Row) => <ExpertRow key={e.id} e={e} to={`/experts/${e.id}`} />)}</div><Link className="link" to="/experts">{t('ck.all_experts')}</Link></> : <p className="muted">{t('ck.no_experts_yet')}</p>}</Load></section>
     <section className="faq"><h2>{t('ck.faq')}</h2>{[1, 2, 3, 4, 5].map((n) => <details key={n}><summary>{t(`ck.q${n}`)}</summary><p>{t(`ck.a${n}`)}</p></details>)}</section>

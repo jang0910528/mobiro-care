@@ -90,6 +90,6 @@ function Draft({ d, close }: { d: Row; close: () => void }) {
 }
 export function Storage() {
   const { t } = useApp()
-  const q = useApi('/admin/check/storage'), gb = (n: number) => `${(n / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: n < 1e9 ? 2 : 1 })} GB`
+  const q = useApi('/admin/check/storage'), gb = (n: number) => n < 1e9 ? `${Math.ceil(n / 1e6)} MB` : `${(n / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} GB`
   return <section className="panel"><h2>{t('ckq.storage')}</h2><Load q={q}>{(s) => <><p>{t('ckq.storage_d', { n: s.photos, v: gb(s.bytes), all: gb(s.all_bytes) })}</p><p className={s.free / s.total < 0.15 ? 'note warn' : ''}>{t('ckq.free', { v: gb(s.free), all: gb(s.total) })}</p></>}</Load></section>
 }

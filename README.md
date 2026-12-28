@@ -24,7 +24,7 @@ npm start                            # http://localhost:4000
 |---|---|
 | `server/` | API 서버. 예약·금액·권한 판정은 모두 여기서 합니다 |
 | `web/` | 고객·정비소·관리자 화면 |
-| `server/check/`, `web/src/check/`, `shared/check.ts` | MOBIRO CHECK의 서버, 화면, 금액·상태 규칙 |
+| `server/check/`, `web/src/check/`, `shared/check.ts`, `shared/inspection.ts` | MOBIRO CHECK의 서버, 화면, 금액·상태 규칙, 검수 항목과 등급 규칙 |
 | `shared/` | 예약 상태 규칙, 한국어·베트남어 문구 |
 | `db/migrations/` | DB 구조. 서버 시작 시 새 파일만 순서대로 적용 |
 | `scripts/`, `deploy/` | 백업·복구, 배포 설정 |
@@ -38,7 +38,8 @@ npm start                            # http://localhost:4000
 - [시험 항목과 결과](docs/TESTS.md)
 - [관리자 매뉴얼](docs/MANUAL_ADMIN.md) / [정비소 매뉴얼 한국어](docs/MANUAL_PARTNER.ko.md) / [Tiếng Việt](docs/MANUAL_PARTNER.vi.md)
 - [CHECK 전문가 매뉴얼 한국어](docs/MANUAL_EXPERT.ko.md) / [Tiếng Việt](docs/MANUAL_EXPERT.vi.md)
-- [CHECK 설계](docs/superpowers/specs/2026-12-28-mobiro-check-design.md)
+- [CHECK 체크리스트 초안(정비사 검토용)](docs/CHECKLIST.md)
+- CHECK 설계: [1단계 예약·선입금](docs/superpowers/specs/2026-12-28-mobiro-check-design.md), [2단계 검수·리포트](docs/superpowers/specs/2026-12-28-mobiro-check-stage2-design.md)
 - [기존 MOBIRO 연동 안내](docs/MOBIRO_INTEGRATION.md)
 
 ## 서버 없이 보는 미리보기
