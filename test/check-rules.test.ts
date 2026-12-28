@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { acceptBy, canMoveCheck, CHECK_ACTIVE, CHECK_OCCUPYING, crc16, expertShare, payBy, refundAmount, total, vietQr } from '../shared/check.ts'
+import { acceptBy, canBookToday, canMoveCheck, CHECK_ACTIVE, CHECK_OCCUPYING, crc16, expertShare, payBy, refundAmount, total, vietQr } from '../shared/check.ts'
 
 const slot = new Date('2027-01-10T03:00:00Z') // 현지 10:00
 const dayBefore18 = new Date('2027-01-09T11:00:00Z') // 현지 전날 18:00
@@ -38,4 +38,8 @@ it('VietQR', () => {
   assert.ok(s.includes('5303704') && s.includes('54071200000') && s.includes('5802VN') && s.includes('0810K-ABCD2345'))
   assert.equal(s.slice(-4), crc16(s.slice(0, -4)))
   assert.equal(crc16('123456789'), '29B1') // CRC-16/CCITT-FALSE 표준 확인값
+})
+it('당일 접수는 현지 8시부터 17시 전까지', () => {
+  const at = (t: string) => canBookToday(new Date(`2027-01-10T${t}+07:00`))
+  assert.deepEqual([at('07:59:59'), at('08:00:00'), at('16:59:59'), at('17:00:00')], [false, true, true, false])
 })

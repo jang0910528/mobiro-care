@@ -1,8 +1,9 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { audit, must, fail, notify, one, pool, q, tx } from '../core.ts'
+import { CHECK_CLASSES } from '../../shared/check.ts'
 import { filesOf } from '../files.ts'
-import { idOf, need, text } from '../http.ts'
+import { idOf, money, need, needElevated, text } from '../http.ts'
 import { expertRegions } from './expert.ts'
 
 const A = ['admin', 'super_admin']
@@ -37,6 +38,39 @@ export default async function (app: FastifyInstance) {
       await audit(db, u.id, 'check_expert.review', e.id, { before: e.status, after: b.status, note: b.note }, req.ip)
       if (b.status !== e.status) await notify(db, e.user_id, `check_expert_${b.status}`, { note: b.note }, '/pro')
     })
+    return { ok: true }
+  })
+
+  // 가격과 차종
+  app.get('/api/admin/check/prices', async (req) => {
+    need(req, ...A)
+    return { classes: await q('SELECT * FROM check_classes ORDER BY sort'), models: await q('SELECT * FROM check_models ORDER BY make, model') }
+  })
+  app.put('/api/admin/check/classes/:code', async (req) => {
+    const u = needElevated(req, ...A)
+    const code = z.enum(CHECK_CLASSES).parse((req.params as any).code)
+    const { price } = z.object({ price: money.min(1).nullable() }).parse(req.body)
+    await tx(async (db) => {
+      const before = must(await one('SELECT price FROM check_classes WHERE code=$1 FOR UPDATE', [code], db)).price
+      await db.query('UPDATE check_classes SET price=$2 WHERE code=$1', [code, price])
+      await audit(db, u.id, 'check_price.update', code, { before, after: price }, req.ip)
+    })
+    return { ok: true }
+  })
+  const model = z.object({ make: text(40, 1), model: text(60, 1), class: z.enum(CHECK_CLASSES), ev: z.boolean(), active: z.boolean() })
+  app.post('/api/admin/check/models', async (req) => {
+    const u = need(req, ...A)
+    const b = model.parse(req.body)
+    const m = must(await one('INSERT INTO check_models (make,model,class,ev,active) VALUES ($1,$2,$3,$4,$5) RETURNING id', [b.make, b.model, b.class, b.ev, b.active]))
+    await audit(pool, u.id, 'check_model.create', String(m.id), b, req.ip)
+    return m
+  })
+  app.put('/api/admin/check/models/:id', async (req) => {
+    const u = need(req, ...A)
+    const id = z.coerce.number().int().parse((req.params as any).id)
+    const b = model.parse(req.body)
+    must(await one('UPDATE check_models SET make=$2,model=$3,class=$4,ev=$5,active=$6 WHERE id=$1 RETURNING id', [id, b.make, b.model, b.class, b.ev, b.active]))
+    await audit(pool, u.id, 'check_model.update', String(id), b, req.ip)
     return { ok: true }
   })
 }

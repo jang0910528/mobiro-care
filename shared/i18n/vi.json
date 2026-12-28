@@ -778,5 +778,9 @@
  "nt.check_expert_needs_info": "Hồ sơ chuyên gia cần bổ sung: {note}",
  "nt.check_expert_approved": "Bạn đã được duyệt làm chuyên gia. Hãy kiểm tra khu vực và lịch làm việc.",
  "nt.check_expert_rejected": "Hồ sơ chuyên gia không được duyệt: {note}",
- "nt.check_expert_suspended": "Hoạt động chuyên gia bị tạm dừng: {note}"
+ "nt.check_expert_suspended": "Hoạt động chuyên gia bị tạm dừng: {note}",
+ "err.model_not_found": "Không tìm thấy dòng xe đã chọn.",
+ "err.price_not_set": "Hạng xe này chưa có giá nên chưa thể đặt lịch.",
+ "err.region_not_served": "Chuyên gia này không nhận khu vực đã chọn.",
+ "err.contract_unavailable": "Dịch vụ đồng hành ký hợp đồng chưa được cung cấp."
 }

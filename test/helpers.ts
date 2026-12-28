@@ -81,3 +81,10 @@ export async function expert(adm: Client, over: any = {}, schedule: any = {}) {
   await c.ok('PUT', '/check/pro/schedule', { hours: everyday, closed_dates: [], regions: [{ region_id: 5, travel_fee: 100_000 }], ...schedule })
   return Object.assign(c, { expertId: id as string, doc })
 }
+/** 가격·계좌를 넣고 CHECK를 연다 */
+export async function openCheck() {
+  await q('UPDATE check_classes SET price=900000')
+  for (const [k, v] of Object.entries({ check_open: true, check_contract_price: 200_000, check_cancel_fee: 200_000, check_bank: { bin: '970436', bank: 'Vietcombank', account: '0123456789', name: 'MOBIRO' } }))
+    await q('UPDATE settings SET value=$2 WHERE key=$1', [k, JSON.stringify(v)])
+}
+export const model = async (name: string) => (await one('SELECT id FROM check_models WHERE model=$1', [name]))!.id as number

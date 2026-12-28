@@ -15,6 +15,7 @@ import customerRoutes from './customer.ts'
 import partnerRoutes from './partner.ts'
 import adminRoutes from './admin.ts'
 import fileRoutes from './files.ts'
+import checkPublicRoutes from './check/public.ts'
 import checkExpertRoutes from './check/expert.ts'
 import checkAdminRoutes from './check/admin.ts'
 
@@ -59,7 +60,7 @@ export async function build(opts: { logger?: boolean } = {}) {
   })
 
   app.get('/api/health', async () => ({ ok: !!(await one('SELECT 1')) }))
-  for (const r of [authRoutes, publicRoutes, customerRoutes, partnerRoutes, adminRoutes, fileRoutes, checkExpertRoutes, checkAdminRoutes]) await app.register(r)
+  for (const r of [authRoutes, publicRoutes, customerRoutes, partnerRoutes, adminRoutes, fileRoutes, checkPublicRoutes, checkExpertRoutes, checkAdminRoutes]) await app.register(r)
 
   const dist = resolve(import.meta.dirname, '../dist')
   if (existsSync(dist)) {

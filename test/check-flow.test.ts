@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, describe, it } from 'node:test'
 import { existsSync } from 'node:fs'
-import { admin, app, car, cfg, Client, customer, expert, expertProfile, key, one, png, pool, q } from './helpers.ts'
+import { admin, app, car, cfg, Client, customer, elevate, expert, expertProfile, key, model, one, openCheck, png, pool, q, tomorrow } from './helpers.ts'
 
 after(async () => { await app.close(); await pool.end() })
 
@@ -21,6 +21,8 @@ describe('CHECK 데이터', () => {
     await assert.rejects(q('DELETE FROM check_ledger'), /append-only/)
   })
 })
+const { checkSlots, quote } = await import('../server/check/bookings.ts') // 시험 DB 설정 뒤에 불러온다
+const { localToUtc } = await import('../server/core.ts')
 
 const err = (r: any, status: number, code: string) => assert.deepEqual([r.status, r.json?.error], [status, code])
 
@@ -100,5 +102,73 @@ describe('전문가 가입과 심사', () => {
     const row = (await adm.get('/admin/check/experts?status=reviewing')).json.find((r: any) => r.id === e.expertId)
     assert.equal(row.name.startsWith('Chuyên gia'), true)
     assert.equal((await adm.get(`/admin/check/experts/${e.expertId}`)).json.docs.length, 1)
+  })
+})
+
+/** 전문가 일정에 직접 예약을 넣는다 */
+const block = async (expertId: string, date: string, from: string, to: string, status = 'confirmed') => {
+  const u = (await one(`SELECT user_id FROM check_experts WHERE id=$1`, [expertId]))!.user_id
+  await q(`INSERT INTO check_bookings (code,user_id,expert_id,vehicle,region_id,address,lat,lng,mode,contract,slot_start,slot_end,status,price_inspection,price_contract,travel_fee,total,commission_rate,accept_by,idempotency_key)
+    VALUES ($1,$2,$3,'{}',5,'x',10,106,'proxy',false,$4,$5,$6,1,0,0,1,25,now(),$1)`, ['K-' + key().slice(0, 8), u, expertId, localToUtc(date, from, 'Asia/Ho_Chi_Minh'), localToUtc(date, to, 'Asia/Ho_Chi_Minh'), status])
+}
+
+describe('가격과 전문가 찾기', () => {
+  it('가격이 없으면 예약 금액을 낼 수 없고, 있으면 세 항목을 더한다', async () => {
+    const adm = await admin()
+    const e = await expert(adm)
+    const p = { modelId: await model('Vios'), regionId: 5, expertId: e.expertId, contract: true }
+    await assert.rejects(quote(pool, p), /price_not_set/)
+    err(await adm.put('/admin/check/classes/small', { price: 900_000 }), 403, 'elevation_required')
+    await openCheck()
+    assert.deepEqual(await quote(pool, p), { class: 'small', inspection: 900_000, contract: 200_000, travel: 100_000, total: 1_200_000 })
+    await elevate(adm)
+    await adm.ok('PUT', '/admin/check/classes/small', { price: 950_000 })
+    assert.equal((await quote(pool, { ...p, contract: false })).total, 1_050_000)
+    await adm.ok('PUT', '/admin/check/classes/small', { price: 900_000 })
+    const m = await adm.ok('POST', '/admin/check/models', { make: 'Toyota', model: 'Avanza', class: 'mid', ev: false, active: true })
+    await adm.ok('PUT', `/admin/check/models/${m.id}`, { make: 'Toyota', model: 'Avanza', class: 'large', ev: false, active: false })
+    const cat = (await new Client().get('/check/catalog')).json
+    assert.equal(cat.classes.find((c: any) => c.code === 'small').price, 900_000)
+    assert.ok(!cat.models.some((x: any) => x.model === 'Avanza'))
+  })
+  it('조건에 맞는 승인된 전문가만 찾는다', async () => {
+    const adm = await admin()
+    const [vios, vf8] = [await model('Vios'), await model('VF 8')]
+    const honda = await expert(adm, { brands: ['Honda'], career_years: 30 })
+    const toyota = await expert(adm, { brands: ['Toyota'], career_years: 6, ev: true })
+    const picky = await expert(adm, { excluded_classes: ['small'] })
+    const hn = (await one(`SELECT id FROM regions WHERE city='HN' LIMIT 1`))!.id
+    const north = await expert(adm, {}, { regions: [{ region_id: hn, travel_fee: 0 }] })
+    const paused = await expert(adm)
+    await adm.ok('POST', `/admin/check/experts/${paused.expertId}`, { status: 'suspended', note: 'x' })
+    const find = async (s: string) => (await new Client().get('/check/experts?' + s)).json.experts.map((x: any) => x.id)
+    const near = await find(`model=${vios}&region=5`)
+    assert.ok(near.indexOf(toyota.expertId) >= 0 && near.indexOf(toyota.expertId) < near.indexOf(honda.expertId))
+    for (const x of [picky, north, paused]) assert.ok(!near.includes(x.expertId))
+    assert.deepEqual(await find(`region=${hn}`), [north.expertId])
+    const ev = await find(`model=${vf8}&region=5`)
+    assert.ok(ev.includes(toyota.expertId) && !ev.includes(honda.expertId))
+    const d = tomorrow(3)
+    await toyota.ok('PUT', '/check/pro/schedule', { hours: { 0: ['08:00', '18:00'] }, closed_dates: [d], regions: [{ region_id: 5, travel_fee: 0 }] })
+    assert.ok(!(await find(`region=5&date=${d}`)).includes(toyota.expertId))
+    const r = await new Client().get(`/check/experts/${honda.expertId}`)
+    assert.equal(r.json.expert.career_years, 30)
+    for (const secret of ['bank_info', 'phone', 'email', 'review_note', '+849']) assert.ok(!r.text.includes(secret), secret)
+    err(await new Client().get(`/check/experts/${paused.expertId}`), 404, 'not_found')
+  })
+  it('앞뒤 이동 시간을 두고 시간을 연다', async () => {
+    const adm = await admin()
+    const e = await expert(adm, {}, { hours: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, ['07:00', '18:00']])) })
+    const d = tomorrow(2)
+    await block(e.expertId, d, '10:00', '12:00')
+    await block(e.expertId, d, '15:00', '17:00', 'cancelled')
+    const slots = (await new Client().get(`/check/experts/${e.expertId}/slots?date=${d}`)).json.slots
+    assert.deepEqual(slots.filter((s: any) => s.free).map((s: any) => s.time), ['07:00', '13:00', '14:00', '15:00', '16:00'])
+    assert.equal(slots.at(-1).time, '16:00')
+    assert.deepEqual((await new Client().get(`/check/experts/${e.expertId}/slots?date=${tomorrow(61)}`)).json.slots, [])
+    const row = await one('SELECT * FROM check_experts WHERE id=$1', [e.expertId])
+    const now = localToUtc(d, '10:30', 'Asia/Ho_Chi_Minh')
+    assert.deepEqual((await checkSlots(pool, row!, d, now)).filter((s) => s.free).map((s) => s.time), ['14:00', '15:00', '16:00'])
+    assert.deepEqual((await checkSlots(pool, row!, d, localToUtc(d, '07:30', 'Asia/Ho_Chi_Minh'))).filter((s) => s.free), [])
   })
 })

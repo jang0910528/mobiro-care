@@ -1,0 +1,42 @@
+import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
+import { must, one, pool, q, settings } from '../core.ts'
+import { day, idOf } from '../http.ts'
+import { checkSlots } from './bookings.ts'
+
+export const LIVE_EXPERT = `e.status='approved' AND u.status='active'`
+// 공개 정보만 고른다. 연락처와 계좌는 여기에 넣지 않는다
+const CARD = `e.id,u.name,e.intro,e.notice,e.career_years,e.career,e.certificates,e.brands,e.equipment,e.excluded_classes,e.ev,e.approved_at,
+  (SELECT f.id FROM files f WHERE f.kind='expert_photo' AND f.ref_id=e.id ORDER BY f.created_at DESC LIMIT 1) AS photo`
+const REGIONS = `(SELECT json_agg(json_build_object('region_id',r.region_id,'travel_fee',r.travel_fee,'name_ko',g.name_ko,'name_vi',g.name_vi) ORDER BY g.sort) FROM check_expert_regions r JOIN regions g ON g.id=r.region_id WHERE r.expert_id=e.id AND g.active) AS regions`
+
+export default async function (app: FastifyInstance) {
+  app.get('/api/check/catalog', async () => {
+    const s = await settings()
+    return {
+      classes: await q('SELECT code,name_ko,name_vi,price FROM check_classes ORDER BY sort'), models: await q('SELECT id,make,model,class,ev FROM check_models WHERE active ORDER BY make, model'),
+      contractPrice: s.check_contract_price, cancelFee: s.check_cancel_fee,
+    }
+  })
+  app.get('/api/check/experts', async (req) => {
+    const f = z.object({ model: z.coerce.number().int().optional(), region: z.coerce.number().int().optional(), date: day.optional(), ev: z.string().optional(), sort: z.enum(['recommended', 'career', 'new']).default('recommended') }).parse(req.query)
+    const m = f.model ? must(await one('SELECT m.*, c.price FROM check_models m JOIN check_classes c ON c.code=m.class WHERE m.id=$1 AND m.active', [f.model]), 'model_not_found') : null
+    const rows = await q(`SELECT ${CARD},${REGIONS},x.travel_fee,e.hours,e.closed_dates FROM check_experts e JOIN users u ON u.id=e.user_id LEFT JOIN check_expert_regions x ON x.expert_id=e.id AND x.region_id=$1
+      WHERE ${LIVE_EXPERT} AND ($1::int IS NULL OR x.region_id IS NOT NULL) AND EXISTS (SELECT 1 FROM check_expert_regions r WHERE r.expert_id=e.id)
+        AND ($2::text IS NULL OR NOT $2=ANY(e.excluded_classes)) AND (NOT $3::bool OR e.ev)
+      ORDER BY ${{ recommended: 'EXISTS (SELECT 1 FROM unnest(e.brands) b WHERE lower(b)=lower($4)) DESC, e.career_years DESC, e.approved_at', career: '($4::text IS NULL), e.career_years DESC, e.approved_at', new: '($4::text IS NULL), e.approved_at DESC' }[f.sort]} LIMIT 100`,
+      [f.region ?? null, m?.class ?? null, f.ev === '1' || !!m?.ev, m?.make ?? null])
+    const experts = []
+    for (const { hours, closed_dates, ...e } of rows) {
+      if (f.date && !(await checkSlots(pool, { id: e.id, hours, closed_dates }, f.date)).some((s) => s.free)) continue
+      experts.push({ ...e, price: m?.price != null && f.region ? m.price + e.travel_fee : null })
+    }
+    return { experts }
+  })
+  app.get('/api/check/experts/:id', async (req) => ({ expert: must(await one(`SELECT ${CARD},${REGIONS},e.hours FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1 AND ${LIVE_EXPERT}`, [idOf(req)])) }))
+  app.get('/api/check/experts/:id/slots', async (req) => {
+    const { date } = z.object({ date: day }).parse(req.query)
+    const e = must(await one(`SELECT e.* FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1 AND ${LIVE_EXPERT}`, [idOf(req)]))
+    return { slots: (await checkSlots(pool, e, date)).map((s) => ({ time: s.time, free: s.free })) }
+  })
+}

@@ -53,3 +53,11 @@ export function vietQr(p: { bin: string; account: string; amount: number; memo: 
 }
 export const CHECK_EQUIPMENT = ['paint_gauge', 'scanner', 'battery_tester', 'endoscope', 'thermal_camera', 'tread_gauge', 'brake_fluid_tester', 'coolant_tester', 'portable_lift', 'stethoscope'] as const
 export const CHECK_CLASSES = ['small', 'mid', 'large', 'premium', 'sport'] as const
+export const CHECK_TZ = 'Asia/Ho_Chi_Minh'
+/** 검수 1건의 길이, 예약 사이 이동 여유, 예약 가능한 최소 시간(시간 단위) */
+export const CHECK_HOURS = 2, CHECK_GAP_HOURS = 1, CHECK_LEAD_HOURS = 3
+/** 당일 예약 접수 시간: 현지 08:00 이상 17:00 미만 */
+export const canBookToday = (now: Date) => {
+  const h = Number(now.toLocaleTimeString('en-GB', { timeZone: CHECK_TZ, hour: '2-digit', hour12: false }).slice(0, 2))
+  return h >= 8 && h < 17
+}
