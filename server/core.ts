@@ -84,6 +84,8 @@ export async function checkPassword(p: string, stored: string | null | undefined
   return timingSafeEqual(got, Buffer.from(hash, 'base64')) && !!stored
 }
 
+/** CHECK가 실제로 예약을 받는 상태인가 */
+export const checkOpen = (s: Record<string, any>): boolean => !!cfg.checkOrigin && s.check_open === true && !!s.check_bank
 export async function settings(db: Db = pool): Promise<Record<string, any>> {
   return Object.fromEntries((await q('SELECT key, value FROM settings', [], db)).map((r) => [r.key, r.value]))
 }

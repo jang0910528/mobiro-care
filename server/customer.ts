@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { day, idOf, isCheck, need, text, uuid, regionFor } from './http.ts'
 import { claimSlot, insertBooking, lockBooking, move, vehicleSnapshot, type User } from './bookings.ts'
-import { code, digits, fail, localDate, must, notify, notifyShop, one, pool, q, settings, track, tx, type Db, type Row } from './core.ts'
+import { checkOpen, code, type Db, digits, fail, localDate, must, notify, notifyShop, one, pool, q, type Row, settings, track, tx } from './core.ts'
 import { attach, fileIds, filesOf } from './files.ts'
 import { DIST, PRICE } from './public.ts'
 
@@ -33,6 +33,11 @@ export async function sendToShops(db: Db, r: Row) {
       AND (NOT $4 OR s.mobile_service) AND (s.region_id=g.id OR ${DIST('g.lat', 'g.lng')} <= $3)`, [r.region_id, r.category_id, s.bid_radius_km, r.mobile], db)
   for (const x of shops) await notifyShop(db, x.id, 'shop_new_request', { code: r.code }, `/requests/${r.id}`)
   return shops.length
+}
+
+/** CHECK가 열리면 구매 전 점검은 CHECK에서만 새로 받는다 */
+async function notMoved(db: Db, category: number) {
+  if (checkOpen(await settings(db)) && await one(`SELECT 1 FROM categories WHERE id=$1 AND slug='inspection'`, [category], db)) fail(409, 'moved_to_check')
 }
 
 export default async function (app: FastifyInstance) {
@@ -108,6 +113,7 @@ export default async function (app: FastifyInstance) {
     return tx(async (db) => {
       const p = must(await one(`SELECT p.*, ${PRICE} AS sale_price FROM products p JOIN shops s ON s.id=p.shop_id JOIN countries c ON c.code=s.country WHERE p.id=$1 AND p.active AND p.deleted_at IS NULL`, [b.product_id], db), 'product_unavailable')
       if (p.price_type === 'quote') fail(400, 'quote_only')
+      await notMoved(db, p.category_id)
       const v = await myVehicle(db, u, b.vehicle_id)
       const { shop, slot } = await claimSlot(db, p.shop_id, b.date, b.time, p.duration_min)
       const dup = await one('SELECT id FROM bookings WHERE user_id=$1 AND idempotency_key=$2', [u.id, b.key], db)
@@ -203,6 +209,7 @@ export default async function (app: FastifyInstance) {
     const again = await one('SELECT id FROM quote_requests WHERE user_id=$1 AND idempotency_key=$2', [u.id, b.key])
     if (again) return again
     return tx(async (db) => {
+      await notMoved(db, b.category_id)
       const v = await myVehicle(db, u, b.vehicle_id)
       if (b.mileage && b.mileage > v.mileage) {
         await db.query('UPDATE vehicles SET mileage=$2 WHERE id=$1', [v.id, b.mileage])

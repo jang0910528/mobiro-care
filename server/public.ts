@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { idOf, uuid } from './http.ts'
-import { cfg, localDate, must, one, pool, q, settings } from './core.ts'
+import { checkOpen, cfg, localDate, must, one, pool, q, settings } from './core.ts'
 import { daySlots } from './bookings.ts'
 
 export const DIST = (lat: string, lng: string, t = 's') => `round((6371*acos(least(1,sin(radians(${lat}))*sin(radians(${t}.lat))+cos(radians(${lat}))*cos(radians(${t}.lat))*cos(radians(${t}.lng-${lng})))))::numeric,1)`
@@ -25,7 +25,7 @@ export default async function (app: FastifyInstance) {
     translations: await q('SELECT key,lang,value FROM translations'),
     map: { tiles: cfg.mapTiles, attribution: cfg.mapAttribution },
     otp: !!cfg.smsUrl || cfg.otpEcho, mobiro: { sso: !!cfg.ssoUrl, returnUrl: cfg.returnUrl },
-    check: { url: cfg.checkOrigin, open: !!cfg.checkOrigin && s.check_open === true && !!s.check_bank },
+    check: { url: cfg.checkOrigin, open: checkOpen(s) },
     }
   })
 

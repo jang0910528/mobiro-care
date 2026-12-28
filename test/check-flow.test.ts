@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, describe, it } from 'node:test'
 import { existsSync } from 'node:fs'
-import { admin, app, car, cfg, checkBooking, checkOrder, Client, customer, elevate, expert, expertProfile, key, model, one, openCheck, png, pool, q, tomorrow } from './helpers.ts'
+import { admin, app, car, cfg, checkBooking, checkOrder, Client, customer, elevate, expert, expertProfile, key, model, oil, one, openCheck, png, pool, q, shop, tomorrow } from './helpers.ts'
 
 after(async () => { await app.close(); await pool.end() })
 
@@ -421,5 +421,57 @@ describe('선입금·취소·환불', () => {
     await q(`UPDATE check_bookings SET pay_by=now()+interval '20 minutes' WHERE id=$1`, [a.id])
     await runCheckJobs(); await runCheckJobs()
     assert.equal((await one(`SELECT count(*) n FROM notifications WHERE type='check_booking_pay_soon' AND link=$1`, [`/bookings/${a.id}`]))!.n, 1)
+  })
+})
+
+describe('관리자 할 일과 출시 전환', () => {
+  it('할 일 건수와 목록이 맞는다', async () => {
+    const adm = await admin()
+    const before = await adm.ok('GET', '/admin/check/todo')
+    const n = async (todo: string) => (await adm.ok('GET', `/admin/check/bookings?todo=${todo}`)).length
+    const listed = { payments: await n('payments'), refunds: await n('refunds'), overdue: await n('overdue'), suspended_with_bookings: await n('suspended_with_bookings') }
+    await openCheck()
+    const e = await expert(adm)
+    const a = await checkBooking(e, 'accepted'), b = await checkBooking(e, 'accepted', { time: '14:00' })
+    await a.c.ok('POST', `/check/bookings/${a.id}/transfer-reported`)
+    await adm.ok('POST', `/admin/check/bookings/${b.id}/payment`, { amount: 1_200_000, bank_ref: 'TODO-1' })
+    await q(`UPDATE check_bookings SET slot_start=now()-interval '5 hours', slot_end=now()-interval '3 hours', refund_due=1 WHERE id=$1`, [b.id])
+    await adm.ok('POST', `/admin/check/experts/${e.expertId}`, { status: 'suspended', note: 'Kiểm tra' })
+    const c = await customer(); const doc = (await c.upload('expert_doc', await png())).json.id
+    await c.ok('POST', '/check/pro/apply', { ...expertProfile, docs: [doc] })
+    const after: Record<string, number> = await adm.ok('GET', '/admin/check/todo')
+    assert.deepEqual(after, { experts: before.experts + 1, payments: before.payments + 1, refunds: before.refunds + 1, overdue: before.overdue + 1, suspended_with_bookings: before.suspended_with_bookings + 2 })
+    for (const [k, v] of Object.entries(listed)) { assert.equal(await n(k), (after as any)[k], k); assert.equal(before[k], v, k) }
+    assert.equal((await c.get('/admin/check/todo')).status, 403)
+  })
+  it('계좌나 가격이 없으면 열 수 없고, 열린 동안 계좌를 지울 수 없다', async () => {
+    const adm = await admin(); await elevate(adm)
+    const bank = { bin: '970436', bank: 'Vietcombank', account: '0123456789', name: 'MOBIRO' }
+    const put = (b: any) => adm.put('/admin/settings', b)
+    assert.equal((await put({ check_open: false, check_bank: null })).status, 200)
+    err(await put({ check_open: true }), 409, 'check_not_ready')
+    await q('UPDATE check_classes SET price=NULL')
+    err(await put({ check_open: true, check_bank: bank }), 409, 'check_not_ready')
+    assert.equal((await one(`SELECT value FROM settings WHERE key='check_bank'`))!.value, null)
+    await q(`UPDATE check_classes SET price=900000 WHERE code='small'`)
+    assert.equal((await put({ check_open: true, check_bank: bank, check_commission_rate: 20, check_cancel_fee: 100_000, check_contract_price: null })).status, 200)
+    err(await put({ check_bank: null }), 409, 'check_not_ready')
+    err(await put({ check_bank: { ...bank, bin: 'VCB' } }), 400, 'invalid_input')
+    err(await adm.put('/admin/check/classes/small', { price: null }), 409, 'check_not_ready')
+  })
+  it('CHECK가 열리면 Care의 구매 전 점검은 새로 받지 않고 기존 예약은 끝까지 간다', async () => {
+    const adm = await admin()
+    await q(`UPDATE settings SET value='false' WHERE key='check_open'`)
+    const cat = (await one(`SELECT id FROM categories WHERE slug='inspection'`))!.id
+    const s = await shop(adm)
+    const p = await s.ok('POST', '/partner/products', { ...oil, category_id: cat }), other = await s.ok('POST', '/partner/products', oil)
+    const c = await customer(); const v = await c.ok('POST', '/vehicles', car)
+    const book = (product_id: string, time: string) => c.post('/bookings', { key: key(), product_id, vehicle_id: v.id, options: [], date: tomorrow(2), time, expected_total: 1_000_000 })
+    const old = await book(p.id, '09:00'); assert.equal(old.status, 200)
+    await openCheck()
+    err(await book(p.id, '10:00'), 409, 'moved_to_check')
+    err(await c.post('/quote-requests', { key: key(), vehicle_id: v.id, region_id: 5, category_id: cat, items: 'Kiểm tra xe' }), 409, 'moved_to_check')
+    assert.equal((await book(other.id, '11:00')).status, 200)
+    await s.ok('POST', `/partner/bookings/${old.json.id}/move`, { to: 'confirmed' })
   })
 })

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { audit, must, fail, notify, one, pool, q, tx } from '../core.ts'
+import { audit, must, fail, notify, one, pool, q, settings, tx } from '../core.ts'
 import { CHECK_CLASSES, CHECK_OPEN_CONTACT } from '../../shared/check.ts'
 import { filesOf } from '../files.ts'
 import { idOf, money, need, needElevated, text } from '../http.ts'
@@ -11,7 +11,19 @@ const A = ['admin', 'super_admin']
 const filters = z.object({ q: z.string().max(80).default(''), status: z.string().max(200).default('') })
 const like = (s: string) => (s ? `%${s.replace(/[%_\\]/g, '\\$&')}%` : null)
 
+/** 관리자가 처리해야 하는 예약. 건수와 목록이 같은 조건을 쓴다 */
+const TODO = {
+  payments: `b.status='accepted' AND b.transfer_reported_at IS NOT NULL`,
+  refunds: 'b.refund_due>0',
+  overdue: `b.status='confirmed' AND b.slot_end<now()`,
+  suspended_with_bookings: `b.status IN ('requested','accepted','confirmed') AND b.expert_id IN (SELECT id FROM check_experts WHERE status='suspended')`,
+}
+
 export default async function (app: FastifyInstance) {
+  app.get('/api/admin/check/todo', async (req) => {
+    need(req, ...A)
+    return one(`SELECT (SELECT count(*) FROM check_experts WHERE status IN ('applied','reviewing')) AS experts, ${Object.entries(TODO).map(([k, w]) => `count(*) FILTER (WHERE ${w}) AS ${k}`).join(', ')} FROM check_bookings b`)
+  })
   app.get('/api/admin/check/experts', async (req) => {
     need(req, ...A)
     const f = filters.parse(req.query)
@@ -54,6 +66,7 @@ export default async function (app: FastifyInstance) {
     await tx(async (db) => {
       const before = must(await one('SELECT price FROM check_classes WHERE code=$1 FOR UPDATE', [code], db)).price
       await db.query('UPDATE check_classes SET price=$2 WHERE code=$1', [code, price])
+      if (price == null && (await settings(db)).check_open && !await one('SELECT 1 FROM check_classes WHERE price IS NOT NULL', [], db)) fail(409, 'check_not_ready')
       await audit(db, u.id, 'check_price.update', code, { before, after: price }, req.ip)
     })
     return { ok: true }
@@ -78,10 +91,10 @@ export default async function (app: FastifyInstance) {
   // 예약
   app.get('/api/admin/check/bookings', async (req) => {
     need(req, ...A)
-    const f = filters.parse(req.query)
+    const f = filters.extend({ todo: z.enum(['payments', 'refunds', 'overdue', 'suspended_with_bookings']).optional() }).parse(req.query)
     return q(`SELECT b.id,b.code,b.status,b.slot_start,b.total,b.refund_due,b.transfer_reported_at,b.vehicle,b.is_test,cu.name AS customer,eu.name AS expert,e.status AS expert_status,g.name_vi AS region
       FROM check_bookings b JOIN users cu ON cu.id=b.user_id JOIN check_experts e ON e.id=b.expert_id JOIN users eu ON eu.id=e.user_id JOIN regions g ON g.id=b.region_id
-      WHERE ($1::text IS NULL OR replace(b.code,'-','') ILIKE replace($1,'-','') OR cu.name ILIKE $1 OR eu.name ILIKE $1 OR cu.phone ILIKE $1) AND ($2='' OR b.status=ANY(string_to_array($2,','))) ORDER BY b.created_at DESC LIMIT 300`, [like(f.q), f.status])
+      WHERE ($1::text IS NULL OR replace(b.code,'-','') ILIKE replace($1,'-','') OR cu.name ILIKE $1 OR eu.name ILIKE $1 OR cu.phone ILIKE $1) AND ($2='' OR b.status=ANY(string_to_array($2,','))) AND ${f.todo ? TODO[f.todo] : 'true'} ORDER BY b.created_at DESC LIMIT 300`, [like(f.q), f.status])
   })
   app.get('/api/admin/check/bookings/:id', async (req) => {
     const u = need(req, ...A)

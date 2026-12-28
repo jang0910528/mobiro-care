@@ -1,4 +1,4 @@
-import { Banknote, CalendarDays, FileClock, Gauge, Gavel, Image, Languages, ListTree, LogOut, Map as MapI, Megaphone, MessageSquare, Percent, Settings, Star, Store, Users } from 'lucide-react'
+import { Banknote, CalendarDays, CarFront, FileClock, Gauge, Gavel, Image, Languages, ListTree, LogOut, Map as MapI, Megaphone, MessageSquare, Percent, Settings, Star, Store, Users } from 'lucide-react'
 import { StrictMode, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router'
@@ -6,24 +6,9 @@ import ko from '../../../shared/i18n/ko.json'
 import vi from '../../../shared/i18n/vi.json'
 import { api, ApiError, AppProvider, isoDay, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Files, Form, ICON_NAMES, Lang, Load, Login, Sheet, Status, Timeline, type F } from '../ui.tsx'
+import { CheckAdmin } from './check.tsx'
+import { Elevate, H, secure } from './ui.tsx'
 import '../style.css'
-
-/* 주요 작업은 비밀번호를 다시 확인한 뒤 같은 요청을 한 번 더 보낸다 */
-let askPassword: () => Promise<void> = async () => { throw new ApiError('cancelled') }
-async function secure(method: string, path: string, body?: unknown) {
-  try { return await api(method, path, body) } catch (e) {
-    if (!(e instanceof ApiError) || e.code !== 'elevation_required') throw e
-    await askPassword()
-    return api(method, path, body)
-  }
-}
-function Elevate() {
-  const { t } = useApp()
-  const [p, setP] = useState<{ ok: () => void; no: (e: Error) => void } | null>(null)
-  useEffect(() => { askPassword = () => new Promise((ok, no) => setP({ ok, no })) }, [])
-  return p && <Sheet title={t('elevate.title')} onClose={() => { p.no(new ApiError('cancelled')); setP(null) }}><p>{t('elevate.why')}</p><Form submit={t('confirm')} fields={[{ k: 'password', label: t('f.password'), type: 'password', req: true, auto: 'current-password' }]} onSubmit={async (v) => { await api('POST', '/auth/elevate', v); p.ok(); setP(null) }} /></Sheet>
-}
-const H = ({ title, children }: { title: string; children?: React.ReactNode }) => { useEffect(() => { document.title = `${title} | MOBIRO Care Admin` }, [title]); return <div className="split head"><h1>{title}</h1>{children}</div> }
 
 /* ── 통계 ── */
 function Bars({ data, k, fmt }: { data: Row[]; k: string; fmt: (n: number) => string }) {
@@ -170,7 +155,7 @@ function useContent(kind: string): { title: string; cols: string[]; fields: F[];
     categories: { title: 'an.categories', cols: ['sort', 'name_vi', 'name_ko', 'mode', 'active'], init: { mode: 'instant', icon: 'wrench', sort: 20, active: true }, fields: [{ k: 'slug', label: t('f.slug'), req: true, hint: 'a-z, 0-9' }, ...two('name'), { k: 'icon', label: t('f.icon'), type: 'select', req: true, half: true, opts: ICON_NAMES.map((x) => [x, x]) }, { k: 'mode', label: t('f.mode'), type: 'select', req: true, half: true, opts: [['instant', t('mode.instant')], ['quote', t('mode.quote')]] }, { k: 'interval_km', label: t('f.interval_km'), type: 'int', half: true }, { k: 'interval_months', label: t('f.interval_months'), type: 'int', half: true }, ...tail] },
     banners: { title: 'an.banners', cols: ['sort', 'title_vi', 'title_ko', 'position', 'sponsored', 'starts_at', 'ends_at', 'active'], init: { link: '/gara', position: 'top', starts_at: isoDay(), sort: 1, active: true }, fields: [...two('title'), ...two('body', 'text', false), { k: 'photo', label: t('f.photo'), type: 'photo', kind: 'banner' }, { k: 'link', label: t('f.link'), req: true, hint: '/gara?category=1' }, { k: 'position', label: t('f.position'), type: 'select', req: true, half: true, opts: [['top', t('pos.top')], ['middle', t('pos.middle')]] }, { k: 'starts_at', label: t('f.starts_at'), type: 'date', req: true, half: true }, { k: 'ends_at', label: t('f.ends_at'), type: 'date', half: true }, { k: 'sponsored', label: t('f.sponsored'), type: 'check', hint: t('sponsored_hint') }, ...tail] },
     notices: { title: 'notices', cols: ['title_vi', 'title_ko', 'created_at', 'active'], init: { active: true }, fields: [...two('title'), ...two('body', 'area'), tail[1]] },
-    regions: { title: 'an.regions', cols: ['sort', 'name_vi', 'name_ko', 'country', 'active'], init: { country: 'VN', city: 'HCM', sort: 20, active: true }, fields: [...two('name'), { k: 'country', label: t('f.country'), type: 'select', req: true, half: true, opts: [['VN', 'Việt Nam'], ['KR', '한국']] }, { k: 'city', label: t('f.city'), req: true, half: true }, { k: 'lat', label: t('f.lat'), type: 'num', req: true, half: true }, { k: 'lng', label: t('f.lng'), type: 'num', req: true, half: true }, ...tail] },
+    regions: { title: 'an.regions', cols: ['sort', 'name_vi', 'name_ko', 'country', 'active'], init: { country: 'VN', city: 'HCM', sort: 20, active: true, services: ['care', 'check'] }, fields: [...two('name'), { k: 'services', label: t('f.services'), type: 'multi', req: true, opts: [['care', 'MOBIRO Care'], ['check', 'MOBIRO CHECK']] }, { k: 'country', label: t('f.country'), type: 'select', req: true, half: true, opts: [['VN', 'Việt Nam'], ['KR', '한국']] }, { k: 'city', label: t('f.city'), req: true, half: true }, { k: 'lat', label: t('f.lat'), type: 'num', req: true, half: true }, { k: 'lng', label: t('f.lng'), type: 'num', req: true, half: true }, ...tail] },
   } as Row)[kind]
 }
 function Content({ kind }: { kind: string }) {
@@ -205,7 +190,7 @@ function Shell() {
   useEffect(() => { scrollTo(0, 0) }, [loc.pathname])
   const out = <button type="button" onClick={() => run(async () => { await api('POST', '/auth/logout'); await refresh() })}><LogOut size={20} aria-hidden /><span>{t('logout')}</span></button>
   if (!me || !['admin', 'super_admin'].includes(me.role)) return <div className="gate"><header><span className="logo">MOBIRO<span>Care Admin</span></span><Lang /></header><div className="panel narrow"><h1>{t('admin.login')}</h1>{me ? <><p>{t('err.forbidden')}</p><nav className="inline">{out}</nav></> : <Login emailOnly />}</div></div>
-  const nav = [['/', Gauge, 'an.dashboard'], ['/shops', Store, 'an.shops'], ['/bookings', CalendarDays, 'an.bookings'], ['/requests', Gavel, 'an.requests'], ['/commissions', Banknote, 'an.commissions'], ['/policies', Percent, 'an.policies'], ['/users', Users, 'an.users'], ['/inquiries', MessageSquare, 'an.inquiries'], ['/reviews', Star, 'reviews'], ['/banners', Image, 'an.banners'], ['/notices', Megaphone, 'notices'], ['/categories', ListTree, 'an.categories'], ['/regions', MapI, 'an.regions'], ['/translations', Languages, 'an.translations'], ['/settings', Settings, 'an.settings'], ['/audit', FileClock, 'an.audit']] as const
-  return <div className="desk"><aside><span className="logo">MOBIRO<span>Care Admin</span></span><nav aria-label="Menu">{nav.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={19} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav><div className="side"><Lang />{out}</div></aside><main><Routes><Route path="/" element={<Dashboard />} />{Object.keys(LIST).map((k) => <Route key={k} path={'/' + k} element={<ListView key={k} name={k} />} />)}<Route path="/policies" element={<Policies />} />{['banners', 'notices', 'categories', 'regions'].map((k) => <Route key={k} path={'/' + k} element={<Content key={k} kind={k} />} />)}<Route path="/translations" element={<Translations />} /><Route path="/settings" element={<SettingsView />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></main><Elevate /></div>
+  const nav = [['/', Gauge, 'an.dashboard'], ['/check', CarFront, 'an.check'], ['/shops', Store, 'an.shops'], ['/bookings', CalendarDays, 'an.bookings'], ['/requests', Gavel, 'an.requests'], ['/commissions', Banknote, 'an.commissions'], ['/policies', Percent, 'an.policies'], ['/users', Users, 'an.users'], ['/inquiries', MessageSquare, 'an.inquiries'], ['/reviews', Star, 'reviews'], ['/banners', Image, 'an.banners'], ['/notices', Megaphone, 'notices'], ['/categories', ListTree, 'an.categories'], ['/regions', MapI, 'an.regions'], ['/translations', Languages, 'an.translations'], ['/settings', Settings, 'an.settings'], ['/audit', FileClock, 'an.audit']] as const
+  return <div className="desk"><aside><span className="logo">MOBIRO<span>Care Admin</span></span><nav aria-label="Menu">{nav.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={19} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav><div className="side"><Lang />{out}</div></aside><main><Routes><Route path="/" element={<Dashboard />} />{Object.keys(LIST).map((k) => <Route key={k} path={'/' + k} element={<ListView key={k} name={k} />} />)}<Route path="/check/*" element={<CheckAdmin />} /><Route path="/policies" element={<Policies />} />{['banners', 'notices', 'categories', 'regions'].map((k) => <Route key={k} path={'/' + k} element={<Content key={k} kind={k} />} />)}<Route path="/translations" element={<Translations />} /><Route path="/settings" element={<SettingsView />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></main><Elevate /></div>
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><AppProvider><BrowserRouter basename="/admin"><Shell /></BrowserRouter></AppProvider></StrictMode>)

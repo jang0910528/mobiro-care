@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { day, idOf, money, need, needElevated, sendCsv, text } from './http.ts'
 import { lockBooking, move } from './bookings.ts'
-import { audit, csv, fail, must, notify, notifyShop, one, pool, q, tx, type Row } from './core.ts'
+import { audit, csv, fail, must, notify, notifyShop, one, pool, q, settings, tx, type Row } from './core.ts'
 import { attach, filesOf } from './files.ts'
 
 const A = ['admin', 'super_admin']
@@ -39,6 +39,8 @@ type Content = keyof typeof CONTENT
 const settingsSchema = z.object({
   bid_window_minutes: z.number().int().min(10).max(10080), bid_radius_km: z.number().min(1).max(200), commission_due_days: z.number().int().min(0).max(180), auto_close_hours: z.number().int().min(1).max(720),
   commission_on_discount: z.boolean(), commission_tax_percent: z.number().min(0).max(50), overdue_visit_hours: z.number().int().min(1).max(72),
+  check_open: z.boolean(), check_commission_rate: z.number().min(0).max(100), check_cancel_fee: money, check_contract_price: money.min(1).nullable(),
+  check_bank: z.object({ bin: z.string().regex(/^\d{6}$/), bank: text(60, 2), account: z.string().regex(/^[0-9A-Za-z]{4,19}$/), name: text(80, 2) }).nullable(),
 }).partial()
 
 export default async function (app: FastifyInstance) {
@@ -254,6 +256,8 @@ export default async function (app: FastifyInstance) {
     await tx(async (db) => {
       const before = await q('SELECT key,value FROM settings WHERE key=ANY($1)', [Object.keys(b)], db)
       for (const [k, v] of Object.entries(b)) await db.query('UPDATE settings SET value=$2, updated_at=now() WHERE key=$1', [k, JSON.stringify(v)])
+      const s = await settings(db)
+      if (s.check_open && !(s.check_bank && await one('SELECT 1 FROM check_classes WHERE price IS NOT NULL', [], db))) fail(409, 'check_not_ready')
       await audit(db, u.id, 'settings.update', '', { before, after: b }, req.ip)
     })
     return { ok: true }
