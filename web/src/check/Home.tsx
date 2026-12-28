@@ -122,7 +122,6 @@ export function Guide() {
   return <Page title={t('ck.guide')}>
     <section><h2>{t('ck.modes')}</h2><div className="compare">{(['accompany', 'proxy'] as const).map((m) => <div key={m}><b>{t(`ck.mode_${m}`)}</b><p className="muted">{t(`ck.mode_${m}_d`)}</p></div>)}</div></section>
     <section><h2>{t('ck.looks')}</h2><dl className="info">{POINTS.map(([k]) => <div className="pair" key={k}><dt>{t(`ck.pt_${k}`)}</dt><dd>{t(`ck.pt_${k}_d`)}</dd></div>)}</dl></section>
-    <section><h2>{t('ck.price')}</h2><Prices /></section>
     <section><h2>{t('ck.refund_rules')}</h2><RefundRules /></section>
     <section><h2>{t('ck.prepare')}</h2><ul className="plain">{[1, 2, 3].map((n) => <li key={n}>{t(`ck.prep${n}`)}</li>)}</ul></section>
     <section><Link className="btn wide" to="/experts">{t('ck.find')}</Link></section>
