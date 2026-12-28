@@ -165,3 +165,24 @@ DELETE /api/check/pro/bookings/:id/inspection/photos/:photo|사진 지우기
 POST /api/check/pro/bookings/:id/inspection/finish|현장 검수 끝내기
 POST /api/check/pro/bookings/:id/inspection/publish|서명하고 리포트 발행
 POST /api/check/pro/bookings/:id/inspection/revise|발행한 리포트 고치기 시작
+GET /api/check/bookings/:id/report.pdf|리포트 PDF. 판과 언어 선택
+GET /api/check/bookings/:id/share-preview|공유했을 때 보이는 글과 고를 수 있는 사진
+GET /api/check/bookings/:id/shares|열려 있는 공유 링크
+POST /api/check/bookings/:id/shares|공유 링크 만들기. 고른 사진만 공개
+DELETE /api/check/bookings/:id/shares/:share|공유 링크 취소
+GET /api/check/shared/:token|공유받은 리포트. 로그인 필요 없음
+GET /api/check/shared/:token/photos/:file|공유받은 리포트의 사진. 고른 사진만
+GET /api/admin/check/stats|지역·차종·전문가별 통계
+GET /api/admin/check/stats.csv|통계 CSV
+POST /api/check/bookings/:id/consult|대출·보험 상담 신청
+POST /api/check/consults/:id/cancel|상담 취소와 동의 철회
+POST /api/check/consults/:id/partner|제휴사에 전달하는 것에 동의하거나 거절
+GET /api/admin/check/consults|상담 신청 목록
+GET /api/admin/check/consults/:id|상담 상세. 열람 기록을 남김
+POST /api/admin/check/consults/:id|상담 상태, 제휴사 동의 요청, 메모
+GET /api/admin/check/partners|제휴사 목록
+POST /api/admin/check/partners|제휴사 추가
+PUT /api/admin/check/partners/:id|제휴사 수정과 중지
+GET /api/admin/check/ai|AI 사용 가능 여부와 이번 달 사용량
+POST /api/admin/check/bookings/:id/translation|번역 만들기, 숨기기, 다시 보이기
+POST /api/check/pro/bookings/:id/inspection/draft|종합 의견 AI 초안

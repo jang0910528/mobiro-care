@@ -1,6 +1,6 @@
 # DB 구조
 
-원본은 `db/migrations/001_init.sql`(구조)과 `002_base_data.sql`(기초 데이터), `003_check.sql`·`004_check_inspection.sql`(MOBIRO CHECK)입니다. 금액은 정수, 시각은 UTC로 저장합니다.
+원본은 `db/migrations/001_init.sql`(구조)과 `002_base_data.sql`(기초 데이터), `003_check.sql`·`004_check_inspection.sql`·`005_check_payouts.sql`·`006_check_more.sql`(MOBIRO CHECK)입니다. 금액은 정수, 시각은 UTC로 저장합니다.
 
 | 묶음 | 테이블 | 핵심 |
 |---|---|---|
@@ -19,6 +19,9 @@
 | CHECK 리포트 | `check_reports`, `check_disputes`, `check_reviews` | 발행한 판은 수정·삭제 불가. 회원이 탈퇴하면 번호판과 차대번호(`private`)만 비움 |
 | CHECK 장부 | `check_ledger`, `check_bank_refs` | 입금·환불·지급 기록은 추가만 가능. 정정은 반대 금액으로 |
 | CHECK 정산 | `check_payouts`, `check_payout_items`, `check_debits` | 전문가별로 묶은 송금과 예약별 금액, 다음 지급에서 뺄 금액. 되돌리는 표시만 한 번 가능. 지급 대기 금액은 저장하지 않고 장부에서 계산 |
+| CHECK 공유 | `check_shares` | 링크 주소는 `APP_SECRET`으로 서명한 값이라 DB에 저장하지 않음. 고객이 고른 사진 목록과 만료 시각. 새 판의 사진은 고른 목록에 없으므로 공개되지 않음 |
+| CHECK 상담 | `check_consults`, `check_partners` | 동의 문구의 판, 제휴사별 동의, 전달과 취소 시각. 끝나고 90일 뒤 적은 내용을 지움 |
+| CHECK AI | `check_ai_uses`, `check_translations` | 월 사용량, 판과 언어별 번역. 리포트 원문은 바뀌지 않음 |
 
 ## DB가 직접 막는 것
 

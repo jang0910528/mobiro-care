@@ -177,13 +177,54 @@
 | `PUT /api/check/pro/bookings/:id/inspection/answers` | 로그인 | 항목별 답 저장. 순번이 더 큰 것만 반영 | `{ device, answers: z.array(entry).min(1).max(30) }` |
 | `POST /api/check/pro/bookings/:id/inspection/photos/:photo` | 로그인 | 사진 전송 | `{ device, item: z.string().max(40) }` |
 | `DELETE /api/check/pro/bookings/:id/inspection/photos/:photo` | 로그인 | 사진 지우기 | `{ device }` |
+| `POST /api/check/pro/bookings/:id/inspection/draft` | 로그인 | 종합 의견 AI 초안 | `{ device }` |
 | `POST /api/check/pro/bookings/:id/inspection/finish` | 로그인 | 현장 검수 끝내기 | `{ device }` |
 | `POST /api/check/pro/bookings/:id/inspection/publish` | 로그인 | 서명하고 리포트 발행 |  |
 | `POST /api/check/pro/bookings/:id/inspection/revise` | 로그인 | 발행한 리포트 고치기 시작 | `{ device }` |
 | `GET /api/check/pro/bookings/:id/report` | 로그인 | 담당 전문가가 보는 리포트 |  |
 | `GET /api/check/bookings/:id/report` | 로그인 | 고객이 보는 리포트와 지난 판 |  |
 | `GET /api/admin/check/bookings/:id/report` | 운영 관리자 | 관리자가 보는 리포트 |  |
+| `GET /api/admin/check/ai` | 운영 관리자 | AI 사용 가능 여부와 이번 달 사용량 |  |
+| `POST /api/admin/check/bookings/:id/translation` | 운영 관리자 | 번역 만들기, 숨기기, 다시 보이기 | `{ edition: z.number().int().min(1), action: z.enum(['retry', 'hide', 'show']) }` |
 | `POST /api/admin/check/bookings/:id/request-revision` | 운영 관리자 | 전문가에게 리포트 보완 요청 | `{ note: text(500, 2) }` |
+
+## CHECK PDF·공유
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `GET /api/check/bookings/:id/report.pdf` | 로그인 | 리포트 PDF. 판과 언어 선택 | `{ lang: z.enum(['ko', 'vi']).optional() }` |
+| `GET /api/check/bookings/:id/share-preview` | 로그인 | 공유했을 때 보이는 글과 고를 수 있는 사진 |  |
+| `GET /api/check/bookings/:id/shares` | 로그인 | 열려 있는 공유 링크 |  |
+| `POST /api/check/bookings/:id/shares` | 로그인 | 공유 링크 만들기. 고른 사진만 공개 | `{ days: z.literal([1, 7, 30]), photos: z.array(uuid).max(200) }` |
+| `DELETE /api/check/bookings/:id/shares/:share` | 로그인 | 공유 링크 취소 |  |
+| `GET /api/check/shared/:token` | 링크를 가진 누구나 | 공유받은 리포트. 로그인 필요 없음 |  |
+| `GET /api/check/shared/:token/photos/:file` | 링크를 가진 누구나 | 공유받은 리포트의 사진. 고른 사진만 |  |
+
+## CHECK 상담
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `POST /api/check/bookings/:id/consult` | 로그인 | 대출·보험 상담 신청 | `{ kind: z.enum(CONSULT_KINDS), call_time: text(100), note: text(1000), agree: z.literal(true), version: z.string().max(40) }` |
+| `POST /api/check/consults/:id/cancel` | 로그인 | 상담 취소와 동의 철회 |  |
+| `POST /api/check/consults/:id/partner` | 로그인 | 제휴사에 전달하는 것에 동의하거나 거절 | `{ answer: z.enum(['yes', 'no']), partner_id: uuid, share_report: z.boolean(), version: z.string().max(40) }` |
+| `GET /api/admin/check/consults` | 운영 관리자 | 상담 신청 목록 | `{ status: z.string().max(100).default('') }` |
+| `GET /api/admin/check/consults/:id` | 운영 관리자 | 상담 상세. 열람 기록을 남김 |  |
+| `POST /api/admin/check/consults/:id` | 운영 관리자 | 상담 상태, 제휴사 동의 요청, 메모 | `{ action: z.enum(['note', 'contacted', 'ask_partner', 'forwarded', 'closed', 'told']), partner_id: uuid.nullish(), admin_note: text(1000).optional() }` |
+| `GET /api/admin/check/partners` | 운영 관리자 | 제휴사 목록 |  |
+| `POST /api/admin/check/partners` | 운영 관리자 | 제휴사 추가 |  |
+| `PUT /api/admin/check/partners/:id` | 운영 관리자 | 제휴사 수정과 중지 |  |
+
+## CHECK AI
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+
+## CHECK 통계
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `GET /api/admin/check/stats` | 운영 관리자 | 지역·차종·전문가별 통계 |  |
+| `GET /api/admin/check/stats.csv` | 운영 관리자 | 통계 CSV |  |
 
 ## CHECK 문제 제기·후기
 

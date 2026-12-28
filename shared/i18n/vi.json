@@ -1661,7 +1661,7 @@
  "csa.open": "Nhận yêu cầu tư vấn vay, bảo hiểm",
  "csa.open_hint": "Khi tắt, chỉ chặn yêu cầu mới, yêu cầu đã nhận vẫn xử lý được.",
  "ckst.title": "Thống kê",
- "ckst.how": "Tính kết quả đến nay của các đơn được đặt trong khoảng thời gian này, không gồm đơn thử. Tỷ lệ hoàn thành chỉ hiện khi có từ 10 đơn đã xác nhận. Tiền đã nhận trừ hoàn tiền, phần chuyên gia và phần Mobiro là tiền đang xử lý.",
+ "ckst.how": "Tính kết quả đến nay của các đơn được đặt trong khoảng thời gian này. Đơn thử được xem riêng. Tỷ lệ hoàn thành chỉ hiện khi có từ 10 đơn đã xác nhận. Tiền đã nhận trừ hoàn tiền, phần chuyên gia và phần Mobiro là tiền đang xử lý.",
  "ckst.by": "Nhóm theo",
  "ckst.by_region": "Khu vực",
  "ckst.by_model": "Dòng xe",

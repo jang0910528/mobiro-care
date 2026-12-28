@@ -30,6 +30,10 @@ Muốn làm tiếp trên điện thoại khác, hãy bấm **Tiếp tục trên 
 
 **Trong 48 giờ** sau khi kết thúc kiểm tra, hãy viết nhận xét chung, ký tên và phát hành. Xếp loại được tính tự động và không sửa được.
 
+Nếu thấy nút **Tạo bản nháp nhận xét**, bạn có thể nhận bản nháp soạn từ kết quả kiểm tra, tối đa 5 lần cho mỗi bản báo cáo. AI có thể sai, vì vậy hãy đọc và sửa cho đúng với những gì bạn đã thấy. Bạn chịu trách nhiệm về nội dung đã phát hành.
+
+Khách có thể tải báo cáo dạng PDF hoặc gửi liên kết cho gia đình và người bán. Đừng ghi tên, số điện thoại hay biển số của khách và người bán vào ghi chú.
+
 Khách xem được ngay sau khi phát hành và nội dung được khóa. Nếu có sai sót, trong 7 ngày hãy bấm **Sửa báo cáo**, ghi lý do và phát hành bản mới. Khách vẫn xem được bản cũ.
 
 Trong 3 ngày sau khi phát hành, khách có thể gọi hỏi bạn. Nếu khách khiếu nại, hãy trả lời trong lịch hẹn. Mobiro là bên quyết định. Bạn được trả lời mỗi đánh giá một lần.

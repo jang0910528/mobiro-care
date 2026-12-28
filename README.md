@@ -39,7 +39,7 @@ npm start                            # http://localhost:4000
 - [관리자 매뉴얼](docs/MANUAL_ADMIN.md) / [정비소 매뉴얼 한국어](docs/MANUAL_PARTNER.ko.md) / [Tiếng Việt](docs/MANUAL_PARTNER.vi.md)
 - [CHECK 전문가 매뉴얼 한국어](docs/MANUAL_EXPERT.ko.md) / [Tiếng Việt](docs/MANUAL_EXPERT.vi.md)
 - [CHECK 체크리스트 초안(정비사 검토용)](docs/CHECKLIST.md)
-- CHECK 설계: [1단계 예약·선입금](docs/superpowers/specs/2026-12-28-mobiro-check-design.md), [2단계 검수·리포트](docs/superpowers/specs/2026-12-28-mobiro-check-stage2-design.md), [3단계 전문가 정산](docs/superpowers/specs/2026-12-28-mobiro-check-stage3-design.md)
+- CHECK 설계: [1단계 예약·선입금](docs/superpowers/specs/2026-12-28-mobiro-check-design.md), [2단계 검수·리포트](docs/superpowers/specs/2026-12-28-mobiro-check-stage2-design.md), [3단계 전문가 정산](docs/superpowers/specs/2026-12-28-mobiro-check-stage3-design.md), [4단계 PDF·공유·통계·상담·AI](docs/superpowers/specs/2026-12-28-mobiro-check-stage4-design.md)
 - [기존 MOBIRO 연동 안내](docs/MOBIRO_INTEGRATION.md)
 
 ## 서버 없이 보는 미리보기
