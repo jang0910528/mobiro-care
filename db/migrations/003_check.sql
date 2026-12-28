@@ -49,7 +49,7 @@ CREATE TABLE check_bookings (
   seller_name text NOT NULL DEFAULT '', seller_phone text NOT NULL DEFAULT '', mode text NOT NULL CHECK (mode IN ('accompany','proxy')), contract boolean NOT NULL, notes text NOT NULL DEFAULT '',
   slot_start timestamptz NOT NULL, slot_end timestamptz NOT NULL,
   status text NOT NULL DEFAULT 'requested' CHECK (status IN ('requested','accepted','confirmed','inspecting','reporting','completed','cancelled','no_show','disputed')),
-  price_inspection bigint NOT NULL, price_contract bigint NOT NULL, travel_fee bigint NOT NULL, total bigint NOT NULL CHECK (total = price_inspection + price_contract + travel_fee), commission_rate numeric(5,2) NOT NULL,
+  price_inspection bigint NOT NULL, price_contract bigint NOT NULL, travel_fee bigint NOT NULL, total bigint NOT NULL CHECK (total = price_inspection + price_contract + travel_fee), commission_rate numeric(5,2) NOT NULL, cancel_fee bigint NOT NULL DEFAULT 0 CHECK (cancel_fee >= 0),
   accept_by timestamptz NOT NULL, pay_by timestamptz, transfer_reported_at timestamptz, accepted_at timestamptz, confirmed_at timestamptz,
   cancelled_by text, cancel_reason text, refund_due bigint NOT NULL DEFAULT 0 CHECK (refund_due >= 0), refund_account text NOT NULL DEFAULT '',
   idempotency_key text NOT NULL, is_test boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (user_id, idempotency_key)

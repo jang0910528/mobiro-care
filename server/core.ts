@@ -89,6 +89,8 @@ export const checkOpen = (s: Record<string, any>): boolean => !!cfg.checkOrigin 
 export async function settings(db: Db = pool): Promise<Record<string, any>> {
   return Object.fromEntries((await q('SELECT key, value FROM settings', [], db)).map((r) => [r.key, r.value]))
 }
+/** 두 주소의 알림을 나누는 조건. 문의 답변은 문의함을 함께 쓰므로 양쪽에 보인다 */
+export const NOTICE_HERE = (p: string) => `(starts_with(type,'check_')=${p} OR type='inquiry_answered')`
 export async function notify(db: Db, userId: string, type: string, params: Row = {}, link = '', dedupe: string | null = null) {
   await db.query('INSERT INTO notifications (user_id,type,params,link,dedupe_key) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (dedupe_key) DO NOTHING', [userId, type, params, link, dedupe])
 }

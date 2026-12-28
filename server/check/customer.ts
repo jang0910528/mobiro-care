@@ -37,7 +37,7 @@ export default async function (app: FastifyInstance) {
       const row = {
         code: code('K'), user_id: u.id, expert_id: e.id, vehicle, listing_url: b.listing_url || null, region_id: b.region_id, address: b.address, lat: b.lat, lng: b.lng, seller_name: b.seller_name, seller_phone: b.seller_phone,
         mode: b.mode, contract: b.contract, notes: b.notes, slot_start: slot.start, slot_end: slot.end, price_inspection: p.inspection, price_contract: p.contract, travel_fee: p.travel, total: p.total,
-        commission_rate: s.check_commission_rate, accept_by: acceptBy(new Date()), idempotency_key: b.key, is_test: u.is_test || e.is_test,
+        commission_rate: s.check_commission_rate, cancel_fee: s.check_cancel_fee, accept_by: acceptBy(new Date(), slot.start), idempotency_key: b.key, is_test: u.is_test || e.is_test,
       }
       const cols = Object.keys(row)
       const { id } = must(await one(`INSERT INTO check_bookings (${cols.join(',')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(',')}) RETURNING id`, Object.values(row), db))
@@ -98,7 +98,7 @@ export default async function (app: FastifyInstance) {
     const { refund_account } = z.object({ refund_account: account }).parse(req.body)
     await tx(async (db) => {
       const b = await mine(db, u.id, idOf(req))
-      if (b.refund_due <= 0) fail(409, 'invalid_transition')
+      if (b.refund_due <= 0 && !(b.status === 'cancelled' && b.transfer_reported_at)) fail(409, 'invalid_transition')
       await db.query('UPDATE check_bookings SET refund_account=$2 WHERE id=$1', [b.id, refund_account])
     })
     return { ok: true }

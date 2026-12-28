@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { audit, must, fail, notify, one, pool, q, settings, tx } from '../core.ts'
-import { CHECK_CLASSES, CHECK_OPEN_CONTACT } from '../../shared/check.ts'
+import type { User } from '../bookings.ts'
+import { audit, must, fail, notify, one, pool, q, settings, tx, type Db, type Row } from '../core.ts'
+import { CHECK_CLASSES, CHECK_OPEN_CONTACT, payBy } from '../../shared/check.ts'
 import { filesOf } from '../files.ts'
 import { idOf, money, need, needElevated, text } from '../http.ts'
 import { addLedger, CHECK_ROW, checkEvents, lockCheck, moneyOf, moveCheck, netPaid, viewFor } from './bookings.ts'
@@ -13,7 +14,7 @@ const like = (s: string) => (s ? `%${s.replace(/[%_\\]/g, '\\$&')}%` : null)
 
 /** 관리자가 처리해야 하는 예약. 건수와 목록이 같은 조건을 쓴다 */
 const TODO = {
-  payments: `b.status='accepted' AND b.transfer_reported_at IS NOT NULL`,
+  payments: 'b.transfer_reported_at IS NOT NULL', // 확인하면 비운다. 신고 뒤 취소된 예약도 확인할 때까지 남는다
   refunds: 'b.refund_due>0',
   overdue: `b.status='confirmed' AND b.slot_end<now()`,
   suspended_with_bookings: `b.status IN ('requested','accepted','confirmed') AND b.expert_id IN (SELECT id FROM check_experts WHERE status='suspended')`,
@@ -105,6 +106,14 @@ export default async function (app: FastifyInstance) {
   })
 
   // 입금과 환불. 모두 예약 행을 먼저 잠근다
+  /** 입금 대기 예약의 장부가 바뀐 뒤: 전액이면 확정, 시각이 지났으면 취소, 모자라면 다시 입금할 시간을 준다 */
+  const settle = async (db: Db, b: Row, u: User) => {
+    const paid = await netPaid(db, b.id), now = new Date()
+    if (b.slot_start <= now) return moveCheck(db, b, 'cancelled', 'system', null, { refund_due: paid }, 'slot_passed')
+    if (paid >= b.total) return moveCheck(db, b, 'confirmed', 'admin', u, { refund_due: paid - b.total })
+    await db.query('UPDATE check_bookings SET pay_by=GREATEST(pay_by,$2) WHERE id=$1', [b.id, payBy(now, b.slot_start)])
+    await notify(db, b.user_id, 'check_booking_underpaid', { code: b.code }, `/bookings/${b.id}`)
+  }
   const entry = z.object({ amount: money.min(1), bank_ref: text(80, 3), note: text(300).default('') })
   app.post('/api/admin/check/bookings/:id/payment', async (req) => {
     const u = need(req, ...A)
@@ -114,11 +123,10 @@ export default async function (app: FastifyInstance) {
       if (b.status === 'requested') fail(409, 'invalid_transition')
       await addLedger(db, b, 'payment', x, u.id)
       await audit(db, u.id, 'check_ledger.payment', b.id, x, req.ip)
-      if (b.status !== 'accepted') return db.query('UPDATE check_bookings SET refund_due=refund_due+$2 WHERE id=$1', [b.id, x.amount]) // 취소 뒤 입금이나 중복 입금
-      const paid = await netPaid(db, b.id)
-      if (b.slot_start <= new Date()) await moveCheck(db, b, 'cancelled', 'system', null, { refund_due: paid }, 'slot_passed')
-      else if (paid >= b.total) await moveCheck(db, b, 'confirmed', 'admin', u, { refund_due: paid - b.total })
-      else await notify(db, b.user_id, 'check_booking_underpaid', { code: b.code }, `/bookings/${b.id}`)
+      await db.query('UPDATE check_bookings SET transfer_reported_at=NULL WHERE id=$1', [b.id])
+      if (b.status === 'accepted') return settle(db, b, u)
+      await db.query('UPDATE check_bookings SET refund_due=refund_due+$2 WHERE id=$1', [b.id, x.amount]) // 취소 뒤 입금이나 중복 입금
+      await notify(db, b.user_id, 'check_booking_refund_due', { code: b.code }, `/bookings/${b.id}`)
     })
     return { ok: true }
   })
@@ -137,21 +145,39 @@ export default async function (app: FastifyInstance) {
   })
   app.post('/api/admin/check/bookings/:id/reverse', async (req) => {
     const u = needElevated(req, ...A)
-    const x = z.object({ ledger_id: z.number().int(), note: text(300, 2) }).parse(req.body)
+    // amount를 주면 같은 거래를 올바른 금액으로 다시 등록한다
+    const x = z.object({ ledger_id: z.number().int(), note: text(300, 2), amount: money.min(1).nullish(), bank_ref: text(80, 3).nullish() }).parse(req.body)
     await tx(async (db) => {
       const b = await lockCheck(db, idOf(req))
       const l = must(await one('SELECT * FROM check_ledger WHERE id=$1 AND booking_id=$2 AND reverses_id IS NULL', [x.ledger_id, b.id], db))
       await db.query('INSERT INTO check_ledger (booking_id,kind,amount,bank_ref,reverses_id,note,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7)', [b.id, l.kind, -l.amount, l.bank_ref, l.id, x.note, u.id])
       await db.query('DELETE FROM check_bank_refs WHERE ledger_id=$1', [l.id])
-      const net = await netPaid(db, b.id)
-      if (net < 0) fail(409, 'reverse_refund_first')
-      let due = 0
-      if (CHECK_OPEN_CONTACT.includes(b.status)) {
-        if (net < b.total) fail(409, 'cancel_first')
-        due = net - b.total
-      } else if (b.status !== 'accepted') due = l.kind === 'refund' ? b.refund_due + l.amount : Math.min(Math.max(0, b.refund_due - l.amount), net)
-      await db.query('UPDATE check_bookings SET refund_due=$2 WHERE id=$1', [b.id, due])
+      if (x.amount) await addLedger(db, b, l.kind, { amount: x.amount, bank_ref: x.bank_ref || l.bank_ref, note: x.note }, u.id)
+      const net = await netPaid(db, b.id), change = (x.amount ?? 0) - l.amount
+      if (net < 0) fail(409, l.kind === 'refund' ? 'refund_exceeds' : 'reverse_refund_first')
+      if (b.status === 'accepted') {
+        if (x.amount) await settle(db, b, u)
+        else await db.query('UPDATE check_bookings SET transfer_reported_at=now() WHERE id=$1', [b.id]) // 다시 확인할 때까지 자동 취소를 막는다
+      } else {
+        const confirmed = CHECK_OPEN_CONTACT.includes(b.status)
+        if (confirmed && net < b.total) fail(409, 'cancel_first')
+        const due = confirmed ? net - b.total : l.kind === 'refund' ? b.refund_due - change : Math.min(Math.max(0, b.refund_due + change), net)
+        if (due < 0) fail(409, 'refund_exceeds')
+        await db.query('UPDATE check_bookings SET refund_due=$2 WHERE id=$1', [b.id, due])
+      }
       await audit(db, u.id, 'check_ledger.reverse', b.id, x, req.ip)
+    })
+    return { ok: true }
+  })
+  // 고객이 입금했다고 알렸지만 은행 내역에 없을 때
+  app.post('/api/admin/check/bookings/:id/not-arrived', async (req) => {
+    const u = need(req, ...A)
+    await tx(async (db) => {
+      const b = await lockCheck(db, idOf(req))
+      if (!b.transfer_reported_at) fail(409, 'invalid_transition')
+      await db.query('UPDATE check_bookings SET transfer_reported_at=NULL, pay_by=GREATEST(pay_by,$2) WHERE id=$1', [b.id, payBy(new Date(), b.slot_start)])
+      await notify(db, b.user_id, 'check_booking_not_arrived', { code: b.code }, `/bookings/${b.id}`)
+      await audit(db, u.id, 'check_booking.not_arrived', b.id, { reported: b.transfer_reported_at }, req.ip)
     })
     return { ok: true }
   })

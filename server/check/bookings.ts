@@ -43,7 +43,7 @@ export async function moveCheck(db: Db, b: Row, to: CheckStatus, actor: CheckAct
   const now = new Date()
   const patch: Row = { ...set, status: to }
   if (to === 'accepted') Object.assign(patch, { accepted_at: now, pay_by: payBy(now, b.slot_start) })
-  if (to === 'confirmed') patch.confirmed_at = now
+  if (to === 'confirmed') Object.assign(patch, { confirmed_at: now, transfer_reported_at: null })
   if (to === 'cancelled') Object.assign(patch, { cancelled_by: actor, cancel_reason: note })
   const keys = Object.keys(patch)
   const next = must(await one(`UPDATE check_bookings SET ${keys.map((k, i) => `${k}=$${i + 2}`).join(',')} WHERE id=$1 RETURNING *`, [b.id, ...keys.map((k) => patch[k])], db))
@@ -93,7 +93,7 @@ export async function refundFor(db: Db, b: Row, by: CheckActor, now = new Date()
   if (b.status !== 'confirmed') return { refund: paid, fee: 0 }
   const base = Math.min(paid, b.total)
   const dayBefore18 = localToUtc(addDays(localDate(b.slot_start, CHECK_TZ), -1), '18:00', CHECK_TZ)
-  const refund = paid - base + refundAmount({ paid: base, paidAt: b.confirmed_at, slotStart: b.slot_start, dayBefore18, now, by, fee: (await settings(db)).check_cancel_fee as number })
+  const refund = paid - base + refundAmount({ paid: base, paidAt: b.confirmed_at, slotStart: b.slot_start, dayBefore18, now, by, fee: b.cancel_fee })
   return { refund, fee: paid - refund }
 }
 /** 은행 이체 메모. 은행이 기호를 지우는 일이 있어 줄표 없이 쓴다 */

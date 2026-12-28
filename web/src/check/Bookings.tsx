@@ -26,12 +26,12 @@ function Copy({ label, value, children }: { label: string; value: string; childr
   const { t, toast } = useApp()
   return <div className="copyrow"><small>{label}</small><b>{children ?? value}</b><Btn kind="line small" aria-label={`${label} ${t('ck.copy')}`} onClick={() => navigator.clipboard.writeText(value).then(() => toast(t('ck.copied')), () => toast(t('ck.copy_failed'), true))}>{t('ck.copy')}</Btn></div>
 }
-function Pay({ b, p, reload }: { b: Row; p: Row; reload: () => void }) {
+function Pay({ b, p, paid, reload }: { b: Row; p: Row; paid: number; reload: () => void }) {
   const { t, money } = useApp()
   const [img, setImg] = useState('')
   const { busy, run } = useAction()
   useEffect(() => { QR.toDataURL(p.qr, { margin: 2, width: 440 }).then(setImg, () => setImg('')) }, [p.qr])
-  return <div className="payslip"><div><h2>{t(b.transfer_reported_at ? 'ck.pay_checking' : 'ck.pay_title')}</h2><p className="muted">{b.transfer_reported_at ? t('ck.pay_checking_d') : <Left until={p.pay_by} />}</p></div>
+  return <div className="payslip"><div><h2>{t(b.transfer_reported_at ? 'ck.pay_checking' : 'ck.pay_title')}</h2><p className="muted">{b.transfer_reported_at ? t('ck.pay_checking_d') : <Left until={p.pay_by} />}</p>{paid > 0 && <p className="note warn">{t('ck.pay_short', { v: money(paid), left: money(p.amount) })}</p>}</div>
     <Copy label={t('ck.pay_amount')} value={String(p.amount)}><span className="amount">{money(p.amount)}</span></Copy><Copy label={p.bank} value={p.account} /><div className="copyrow"><small>{t('ck.pay_name')}</small><b>{p.name}</b></div><Copy label={t('ck.pay_memo')} value={p.memo} />
     {img && <figure><img src={img} alt={t('ck.pay_qr')} /><figcaption className="small muted">{t('ck.pay_qr')}</figcaption></figure>}
     {!b.transfer_reported_at && <Btn busy={busy} onClick={() => run(async () => { await api('POST', `/check/bookings/${b.id}/transfer-reported`); reload() })}>{t('ck.paid')}</Btn>}</div>
@@ -54,9 +54,9 @@ export function Booking() {
   return <Page title={t('ck.booking')}><Load q={q}>{({ booking: b, events, payment, money: m, retry }) => <>
     <section className="jobhead"><Status s={b.status} ns="cst" /><h2>{carName(b)}</h2><p className="when">{date(b.slot_start, { time: true, long: true })}</p><p className="muted">{b.code}</p></section>
     {!payment && <div className={'next' + (['requested', 'confirmed'].includes(b.status) ? '' : ' calm')}><b>{t(`ck.now_${b.status}`)}</b>{b.status === 'requested' && <span><Left until={b.accept_by} /></span>}{retry && <Link className="btn" to={`/experts?${new URLSearchParams(Object.entries(retry).map(([k, x]) => [k, String(x)]))}`}>{t('ck.find_other')}</Link>}</div>}
-    {payment && <Pay b={b} p={payment} reload={q.reload} />}
+    {payment && <Pay b={b} p={payment} paid={m.paid - m.refunded} reload={q.reload} />}
     {b.refund_due === 0 && m.refunded > 0 && <div className="next calm"><b>{t('ck.refund_done')}</b><span>{money(m.refunded)}</span></div>}
-    {b.refund_due > 0 && <div className="next"><b>{t('ck.refund_waiting', { v: money(b.refund_due) })}</b>{b.refund_account ? <span>{t('ck.refund_to', { v: b.refund_account })}</span> : <><span>{t('ck.refund_need_account')}</span><Form submit={t('save')} fields={[{ k: 'refund_account', label: t('ck.refund_account'), req: true, hint: t('ck.refund_account_hint') }]} onSubmit={async (x) => { await api('POST', `/check/bookings/${b.id}/refund-account`, x); toast(t('ok.saved')); q.reload() }} /></>}</div>}
+    {(b.refund_due > 0 || (b.status === 'cancelled' && b.transfer_reported_at)) && <div className="next"><b>{b.refund_due > 0 ? t('ck.refund_waiting', { v: money(b.refund_due) }) : t('ck.refund_checking')}</b>{b.refund_account ? <span>{t('ck.refund_to', { v: b.refund_account })}</span> : <><span>{t('ck.refund_need_account')}</span><Form submit={t('save')} fields={[{ k: 'refund_account', label: t('ck.refund_account'), req: true, hint: t('ck.refund_account_hint') }]} onSubmit={async (x) => { await api('POST', `/check/bookings/${b.id}/refund-account`, x); toast(t('ok.saved')); q.reload() }} /></>}</div>}
     <section><h2>{t('ck.details')}</h2><dl className="info">{([['ck.expert', <Link className="link" to={`/experts/${b.expert_id}`}>{b.expert_name}</Link>], ['f.phone', b.expert_phone ? <a className="link" href={`tel:${b.expert_phone}`}>{b.expert_phone}</a> : ['requested', 'accepted'].includes(b.status) && t('ck.phone_later')], ['ck.s_place', `${b.address}, ${L(b, 'region')}`], ['ck.modes', t(`ck.mode_${b.mode}`)], ['ck.seller', [b.seller_name, b.seller_phone].filter(Boolean).join(', ')], ['ck.ask', b.notes]] as [string, ReactNode][]).filter(([, x]) => x).map(([k, x]) => <div className="pair" key={k}><dt>{t(k)}</dt><dd>{x}</dd></div>)}</dl></section>
     <section><h2>{t('ck.amounts')}</h2><Breakdown inspection={b.price_inspection} contract={b.price_contract} travel={b.travel_fee} total={b.total} />{m.paid > 0 && <p className="note">{t('ck.paid_sum', { v: money(m.paid) })}{m.refunded > 0 && ` ${t('ck.refunded_sum', { v: money(m.refunded) })}`}</p>}</section>
     <section><h2>{t('history')}</h2><Timeline events={events} ns="cst" /></section>

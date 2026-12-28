@@ -65,9 +65,11 @@ export default async function (app: FastifyInstance) {
     }).parse(req.body)
     await tx(async (db) => {
       await db.query('UPDATE check_experts SET hours=$2, closed_dates=$3 WHERE id=$1', [expert.id, JSON.stringify(b.hours), b.closed_dates])
+      // 운영팀이 중지한 지역도 이미 등록한 전문가의 설정은 남겨 둔다
+      const held = new Set((await q('SELECT region_id FROM check_expert_regions WHERE expert_id=$1', [expert.id], db)).map((r) => r.region_id))
       await db.query('DELETE FROM check_expert_regions WHERE expert_id=$1', [expert.id])
       for (const r of b.regions) {
-        await regionFor('check', r.region_id, db)
+        if (!held.has(r.region_id)) await regionFor('check', r.region_id, db)
         await db.query('INSERT INTO check_expert_regions VALUES ($1,$2,$3)', [expert.id, r.region_id, r.travel_fee])
       }
     })

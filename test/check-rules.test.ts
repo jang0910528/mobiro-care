@@ -7,6 +7,15 @@ const dayBefore18 = new Date('2027-01-09T11:00:00Z') // 현지 전날 18:00
 const base = { paid: 1_000_000, paidAt: new Date('2027-01-08T00:00:00Z'), slotStart: slot, dayBefore18, by: 'customer' as const, fee: 200_000 }
 const at = (s: string, over = {}) => refundAmount({ ...base, now: new Date(s), ...over })
 
+it('검수 시각이 지나면 방금 입금 확인된 예약도 고객 취소로 환불되지 않는다', () => {
+  assert.equal(at('2027-01-10T03:20:00Z', { paidAt: new Date('2027-01-10T02:40:00Z') }), 0)
+  assert.equal(at('2027-01-10T02:59:00Z', { paidAt: new Date('2027-01-10T02:40:00Z') }), 1_000_000)
+})
+it('가까운 예약도 입금할 시간이 한 시간은 남는다', () => {
+  const near = acceptBy(new Date('2027-01-10T00:00:00Z'), slot) // 3시간 전 신청
+  assert.equal(near.toISOString(), '2027-01-10T01:00:00.000Z')
+  assert.equal(payBy(near, slot).getTime() - near.getTime(), 3600e3)
+})
 it('환불 경계', () => {
   assert.equal(at('2027-01-09T10:59:59Z'), 1_000_000)
   assert.equal(at('2027-01-09T11:00:00Z'), 800_000)
@@ -17,7 +26,7 @@ it('환불 경계', () => {
   assert.equal(at('2027-01-10T01:00:00Z', { fee: 2_000_000 }), 0)
 })
 it('기한과 금액', () => {
-  assert.equal(acceptBy(new Date('2027-01-09T00:00:00Z')).toISOString(), '2027-01-09T02:00:00.000Z')
+  assert.equal(acceptBy(new Date('2027-01-09T00:00:00Z'), slot).toISOString(), '2027-01-09T02:00:00.000Z')
   assert.equal(payBy(new Date('2027-01-10T00:30:00Z'), slot).toISOString(), '2027-01-10T02:00:00.000Z')
   assert.equal(payBy(new Date('2027-01-09T00:00:00Z'), slot).toISOString(), '2027-01-09T02:00:00.000Z')
   assert.equal(total({ inspection: 900_000, contract: 200_000, travel: 100_000 }), 1_200_000)

@@ -119,6 +119,7 @@ GET /api/admin/check/bookings|예약 목록. todo로 처리할 일만 조회
 GET /api/admin/check/bookings/:id|예약 상세와 장부. 열람 기록이 남음
 POST /api/admin/check/bookings/:id/payment|확인한 입금 등록. 전액이면 확정
 POST /api/admin/check/bookings/:id/refund|송금한 환불 등록
-POST /api/admin/check/bookings/:id/reverse|잘못 등록한 기록을 반대 금액으로 정정
+POST /api/admin/check/bookings/:id/reverse|잘못 등록한 기록을 반대 금액으로 정정. amount를 주면 올바른 금액으로 다시 등록
+POST /api/admin/check/bookings/:id/not-arrived|입금 신고가 은행 내역에 없을 때 신고를 정리
 POST /api/admin/check/bookings/:id/cancel|취소 또는 환불 대상 금액 수정
 POST /api/admin/check/bookings/:id/no-show|전문가 불참 처리

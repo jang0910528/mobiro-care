@@ -475,3 +475,104 @@ describe('관리자 할 일과 출시 전환', () => {
     await s.ok('POST', `/partner/bookings/${old.json.id}/move`, { to: 'confirmed' })
   })
 })
+
+describe('최종 검토에서 나온 문제', () => {
+  let adm: Client, e: Awaited<ReturnType<typeof expert>>
+  const row = async (id: string) => (await one('SELECT * FROM check_bookings WHERE id=$1', [id]))!
+  const pay = (id: string, amount: number, bank_ref: string = key()) => adm.post(`/admin/check/bookings/${id}/payment`, { amount, bank_ref })
+  const queue = async (id: string) => (await adm.ok('GET', '/admin/check/bookings?todo=payments')).some((b: any) => b.id === id)
+  const inbox = async (c: Client) => (await q(`SELECT n.type FROM notifications n JOIN sessions s USING (user_id) WHERE s.revoked_at IS NULL AND user_id=$1 ORDER BY n.id`, [(await c.get('/me')).json.user.id])).map((x: any) => x.type)
+  const start = async () => { await openCheck(); adm = await admin(); await elevate(adm); e = await expert(adm) }
+
+  it('입금했다고 알린 뒤 취소해도 확인할 때까지 관리자 목록에 남는다', async () => {
+    await start()
+    const { c, id } = await checkBooking(e)
+    await c.ok('POST', `/check/bookings/${id}/transfer-reported`)
+    await c.ok('POST', `/check/bookings/${id}/cancel`, { expected_refund: 0 })
+    assert.ok(await queue(id))
+    err(await c.del('/me'), 409, 'active_bookings')
+    await c.ok('POST', `/check/bookings/${id}/refund-account`, { refund_account: 'VCB 123 PHAM HOA' })
+    assert.equal((await pay(id, 1_200_000)).status, 200)
+    assert.ok(!(await queue(id)))
+    assert.deepEqual([(await row(id)).refund_due, (await row(id)).refund_account], [1_200_000, 'VCB 123 PHAM HOA'])
+    assert.equal((await inbox(c)).at(-1), 'check_booking_refund_due')
+  })
+  it('들어온 돈이 없으면 관리자가 신고를 정리하고 고객은 다시 입금할 수 있다', async () => {
+    await start()
+    const a = await checkBooking(e), b = await checkBooking(e, 'accepted', { time: '14:00' })
+    for (const x of [a, b]) await x.c.ok('POST', `/check/bookings/${x.id}/transfer-reported`)
+    await q(`UPDATE check_bookings SET pay_by=now()-interval '1 hour' WHERE id=$1`, [a.id])
+    await b.c.ok('POST', `/check/bookings/${b.id}/cancel`, { expected_refund: 0 })
+    for (const x of [a, b]) { await adm.ok('POST', `/admin/check/bookings/${x.id}/not-arrived`); assert.ok(!(await queue(x.id))); assert.equal((await inbox(x.c)).at(-1), 'check_booking_not_arrived') }
+    await runCheckJobs()
+    assert.equal((await row(a.id)).status, 'accepted')
+    assert.ok((await row(a.id)).pay_by > new Date())
+    err(await adm.post(`/admin/check/bookings/${a.id}/not-arrived`), 409, 'invalid_transition')
+    assert.equal((await b.c.del('/me')).status, 200)
+  })
+  it('잘못 적은 입금액을 예약을 취소하지 않고 고친다', async () => {
+    await start()
+    const { id } = await checkBooking(e)
+    const fix = async (x: any) => { const l = (await adm.ok('GET', `/admin/check/bookings/${id}`)).ledger.findLast((y: any) => !y.reversed && !y.reverses_id); return adm.post(`/admin/check/bookings/${id}/reverse`, { ledger_id: l.id, note: 'Nhập sai', ...x }) }
+    await pay(id, 12_000_000, 'FIX-1')
+    assert.equal((await row(id)).refund_due, 10_800_000)
+    err(await fix({}), 409, 'cancel_first')
+    err(await fix({ amount: 1_000_000 }), 409, 'cancel_first')
+    assert.equal((await fix({ amount: 1_200_000 })).status, 200)
+    assert.deepEqual([(await row(id)).status, (await row(id)).refund_due], ['confirmed', 0])
+    const d = await adm.ok('GET', `/admin/check/bookings/${id}`)
+    assert.deepEqual([d.money, d.ledger.length, d.ledger.at(-1).bank_ref], [{ paid: 1_200_000, refunded: 0 }, 3, 'FIX-1'])
+    // 입금 대기 예약은 고친 금액이 전액이면 확정된다
+    const b = await checkBooking(e, 'accepted', { time: '14:00' })
+    await pay(b.id, 120_000, 'FIX-2')
+    const l = (await adm.ok('GET', `/admin/check/bookings/${b.id}`)).ledger[0]
+    await adm.ok('POST', `/admin/check/bookings/${b.id}/reverse`, { ledger_id: l.id, note: 'Nhập sai', amount: 1_200_000 })
+    assert.equal((await row(b.id)).status, 'confirmed')
+    // 환불 금액을 잘못 적은 경우
+    await b.c.ok('POST', `/check/bookings/${b.id}/cancel`, { expected_refund: 1_200_000, refund_account: 'VCB 123' })
+    await adm.ok('POST', `/admin/check/bookings/${b.id}/refund`, { amount: 120_000, bank_ref: 'FIX-3' })
+    const r = (await adm.ok('GET', `/admin/check/bookings/${b.id}`)).ledger.at(-1)
+    err(await adm.post(`/admin/check/bookings/${b.id}/reverse`, { ledger_id: r.id, note: 'Nhập sai', amount: 1_300_000 }), 409, 'refund_exceeds')
+    await adm.ok('POST', `/admin/check/bookings/${b.id}/reverse`, { ledger_id: r.id, note: 'Nhập sai', amount: 1_200_000 })
+    assert.equal((await row(b.id)).refund_due, 0)
+  })
+  it('입금이 모자라면 신고 상태를 풀고 다시 입금할 시간을 준다', async () => {
+    await start()
+    const { c, id } = await checkBooking(e)
+    await c.ok('POST', `/check/bookings/${id}/transfer-reported`)
+    await q(`UPDATE check_bookings SET pay_by=now()-interval '1 hour' WHERE id=$1`, [id])
+    await pay(id, 1_000_000)
+    const d = (await c.get(`/check/bookings/${id}`)).json
+    assert.deepEqual([d.booking.transfer_reported_at, d.payment.amount, d.money.paid], [null, 200_000, 1_000_000])
+    assert.ok(new Date(d.payment.pay_by) > new Date())
+    await c.ok('POST', `/check/bookings/${id}/transfer-reported`)
+    assert.ok(await queue(id))
+  })
+  it('지역이 중지돼도 전문가는 일정을 저장한다', async () => {
+    await start()
+    const g = (await one(`INSERT INTO regions (country,city,name_ko,name_vi,lat,lng,sort,services) VALUES ('VN','HCM','임시','Tạm',10,106,99,'{check}') RETURNING id`))!.id
+    const put = (ids: number[]) => e.put('/check/pro/schedule', { hours: { 1: ['08:00', '18:00'] }, closed_dates: [], regions: ids.map((region_id) => ({ region_id, travel_fee: 0 })) })
+    assert.equal((await put([5, g])).status, 200)
+    await q('UPDATE regions SET active=false WHERE id=$1', [g])
+    assert.equal((await put([5, g])).status, 200)
+    assert.equal((await put([5])).status, 200)
+    err(await put([5, g]), 400, 'invalid_input')
+  })
+  it('문의 답변은 CHECK 주소에서도 알린다', async () => {
+    const c = await customer(), a = await admin(), host = new URL(cfg.checkOrigin).host
+    const { id } = await c.ok('POST', '/inquiries', { body: 'Xin hỏi' })
+    await a.ok('POST', `/admin/inquiries/${id}`, { reply: 'Chào bạn' })
+    for (const h of [host, 'localhost:4000']) {
+      assert.equal((await c.call('GET', '/me', undefined, { host: h })).json.unread, 1)
+      assert.equal((await c.call('GET', '/notifications', undefined, { host: h })).json.length, 1)
+    }
+  })
+  it('취소 수수료는 신청할 때의 금액으로 고정된다', async () => {
+    await start()
+    const { c, id } = await checkBooking(e)
+    await pay(id, 1_200_000)
+    await q(`UPDATE check_bookings SET confirmed_at=now()-interval '2 hours', slot_start=now()+interval '2 hours', slot_end=now()+interval '4 hours' WHERE id=$1`, [id])
+    await q(`UPDATE settings SET value='900000' WHERE key='check_cancel_fee'`)
+    assert.deepEqual((await c.get(`/check/bookings/${id}/cancel-preview`)).json, { refund: 1_000_000, fee: 200_000 })
+  })
+})

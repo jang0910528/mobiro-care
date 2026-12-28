@@ -27,13 +27,14 @@ export const expertShare = (p: { inspection: number; contract: number; travel: n
   const base = p.inspection + p.contract
   return base - Math.round((base * p.rate) / 100) + p.travel
 }
-export const acceptBy = (created: Date) => new Date(created.getTime() + 2 * HOUR)
+/** 답변 기한은 신청 후 2시간. 가까운 예약은 입금할 시간이 1시간 이상 남도록 앞당긴다 */
+export const acceptBy = (created: Date, slotStart: Date) => new Date(Math.min(created.getTime() + 2 * HOUR, slotStart.getTime() - 2 * HOUR))
 export const payBy = (accepted: Date, slotStart: Date) => new Date(Math.min(accepted.getTime() + 2 * HOUR, slotStart.getTime() - HOUR))
 
 export function refundAmount(p: { paid: number; paidAt: Date; slotStart: Date; dayBefore18: Date; now: Date; by: CheckActor; fee: number }): number {
   if (p.by !== 'customer') return p.paid
-  if (p.now.getTime() - p.paidAt.getTime() <= HOUR || p.now < p.dayBefore18) return p.paid
-  return p.now >= p.slotStart ? 0 : Math.max(0, p.paid - p.fee)
+  if (p.now >= p.slotStart) return 0
+  return p.now.getTime() - p.paidAt.getTime() <= HOUR || p.now < p.dayBefore18 ? p.paid : Math.max(0, p.paid - p.fee)
 }
 
 export function crc16(s: string): string {
