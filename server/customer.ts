@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { day, idOf, need, text, uuid } from './http.ts'
+import { day, idOf, need, text, uuid, regionFor } from './http.ts'
 import { claimSlot, insertBooking, lockBooking, move, vehicleSnapshot, type User } from './bookings.ts'
 import { code, digits, fail, localDate, must, notify, notifyShop, one, pool, q, settings, track, tx, type Db, type Row } from './core.ts'
 import { attach, fileIds, filesOf } from './files.ts'
@@ -199,6 +199,7 @@ export default async function (app: FastifyInstance) {
   app.post('/api/quote-requests', async (req) => {
     const u = need(req)
     const b = z.object({ vehicle_id: uuid, region_id: z.number().int(), category_id: z.number().int(), items: text(300, 2), symptom: text(2000).default(''), since: text(100).default(''), desired_date: day.nullish(), mobile: z.boolean().default(false), notes: text(1000).default(''), files: fileIds, mileage: z.number().int().min(0).max(3_000_000).optional(), parent_id: uuid.nullish(), key }).parse(req.body)
+    await regionFor('care', b.region_id)
     const again = await one('SELECT id FROM quote_requests WHERE user_id=$1 AND idempotency_key=$2', [u.id, b.key])
     if (again) return again
     return tx(async (db) => {

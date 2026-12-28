@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { day, idOf, money, need, sendCsv, shopOf, text } from './http.ts'
+import { day, idOf, money, need, sendCsv, shopOf, text, regionFor } from './http.ts'
 import { normalizePhone } from './auth.ts'
 import { lockBooking, move } from './bookings.ts'
 import { audit, csv, fail, localDate, must, notify, one, pool, q, safeEq, track, tx, type Db, type Row } from './core.ts'
@@ -34,7 +34,7 @@ export default async function (app: FastifyInstance) {
   app.post('/api/partner/apply', async (req) => {
     const u = need(req, 'customer', 'shop_owner')
     const { docs, photos, ...b } = profile.extend({ docs: fileIds, photos: fileIds }).parse(req.body)
-    const region = must(await one('SELECT country FROM regions WHERE id=$1', [b.region_id]))
+    const region = await regionFor('care', b.region_id)
     b.phone = await normalizePhone(b.phone, region.country).catch(() => b.phone) // 매장 번호는 유선전화일 수 있다
     return tx(async (db) => {
       const mine = await one(`SELECT s.id,s.status FROM shop_members m JOIN shops s ON s.id=m.shop_id WHERE m.user_id=$1 FOR UPDATE OF s`, [u.id], db)

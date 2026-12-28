@@ -1,4 +1,4 @@
-import Fastify from 'fastify'
+import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import cookie from '@fastify/cookie'
 import helmet from '@fastify/helmet'
 import multipart from '@fastify/multipart'
@@ -28,13 +28,15 @@ export async function build(opts: { logger?: boolean } = {}) {
     hsts: cfg.prod,
   })
 
+  const checkHost = cfg.checkOrigin && new URL(cfg.checkOrigin).host
+  const origins = [cfg.origin, cfg.checkOrigin].filter(Boolean)
   app.decorateRequest('user', null)
   app.decorateRequest('tokenHash', '')
   app.decorateRequest('elevated', false)
   app.addHook('onRequest', async (req) => {
     if (!req.url.startsWith('/api/')) return
     // 쿠키 인증이므로 다른 출처에서 온 변경 요청을 거부(CSRF)
-    if (!['GET', 'HEAD'].includes(req.method) && req.headers.origin && req.headers.origin !== cfg.origin) fail(403, 'bad_origin')
+    if (!['GET', 'HEAD'].includes(req.method) && req.headers.origin && !origins.includes(req.headers.origin)) fail(403, 'bad_origin')
     const t = req.cookies[COOKIE]
     if (!t) return
     req.tokenHash = sha(t)
@@ -60,12 +62,17 @@ export async function build(opts: { logger?: boolean } = {}) {
 
   const dist = resolve(import.meta.dirname, '../dist')
   if (existsSync(dist)) {
-    await app.register(statics, { root: dist, setHeaders: (res: any, path) => void (res.setHeader ?? res.header).call(res, 'cache-control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache') })
-    app.setNotFoundHandler((req, reply) => {
+    await app.register(statics, { root: dist, index: false, setHeaders: (res: any, path) => void (res.setHeader ?? res.header).call(res, 'cache-control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache') })
+    const page = (req: FastifyRequest, reply: FastifyReply) => {
       if (req.url.startsWith('/api/') || !['GET', 'HEAD'].includes(req.method) || /\.\w+$/.test(req.url.split('?')[0])) return reply.code(404).send({ error: 'not_found' })
-      const page = /^\/(partner|admin)(\/|\?|$)/.exec(req.url)?.[1] ?? 'index'
-      return reply.sendFile(`${page}.html`)
-    })
+      const area = /^\/(partner|admin|pro)(\/|\?|$)/.exec(req.url)?.[1]
+      const check = !!checkHost && req.host === checkHost
+      if (area && (area === 'pro') !== check) return reply.code(404).send({ error: 'not_found' })
+      const name = check ? (area ? 'check-pro' : 'check') : area ?? 'index'
+      return reply.sendFile(`${name}.html`)
+    }
+    app.get('/', page)
+    app.setNotFoundHandler(page)
   }
   return app
 }

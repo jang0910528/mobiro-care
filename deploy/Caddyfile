@@ -1,4 +1,4 @@
-{$DOMAIN} {
+{$DOMAIN}, {$CHECK_DOMAIN} {
 	encode zstd gzip
 	request_body {
 		max_size 60MB

@@ -33,7 +33,7 @@ const CONTENT = {
   categories: { schema: z.object({ slug, name_ko: text(60, 1), name_vi: text(60, 1), icon: text(30, 1), mode: z.enum(['instant', 'quote']), interval_km: z.number().int().positive().nullish(), interval_months: z.number().int().positive().nullish(), sort: z.number().int(), active: z.boolean() }), order: 'sort', where: 'deleted_at IS NULL' },
   banners: { schema: z.object({ title_ko: text(100, 1), title_vi: text(100, 1), body_ko: text(200).default(''), body_vi: text(200).default(''), link: z.string().regex(/^\/(?!\/)/).max(200), position: z.enum(['top', 'middle']), sponsored: z.boolean(), starts_at: day, ends_at: day.nullish(), sort: z.number().int(), active: z.boolean() }), order: 'sort', where: 'true' },
   notices: { schema: z.object({ title_ko: text(100, 1), title_vi: text(100, 1), body_ko: text(5000, 1), body_vi: text(5000, 1), active: z.boolean() }), order: 'created_at DESC', where: 'true' },
-  regions: { schema: z.object({ country: z.enum(['VN', 'KR']), city: text(20, 1), name_ko: text(60, 1), name_vi: text(60, 1), lat: z.number(), lng: z.number(), sort: z.number().int(), active: z.boolean() }), order: 'sort', where: 'true' },
+  regions: { schema: z.object({ country: z.enum(['VN', 'KR']), city: text(20, 1), name_ko: text(60, 1), name_vi: text(60, 1), lat: z.number(), lng: z.number(), sort: z.number().int(), active: z.boolean(), services: z.array(z.enum(['care', 'check'])).min(1).default(['care', 'check']) }), order: 'sort', where: 'true' },
 }
 type Content = keyof typeof CONTENT
 const settingsSchema = z.object({

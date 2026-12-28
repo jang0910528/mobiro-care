@@ -12,6 +12,8 @@ export const cfg = {
   prod: env.NODE_ENV === 'production',
   port: Number(env.PORT || 4000),
   origin: env.PUBLIC_ORIGIN || 'http://localhost:4000',
+  /** CHECK 고객·전문가 화면의 주소. 운영에서 비우면 CHECK가 꺼진다 */
+  checkOrigin: env.CHECK_ORIGIN || (env.NODE_ENV === 'production' ? '' : 'http://check.localhost:4000'),
   db: env.DATABASE_URL || 'postgres://care:care@localhost:5432/mobiro_care',
   uploads: env.UPLOAD_DIR || './uploads',
   secret: env.APP_SECRET || '',

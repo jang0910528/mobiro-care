@@ -5,7 +5,7 @@ if (!/_test(\?|$)/.test(process.env.DATABASE_URL)) throw new Error('테스트 DB
 const core = await import('../server/core.ts')
 const { migrate } = await import('../server/migrate.ts')
 const { build } = await import('../server/app.ts')
-export const { q, one, pool, hashPassword } = core
+export const { q, one, pool, hashPassword, cfg } = core
 await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public')
 await migrate()
 export const app = await build()

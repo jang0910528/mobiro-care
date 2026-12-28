@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { AppError, fail, must, one } from './core.ts'
+import { AppError, fail, must, one, type Db } from './core.ts'
 import type { User } from './bookings.ts'
 
 declare module 'fastify' {
@@ -29,6 +29,11 @@ export async function shopOf(req: FastifyRequest, ownerOnly = false) {
   const shop = must(await one(`SELECT s.*, m.role AS member_role, c.timezone, c.currency FROM shop_members m JOIN shops s ON s.id=m.shop_id JOIN countries c ON c.code=s.country WHERE m.user_id=$1`, [u.id]), 'no_shop')
   if (ownerOnly && shop.member_role !== 'owner') fail(403, 'forbidden')
   return { u, shop }
+}
+/** 지역이 해당 서비스에서 운영 중인지 확인한다 */
+export async function regionFor(service: 'care' | 'check', id: number, db?: Db) {
+  const r = await one('SELECT * FROM regions WHERE id=$1 AND active AND $2=ANY(services)', [id, service], db)
+  return r ?? fail(400, 'invalid_input')
 }
 export const sendCsv = (reply: FastifyReply, name: string, body: string) =>
   reply.header('content-type', 'text/csv; charset=utf-8').header('content-disposition', `attachment; filename="${name}.csv"`).send(body)

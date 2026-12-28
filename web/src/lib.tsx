@@ -51,7 +51,7 @@ const Ctx = createContext<App>(null!)
 export const useApp = () => useContext(Ctx)
 const DICT: Record<Lang, Record<string, string>> = { ko, vi }
 
-export function AppProvider({ children }: { children: ReactNode }) {
+export function AppProvider({ children, service }: { children: ReactNode; service?: 'check' }) {
   const [lang, setLangState] = useState<Lang>(() => (localStorage.getItem('lang') === 'ko' ? 'ko' : 'vi'))
   const [boot, setBoot] = useState<Row | null>(null)
   const [session, setSession] = useState<Row>({ user: undefined })
@@ -66,8 +66,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
   const load = useCallback(() => {
     setFailed(false)
-    Promise.all([api('GET', '/bootstrap').then(setBoot), refresh()]).catch(() => setFailed(true))
-  }, [refresh])
+    Promise.all([api('GET', '/bootstrap' + (service ? `?service=${service}` : '')).then(setBoot), refresh()]).catch(() => setFailed(true))
+  }, [refresh, service])
   useEffect(load, [load])
   useEffect(() => { document.documentElement.lang = lang }, [lang])
   useEffect(() => {
