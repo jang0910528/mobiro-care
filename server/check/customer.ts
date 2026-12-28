@@ -1,9 +1,9 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { acceptBy, CHECK_TZ } from '../../shared/check.ts'
-import { code, fail, localDate, must, notify, one, q, settings, track, tx } from '../core.ts'
+import { acceptBy, CHECK_TZ, vietQr } from '../../shared/check.ts'
+import { code, fail, localDate, must, notify, one, pool, q, settings, track, tx, type Db } from '../core.ts'
 import { day, idOf, money, need, regionFor, text, uuid } from '../http.ts'
-import { CHECK_ROW, checkEvents, checkSlots, quote, viewFor } from './bookings.ts'
+import { CHECK_ROW, checkEvents, checkSlots, lockCheck, memoOf, moneyOf, moveCheck, quote, refundFor, viewFor } from './bookings.ts'
 import { LIVE_EXPERT } from './public.ts'
 
 const order = z.object({
@@ -52,6 +52,55 @@ export default async function (app: FastifyInstance) {
     const b = must(await one(`${CHECK_ROW} WHERE b.id=$1 AND b.user_id=$2`, [idOf(req), need(req).id]))
     // 전문가 사정이나 시간 초과로 끝난 예약은 같은 조건으로 다시 찾게 한다
     const retry = b.status === 'cancelled' && b.cancelled_by !== 'customer' ? { model: b.vehicle.model_id, region: b.region_id, date: localDate(b.slot_start, CHECK_TZ) } : null
-    return { booking: viewFor(b, 'customer'), events: await checkEvents(b.id), retry }
+    const money = await moneyOf(pool, b.id)
+    const bank = b.status === 'accepted' ? (await settings()).check_bank as { bin: string; bank: string; account: string; name: string } | null : null
+    const due = b.total - (money.paid - money.refunded), memo = memoOf(b)
+    const payment = bank && { bank: bank.bank, account: bank.account, name: bank.name, amount: due, memo, qr: vietQr({ bin: bank.bin, account: bank.account, amount: due, memo }), pay_by: b.pay_by }
+    return { booking: viewFor(b, 'customer'), events: await checkEvents(b.id), payment, money, retry }
+  })
+
+  const mine = async (db: Db, userId: string, id: string) => {
+    const b = await lockCheck(db, id)
+    if (b.user_id !== userId) fail(404, 'not_found')
+    return b
+  }
+  app.post('/api/check/bookings/:id/transfer-reported', async (req) => {
+    const u = need(req)
+    await tx(async (db) => {
+      const b = await mine(db, u.id, idOf(req))
+      if (b.status !== 'accepted') fail(409, 'invalid_transition')
+      await db.query('UPDATE check_bookings SET transfer_reported_at=COALESCE(transfer_reported_at,now()) WHERE id=$1', [b.id])
+      await track(db, 'check_transfer_reported', u, b.id)
+    })
+    return { ok: true }
+  })
+  app.get('/api/check/bookings/:id/cancel-preview', async (req) => {
+    const b = must(await one('SELECT * FROM check_bookings WHERE id=$1 AND user_id=$2', [idOf(req), need(req).id]))
+    return refundFor(pool, b, 'customer')
+  })
+  const account = text(200, 5)
+  app.post('/api/check/bookings/:id/cancel', async (req) => {
+    const u = need(req)
+    const c = z.object({ reason: text(300).default(''), expected_refund: money, refund_account: account.optional() }).parse(req.body)
+    await tx(async (db) => {
+      const b = await mine(db, u.id, idOf(req))
+      const { refund } = await refundFor(db, b, 'customer')
+      // 확인하는 사이 환불 조건이 바뀌었으면 다시 보여 준다
+      if (refund !== c.expected_refund) fail(409, 'refund_changed')
+      if (refund > 0 && !c.refund_account) fail(400, 'refund_account_required')
+      await moveCheck(db, b, 'cancelled', 'customer', u, { refund_due: refund, refund_account: c.refund_account ?? '' }, c.reason)
+    })
+    return { ok: true }
+  })
+  // 전문가 사정 취소, 불참, 늦은 입금처럼 고객이 취소하지 않은 환불은 계좌를 따로 받는다
+  app.post('/api/check/bookings/:id/refund-account', async (req) => {
+    const u = need(req)
+    const { refund_account } = z.object({ refund_account: account }).parse(req.body)
+    await tx(async (db) => {
+      const b = await mine(db, u.id, idOf(req))
+      if (b.refund_due <= 0) fail(409, 'invalid_transition')
+      await db.query('UPDATE check_bookings SET refund_account=$2 WHERE id=$1', [b.id, refund_account])
+    })
+    return { ok: true }
   })
 }

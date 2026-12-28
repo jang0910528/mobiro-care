@@ -1,10 +1,10 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { audit, must, fail, notify, one, pool, q, tx } from '../core.ts'
-import { CHECK_CLASSES } from '../../shared/check.ts'
+import { CHECK_CLASSES, CHECK_OPEN_CONTACT } from '../../shared/check.ts'
 import { filesOf } from '../files.ts'
 import { idOf, money, need, needElevated, text } from '../http.ts'
-import { CHECK_ROW, checkEvents, viewFor } from './bookings.ts'
+import { addLedger, CHECK_ROW, checkEvents, lockCheck, moneyOf, moveCheck, netPaid, viewFor } from './bookings.ts'
 import { expertRegions } from './expert.ts'
 
 const A = ['admin', 'super_admin']
@@ -81,12 +81,89 @@ export default async function (app: FastifyInstance) {
     const f = filters.parse(req.query)
     return q(`SELECT b.id,b.code,b.status,b.slot_start,b.total,b.refund_due,b.transfer_reported_at,b.vehicle,b.is_test,cu.name AS customer,eu.name AS expert,e.status AS expert_status,g.name_vi AS region
       FROM check_bookings b JOIN users cu ON cu.id=b.user_id JOIN check_experts e ON e.id=b.expert_id JOIN users eu ON eu.id=e.user_id JOIN regions g ON g.id=b.region_id
-      WHERE ($1::text IS NULL OR b.code ILIKE $1 OR cu.name ILIKE $1 OR eu.name ILIKE $1 OR cu.phone ILIKE $1) AND ($2='' OR b.status=ANY(string_to_array($2,','))) ORDER BY b.created_at DESC LIMIT 300`, [like(f.q), f.status])
+      WHERE ($1::text IS NULL OR replace(b.code,'-','') ILIKE replace($1,'-','') OR cu.name ILIKE $1 OR eu.name ILIKE $1 OR cu.phone ILIKE $1) AND ($2='' OR b.status=ANY(string_to_array($2,','))) ORDER BY b.created_at DESC LIMIT 300`, [like(f.q), f.status])
   })
   app.get('/api/admin/check/bookings/:id', async (req) => {
     const u = need(req, ...A)
     const b = must(await one(`${CHECK_ROW} WHERE b.id=$1`, [idOf(req)]))
     await audit(pool, u.id, 'pii.read_check_booking', b.id, {}, req.ip)
-    return { booking: viewFor(b, 'admin'), events: await checkEvents(b.id) }
+    return { booking: viewFor(b, 'admin'), events: await checkEvents(b.id), money: await moneyOf(pool, b.id),
+      ledger: await q('SELECT l.*, u.name AS actor, EXISTS (SELECT 1 FROM check_ledger r WHERE r.reverses_id=l.id) AS reversed FROM check_ledger l LEFT JOIN users u ON u.id=l.created_by WHERE booking_id=$1 ORDER BY l.id', [b.id]) }
+  })
+
+  // 입금과 환불. 모두 예약 행을 먼저 잠근다
+  const entry = z.object({ amount: money.min(1), bank_ref: text(80, 3), note: text(300).default('') })
+  app.post('/api/admin/check/bookings/:id/payment', async (req) => {
+    const u = need(req, ...A)
+    const x = entry.parse(req.body)
+    await tx(async (db) => {
+      const b = await lockCheck(db, idOf(req))
+      if (b.status === 'requested') fail(409, 'invalid_transition')
+      await addLedger(db, b, 'payment', x, u.id)
+      await audit(db, u.id, 'check_ledger.payment', b.id, x, req.ip)
+      if (b.status !== 'accepted') return db.query('UPDATE check_bookings SET refund_due=refund_due+$2 WHERE id=$1', [b.id, x.amount]) // 취소 뒤 입금이나 중복 입금
+      const paid = await netPaid(db, b.id)
+      if (b.slot_start <= new Date()) await moveCheck(db, b, 'cancelled', 'system', null, { refund_due: paid }, 'slot_passed')
+      else if (paid >= b.total) await moveCheck(db, b, 'confirmed', 'admin', u, { refund_due: paid - b.total })
+      else await notify(db, b.user_id, 'check_booking_underpaid', { code: b.code }, `/bookings/${b.id}`)
+    })
+    return { ok: true }
+  })
+  app.post('/api/admin/check/bookings/:id/refund', async (req) => {
+    const u = needElevated(req, ...A)
+    const x = entry.parse(req.body)
+    await tx(async (db) => {
+      const b = await lockCheck(db, idOf(req))
+      if (x.amount > b.refund_due) fail(409, 'refund_exceeds')
+      await addLedger(db, b, 'refund', x, u.id)
+      await db.query('UPDATE check_bookings SET refund_due=refund_due-$2 WHERE id=$1', [b.id, x.amount])
+      await audit(db, u.id, 'check_ledger.refund', b.id, x, req.ip)
+      await notify(db, b.user_id, 'check_booking_refunded', { code: b.code }, `/bookings/${b.id}`)
+    })
+    return { ok: true }
+  })
+  app.post('/api/admin/check/bookings/:id/reverse', async (req) => {
+    const u = needElevated(req, ...A)
+    const x = z.object({ ledger_id: z.number().int(), note: text(300, 2) }).parse(req.body)
+    await tx(async (db) => {
+      const b = await lockCheck(db, idOf(req))
+      const l = must(await one('SELECT * FROM check_ledger WHERE id=$1 AND booking_id=$2 AND reverses_id IS NULL', [x.ledger_id, b.id], db))
+      await db.query('INSERT INTO check_ledger (booking_id,kind,amount,bank_ref,reverses_id,note,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7)', [b.id, l.kind, -l.amount, l.bank_ref, l.id, x.note, u.id])
+      await db.query('DELETE FROM check_bank_refs WHERE ledger_id=$1', [l.id])
+      const net = await netPaid(db, b.id)
+      if (net < 0) fail(409, 'reverse_refund_first')
+      let due = 0
+      if (CHECK_OPEN_CONTACT.includes(b.status)) {
+        if (net < b.total) fail(409, 'cancel_first')
+        due = net - b.total
+      } else if (b.status !== 'accepted') due = l.kind === 'refund' ? b.refund_due + l.amount : Math.min(Math.max(0, b.refund_due - l.amount), net)
+      await db.query('UPDATE check_bookings SET refund_due=$2 WHERE id=$1', [b.id, due])
+      await audit(db, u.id, 'check_ledger.reverse', b.id, x, req.ip)
+    })
+    return { ok: true }
+  })
+  // 취소. 이미 끝난 예약이면 환불할 금액만 고친다
+  app.post('/api/admin/check/bookings/:id/cancel', async (req) => {
+    const u = needElevated(req, ...A)
+    const x = z.object({ reason: text(300, 2), refund: money }).parse(req.body)
+    await tx(async (db) => {
+      const b = await lockCheck(db, idOf(req))
+      if (x.refund > await netPaid(db, b.id)) fail(409, 'refund_exceeds')
+      if (['cancelled', 'no_show'].includes(b.status)) await db.query('UPDATE check_bookings SET refund_due=$2 WHERE id=$1', [b.id, x.refund])
+      else await moveCheck(db, b, 'cancelled', 'admin', u, { refund_due: x.refund }, x.reason)
+      await audit(db, u.id, 'check_booking.cancel', b.id, { before: b.refund_due, ...x }, req.ip)
+    })
+    return { ok: true }
+  })
+  app.post('/api/admin/check/bookings/:id/no-show', async (req) => {
+    const u = need(req, ...A)
+    const { note } = z.object({ note: text(300, 1) }).parse(req.body)
+    await tx(async (db) => {
+      const b = await lockCheck(db, idOf(req))
+      if (b.status === 'confirmed' && b.slot_start > new Date()) fail(409, 'too_early')
+      await moveCheck(db, b, 'no_show', 'admin', u, { refund_due: await netPaid(db, b.id) }, note)
+      await audit(db, u.id, 'check_booking.no_show', b.id, { note }, req.ip)
+    })
+    return { ok: true }
   })
 }

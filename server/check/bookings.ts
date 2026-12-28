@@ -1,4 +1,4 @@
-import { canBookToday, canMoveCheck, CHECK_GAP_HOURS, CHECK_HOURS, CHECK_LEAD_HOURS, CHECK_OCCUPYING, CHECK_OPEN_CONTACT, CHECK_TZ, expertShare, payBy, total, type CheckActor, type CheckStatus } from '../../shared/check.ts'
+import { canBookToday, canMoveCheck, CHECK_GAP_HOURS, CHECK_HOURS, CHECK_LEAD_HOURS, CHECK_OCCUPYING, CHECK_OPEN_CONTACT, CHECK_TZ, expertShare, payBy, refundAmount, total, type CheckActor, type CheckStatus } from '../../shared/check.ts'
 import type { User } from '../bookings.ts'
 import { addDays, fail, localDate, localToUtc, must, notify, one, q, settings, track, type Db, type Row } from '../core.ts'
 
@@ -72,3 +72,29 @@ export function viewFor(b: Row, role: 'customer' | 'expert' | 'admin'): Row {
 export const CHECK_ROW = `SELECT b.*, cu.name AS user_name, cu.phone AS user_phone, eu.name AS expert_name, eu.phone AS expert_phone, e.status AS expert_status, g.name_ko AS region_ko, g.name_vi AS region_vi
   FROM check_bookings b JOIN users cu ON cu.id=b.user_id JOIN check_experts e ON e.id=b.expert_id JOIN users eu ON eu.id=e.user_id JOIN regions g ON g.id=b.region_id`
 export const checkEvents = (id: string) => q('SELECT from_status,to_status,actor_role,note,at FROM check_booking_events WHERE booking_id=$1 ORDER BY id', [id])
+
+/* ── 장부 ── */
+export async function moneyOf(db: Db, id: string): Promise<{ paid: number; refunded: number }> {
+  const rows = await q('SELECT kind, sum(amount)::bigint AS n FROM check_ledger WHERE booking_id=$1 GROUP BY kind', [id], db)
+  const sum = (kind: string): number => rows.find((r) => r.kind === kind)?.n ?? 0
+  return { paid: sum('payment'), refunded: sum('refund') }
+}
+/** 받은 돈에서 돌려준 돈을 뺀 금액 */
+export const netPaid = async (db: Db, id: string) => { const m = await moneyOf(db, id); return m.paid - m.refunded }
+
+export async function addLedger(db: Db, b: Row, kind: 'payment' | 'refund', x: { amount: number; bank_ref: string; note: string }, by: string) {
+  const { id } = must(await one('INSERT INTO check_ledger (booking_id,kind,amount,bank_ref,note,created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [b.id, kind, x.amount, x.bank_ref, x.note, by], db))
+  await db.query('INSERT INTO check_bank_refs VALUES ($1,$2,$3)', [kind, x.bank_ref, id]) // 같은 은행 거래면 409 duplicate
+  return id as number
+}
+/** 지금 취소하면 돌려줄 금액. 초과 입금분은 언제나 돌려준다 */
+export async function refundFor(db: Db, b: Row, by: CheckActor, now = new Date()): Promise<{ refund: number; fee: number }> {
+  const paid = await netPaid(db, b.id)
+  if (b.status !== 'confirmed') return { refund: paid, fee: 0 }
+  const base = Math.min(paid, b.total)
+  const dayBefore18 = localToUtc(addDays(localDate(b.slot_start, CHECK_TZ), -1), '18:00', CHECK_TZ)
+  const refund = paid - base + refundAmount({ paid: base, paidAt: b.confirmed_at, slotStart: b.slot_start, dayBefore18, now, by, fee: (await settings(db)).check_cancel_fee as number })
+  return { refund, fee: paid - refund }
+}
+/** 은행 이체 메모. 은행이 기호를 지우는 일이 있어 줄표 없이 쓴다 */
+export const memoOf = (b: Row): string => b.code.replaceAll('-', '')

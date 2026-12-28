@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { CHECK_ROW, checkEvents, lockCheck, moveCheck, viewFor } from './bookings.ts'
+import { CHECK_ROW, checkEvents, lockCheck, moveCheck, refundFor, viewFor } from './bookings.ts'
 import { CHECK_CLASSES, CHECK_EQUIPMENT } from '../../shared/check.ts'
 import { audit, fail, must, one, q, track, tx, type Db } from '../core.ts'
 import { attach, fileIds, filesOf } from '../files.ts'
@@ -106,6 +106,16 @@ export default async function (app: FastifyInstance) {
       const b = await mine(db, expert.id, idOf(req))
       if (b.status !== 'requested') fail(409, 'invalid_transition')
       await moveCheck(db, b, 'cancelled', 'expert', u, {}, reason)
+    })
+    return { ok: true }
+  })
+  app.post('/api/check/pro/bookings/:id/cancel', async (req) => {
+    const { u, expert } = await expertOf(req)
+    const { reason } = z.object({ reason: text(300, 2) }).parse(req.body)
+    await tx(async (db) => {
+      const b = await mine(db, expert.id, idOf(req))
+      if (!['accepted', 'confirmed'].includes(b.status)) fail(409, 'invalid_transition')
+      await moveCheck(db, b, 'cancelled', 'expert', u, { refund_due: (await refundFor(db, b, 'expert')).refund }, reason)
     })
     return { ok: true }
   })
