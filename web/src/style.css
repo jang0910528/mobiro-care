@@ -1,7 +1,7 @@
 @import '@fontsource-variable/inter';
 @import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 :root {
-  --navy: #2f5df0; --navy2: #2450cf; --teal: #2f5df0; --mint: #8eaeff; --wash: #edf2ff; --line: #e4e8f1; --ink: #161b26; --muted: #5a6475; --chalk: #dfe8ff; --chalk2: #e6edfd; --page: #f4f5fa; --warn: #9a4b00; --warnbg: #fff3df; --bad: #b3261e; --badbg: #fdecea;
+  --navy: #2f5df0; --navy2: #2450cf; --teal: #2f5df0; --mint: #8eaeff; --wash: #edf2ff; --line: #e4e8f1; --ink: #161b26; --muted: #5a6475; --chalk: #dfe8ff; --chalk2: #e6edfd; --page: #fdfdff; --warn: #9a4b00; --warnbg: #fff3df; --bad: #b3261e; --badbg: #fdecea;
   font: 400 16px/1.5 'Inter Variable', 'Pretendard Variable', system-ui, sans-serif; color: var(--ink); background: #fff; font-synthesis: none; -webkit-text-size-adjust: 100%;
 }
 * { box-sizing: border-box }
