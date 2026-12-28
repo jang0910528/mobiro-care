@@ -9,6 +9,7 @@ import type { Block } from './pdf.ts'
 const fonts = resolve(import.meta.dirname, '../fonts'), { blocks, files, code, uploads } = workerData as { blocks: Block[]; files: Record<string, string>; code: string; uploads: string }
 const M = 48, W = 595.28 - M * 2, BOTTOM = 841.89 - 60
 const INK = '#1d2320', MUTED = '#5f6964', RULE = '#d5dad7', TONE: Record<string, string> = { defect: '#b3261e', caution: '#8a5a00', unknown: '#5f6964' }
+const BAR: Record<string, string> = { ok: '#1a8540', defect: '#d92d20', caution: '#f0a92e', unknown: '#8d97ab', na: '#d5dbe8' }
 /** 글꼴에 없는 글자는 네모로 나오므로 뺀다 */
 const clean = (doc: any, s: string) => [...s.normalize('NFC')].filter((ch) => ch === '\n' || doc._font.font.hasGlyphForCodePoint(ch.codePointAt(0))).join('')
 
@@ -42,11 +43,19 @@ async function draw(): Promise<Buffer> {
     else if (b.kind === 'grade') {
       room(80); doc.y += 8
       const y = doc.y
-      doc.circle(M + 30, y + 30, 29).lineWidth(3).strokeColor('#e0a800').stroke()
+      doc.circle(M + 30, y + 30, 29).lineWidth(4).strokeColor('#2f5df0').stroke()
       doc.font('b').fontSize(34).fillColor(INK).text(b.text, M, y + 12, { width: 60, align: 'center' })
       doc.y = y + 4; write(b.side, { bold: true, size: 15, x: M + 76, w: W - 76 }); write(b.sub, { x: M + 76, w: W - 76 })
       doc.y = Math.max(doc.y, y + 66)
     } else if (b.kind === 'item') { room(b.sub ? 46 : 22); pair(b.text, b.side, { bold: true, color: TONE[b.answer], left: W - 100 }); if (b.sub) write(b.sub, { gap: 6 }) }
+    else if (b.kind === 'bar') {
+      room(40)
+      const sum = b.parts.reduce((n, p) => n + p.n, 0) || 1, y = doc.y + 4
+      let x = M
+      for (const p of b.parts) { const w = (p.n / sum) * W; doc.rect(x, y, w, 9).fill(BAR[p.answer]); x += w }
+      b.parts.forEach((p, k) => { const at = M + (k * W) / b.parts.length; doc.rect(at, y + 17, 7, 7).fill(BAR[p.answer]); doc.font('r').fontSize(8.5).fillColor(INK).text(clean(doc, p.name), at + 11, y + 15, { width: W / b.parts.length - 12, height: 12, ellipsis: true }) })
+      doc.y = y + 34
+    }
     else if (b.kind === 'row') pair(b.text, b.side, { left: 90 })
     else if (b.kind === 'table') {
       // 두 칸으로 나누어 짧게

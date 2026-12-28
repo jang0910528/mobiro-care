@@ -23,11 +23,16 @@ const EXAMPLE: Record<string, Partial<AnswerRow>> = {
   cabin7: { answer: 'caution', phrases: ['p1'], note: 'Loa cửa sau phải lúc được lúc không.' }, doc8: { answer: 'unknown', note: 'Người bán hẹn đưa sổ bảo dưỡng sau.' },
   engine14: { answer: 'na' }, drive5: { answer: 'na' }, drive7: { answer: 'na' }, drive9: { answer: 'na' }, cabin8: { answer: 'na' },
 }
+/** 자동 번역이 어떻게 보이는지 함께 보여 준다 */
+const EXAMPLE_KO = { lang: 'ko', texts: {
+  summary: '차량 관리 상태가 양호하고 엔진과 변속기는 정상 작동합니다. 왼쪽 뒷문이 재도장되어 있어 판매자에게 사유를 확인하고 가격을 협의하는 것이 좋습니다. 브레이크 패드와 스태빌라이저 부싱 교체 비용을 고려하세요.',
+  notes: { brake6: '패드 잔량 약 30%, 5,000km 안에 교체 권장', body4: '왼쪽 뒷문 230 µm, 다른 패널 110~130 µm', under6: '앞 스태빌라이저 고무 균열', cabin7: '오른쪽 뒷문 스피커 간헐적 작동', doc8: '판매자가 정비 기록을 나중에 보내기로 함' },
+} }
 const example = (list: Checklist, version: number, reviewed: boolean) => {
   const at = new Date('2026-12-15T02:00:00Z'), vehicle = { make: 'Toyota', model: 'Vios', year: 2022, fuel: 'gasoline', mileage: 58_320 }
   const answers = new Map(itemsFor(list, 'gasoline').map((i) => [i.code, { answer: 'ok', phrases: [], note: '', cost_min: null, cost_max: null, ...EXAMPLE[i.code] } as AnswerRow]))
   const content = buildContent({ list, version, reviewed, vehicle, booked: vehicle, odometer: 58_320, inspectedAt: at, lang: 'vi', answers, photos: [], summary: 'Xe được giữ gìn khá tốt, máy và hộp số hoạt động bình thường. Cửa sau trái đã sơn lại, nên hỏi rõ người bán và thương lượng giá. Cần dự trù chi phí thay má phanh và cao su thanh cân bằng.' })
-  return { example: true, report: { edition: 1, at, reason: '', signed_name: 'Chuyên gia mẫu', signature: 'M8 40C20 5 30 60 44 28S70 10 78 38 104 44 130 22', content, private: {} }, editions: [{ edition: 1, at, reason: '' }], changed: [] }
+  return { example: true, report: { edition: 1, at, reason: '', signed_name: 'Chuyên gia mẫu', signature: 'M8 40C20 5 30 60 44 28S70 10 78 38 104 44 130 22', content, private: {} }, editions: [{ edition: 1, at, reason: '' }], changed: [], translation: EXAMPLE_KO }
 }
 
 export default async function (app: FastifyInstance) {

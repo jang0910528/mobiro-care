@@ -1,19 +1,24 @@
+import { Camera, ChevronRight, CircleAlert, CircleCheck, CircleQuestionMark, FileText, Car as CarIcon, Info, Layers, MessageCircle, TriangleAlert, UserRound, Wrench } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
-import { costOf, digest, type ReportItem, type Result } from '../../../shared/inspection.ts'
+import { costOf, digest, SHARES, type ReportItem, type Result } from '../../../shared/inspection.ts'
 import { fileUrl, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { Load } from '../ui.tsx'
+import { GroupIcon, PartImage } from './parts.tsx'
+import vios from './parts/vios.webp'
 import { ReportTools } from './Share.tsx'
 import './report.css'
 
-/** 등급: 정비사가 차에 분필로 표시하듯 노란 동그라미를 친다. 이유를 항상 함께 적는다 */
+/** 등급과 점수, 항목 수, 비율 막대. 등급을 낮춘 이유를 항상 함께 적는다 */
 export function GradeMark({ r }: { r: Result }) {
-  const { t } = useApp()
-  const g = r.grade
-  return <div className="grade"><svg viewBox="0 0 120 120" aria-hidden><path d="M88 22C62 4 24 14 13 44C3 74 24 106 60 109C94 111 115 84 109 53C104 27 78 11 47 17" /><text x="60" y="80">{g ?? '?'}</text></svg>
-    <div><b className="verdict">{t(g ? `cr.g_${g.toLowerCase()}` : 'cr.g_hold')}</b><p>{g ? t('cr.score', { n: r.score.toLocaleString('vi-VN') }) : t('cr.hold_why', { n: r.counts.unknown })}</p>{r.caps.map((c) => <p key={c}>{t(`cr.cap_${c}`, { g: g ?? '' })}</p>)}</div>
-    <dl>{(['defect', 'caution', 'unknown', 'ok', 'na'] as const).map((k) => <div key={k} className={k}><dt>{t(`cr.a_${k}`)}</dt><dd>{r.counts[k]}</dd></div>)}</dl></div>
+  const { t, lang } = useApp()
+  const g = r.grade, sum = SHARES.reduce((n, k) => n + r.counts[k], 0) || 1
+  const num = (n: number) => n.toLocaleString(lang === 'ko' ? 'ko-KR' : 'vi-VN', { maximumFractionDigits: 1 }), pct = (k: (typeof SHARES)[number]) => num((r.counts[k] / sum) * 100) + '%'
+  return <div className={'grade g-' + (g ?? 'none').toLowerCase()}><svg viewBox="0 0 120 120" aria-hidden><circle className="rail" cx="60" cy="60" r="52" />{g && <circle className="arc" cx="60" cy="60" r="52" pathLength={100} strokeDasharray={`${r.score} 100`} transform="rotate(-90 60 60)" />}<text x="60" y="81">{g ?? '?'}</text></svg>
+    <div className="said"><b className="verdict">{t(g ? `cr.g_${g.toLowerCase()}` : 'cr.g_hold')}</b>{g ? <p className="points"><strong>{num(r.score)}</strong> {t('cr.of100')}</p> : <p>{t('cr.hold_why', { n: r.counts.unknown })}</p>}{r.caps.map((c) => <p key={c}>{t(`cr.cap_${c}`, { g: g ?? '' })}</p>)}</div>
+    <dl>{(['defect', 'caution', 'unknown', 'ok', 'na'] as const).map((k) => <div key={k} className={k}><dt>{t(`cr.a_${k}`)}</dt><dd>{r.counts[k]}</dd></div>)}</dl>
+    <div className="shares" role="group" aria-label={t('cr.share_bar')}><div className="ratio" aria-hidden>{SHARES.map((k) => r.counts[k] > 0 && <i key={k} className={k} style={{ flexGrow: r.counts[k] }}>{k === 'ok' && r.counts.ok / sum > 0.2 && pct(k)}</i>)}</div><ul>{SHARES.map((k) => <li key={k} className={k}>{t(`cr.a_${k}`)} {pct(k)}</li>)}</ul></div></div>
 }
 const Pics = ({ ids, src }: { ids: string[]; src: (id: string) => string }) => ids.length > 0 && <div className="files">{ids.map((x) => <a key={x} className="thumb" href={src(x)} target="_blank" rel="noopener"><img src={src(x)} alt="" loading="lazy" /></a>)}</div>
 
@@ -28,31 +33,40 @@ type View = { d: Row; onEdition?: (n: number) => void; src?: (id: string) => str
 function Report({ d, onEdition, src = fileUrl }: View) {
   const { t, L, lang, date, money } = useApp()
   const r = d.report, c = r.content, v = c.inspected_vehicle, x = digest(c.sections), changed = new Set<string>(d.changed), tr = d.translation?.lang === lang ? d.translation.texts : null
-  const range = (c: [number, number] | null) => (c ? (c[0] === c[1] ? money(c[0]) : `${money(c[0])} ~ ${money(c[1])}`) : '')
-  const item = (i: ReportItem) => <li key={i.code} className={'ritem ' + i.answer}><div className="between"><b>{L(i, 'name')}{changed.has(i.code) && <span className="mark">{t('cr.changed')}</span>}</b><span className="ans">{t(`cr.a_${i.answer}`)}</span></div>
-    {i.phrases.length > 0 && <p>{i.phrases.map((p) => p[lang]).join(', ')}</p>}<Said text={i.note} tr={tr?.notes?.[i.code]} from={c.lang} />{costOf(i) && <p className="small">{t('cr.cost_one', { v: range(costOf(i)) })}</p>}<Pics ids={i.photos} src={src} /></li>
-  const list = (rows: ReportItem[], none: string) => rows.length ? <ul className="ritems">{rows.map(item)}</ul> : <p className="muted">{none}</p>
-  const trace = (code: 'frame' | 'flood') => { const s = x.traces[code]; return s && <div className="pair" key={code}><dt>{t(`cr.trace_${code}`)}</dt><dd>{s.found ? t('cr.trace_found', { n: s.found }) : t('cr.trace_none')}{s.miss > 0 && ` ${t('cr.trace_miss', { n: s.miss })}`}</dd></div> }
+  const range = (c: [number, number] | null) => (c ? (c[0] === c[1] ? money(c[0]) : `${c[0].toLocaleString('vi-VN')} ~ ${money(c[1])}`) : '')
+  /** 접힌 줄에 보일 한 줄 설명. 번역이 있으면 번역을 쓴다 */
+  const brief = (i: ReportItem) => [i.phrases.map((p) => p[lang]).join(', '), (c.lang !== lang && tr?.notes?.[i.code]) || i.note].filter(Boolean).join(' · ')
+  const mark = (i: ReportItem) => changed.has(i.code) && <span className="mark">{t('cr.changed')}</span>
+  const more = (i: ReportItem) => <>{i.phrases.length > 0 && <p>{i.phrases.map((p) => p[lang]).join(', ')}</p>}<Said text={i.note} tr={tr?.notes?.[i.code]} from={c.lang} />{costOf(i) && <p className="small">{t('cr.cost_one', { v: range(costOf(i)) })}</p>}<Pics ids={i.photos} src={src} /></>
+  const item = (i: ReportItem) => <li key={i.code} className={'ritem ' + i.answer}><div className="between"><b>{L(i, 'name')}{mark(i)}</b><span className="ans">{t(`cr.a_${i.answer}`)}</span></div>{more(i)}</li>
+  const group = new Map<string, string>(c.sections.flatMap((s: Row) => s.items.map((i: Row) => [i.code, s.code])))
+  const issue = (i: ReportItem) => <details key={i.code} className={'issue ' + i.answer}><summary><PartImage item={i.code} group={group.get(i.code) ?? ''} />
+    <span className="what"><span className="line"><b>{L(i, 'name')}{mark(i)}</b><span className="tag">{t(`cr.a_${i.answer}`)}</span></span><span className="brief">{brief(i)}</span>{costOf(i) && <span className="worth">{range(costOf(i))}</span>}{i.photos.length > 0 && <span className="shots"><Camera size={15} aria-hidden /> {t('cr.shot_n', { n: i.photos.length })}</span>}</span><ChevronRight className="go" size={20} aria-hidden /></summary>
+    <div className="inside">{more(i)}<p className="small muted">{t('cr.weight', { v: t(`cr.w_${i.weight}`) })}</p>{!i.photos.length && <p className="small muted">{t(d.example ? 'cr.shot_example' : 'cr.shot_none')}</p>}</div></details>
+  const trace = (code: 'frame' | 'flood') => { const s = x.traces[code]; if (!s) return null
+    const I = s.found ? TriangleAlert : s.miss ? CircleQuestionMark : CircleCheck
+    return <div key={code} className={s.found ? 'caution' : s.miss ? 'unknown' : 'ok'}><dt>{t(`cr.trace_${code}`)}</dt><dd><I size={20} aria-hidden /><span>{[s.found ? t('cr.trace_found', { n: s.found }) : t('cr.trace_none'), s.miss > 0 && t('cr.trace_miss', { n: s.miss })].filter(Boolean).join(', ')}</span></dd></div> }
+  const hero = ['front', 'left', 'right', 'rear'].map((k) => c.base_photos.find((p: Row) => p.item === k)?.file).find(Boolean)
+  const km = (n: number) => n.toLocaleString(lang === 'ko' ? 'ko-KR' : 'vi-VN')
   const swapped = c.vehicle.model !== v.model || c.vehicle.year !== v.year || c.vehicle.fuel !== v.fuel
   return <article className="report">
-    {d.example && <p className="sample">{t('cr.example')}</p>}
-    <section><h2 className="carname">{v.make} {v.model} {v.year}</h2><p>{[c.odometer != null && `${c.odometer.toLocaleString('vi-VN')} km`, t('fuel.' + v.fuel), t('cr.inspected', { at: date(c.inspected_at) })].filter(Boolean).join(', ')}</p>
-      {c.vehicle.mileage != null && c.odometer != null && c.vehicle.mileage !== c.odometer && <p className="note warn">{t('cr.km_differs', { a: c.vehicle.mileage.toLocaleString('vi-VN'), b: c.odometer.toLocaleString('vi-VN') })}</p>}
-      {swapped && <p className="note warn">{t('cr.car_differs', { v: `${c.vehicle.make} ${c.vehicle.model} ${c.vehicle.year}, ${t('fuel.' + c.vehicle.fuel)}` })}</p>}
-      {(r.private?.plate || r.private?.vin) && <p className="small muted">{[r.private.plate, r.private.vin].filter(Boolean).join(', ')}</p>}</section>
+    <section className="hero-car">{(hero || d.example) && <div className="shot">{hero ? <a href={src(hero)} target="_blank" rel="noopener"><img src={src(hero)} alt={t('cr.photos')} /></a> : <><img src={vios} alt="" /><span>{t('cr.car_example')}</span></>}</div>}
+      <h2 className="carname">{v.make} {v.model} {v.year}</h2><p>{[c.odometer != null && `${km(c.odometer)} km`, t('fuel.' + v.fuel), t('cr.inspected', { at: date(c.inspected_at) })].filter(Boolean).join(' · ')}</p>
+      {(r.private?.plate || r.private?.vin) && <p className="small muted">{[r.private.plate, r.private.vin].filter(Boolean).join(', ')}</p>}
+      {c.vehicle.mileage != null && c.odometer != null && c.vehicle.mileage !== c.odometer && <p className="note warn">{t('cr.km_differs', { a: km(c.vehicle.mileage), b: km(c.odometer) })}</p>}
+      {swapped && <p className="note warn">{t('cr.car_differs', { v: `${c.vehicle.make} ${c.vehicle.model} ${c.vehicle.year}, ${t('fuel.' + c.vehicle.fuel)}` })}</p>}</section>
     <section><GradeMark r={c.result} /></section>
     {r.reason && <div className="next"><b>{t('cr.edition_why', { n: r.edition })}</b><Said text={r.reason} tr={tr?.reason} from={c.lang} />{d.changed.length > 0 && <span>{t('cr.changed_n', { n: d.changed.length })}</span>}</div>}
-    <section><h2>{t('cr.must')}</h2>{list(x.must, t('cr.must_none'))}</section>
-    {x.minor.length > 0 && <section><h2>{t('cr.minor')}</h2>{list(x.minor, '')}</section>}
-    {x.unknown.length > 0 && <section><h2>{t('cr.unknown', { n: x.unknown.length })}</h2>{list(x.unknown, '')}</section>}
-    <section><h2>{t('cr.cost')}</h2><p className="when">{x.cost ? range(x.cost) : t('cr.cost_none')}</p>{x.unpriced > 0 && <p className="note">{t('cr.cost_missing', { n: x.unpriced })}</p>}<p className="note">{t('cr.cost_note')}</p></section>
-    <section><h2>{t('cr.traces')}</h2><dl className="info">{trace('frame')}{trace('flood')}</dl><p className="note">{t('cr.trace_note')}</p></section>
-    <section><h2>{t('cr.opinion')}</h2><Said text={c.summary} tr={tr?.summary} from={c.lang} />{tr && <p className="note">{t('cr.auto_note')}</p>}</section>
+    <section className="fact"><i><Wrench size={26} aria-hidden /></i><div><h2>{t('cr.cost')}</h2><p className="sum">{x.cost ? range(x.cost) : t('cr.cost_none')}</p><p className="small muted">{x.unpriced > 0 && <>{t('cr.cost_missing', { n: x.unpriced })} · </>}{t('cr.cost_note')}</p></div></section>
+    <section className="fact"><i><CarIcon size={26} aria-hidden /></i><div><h2>{t('cr.traces')}</h2><dl className="traces">{trace('frame')}{trace('flood')}</dl><p className="small muted">{t('cr.trace_note')}</p></div></section>
+    <div className="rblock"><h2><CircleAlert className="solid" size={26} aria-hidden /> {t('cr.issues')}</h2>{x.issues.length ? <><p className="small muted">{t('cr.parts_note')}</p>{x.issues.map(issue)}</> : <p>{t('cr.issues_none')}</p>}
+      {x.unknown.length > 0 && <details className="issue miss"><summary><span className="ptile"><FileText size={28} aria-hidden /></span><span className="what"><b>{t('cr.unknown', { n: x.unknown.length })}</b><span className="brief">{x.unknown.map((i) => L(i, 'name')).join(', ')}</span></span><ChevronRight className="go" size={20} aria-hidden /></summary><ul className="ritems inside">{x.unknown.map(item)}</ul></details>}</div>
     {c.base_photos.length > 0 && <section><h2>{t('cr.photos')}</h2><div className="carshots">{c.base_photos.map((p: Row) => <a key={p.file} href={src(p.file)} target="_blank" rel="noopener"><img src={src(p.file)} alt="" loading="lazy" /><span>{t(p.item === 'engine' && v.fuel === 'ev' ? 'cr.p_frunk' : `cr.p_${p.item}`)}</span></a>)}</div></section>}
-    <section className="faq"><h2>{t('cr.all', { n: x.all.length })}</h2>{c.sections.map((s: Row) => { const bad = s.items.filter((i: Row) => ['defect', 'caution', 'unknown'].includes(i.answer)).length; return <details key={s.code}><summary>{L(s, 'name')} <span className="muted small">{s.items.length}{bad > 0 && `, ${t('cr.look_n', { n: bad })}`}</span></summary><ul className="ritems">{s.items.map(item)}</ul></details> })}</section>
-    <section><h2>{t('cr.limits')}</h2><p className="note">{t('cr.limits_d')}</p>{!c.checklist.reviewed && <p className="note">{t('cr.unreviewed')}</p>}</section>
-    {r.signature && <section className="signed"><svg viewBox="0 0 320 130" role="img" aria-label={t('cr.signature')}><path d={r.signature} /></svg><p><b>{r.signed_name}</b>, {date(r.at, { time: true })}</p><p className="small muted">{t('cr.signed')}</p><p className="small muted">{t('cr.edition', { n: r.edition })}, {t('cr.checklist_v', { n: c.checklist.version })}</p>
+    <div className="rblock"><h2><Layers size={26} aria-hidden /> {t('cr.all', { n: x.all.length })}</h2><div className="groups">{c.sections.map((s: Row) => { const bad = s.items.filter((i: Row) => ['defect', 'caution', 'unknown'].includes(i.answer)).length; return <details key={s.code}><summary><GroupIcon code={s.code} /><span>{L(s, 'name')}</span>{bad > 0 && <em>{t('cr.look_n', { n: bad })}</em>}<b>{s.items.length}</b><ChevronRight className="go" size={20} aria-hidden /></summary><ul className="ritems">{s.items.map(item)}</ul></details> })}</div></div>
+    <section className="opinion"><h2><MessageCircle size={24} aria-hidden /> {t('cr.opinion')}</h2><Said text={c.summary} tr={tr?.summary} from={c.lang} />{tr && <p className="small muted">{t('cr.auto_note')}</p>}</section>
+    {r.signature && <section className="signed"><h2><UserRound size={24} aria-hidden /> {t('cr.signature')}</h2><div className="ink"><svg viewBox="0 0 320 130" role="img" aria-label={t('cr.signature')}><path d={r.signature} /></svg><p><b>{r.signed_name}</b> · {date(r.at, { time: true })}</p></div><p className="small muted">{t('cr.signed')}</p><p className="small muted">{t('cr.edition', { n: r.edition })}, {t('cr.checklist_v', { n: c.checklist.version })}</p>
       {d.editions.length > 1 && onEdition && <label className="field">{t('cr.editions')}<select value={r.edition} onChange={(e) => onEdition(Number(e.target.value))}>{d.editions.map((e: Row) => <option key={e.edition} value={e.edition}>{t('cr.edition', { n: e.edition })}, {date(e.at)}</option>)}</select></label>}</section>}
+    <div className="limits"><Info size={22} aria-hidden /><div><h2>{t('cr.limits')}</h2><p>{t('cr.limits_d')}</p>{!c.checklist.reviewed && <p>{t('cr.unreviewed')}</p>}</div></div>
   </article>
 }
 export const ReportView = ({ q, head, foot, ...p }: { q: ReturnType<typeof useApi>; head?: (d: Row) => ReactNode; foot?: ReactNode } & Omit<View, 'd'>) => <Load q={q}>{(d) => <>{head?.(d)}<Report d={d} {...p} />{foot}</>}</Load>
@@ -60,9 +74,9 @@ export function CustomerReport() {
   const { id } = useParams()
   const { t } = useApp()
   const [edition, setEdition] = useState(0)
-  return <Page title={t('cr.title')}><ReportView q={useApi(`/check/bookings/${id}/report${edition ? `?edition=${edition}` : ''}`)} onEdition={setEdition} head={(d) => <ReportTools id={id!} edition={d.report.edition} />} /></Page>
+  return <Page title={t('cr.title')} sub=""><ReportView q={useApi(`/check/bookings/${id}/report${edition ? `?edition=${edition}` : ''}`)} onEdition={setEdition} head={(d) => <ReportTools id={id!} edition={d.report.edition} />} /></Page>
 }
-export const ExampleReport = () => { const { t } = useApp(); return <Page title={t('cr.example_title')}><ReportView q={useApi('/check/example')} /></Page> }
+export const ExampleReport = () => { const { t } = useApp(); return <Page title={t('cr.example_title')} sub={t('cr.example')}><ReportView q={useApi('/check/example')} /></Page> }
 export function DisputeView({ d }: { d: Row }) {
   const { t, date, money } = useApp()
   return <div className="dispute"><p className="small muted">{date(d.created_at, { time: true })}</p><p className="pre">{d.reason}</p>{d.photos.length > 0 && <div className="files">{d.photos.map((x: string) => <a key={x} className="thumb" href={`/api/files/${x}`} target="_blank" rel="noopener"><img src={`/api/files/${x}`} alt="" loading="lazy" /></a>)}</div>}

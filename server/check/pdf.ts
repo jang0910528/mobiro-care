@@ -2,7 +2,7 @@ import { Worker } from 'node:worker_threads'
 import ko from '../../shared/i18n/ko.json' with { type: 'json' }
 import vi from '../../shared/i18n/vi.json' with { type: 'json' }
 import { CHECK_TZ } from '../../shared/check.ts'
-import { costOf, digest, type ReportItem } from '../../shared/inspection.ts'
+import { costOf, digest, SHARES, type ReportItem } from '../../shared/inspection.ts'
 import { cfg, fail, q, type Row } from '../core.ts'
 import { ensure } from '../files.ts'
 
@@ -19,12 +19,13 @@ export type Block =
   | { kind: 'title' | 'head' | 'text' | 'muted' | 'strong'; text: string }
   | { kind: 'grade'; text: string; side: string; sub: string }
   | { kind: 'item'; text: string; side: string; sub: string; answer: string }
+  | { kind: 'bar'; parts: { answer: string; n: number; name: string }[] }
   | { kind: 'row'; text: string; side: string }
   | { kind: 'table'; text: string; rows: { name: string; side: string; answer: string }[] }
   | { kind: 'photos'; ids: string[]; labels?: string[] }
   | { kind: 'sign'; text: string; sub: string; path: string }
 const vnd = (n: number) => n.toLocaleString('vi-VN') + ' ₫'
-const range = ([a, b]: [number, number]) => (a === b ? vnd(a) : `${vnd(a)} ~ ${vnd(b)}`)
+const range = ([a, b]: [number, number]) => (a === b ? vnd(a) : `${a.toLocaleString('vi-VN')} ~ ${vnd(b)}`)
 
 /** 문서에 적을 내용과 순서. 그리는 일은 하지 않는다 */
 export function outline(d: Row, lang: Lang, t: Words): Block[] {
@@ -44,15 +45,15 @@ export function outline(d: Row, lang: Lang, t: Words): Block[] {
   if (c.vehicle.mileage != null && c.odometer != null && c.vehicle.mileage !== c.odometer) add({ kind: 'strong', text: t('cr.km_differs', { a: c.vehicle.mileage.toLocaleString('vi-VN'), b: c.odometer.toLocaleString('vi-VN') }) })
   if (c.vehicle.model !== v.model || c.vehicle.year !== v.year || c.vehicle.fuel !== v.fuel) add({ kind: 'strong', text: t('cr.car_differs', { v: `${c.vehicle.make} ${c.vehicle.model} ${c.vehicle.year}, ${t('fuel.' + c.vehicle.fuel)}` }) })
   add({ kind: 'grade', text: g ?? '?', side: t(g ? `cr.g_${g.toLowerCase()}` : 'cr.g_hold'), sub: [g ? t('cr.score', { n: c.result.score.toLocaleString('vi-VN') }) : t('cr.hold_why', { n: c.result.counts.unknown }), ...c.result.caps.map((k: string) => t(`cr.cap_${k}`, { g: g ?? '' }))].join('\n') })
+  add({ kind: 'bar', parts: SHARES.map((k) => ({ answer: k, n: c.result.counts[k], name: `${t(`cr.a_${k}`)} ${c.result.counts[k]}` })) })
   if (r.reason) add({ kind: 'strong', text: t('cr.edition_why', { n: r.edition }) }, { kind: 'text', text: said(r.reason, tr?.reason) })
-  add({ kind: 'head', text: t('cr.must') }, ...(x.must.length ? x.must.flatMap(item) : [{ kind: 'text' as const, text: t('cr.must_none') }]))
-  if (x.minor.length) add({ kind: 'head', text: t('cr.minor') }, ...x.minor.flatMap(item))
-  if (x.unknown.length) add({ kind: 'head', text: t('cr.unknown', { n: x.unknown.length }) }, ...x.unknown.flatMap(item))
   add({ kind: 'head', text: t('cr.cost') }, { kind: 'strong', text: x.cost ? range(x.cost) : t('cr.cost_none') })
   if (x.unpriced) add({ kind: 'text', text: t('cr.cost_missing', { n: x.unpriced }) })
   add({ kind: 'muted', text: t('cr.cost_note') }, { kind: 'head', text: t('cr.traces') })
   for (const k of ['frame', 'flood'] as const) { const s = x.traces[k]; if (s) add({ kind: 'row', text: t(`cr.trace_${k}`), side: [s.found ? t('cr.trace_found', { n: s.found }) : t('cr.trace_none'), s.miss ? t('cr.trace_miss', { n: s.miss }) : ''].filter(Boolean).join(' ') }) }
-  add({ kind: 'muted', text: t('cr.trace_note') }, { kind: 'head', text: t('cr.opinion') }, { kind: 'text', text: said(c.summary, tr?.summary) })
+  add({ kind: 'muted', text: t('cr.trace_note') }, { kind: 'head', text: t('cr.issues') }, ...(x.issues.length ? x.issues.flatMap(item) : [{ kind: 'text' as const, text: t('cr.issues_none') }]))
+  if (x.unknown.length) add({ kind: 'head', text: t('cr.unknown', { n: x.unknown.length }) }, ...x.unknown.flatMap(item))
+  add({ kind: 'head', text: t('cr.opinion') }, { kind: 'text', text: said(c.summary, tr?.summary) })
   if (c.base_photos.length) add({ kind: 'head', text: t('cr.photos') }, { kind: 'photos', ids: c.base_photos.map((p: Row) => p.file), labels: c.base_photos.map((p: Row) => t(p.item === 'engine' && v.fuel === 'ev' ? 'cr.p_frunk' : `cr.p_${p.item}`)) })
   add({ kind: 'head', text: t('cr.all', { n: x.all.length }) })
   for (const s of c.sections) add({ kind: 'table', text: name(s), rows: s.items.map((i: Row) => ({ name: name(i), side: t(`cr.a_${i.answer}`), answer: i.answer })) })

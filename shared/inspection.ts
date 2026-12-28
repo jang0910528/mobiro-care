@@ -3,6 +3,8 @@ import { z } from 'zod'
 
 export const WEIGHTS = ['normal', 'major', 'safety'] as const
 export const ANSWERS = ['ok', 'caution', 'defect', 'unknown', 'na'] as const
+/** 비율 막대에 놓는 순서 */
+export const SHARES = ['ok', 'defect', 'caution', 'unknown', 'na'] as const
 export type Weight = (typeof WEIGHTS)[number]
 export type Answer = (typeof ANSWERS)[number]
 export type Grade = 'A' | 'B' | 'C' | 'D'
@@ -81,10 +83,12 @@ export function digest(sections: { code: string; items: ReportItem[] }[]) {
     const s = sections.find((x) => x.code === code)
     return s ? { found: s.items.filter((i) => hasDefect(i)).length, miss: s.items.filter((i) => i.answer === 'unknown').length } : null
   }
+  const minor = all.filter((i) => i.answer === 'caution' || (i.answer === 'defect' && i.weight === 'normal'))
+  const must = all.filter((i) => i.answer === 'defect' && i.weight !== 'normal').sort((a, b) => Number(b.weight === 'safety') - Number(a.weight === 'safety'))
   return {
-    all, unknown: all.filter((i) => i.answer === 'unknown'), unpriced: all.filter((i) => i.answer === 'defect' && !costOf(i)).length,
-    must: all.filter((i) => i.answer === 'defect' && i.weight !== 'normal').sort((a, b) => Number(b.weight === 'safety') - Number(a.weight === 'safety')),
-    minor: all.filter((i) => i.answer === 'caution' || (i.answer === 'defect' && i.weight === 'normal')),
+    // 고객이 읽는 순서: 안전·중요 이상, 그 밖의 이상, 주의
+    issues: [...must, ...minor.filter((i) => i.answer === 'defect'), ...minor.filter((i) => i.answer === 'caution')],
+    all, must, minor, unknown: all.filter((i) => i.answer === 'unknown'), unpriced: all.filter((i) => i.answer === 'defect' && !costOf(i)).length,
     cost: priced.length ? priced.reduce<[number, number]>(([a, b], i) => { const c = costOf(i)!; return [a + c[0], b + c[1]] }, [0, 0]) : null,
     traces: { frame: trace('frame'), flood: trace('flood') },
   }

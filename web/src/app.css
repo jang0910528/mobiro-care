@@ -38,7 +38,7 @@
 .app .payslip { border: 0; border-radius: 22px; margin: 12px 16px; padding: 20px; background: #fff; box-shadow: var(--card) } .payslip .amount { color: var(--teal) }
 .app .dock { bottom: 0; border: 0; border-radius: 22px 22px 0 0; box-shadow: 0 -6px 24px rgb(30 45 90 / .09); padding: 14px 16px calc(14px + env(safe-area-inset-bottom)) } .app .compare > div { border: 0; background: var(--wash); border-radius: 16px; padding: 16px }
 .app .syncline { background: #e4ecff } .app .syncline.warn { background: var(--warnbg) } .app .pro .bar, .app.pro .bar { border: 0 } .app .calls .btn { min-width: 0 } .app .tools { padding: 4px 16px } .app .tools .btn { background: #fff; border-color: #fff }
-:is(.app, .desk, .gate) .grade path { stroke: var(--teal) } :is(.app, .desk, .gate) .grade dl { border-color: var(--line) } :is(.app, .desk, .gate) .sample { margin: 8px 16px; border-radius: 16px; background: #dfe8ff; color: #1d3f9f } :is(.app, .desk, .gate) .mark { background: #dfe8ff; color: #1d3f9f; border-radius: 99px; padding: 2px 9px } .app .steps li::before { background: #e4ecff; color: var(--navy2) }
+:is(.app, .desk, .gate) .sample { margin: 8px 16px; border-radius: 16px; background: #dfe8ff; color: #1d3f9f } :is(.app, .desk, .gate) .mark { background: #dfe8ff; color: #1d3f9f; border-radius: 99px; padding: 2px 9px } .app .steps li::before { background: #e4ecff; color: var(--navy2) }
 .payday strong { color: var(--teal) }
 
 /* 홈 */
@@ -117,3 +117,4 @@
 .part img[hidden] { display: none } .part { display: grid; grid-template-columns: 34% minmax(0, 1fr); align-items: center; gap: 14px; min-height: 124px; padding: 12px 14px; border-radius: 16px; background: #e6edfc } .part img { width: 100%; height: auto; mix-blend-mode: multiply } .part p { border-left: 1px solid #c3cde4; padding-left: 14px; font-size: .875rem; line-height: 1.5; color: #434c5c; word-break: keep-all } .part b { display: block; font-size: 1.0625rem; color: var(--ink); margin-bottom: 2px }
 .app .faq details { margin: 0; padding: 0 } .app .faq summary { padding: 13px 0 } .home .faq > h2 { margin: 12px 4px } .app .faq section { margin: 0; padding: 4px 16px } .faq summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--ink); list-style: none } .faq summary::-webkit-details-marker { display: none } .faq summary svg { flex: none; color: var(--muted); transition: rotate .15s } .faq [open] summary svg { rotate: 180deg }
 .app .cfoot { gap: 0; font-size: .8125rem } .cfoot a:not(:last-child)::after { content: '•'; margin: 0 9px; color: #a3acbd }
+.app main section.hero-car { background: none; box-shadow: none; padding: 0 } .hero-car > :not(.shot) { margin-inline: 4px } .app .report .rblock .muted { margin-top: -4px }
