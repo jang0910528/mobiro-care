@@ -1,11 +1,12 @@
-import { BookOpenText, ChevronRight, FileCheck2, MessageCircleQuestion, Tag, UserRoundCheck } from 'lucide-react'
+import { BookOpenText, Calendar, ChevronRight, FileCheck2, MessageCircleQuestion, Tag, UserRoundCheck } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { isoDay, useApi, useApp, type Row } from '../lib.tsx'
 import { Page, BellLink } from '../shell.tsx'
-import { Btn, CarArt, Lang, Load, Stars } from '../ui.tsx'
+import { Btn, Lang, Load, Stars } from '../ui.tsx'
 import { Face } from './Experts.tsx'
 import { BookingCard } from './Bookings.tsx'
+import hero from './hero.webp'
 
 export const useCatalog = () => useApi('/check/catalog')
 
@@ -13,7 +14,7 @@ export const useCatalog = () => useApi('/check/catalog')
 export function RegionSelect({ value, onChange, ids, ...p }: { value: string; onChange: (v: string) => void; ids?: number[] } & Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'onChange' | 'value'>) {
   const { t, L, boot } = useApp()
   const list = boot.regions.filter((r: Row) => !ids || ids.includes(r.id))
-  return <select name="region" {...p} value={value} onChange={(e) => onChange(e.target.value)}><option value="">{t('ck.pick')}</option>{['HCM', 'HN'].map((c) => { const rs = list.filter((r: Row) => r.city === c); return rs.length > 0 && <optgroup key={c} label={t(`ck.city_${c.toLowerCase()}`)}>{rs.map((r: Row) => <option key={r.id} value={r.id}>{L(r, 'name')}</option>)}</optgroup> })}</select>
+  return <select name="region" {...p} value={value} onChange={(e) => onChange(e.target.value)}><option value="">{t('ck.pick_region')}</option>{['HCM', 'HN'].map((c) => { const rs = list.filter((r: Row) => r.city === c); return rs.length > 0 && <optgroup key={c} label={t(`ck.city_${c.toLowerCase()}`)}>{rs.map((r: Row) => <option key={r.id} value={r.id}>{L(r, 'name')}</option>)}</optgroup> })}</select>
 }
 /** 제조사를 고르면 모델이 열린다 */
 export function ModelSelect({ models, value, onChange, required }: { models: Row[]; value: string; onChange: (id: string) => void; required?: boolean }) {
@@ -23,8 +24,8 @@ export function ModelSelect({ models, value, onChange, required }: { models: Row
   const now = picked?.make ?? make
   const makes = useMemo(() => [...new Set(models.map((m) => m.make as string))], [models])
   return <>
-    <label className="field">{t('f.make')}<select name="make" required={required} value={now} onChange={(e) => { setMake(e.target.value); onChange('') }}><option value="">{t('ck.pick')}</option>{makes.map((m) => <option key={m}>{m}</option>)}</select></label>
-    <label className="field">{t('f.model')}<select name="model" required={required || !!now} disabled={!now} value={value} onChange={(e) => onChange(e.target.value)}><option value="">{t('ck.pick')}</option>{models.filter((m) => m.make === now).map((m) => <option key={m.id} value={m.id}>{m.model}</option>)}</select></label>
+    <label className="field">{t('f.make')}<select name="make" required={required} value={now} onChange={(e) => { setMake(e.target.value); onChange('') }}><option value="">{t('ck.pick_make')}</option>{makes.map((m) => <option key={m}>{m}</option>)}</select></label>
+    <label className="field">{t('f.model')}<select name="model" required={required || !!now} disabled={!now} value={value} onChange={(e) => onChange(e.target.value)}><option value="">{t('ck.pick_model')}</option>{models.filter((m) => m.make === now).map((m) => <option key={m.id} value={m.id}>{m.model}</option>)}</select></label>
   </>
 }
 export function Finder({ init = {}, title, done }: { init?: Row; title?: string; done?: () => void }) {
@@ -40,7 +41,7 @@ export function Finder({ init = {}, title, done }: { init?: Row; title?: string;
   return <form className="finder" onSubmit={go}>{title && <h2>{title}</h2>}
     <ModelSelect models={cat.data?.models ?? []} value={v.model} onChange={(model) => setV({ ...v, model })} />
     <label className="field">{t('ck.where')}<RegionSelect value={v.region} onChange={(region) => setV({ ...v, region })} /></label>
-    <label className="field">{t('ck.when')}<input type="date" name="date" min={isoDay()} max={isoDay(60)} value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} /></label>
+    <label className="field">{t('ck.when')}<span className={'datebox' + (v.date ? '' : ' empty')}><input type="date" name="date" min={isoDay()} max={isoDay(60)} value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} />{!v.date && <span className="ph" aria-hidden>{t('ck.pick_date')}</span>}<Calendar size={20} strokeWidth={1.8} aria-hidden /></span></label>
     <Btn type="submit">{t('ck.find')}</Btn>
   </form>
 }
@@ -97,7 +98,8 @@ export default function Home() {
   return <main className="home">
     <header className="top"><b className="logo">MOBIRO <span>CHECK</span></b><Lang short />{me && <BellLink />}</header>
     {me && <Ongoing />}
-    <div className="intro"><div className="intro-head"><h1>{t('ck.hero')}</h1><CarArt /></div><Finder title={t('ck.finder')} /></div>
+    <div className="intro"><img src={hero} width={719} height={408} alt="" /><div><h1>{t('ck.hero')}</h1><p>{t('ck.hero_sub')}</p></div></div>
+    <Finder title={t('ck.finder')} />
     <nav className="quick" aria-label={t('ck.quick')}>{quick.map(([to, I, k]) => <Link key={k} to={to}><I size={30} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></Link>)}</nav>
     <ExpertStrip />
     <div className="cards">
