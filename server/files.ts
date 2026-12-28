@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { idOf, need, uuid } from './http.ts'
 import { audit, cfg, fail, must, one, pool, q, type Db } from './core.ts'
 
-const KINDS = ['vehicle', 'quote', 'shop_photo', 'shop_doc', 'product', 'extra', 'receipt', 'review', 'banner', 'expert_doc', 'expert_photo'] as const
+const KINDS = ['vehicle', 'quote', 'shop_photo', 'shop_doc', 'product', 'extra', 'receipt', 'review', 'banner', 'expert_doc', 'expert_photo', 'check_dispute'] as const
 const PUBLIC = ['shop_photo', 'product', 'review', 'banner', 'expert_photo']
 const dir = resolve(cfg.uploads)
 
@@ -21,6 +21,22 @@ export async function attach(db: Db, ids: string[], owner: string, kind: string,
 export const fileIds = z.array(uuid).max(8).default([])
 export const filesOf = async (kind: string, ref: string, db: Db = pool) => q('SELECT id, mime FROM files WHERE kind=$1 AND ref_id=$2 ORDER BY created_at', [kind, ref], db)
 
+/** 다시 인코딩하며 크기를 줄이고 촬영 위치(EXIF)를 제거 */
+const shrink = async (buf: Buffer): Promise<Buffer> => {
+  if (buf.length > 15 * 1024 * 1024) fail(413, 'file_too_large')
+  return sharp(buf, { limitInputPixels: 60e6 }).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 78 }).toBuffer().catch(() => fail(400, 'invalid_file'))
+}
+const store = async (out: Buffer) => {
+  await mkdir(dir, { recursive: true })
+  const path = randomUUID()
+  await writeFile(join(dir, path), out, { flag: 'wx' })
+  return path
+}
+export async function saveImage(buf: Buffer) { const out = await shrink(buf); return { path: await store(out), mime: 'image/webp', size: out.length } }
+/** 파일 기록을 지우고 경로를 돌려준다. 디스크에서는 커밋 뒤 unlinkAll로 지운다 */
+export const dropFiles = async (db: Db, ids: string[]): Promise<string[]> => (await q('DELETE FROM files WHERE id=ANY($1) RETURNING path', [ids], db)).map((f) => f.path)
+export const unlinkAll = (paths: string[]) => Promise.all(paths.map((p) => unlink(join(dir, p)).catch(() => {})))
+
 async function canRead(f: any, u: any): Promise<boolean> {
   if (PUBLIC.includes(f.kind) && f.ref_id) return true
   if (!u) return false
@@ -31,6 +47,9 @@ async function canRead(f: any, u: any): Promise<boolean> {
   if (f.kind === 'extra') return has(`SELECT 1 FROM extra_quotes e JOIN bookings b ON b.id=e.booking_id WHERE e.id=$1 AND ${party('b')}`)
   if (f.kind === 'receipt') return has(`SELECT 1 FROM bookings b WHERE b.id=$1 AND ${party('b')}`)
   if (f.kind === 'shop_doc') return has(`SELECT 1 FROM shop_members WHERE shop_id=$1 AND user_id=$2 AND role='owner'`)
+  // 검수 사진: 고객은 발행한 판에 실린 것만 본다
+  if (f.kind === 'check_photo') return !!(await one(`SELECT 1 FROM check_bookings b WHERE b.id=$1 AND b.user_id=$2 AND EXISTS (SELECT 1 FROM check_reports r WHERE r.booking_id=b.id AND strpos(r.content::text,$3)>0)`, [f.ref_id, u.id, f.id]))
+  if (f.kind === 'check_dispute') return has('SELECT 1 FROM check_bookings b JOIN check_experts e ON e.id=b.expert_id WHERE b.id=$1 AND e.user_id=$2')
   // 견적 첨부: 알림을 받은(=입찰 대상) 업체만
   if (f.kind === 'quote') return has(`SELECT 1 FROM quote_requests r JOIN notifications n ON n.link='/requests/'||r.id WHERE r.id=$1 AND n.user_id=$2`)
   return false
@@ -41,7 +60,7 @@ export default async function (app: FastifyInstance) {
     const u = need(req)
     const { kind } = z.object({ kind: z.enum(KINDS) }).parse(req.query)
     if (kind === 'banner') need(req, 'admin', 'super_admin')
-    const recent = await one(`SELECT count(*) n FROM files WHERE owner_id=$1 AND created_at>now()-interval '1 hour'`, [u.id])
+    const recent = await one(`SELECT count(*) n FROM files WHERE owner_id=$1 AND kind<>'check_photo' AND created_at>now()-interval '1 hour'`, [u.id])
     if (recent!.n >= 60) fail(429, 'too_many_requests')
     const part = must(await req.file(), 'invalid_file')
     const buf = await part.toBuffer()
@@ -57,14 +76,10 @@ export default async function (app: FastifyInstance) {
       if (buf.length > 10 * 1024 * 1024) fail(413, 'file_too_large')
       ;[out, mime] = [buf, 'application/pdf']
     } else {
-      if (buf.length > 15 * 1024 * 1024) fail(413, 'file_too_large')
-      // 다시 인코딩하며 크기를 줄이고 촬영 위치(EXIF)를 제거
-      out = await sharp(buf, { limitInputPixels: 60e6 }).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 78 }).toBuffer().catch(() => fail(400, 'invalid_file'))
+      out = await shrink(buf)
       mime = 'image/webp'
     }
-    await mkdir(dir, { recursive: true })
-    const path = randomUUID()
-    await writeFile(join(dir, path), out, { flag: 'wx' })
+    const path = await store(out)
     const f = await one('INSERT INTO files (owner_id,kind,mime,size,path) VALUES ($1,$2,$3,$4,$5) RETURNING id, mime', [u.id, kind, mime, out.length, path])
     return f
   })

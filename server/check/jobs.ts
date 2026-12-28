@@ -24,5 +24,7 @@ export async function runCheckJobs(): Promise<void> {
   })
   await each(`accept_by BETWEEN now() AND now()+interval '30 minutes'`, 'requested', (db, b) => pro(db, b, 'check_pro_accept_soon'))
   await each(`pay_by BETWEEN now() AND now()+interval '30 minutes' AND transfer_reported_at IS NULL`, 'accepted', async (db, b) => { if (!b.transfer_reported_at) await cust(db, b, 'check_booking_pay_soon') })
+  await each(`slot_start < now()-interval '30 minutes'`, 'confirmed', (db, b) => pro(db, b, 'check_pro_start_late'))
+  await each(`EXISTS (SELECT 1 FROM check_inspections i WHERE i.booking_id=check_bookings.id AND i.report_due < now()+interval '12 hours')`, 'reporting', (db, b) => pro(db, b, 'check_pro_report_soon'))
   await each(`slot_start BETWEEN now() AND now()+interval '24 hours'`, 'confirmed', async (db, b) => { await cust(db, b, 'check_booking_tomorrow'); await pro(db, b, 'check_pro_tomorrow') })
 }

@@ -1,6 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { COOKIE, isCheck, need, text } from './http.ts'
+import { forgetCustomer } from './check/inspection.ts'
+import { unlinkAll } from './files.ts'
 import { AppError, audit, cfg, checkPassword, digits, fail, hashPassword, hmac, must, one, q, safeEq, sha, token, track, tx, type Db, type Row, NOTICE_HERE } from './core.ts'
 import { CHECK_ACTIVE } from '../shared/check.ts'
 import { ACTIVE } from '../shared/status.ts'
@@ -168,6 +170,8 @@ export default async function (app: FastifyInstance) {
       quoteRequests: await q('SELECT code,items,symptom,notes,status,created_at FROM quote_requests WHERE user_id=$1', [u.id]),
       bookings: await q('SELECT code,title_ko,title_vi,status,slot_start,price_final,created_at FROM bookings WHERE user_id=$1', [u.id]),
       checkBookings: await q('SELECT code,vehicle,listing_url,address,seller_name,seller_phone,mode,contract,notes,slot_start,status,total,refund_account,created_at FROM check_bookings WHERE user_id=$1', [u.id]),
+      checkReports: await q('SELECT b.code,r.edition,r.at,r.content,r.private FROM check_reports r JOIN check_bookings b ON b.id=r.booking_id WHERE b.user_id=$1', [u.id]),
+      checkReviews: await q('SELECT rating,keywords,body,created_at FROM check_reviews WHERE user_id=$1', [u.id]),
       reviews: await q('SELECT overall,body,created_at FROM reviews WHERE user_id=$1', [u.id]),
       inquiries: await q('SELECT ref_code,body,reply,created_at FROM inquiries WHERE user_id=$1', [u.id]),
     }
@@ -176,7 +180,7 @@ export default async function (app: FastifyInstance) {
   })
   app.delete('/api/me', async (req, reply) => {
     const u = need(req)
-    await tx(async (db) => {
+    const paths = await tx(async (db) => {
       if (await one('SELECT 1 FROM shop_members WHERE user_id=$1', [u.id], db)) fail(409, 'partner_cannot_leave')
       if (await one('SELECT 1 FROM check_experts WHERE user_id=$1', [u.id], db)) fail(409, 'partner_cannot_leave')
       if (['admin', 'super_admin'].includes(u.role)) throw new AppError(409, 'forbidden')
@@ -190,7 +194,9 @@ export default async function (app: FastifyInstance) {
       await db.query('DELETE FROM notifications WHERE user_id=$1', [u.id])
       await db.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1', [u.id])
       await audit(db, u.id, 'user.delete_self', u.id, {}, req.ip)
+      return forgetCustomer(db, u.id)
     })
+    await unlinkAll(paths)
     reply.clearCookie(COOKIE, { path: '/' })
     return { ok: true }
   })

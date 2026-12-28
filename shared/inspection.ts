@@ -9,6 +9,7 @@ export type Grade = 'A' | 'B' | 'C' | 'D'
 export const BASE_PHOTOS = ['front', 'rear', 'left', 'right', 'seat_front', 'seat_rear', 'engine', 'dash', 'vin'] as const
 export const PHOTOS_PER_ITEM = 6
 export const PHOTOS_PER_JOB = 100
+export const REVIEW_KEYWORDS = ['kind', 'detailed', 'thorough'] as const
 export const RULES = 1
 export const START_BEFORE = 3600e3
 

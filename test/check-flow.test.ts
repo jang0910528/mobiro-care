@@ -429,7 +429,7 @@ describe('관리자 할 일과 출시 전환', () => {
     const adm = await admin()
     const before = await adm.ok('GET', '/admin/check/todo')
     const n = async (todo: string) => (await adm.ok('GET', `/admin/check/bookings?todo=${todo}`)).length
-    const listed = { payments: await n('payments'), refunds: await n('refunds'), overdue: await n('overdue'), suspended_with_bookings: await n('suspended_with_bookings') }
+    const listed = { payments: await n('payments'), refunds: await n('refunds'), overdue: await n('overdue'), suspended_with_bookings: await n('suspended_with_bookings'), report_late: await n('report_late'), disputes: await n('disputes') }
     await openCheck()
     const e = await expert(adm)
     const a = await checkBooking(e, 'accepted'), b = await checkBooking(e, 'accepted', { time: '14:00' })
@@ -440,7 +440,7 @@ describe('관리자 할 일과 출시 전환', () => {
     const c = await customer(); const doc = (await c.upload('expert_doc', await png())).json.id
     await c.ok('POST', '/check/pro/apply', { ...expertProfile, docs: [doc] })
     const after: Record<string, number> = await adm.ok('GET', '/admin/check/todo')
-    assert.deepEqual(after, { experts: before.experts + 1, payments: before.payments + 1, refunds: before.refunds + 1, overdue: before.overdue + 1, suspended_with_bookings: before.suspended_with_bookings + 2 })
+    assert.deepEqual(after, { experts: before.experts + 1, payments: before.payments + 1, refunds: before.refunds + 1, overdue: before.overdue + 1, suspended_with_bookings: before.suspended_with_bookings + 2, report_late: before.report_late, disputes: before.disputes, reviews: before.reviews })
     for (const [k, v] of Object.entries(listed)) { assert.equal(await n(k), (after as any)[k], k); assert.equal(before[k], v, k) }
     assert.equal((await c.get('/admin/check/todo')).status, 403)
   })

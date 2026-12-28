@@ -4,6 +4,7 @@ import { CHECK_ROW, checkEvents, lockCheck, moveCheck, refundFor, viewFor } from
 import { CHECK_CLASSES, CHECK_EQUIPMENT } from '../../shared/check.ts'
 import { audit, fail, must, one, q, track, tx, type Db } from '../core.ts'
 import { attach, fileIds, filesOf } from '../files.ts'
+import { afterOf } from './after.ts'
 import { day, idOf, money, need, regionFor, text, uuid } from '../http.ts'
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
@@ -84,7 +85,7 @@ export default async function (app: FastifyInstance) {
   app.get('/api/check/pro/bookings/:id', async (req) => {
     const { expert } = await expertOf(req)
     const b = must(await one(`${CHECK_ROW} WHERE b.id=$1 AND b.expert_id=$2`, [idOf(req), expert.id]))
-    return { booking: viewFor(b, 'expert'), events: await checkEvents(b.id) }
+    return { booking: viewFor(b, 'expert'), events: await checkEvents(b.id), ...await afterOf(b.id) }
   })
   const mine = async (db: Db, expertId: string, id: string) => {
     const b = await lockCheck(db, id)

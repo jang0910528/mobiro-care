@@ -8,6 +8,9 @@ export const LIVE_EXPERT = `e.status='approved' AND u.status='active'`
 // 공개 정보만 고른다. 연락처와 계좌는 여기에 넣지 않는다
 const CARD = `e.id,u.name,e.intro,e.notice,e.career_years,e.career,e.certificates,e.brands,e.equipment,e.excluded_classes,e.ev,e.approved_at,
   (SELECT f.id FROM files f WHERE f.kind='expert_photo' AND f.ref_id=e.id ORDER BY f.created_at DESC LIMIT 1) AS photo`
+const STATS = `(SELECT json_build_object('rating',round(avg(r.rating),1),'reviews',count(*),'completed',(SELECT count(*) FROM check_bookings b WHERE b.expert_id=e.id AND b.status='completed')) FROM check_reviews r WHERE r.expert_id=e.id AND r.status<>'hidden') AS stats`
+const RATING = `(SELECT avg(r.rating) FROM check_reviews r WHERE r.expert_id=e.id AND r.status<>'hidden') DESC NULLS LAST`
+const RECENT = `(SELECT count(*) FROM check_bookings b JOIN check_inspections i ON i.booking_id=b.id WHERE b.expert_id=e.id AND b.status='completed' AND i.published_at>now()-interval '90 days') DESC`
 const REGIONS = `(SELECT json_agg(json_build_object('region_id',r.region_id,'travel_fee',r.travel_fee,'name_ko',g.name_ko,'name_vi',g.name_vi) ORDER BY g.sort) FROM check_expert_regions r JOIN regions g ON g.id=r.region_id WHERE r.expert_id=e.id AND g.active) AS regions`
 
 export default async function (app: FastifyInstance) {
@@ -21,10 +24,10 @@ export default async function (app: FastifyInstance) {
   app.get('/api/check/experts', async (req) => {
     const f = z.object({ model: z.coerce.number().int().optional(), region: z.coerce.number().int().optional(), date: day.optional(), ev: z.string().optional(), sort: z.enum(['recommended', 'career', 'new']).default('recommended') }).parse(req.query)
     const m = f.model ? must(await one('SELECT m.*, c.price FROM check_models m JOIN check_classes c ON c.code=m.class WHERE m.id=$1 AND m.active', [f.model]), 'model_not_found') : null
-    const rows = await q(`SELECT ${CARD},${REGIONS},x.travel_fee,e.hours,e.closed_dates FROM check_experts e JOIN users u ON u.id=e.user_id LEFT JOIN check_expert_regions x ON x.expert_id=e.id AND x.region_id=$1
+    const rows = await q(`SELECT ${CARD},${STATS},${REGIONS},x.travel_fee,e.hours,e.closed_dates FROM check_experts e JOIN users u ON u.id=e.user_id LEFT JOIN check_expert_regions x ON x.expert_id=e.id AND x.region_id=$1
       WHERE ${LIVE_EXPERT} AND ($1::int IS NULL OR x.region_id IS NOT NULL) AND EXISTS (SELECT 1 FROM check_expert_regions r WHERE r.expert_id=e.id)
         AND ($2::text IS NULL OR NOT $2=ANY(e.excluded_classes)) AND (NOT $3::bool OR e.ev)
-      ORDER BY ${{ recommended: 'EXISTS (SELECT 1 FROM unnest(e.brands) b WHERE lower(b)=lower($4)) DESC, e.career_years DESC, e.approved_at', career: '($4::text IS NULL), e.career_years DESC, e.approved_at', new: '($4::text IS NULL), e.approved_at DESC' }[f.sort]} LIMIT 100`,
+      ORDER BY ${{ recommended: `EXISTS (SELECT 1 FROM unnest(e.brands) b WHERE lower(b)=lower($4)) DESC, ${RATING}, ${RECENT}, e.career_years DESC, e.approved_at`, career: '($4::text IS NULL), e.career_years DESC, e.approved_at', new: '($4::text IS NULL), e.approved_at DESC' }[f.sort]} LIMIT 100`,
       [f.region ?? null, m?.class ?? null, f.ev === '1' || !!m?.ev, m?.make ?? null])
     const experts = []
     for (const { hours, closed_dates, ...e } of rows) {
@@ -33,7 +36,14 @@ export default async function (app: FastifyInstance) {
     }
     return { experts }
   })
-  app.get('/api/check/experts/:id', async (req) => ({ expert: must(await one(`SELECT ${CARD},${REGIONS},e.hours FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1 AND ${LIVE_EXPERT}`, [idOf(req)])) }))
+  app.get('/api/check/experts/:id', async (req) => ({
+    expert: must(await one(`SELECT ${CARD},${STATS},${REGIONS},e.hours FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1 AND ${LIVE_EXPERT}`, [idOf(req)])),
+    // 이름은 첫 글자만, 등급은 고객이 동의했을 때만 보인다
+    reviews: await q(`SELECT r.id,r.rating,r.keywords,r.body,r.reply,r.created_at,left(cu.name,1)||'**' AS author,(b.vehicle->>'make')||' '||(b.vehicle->>'model') AS model,
+        CASE WHEN r.share_result THEN p.content->'result'->>'grade' END AS grade, CASE WHEN r.share_result THEN (p.content->'result'->'counts'->>'defect')::int END AS defects
+      FROM check_reviews r JOIN check_bookings b ON b.id=r.booking_id JOIN users cu ON cu.id=r.user_id LEFT JOIN LATERAL (SELECT content FROM check_reports WHERE booking_id=b.id ORDER BY edition DESC LIMIT 1) p ON true
+      WHERE r.expert_id=$1 AND r.status<>'hidden' ORDER BY r.created_at DESC LIMIT 50`, [idOf(req)]),
+  }))
   app.get('/api/check/experts/:id/slots', async (req) => {
     const { date } = z.object({ date: day }).parse(req.query)
     const e = must(await one(`SELECT e.* FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1 AND ${LIVE_EXPERT}`, [idOf(req)]))

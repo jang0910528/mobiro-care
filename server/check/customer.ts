@@ -4,6 +4,7 @@ import { acceptBy, CHECK_TZ, vietQr } from '../../shared/check.ts'
 import { code, fail, localDate, must, notify, one, pool, q, settings, track, tx, type Db } from '../core.ts'
 import { day, idOf, money, need, regionFor, text, uuid } from '../http.ts'
 import { CHECK_ROW, checkEvents, checkSlots, lockCheck, memoOf, moneyOf, moveCheck, quote, refundFor, viewFor } from './bookings.ts'
+import { afterOf } from './after.ts'
 import { LIVE_EXPERT } from './public.ts'
 
 const order = z.object({
@@ -51,12 +52,12 @@ export default async function (app: FastifyInstance) {
   app.get('/api/check/bookings/:id', async (req) => {
     const b = must(await one(`${CHECK_ROW} WHERE b.id=$1 AND b.user_id=$2`, [idOf(req), need(req).id]))
     // 전문가 사정이나 시간 초과로 끝난 예약은 같은 조건으로 다시 찾게 한다
-    const retry = b.status === 'cancelled' && b.cancelled_by !== 'customer' ? { model: b.vehicle.model_id, region: b.region_id, date: localDate(b.slot_start, CHECK_TZ) } : null
+    const retry = b.status === 'cancelled' && !b.published_at && b.cancelled_by !== 'customer' ? { model: b.vehicle.model_id, region: b.region_id, date: localDate(b.slot_start, CHECK_TZ) } : null
     const money = await moneyOf(pool, b.id)
     const bank = b.status === 'accepted' ? (await settings()).check_bank as { bin: string; bank: string; account: string; name: string } | null : null
     const due = b.total - (money.paid - money.refunded), memo = memoOf(b)
     const payment = bank && { bank: bank.bank, account: bank.account, name: bank.name, amount: due, memo, qr: vietQr({ bin: bank.bin, account: bank.account, amount: due, memo }), pay_by: b.pay_by }
-    return { booking: viewFor(b, 'customer'), events: await checkEvents(b.id), payment, money, retry }
+    return { booking: viewFor(b, 'customer'), events: await checkEvents(b.id), payment, money, retry, ...await afterOf(b.id) }
   })
 
   const mine = async (db: Db, userId: string, id: string) => {

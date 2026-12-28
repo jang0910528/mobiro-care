@@ -6,6 +6,7 @@ import { CHECK_CLASSES, CHECK_OPEN_CONTACT, payBy } from '../../shared/check.ts'
 import { filesOf } from '../files.ts'
 import { idOf, money, need, needElevated, text } from '../http.ts'
 import { addLedger, CHECK_ROW, checkEvents, lockCheck, moneyOf, moveCheck, netPaid, viewFor } from './bookings.ts'
+import { afterOf } from './after.ts'
 import { expertRegions } from './expert.ts'
 
 const A = ['admin', 'super_admin']
@@ -16,14 +17,16 @@ const like = (s: string) => (s ? `%${s.replace(/[%_\\]/g, '\\$&')}%` : null)
 const TODO = {
   payments: 'b.transfer_reported_at IS NOT NULL', // 확인하면 비운다. 신고 뒤 취소된 예약도 확인할 때까지 남는다
   refunds: 'b.refund_due>0',
-  overdue: `b.status='confirmed' AND b.slot_end<now()`,
+  overdue: `b.status='confirmed' AND b.slot_start<now()-interval '30 minutes'`,
+  report_late: `(b.status='reporting' AND EXISTS (SELECT 1 FROM check_inspections i WHERE i.booking_id=b.id AND i.report_due<now())) OR (b.status='inspecting' AND b.slot_end<now()-interval '24 hours')`,
+  disputes: `b.status='disputed'`,
   suspended_with_bookings: `b.status IN ('requested','accepted','confirmed') AND b.expert_id IN (SELECT id FROM check_experts WHERE status='suspended')`,
 }
 
 export default async function (app: FastifyInstance) {
   app.get('/api/admin/check/todo', async (req) => {
     need(req, ...A)
-    return one(`SELECT (SELECT count(*) FROM check_experts WHERE status IN ('applied','reviewing')) AS experts, ${Object.entries(TODO).map(([k, w]) => `count(*) FILTER (WHERE ${w}) AS ${k}`).join(', ')} FROM check_bookings b`)
+    return one(`SELECT (SELECT count(*) FROM check_experts WHERE status IN ('applied','reviewing')) AS experts, (SELECT count(*) FROM check_reviews WHERE status='reported') AS reviews, ${Object.entries(TODO).map(([k, w]) => `count(*) FILTER (WHERE ${w}) AS ${k}`).join(', ')} FROM check_bookings b`)
   })
   app.get('/api/admin/check/experts', async (req) => {
     need(req, ...A)
@@ -92,16 +95,16 @@ export default async function (app: FastifyInstance) {
   // 예약
   app.get('/api/admin/check/bookings', async (req) => {
     need(req, ...A)
-    const f = filters.extend({ todo: z.enum(['payments', 'refunds', 'overdue', 'suspended_with_bookings']).optional() }).parse(req.query)
+    const f = filters.extend({ todo: z.enum(Object.keys(TODO) as [keyof typeof TODO]).optional() }).parse(req.query)
     return q(`SELECT b.id,b.code,b.status,b.slot_start,b.total,b.refund_due,b.transfer_reported_at,b.vehicle,b.is_test,cu.name AS customer,eu.name AS expert,e.status AS expert_status,g.name_vi AS region
       FROM check_bookings b JOIN users cu ON cu.id=b.user_id JOIN check_experts e ON e.id=b.expert_id JOIN users eu ON eu.id=e.user_id JOIN regions g ON g.id=b.region_id
-      WHERE ($1::text IS NULL OR replace(b.code,'-','') ILIKE replace($1,'-','') OR cu.name ILIKE $1 OR eu.name ILIKE $1 OR cu.phone ILIKE $1) AND ($2='' OR b.status=ANY(string_to_array($2,','))) AND ${f.todo ? TODO[f.todo] : 'true'} ORDER BY b.created_at DESC LIMIT 300`, [like(f.q), f.status])
+      WHERE ($1::text IS NULL OR replace(b.code,'-','') ILIKE replace($1,'-','') OR cu.name ILIKE $1 OR eu.name ILIKE $1 OR cu.phone ILIKE $1) AND ($2='' OR b.status=ANY(string_to_array($2,','))) AND (${f.todo ? TODO[f.todo] : 'true'}) ORDER BY b.created_at DESC LIMIT 300`, [like(f.q), f.status])
   })
   app.get('/api/admin/check/bookings/:id', async (req) => {
     const u = need(req, ...A)
     const b = must(await one(`${CHECK_ROW} WHERE b.id=$1`, [idOf(req)]))
     await audit(pool, u.id, 'pii.read_check_booking', b.id, {}, req.ip)
-    return { booking: viewFor(b, 'admin'), events: await checkEvents(b.id), money: await moneyOf(pool, b.id),
+    return { booking: viewFor(b, 'admin'), events: await checkEvents(b.id), money: await moneyOf(pool, b.id), ...await afterOf(b.id),
       ledger: await q('SELECT l.*, u.name AS actor, EXISTS (SELECT 1 FROM check_ledger r WHERE r.reverses_id=l.id) AS reversed FROM check_ledger l LEFT JOIN users u ON u.id=l.created_by WHERE booking_id=$1 ORDER BY l.id', [b.id]) }
   })
 
@@ -159,9 +162,10 @@ export default async function (app: FastifyInstance) {
         if (x.amount) await settle(db, b, u)
         else await db.query('UPDATE check_bookings SET transfer_reported_at=now() WHERE id=$1', [b.id]) // 다시 확인할 때까지 자동 취소를 막는다
       } else {
-        const confirmed = CHECK_OPEN_CONTACT.includes(b.status)
-        if (confirmed && net < b.total) fail(409, 'cancel_first')
-        const due = confirmed ? net - b.total : l.kind === 'refund' ? b.refund_due - change : Math.min(Math.max(0, b.refund_due + change), net)
+        // 분쟁에서 돌려주기로 한 금액만큼은 받은 돈이 적어도 된다
+        const confirmed = CHECK_OPEN_CONTACT.includes(b.status), keep = b.total - b.refund_agreed
+        if (confirmed && net < keep) fail(409, 'cancel_first')
+        const due = confirmed ? net - keep : l.kind === 'refund' ? b.refund_due - change : Math.min(Math.max(0, b.refund_due + change), net)
         if (due < 0) fail(409, 'refund_exceeds')
         await db.query('UPDATE check_bookings SET refund_due=$2 WHERE id=$1', [b.id, due])
       }

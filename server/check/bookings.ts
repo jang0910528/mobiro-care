@@ -38,7 +38,7 @@ export const lockCheck = async (db: Db, id: string) => must(await one('SELECT * 
 export const expertUser = async (db: Db, expertId: string): Promise<string> => must(await one('SELECT user_id FROM check_experts WHERE id=$1', [expertId], db)).user_id
 
 /** 상태를 바꾸는 유일한 경로. 호출자는 lockCheck로 예약 행을 잠근 상태여야 한다. */
-export async function moveCheck(db: Db, b: Row, to: CheckStatus, actor: CheckActor, user: User | null, set: Row = {}, note = ''): Promise<Row> {
+export async function moveCheck(db: Db, b: Row, to: CheckStatus, actor: CheckActor, user: User | null, set: Row = {}, note = '', silent = false): Promise<Row> {
   if (!canMoveCheck(b.status, to, actor)) fail(409, 'invalid_transition')
   const now = new Date()
   const patch: Row = { ...set, status: to }
@@ -49,6 +49,7 @@ export async function moveCheck(db: Db, b: Row, to: CheckStatus, actor: CheckAct
   const next = must(await one(`UPDATE check_bookings SET ${keys.map((k, i) => `${k}=$${i + 2}`).join(',')} WHERE id=$1 RETURNING *`, [b.id, ...keys.map((k) => patch[k])], db))
   await db.query('INSERT INTO check_booking_events (booking_id,from_status,to_status,actor_id,actor_role,note) VALUES ($1,$2,$3,$4,$5,$6)', [b.id, b.status, to, user?.id ?? null, actor, note])
   await track(db, `check_${to}`, { id: b.user_id, is_test: b.is_test }, b.id)
+  if (silent) return next
   if (actor !== 'customer') await notify(db, b.user_id, `check_booking_${to}`, { code: b.code }, `/bookings/${b.id}`)
   if (actor !== 'expert') await notify(db, await expertUser(db, b.expert_id), `check_pro_${to}`, { code: b.code }, `/pro/bookings/${b.id}`)
   return next
@@ -57,20 +58,22 @@ export async function moveCheck(db: Db, b: Row, to: CheckStatus, actor: CheckAct
 /** 누가 보느냐에 따라 공개 범위를 정하는 유일한 함수 */
 export function viewFor(b: Row, role: 'customer' | 'expert' | 'admin'): Row {
   const { idempotency_key, user_phone, expert_phone, ...x } = b
-  const open = CHECK_OPEN_CONTACT.includes(b.status)
+  // 분쟁 중에는 관리자가 연결하고, 발행 뒤 상담 기간이 지나면 연락처와 주소를 다시 닫는다
+  const open = CHECK_OPEN_CONTACT.includes(b.status) && b.status !== 'disputed' && !(b.call_until && b.call_until < new Date())
   const share = expertShare({ inspection: b.price_inspection, contract: b.price_contract, travel: b.travel_fee, rate: b.commission_rate })
   if (role === 'admin') return { ...x, user_phone, expert_phone, share }
   if (role === 'customer') {
-    const { commission_rate, ...mine } = x
+    const { commission_rate, revising_at, revise_requested_at, revise_note, ...mine } = x
     return { ...mine, expert_phone: open ? expert_phone : null }
   }
-  const { refund_due, refund_account, transfer_reported_at, ...job } = x
+  const { refund_due, refund_account, transfer_reported_at, refund_agreed, ...job } = x
   if (open) return { ...job, share, user_phone }
   const { address, lat, lng, seller_name, seller_phone, listing_url, notes, ...hidden } = job
   return { ...hidden, share, user_phone: null }
 }
-export const CHECK_ROW = `SELECT b.*, cu.name AS user_name, cu.phone AS user_phone, eu.name AS expert_name, eu.phone AS expert_phone, e.status AS expert_status, g.name_ko AS region_ko, g.name_vi AS region_vi
-  FROM check_bookings b JOIN users cu ON cu.id=b.user_id JOIN check_experts e ON e.id=b.expert_id JOIN users eu ON eu.id=e.user_id JOIN regions g ON g.id=b.region_id`
+export const CHECK_ROW = `SELECT b.*, cu.name AS user_name, cu.phone AS user_phone, eu.name AS expert_name, eu.phone AS expert_phone, e.status AS expert_status, g.name_ko AS region_ko, g.name_vi AS region_vi,
+    i.started_at, i.finished_at, i.report_due, i.published_at, i.dispute_until, i.call_until, i.revising_at, i.revise_requested_at, i.revise_note
+  FROM check_bookings b JOIN users cu ON cu.id=b.user_id JOIN check_experts e ON e.id=b.expert_id JOIN users eu ON eu.id=e.user_id JOIN regions g ON g.id=b.region_id LEFT JOIN check_inspections i ON i.booking_id=b.id`
 export const checkEvents = (id: string) => q('SELECT from_status,to_status,actor_role,note,at FROM check_booking_events WHERE booking_id=$1 ORDER BY id', [id])
 
 /* ── 장부 ── */
