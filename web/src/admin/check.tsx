@@ -3,6 +3,7 @@ import { Link, Navigate, NavLink, Route, Routes, useSearchParams } from 'react-r
 import { api, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Files, Form, Load, Sheet, Status, Timeline } from '../ui.tsx'
 import { H, secure } from './ui.tsx'
+import { Checklists, Quality, Reviews, Storage } from './quality.tsx'
 
 const carOf = (b: Row) => `${b.vehicle.make} ${b.vehicle.model} ${b.vehicle.year}`
 const Info = ({ rows }: { rows: [string, React.ReactNode][] }) => { const { t } = useApp(); return <dl className="info">{rows.filter(([, v]) => v || v === 0).map(([k, v]) => <div key={k} className="pair"><dt>{t(k)}</dt><dd>{v}</dd></div>)}</dl> }
@@ -10,7 +11,7 @@ const Info = ({ rows }: { rows: [string, React.ReactNode][] }) => { const { t } 
 function Todo() {
   const { t } = useApp()
   const q = useApi('/admin/check/todo'), s = useApi('/admin/settings'), p = useApi('/admin/check/prices')
-  const links = { experts: '/check/experts?status=applied,reviewing', payments: '/check/bookings?todo=payments', refunds: '/check/bookings?todo=refunds', overdue: '/check/bookings?todo=overdue', suspended_with_bookings: '/check/bookings?todo=suspended_with_bookings' }
+  const links = { experts: '/check/experts?status=applied,reviewing', payments: '/check/bookings?todo=payments', refunds: '/check/bookings?todo=refunds', overdue: '/check/bookings?todo=overdue', report_late: '/check/bookings?todo=report_late', disputes: '/check/bookings?todo=disputes', reviews: '/check/reviews?status=reported', suspended_with_bookings: '/check/bookings?todo=suspended_with_bookings' }
   return <><H title={t('cka.todo')} /><Load q={q}>{(d) => <div className="todo">{Object.entries(links).map(([k, to]) => <Link key={k} to={to} className={d[k] ? 'has' : ''}><b>{d[k]}</b><span>{t(`cka.t_${k}`)}</span></Link>)}</div>}</Load>
     {s.data && p.data && !s.data.check_open && <div className="note warn"><b>{t('cka.closed')}</b><ul className="plain">{!s.data.check_bank && <li>{t('cka.need_bank')} <Link className="link" to="/check/settings">{t('cka.settings')}</Link></li>}{!p.data.classes.some((c: Row) => c.price) && <li>{t('cka.need_price')} <Link className="link" to="/check/prices">{t('cka.prices')}</Link></li>}<li>{t('cka.need_open')} <Link className="link" to="/check/settings">{t('cka.settings')}</Link></li></ul></div>}</>
 }
@@ -46,7 +47,7 @@ function Bookings() {
   const [sp] = useSearchParams()
   const q = useApi<Row[]>(`/admin/check/bookings?${sp}`)
   const [id, setId] = useState('')
-  return <><H title={t('cka.bookings')} /><Filters ns="cst" statuses={['requested', 'accepted', 'confirmed', 'cancelled', 'no_show']} />
+  return <><H title={t('cka.bookings')} /><Filters ns="cst" statuses={['requested', 'accepted', 'confirmed', 'inspecting', 'reporting', 'completed', 'disputed', 'cancelled', 'no_show']} />
     <Load q={q} empty={<p>{t('empty.data')}</p>}>{(d: Row[]) => <div className="scroll"><table className="grid"><thead><tr>{['c.code', 'f.status', 'cka.when', 'actor.customer', 'actor.expert', 'f.vehicle'].map((k) => <th key={k}>{t(k)}</th>)}<th className="n">{t('ck.total')}</th><th className="n">{t('cka.refund_due')}</th><th /></tr></thead><tbody>{d.map((b) => <tr key={b.id}><td>{b.code}{b.is_test && <small className="muted"> {t('test')}</small>}</td><td><Status s={b.status} ns="cst" />{b.transfer_reported_at && <small className="warn-text"> {t('cka.reported')}</small>}</td><td>{date(b.slot_start, { time: true })}</td><td>{b.customer}</td><td>{b.expert}{b.expert_status === 'suspended' && <small className="bad-text"> {t('ss.suspended')}</small>}</td><td>{carOf(b)}</td><td className="n">{money(b.total)}</td><td className="n">{b.refund_due ? money(b.refund_due) : '-'}</td><td><button type="button" className="link" onClick={() => setId(b.id)}>{t('open_detail')}</button></td></tr>)}</tbody></table></div>}</Load>
     {id && <Booking id={id} close={() => setId('')} reload={q.reload} />}</>
 }
@@ -57,7 +58,7 @@ function Booking({ id, close, reload }: { id: string; close: () => void; reload:
   const [rev, setRev] = useState<Row | null>(null)
   const done = async (p: Promise<unknown>) => { await p; toast(t('ok.saved')); setAct(''); setRev(null); q.reload(); reload() }
   const at = `/admin/check/bookings/${id}`
-  return <Sheet title={t('ck.booking')} onClose={close}><Load q={q}>{({ booking: b, events, money: m, ledger }) => {
+  return <Sheet title={t('ck.booking')} onClose={close}><Load q={q}>{({ booking: b, events, money: m, ledger, dispute, review }) => {
     const net = m.paid - m.refunded, over = ['cancelled', 'no_show'].includes(b.status)
     const can: string[] = [...(b.transfer_reported_at ? ['not_arrived'] : []), ...(b.status !== 'requested' ? ['payment'] : []), ...(b.refund_due > 0 ? ['refund'] : []), ...(b.status === 'confirmed' ? ['no_show'] : []), ...(['requested', 'accepted', 'confirmed'].includes(b.status) ? ['cancel'] : over && net > 0 ? ['adjust'] : [])]
     const now = act || (b.status === 'accepted' || b.transfer_reported_at ? 'payment' : b.refund_due > 0 ? 'refund' : '')
@@ -68,6 +69,7 @@ function Booking({ id, close, reload }: { id: string; close: () => void; reload:
       <Info rows={[['cka.when', date(b.slot_start, { time: true, long: true })], ['f.vehicle', carOf(b)], ['actor.customer', <>{b.user_name} {b.user_phone && <a href={`tel:${b.user_phone}`}>{b.user_phone}</a>}</>], ['actor.expert', <>{b.expert_name} {b.expert_phone && <a href={`tel:${b.expert_phone}`}>{b.expert_phone}</a>}</>], ['ck.where', `${b.address}, ${L(b, 'region')}`], ['ck.seller', [b.seller_name, b.seller_phone].filter(Boolean).join(' ')], ['ck.modes', t(`ck.mode_${b.mode}`)], ['ck.ask', b.notes], ['cka.reported', b.transfer_reported_at && date(b.transfer_reported_at, { time: true })], ['f.reason', b.cancel_reason], ['ck.refund_account', b.refund_account]]} />
       <table className="ledger"><tbody><tr><th>{t('cka.to_receive')}</th><td>{money(b.total)}</td></tr><tr><th>{t('cka.received')}</th><td>{money(m.paid)}</td></tr>{m.refunded > 0 && <tr><th>{t('cka.refunded')}</th><td>-{money(m.refunded)}</td></tr>}<tr className="sum"><th>{t(b.refund_due > 0 ? 'cka.refund_due' : b.status === 'accepted' ? 'cka.left' : 'cka.kept')}</th><td>{money(b.refund_due > 0 ? b.refund_due : b.status === 'accepted' ? Math.max(0, b.total - net) : net)}</td></tr><tr><th>{t('cka.share')}<small>{t('commission')} {b.commission_rate}%</small></th><td>{money(b.share)}</td></tr></tbody></table>
       {b.refund_due > 0 && !b.refund_account && <p className="note warn">{t('cka.no_account')}</p>}
+      <Quality b={b} dispute={dispute} review={review} net={net} done={done} />
       {now && <div className="next calm" key={now + b.refund_due + net}><h3>{t(`cka.a_${now}`)}</h3><p className="muted">{t(`cka.a_${now}_how`)}</p>
         {now === 'payment' && <Form submit={t('cka.pay_do')} init={{ amount: Math.max(0, b.total - net) || '' }} fields={[{ k: 'amount', label: t('cka.pay_amount'), type: 'money', req: true }, ref, note]} onSubmit={(v) => done(api('POST', `${at}/payment`, v))} />}
         {now === 'refund' && <Form submit={t('cka.refund_do')} init={{ amount: b.refund_due }} fields={[{ k: 'amount', label: t('cka.refund_amount'), type: 'money', req: true }, ref, note]} onSubmit={(v) => done(secure('POST', `${at}/refund`, v))} />}
@@ -97,12 +99,13 @@ function CheckSettings() {
   const q = useApi('/admin/settings')
   return <><H title={t('cka.settings')} /><Load q={q}>{(d) => <div className="panel"><Form submit={t('save')} init={{ ...d, ...d.check_bank }} fields={[
     { k: 'check_open', label: t('cka.open'), type: 'check', hint: t('cka.open_hint') }, { k: 'check_commission_rate', label: t('commission') + ' (%)', type: 'num', min: 0, max: 100, req: true, hint: t('cka.rate_hint') },
-    { k: 'check_cancel_fee', label: t('cka.cancel_fee'), type: 'money', req: true, hint: t('cka.cancel_fee_hint') }, { k: 'check_contract_price', label: t('cka.contract_price'), type: 'money', hint: t('cka.contract_hint') },
+    { k: 'check_cancel_fee', label: t('cka.cancel_fee'), type: 'money', req: true, hint: t('cka.cancel_fee_hint') }, { k: 'check_report_hours', label: t('ckq.hours'), type: 'int', req: true, min: 1, max: 240, hint: t('ckq.hours_hint') }, { k: 'check_dispute_days', label: t('ckq.dispute_days'), type: 'int', req: true, min: 1, max: 60, half: true }, { k: 'check_call_days', label: t('ckq.call_days'), type: 'int', req: true, min: 1, max: 60, half: true },
+    { k: 'check_contract_price', label: t('cka.contract_price'), type: 'money', hint: t('cka.contract_hint') },
     { k: 'bin', label: t('cka.bin'), hint: t('cka.bin_hint') }, { k: 'bank', label: t('cka.bank') }, { k: 'account', label: t('cka.account'), half: true }, { k: 'name', label: t('cka.holder'), half: true },
-  ]} onSubmit={async ({ bin, bank, account, name, ...v }) => { await secure('PUT', '/admin/settings', { ...v, check_bank: bin || bank || account || name ? { bin, bank, account, name } : null }); toast(t('ok.saved')); q.reload() }} />{me!.role !== 'super_admin' && <p className="note">{t('set.super_only')}</p>}</div>}</Load></>
+  ]} onSubmit={async ({ bin, bank, account, name, ...v }) => { await secure('PUT', '/admin/settings', { ...v, check_bank: bin || bank || account || name ? { bin, bank, account, name } : null }); toast(t('ok.saved')); q.reload() }} />{me!.role !== 'super_admin' && <p className="note">{t('set.super_only')}</p>}</div>}</Load><Storage /></>
 }
 export function CheckAdmin() {
   const { t } = useApp()
-  return <><nav className="subnav" aria-label="MOBIRO CHECK">{[['', 'cka.todo'], ['/bookings', 'cka.bookings'], ['/experts', 'cka.experts'], ['/prices', 'cka.prices'], ['/settings', 'cka.settings']].map(([to, k]) => <NavLink key={k} to={'/check' + to} end>{t(k)}</NavLink>)}</nav>
-    <Routes><Route path="/" element={<Todo />} /><Route path="/bookings" element={<Bookings />} /><Route path="/experts" element={<Experts />} /><Route path="/prices" element={<Prices />} /><Route path="/settings" element={<CheckSettings />} /><Route path="*" element={<Navigate to="/check" replace />} /></Routes></>
+  return <><nav className="subnav" aria-label="MOBIRO CHECK">{[['', 'cka.todo'], ['/bookings', 'cka.bookings'], ['/experts', 'cka.experts'], ['/reviews', 'ckq.reviews'], ['/checklist', 'ckq.checklist'], ['/prices', 'cka.prices'], ['/settings', 'cka.settings']].map(([to, k]) => <NavLink key={k} to={'/check' + to} end>{t(k)}</NavLink>)}</nav>
+    <Routes><Route path="/" element={<Todo />} /><Route path="/bookings" element={<Bookings />} /><Route path="/experts" element={<Experts />} /><Route path="/reviews" element={<Reviews />} /><Route path="/checklist" element={<Checklists />} /><Route path="/prices" element={<Prices />} /><Route path="/settings" element={<CheckSettings />} /><Route path="*" element={<Navigate to="/check" replace />} /></Routes></>
 }

@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Form, Lang, Load, Sheet, Status } from '../ui.tsx'
 import { Page } from '../shell.tsx'
+import { leaveSafely } from '../check/store.ts'
 
 export function Me() {
   const { t, me, refresh, toast, service } = useApp()
@@ -16,7 +17,7 @@ export function Me() {
   return <Page title={t('nav.me')} back={false}>
     <section className="jobhead"><h2>{me!.name}</h2><p className="muted">{me!.phone ?? me!.email}</p><Lang /></section>
     <div className="menu">{item(t('me.profile'), () => setSheet('name'))}{item(t(me!.hasPassword ? 'me.password' : 'me.email_login'), () => setSheet('email'))}{item(t('notifications'), '/notifications')}{item(t('support'), '/support')}{care && item(t('notices'), '/notices')}{item(t('legal'), '/legal')}<a href={care ? '/partner' : '/pro'}>{t(care ? 'me.partner' : 'ck.for_experts')}<ChevronRight size={18} aria-hidden /></a><a href="/api/me/export" download>{t('me.export')}<ChevronRight size={18} aria-hidden /></a></div>
-    <section className="foot"><Btn kind="line" busy={busy} onClick={() => run(async () => { await api('POST', '/auth/logout'); await refresh(); nav('/') })}>{t('logout')}</Btn><button type="button" className="link" onClick={() => setSheet('leave')}>{t('me.leave')}</button></section>
+    <section className="foot"><Btn kind="line" busy={busy} onClick={async () => { if (care || await leaveSafely(t)) run(async () => { await api('POST', '/auth/logout'); await refresh(); nav('/') }) }}>{t('logout')}</Btn><button type="button" className="link" onClick={() => setSheet('leave')}>{t('me.leave')}</button></section>
     {sheet === 'name' && <Sheet title={t('me.profile')} onClose={() => setSheet('')}><Form submit={t('save')} init={me!} fields={[{ k: 'name', label: t('f.name'), req: true }, { k: 'marketing', label: t('consent.marketing'), type: 'check' }]} onSubmit={save} /></Sheet>}
     {sheet === 'email' && <Sheet title={t(me!.hasPassword ? 'me.password' : 'me.email_login')} onClose={() => setSheet('')}><Form submit={t('save')} init={{ email: me!.email }} fields={[{ k: 'email', label: t('f.email'), type: 'email', req: true, auto: 'username' }, ...(me!.hasPassword ? [{ k: 'currentPassword', label: t('f.current_password'), type: 'password' as const, req: true, auto: 'current-password' }] : []), { k: 'password', label: t('f.new_password'), type: 'password', req: true, auto: 'new-password', hint: t('password_hint') }]} onSubmit={save} /></Sheet>}
     {sheet === 'leave' && <Sheet title={t('me.leave')} onClose={() => setSheet('')}><p>{t('me.leave_note')}</p><Btn busy={busy} kind="danger" className="wide" onClick={() => run(async () => { await api('DELETE', '/me'); await refresh(); nav('/') }, t('ok.left'))}>{t('me.leave')}</Btn></Sheet>}

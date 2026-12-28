@@ -8,6 +8,8 @@ import { Alerts, Auth, BellLink, Page } from '../shell.tsx'
 import { Btn, Files, Form, Hours, Lang, Load, Sheet, Status, Timeline, type F } from '../ui.tsx'
 import '../style.css'
 import './check.css'
+import { Inspect, LocalJobs, FieldPanel, ProReport, useSync } from './Inspect.tsx'
+import { leaveSafely } from './store.ts'
 import { carName, Left, usePolling } from './Bookings.tsx'
 import { useCatalog } from './Home.tsx'
 
@@ -42,13 +44,13 @@ function Home() {
   const top = <header className="bar"><h1>{none ? t('cp.title') : me!.name}</h1><BellLink /></header>
   const sent = () => { toast(t('cp.sent')); refresh(); q.reload(); list.reload() }
   if (none) return <>{top}<main><section><p className="lead">{t('cp.how')}</p><ProfileForm apply done={sent} /></section></main></>
-  return <>{top}<main><Load q={q}>{({ expert: e, regions, docs }) => <>
+  return <>{top}<main><LocalJobs /><Load q={q}>{({ expert: e, regions, docs }) => <>
     <Banner e={e} />
     {['needs_info', 'rejected'].includes(e.status) && <section><h2>{t('cp.again')}</h2><Files list={docs} /><ProfileForm apply prev={{ ...e, docs: [], photo: '' }} done={sent} /></section>}
     {e.status !== 'suspended' && (!regions.length || !Object.keys(e.hours).length) && <div className="next"><b>{t('cp.need_schedule')}</b><Link className="btn" to="/schedule">{t('cp.schedule')}</Link></div>}
     <Load q={list}>{(d) => {
       const pick = (s: string, k: string) => d.filter((b: Row) => b.status === s).sort((x: Row, y: Row) => x[k].localeCompare(y[k]))
-      const groups = [['cp.g_requested', pick('requested', 'accept_by')], ['cp.g_confirmed', pick('confirmed', 'slot_start')], ['cp.g_accepted', pick('accepted', 'pay_by')], ['cp.g_past', d.filter((b: Row) => !['requested', 'confirmed', 'accepted'].includes(b.status))]] as [string, Row[]][]
+      const groups = [['cp.g_requested', pick('requested', 'accept_by')], ['cp.g_working', d.filter((b: Row) => ['inspecting', 'reporting', 'disputed'].includes(b.status) || b.revise_requested_at || b.revising_at)], ['cp.g_confirmed', pick('confirmed', 'slot_start')], ['cp.g_accepted', pick('accepted', 'pay_by')], ['cp.g_past', d.filter((b: Row) => ['completed', 'cancelled', 'no_show'].includes(b.status) && !b.revise_requested_at && !b.revising_at)]] as [string, Row[]][]
       return d.length ? groups.filter(([, g]) => g.length).map(([k, g]) => <section key={k}><h2>{t(k)}</h2><div className="rows">{g.map((b) => <Job key={b.id} b={b} />)}</div></section>) : e.status === 'approved' && <p className="state">{t('cp.no_jobs')}</p>
     }}</Load></>}</Load></main></>
 }
@@ -59,12 +61,13 @@ function Booking() {
   const [sheet, setSheet] = useState('')
   const { busy, run } = useAction()
   usePolling(q.reload)
-  return <Page title={t('ck.booking')}><Load q={q}>{({ booking: b, events }) => {
+  return <Page title={t('ck.booking')}><Load q={q}>{({ booking: b, events, dispute, review }) => {
     const open = b.address != null
     return <>
       <section className="jobhead"><Status s={b.status} ns="cst" /><h2>{carName(b)}</h2><p className="when">{date(b.slot_start, { time: true, long: true })}</p><p className="muted">{b.code}</p></section>
       {['requested', 'accepted', 'confirmed'].includes(b.status) && <div className={'next' + (b.status === 'accepted' ? ' calm' : '')}><b>{t(`cp.now_${b.status}`)}</b>{b.status !== 'confirmed' && <span><Left until={b.status === 'requested' ? b.accept_by : b.pay_by} /></span>}
         {b.status === 'requested' && <div className="two"><Btn busy={busy} onClick={() => run(() => api('POST', `/check/pro/bookings/${id}/accept`), t('cp.accepted')).then(q.reload)}>{t('cp.accept')}</Btn><Btn kind="line" onClick={() => setSheet('decline')}>{t('cp.decline')}</Btn></div>}</div>}
+      <FieldPanel b={b} dispute={dispute} review={review} reload={q.reload} />
       <section><h2>{t('ck.details')}</h2>
         {open ? <><p className="when">{b.address}</p><div className="calls"><a className="btn line" href={`https://www.google.com/maps/search/?api=1&query=${b.lat},${b.lng}`} target="_blank" rel="noopener"><MapPin size={18} aria-hidden />{t('cp.map')}</a>{b.user_phone && <a className="btn line" href={`tel:${b.user_phone}`}><Phone size={18} aria-hidden />{t('cp.call_customer')}</a>}{b.seller_phone && <a className="btn line" href={`tel:${b.seller_phone}`}><Phone size={18} aria-hidden />{t('cp.call_seller')}</a>}</div></> : ['requested', 'accepted'].includes(b.status) && <p className="note">{t('cp.hidden')}</p>}
         <dl className="info">{([['f.region', L(b, 'region')], ['actor.customer', b.user_name], ['ck.seller', b.seller_name], ['f.fuel', t('fuel.' + b.vehicle.fuel)], ['f.mileage', b.vehicle.mileage?.toLocaleString('vi-VN')], ['ck.modes', t(`ck.mode_${b.mode}`)], ['ck.contract', b.contract && t('yes')], ['ck.listing', b.listing_url && <a className="link" href={b.listing_url} target="_blank" rel="noopener noreferrer">{t('open_detail')}</a>], ['ck.ask', b.notes]] as [string, ReactNode][]).filter(([, x]) => x).map(([k, x]) => <div className="pair" key={k}><dt>{t(k)}</dt><dd>{x}</dd></div>)}</dl></section>
@@ -95,20 +98,24 @@ function Profile() {
   const q = useApi('/check/pro/profile')
   const { busy, run } = useAction()
   return <Page title={t('cp.profile')} back={false}><NeedExpert q={q}>{({ expert: e, docs, photos }) => <><Banner e={e} /><section><p className="note">{t('cp.review_note')}</p><Files list={docs} /><ProfileForm key={e.id} apply={false} prev={{ ...e, docs: [], photo: photos.at(-1)?.id ?? '' }} done={() => { toast(t('ok.saved')); q.reload(); refresh() }} /></section></>}</NeedExpert>
-    <section className="foot"><Lang /><a className="btn line" href="/">{t('cp.to_customer')}</a><Btn kind="line" busy={busy} onClick={() => run(async () => { await api('POST', '/auth/logout'); await refresh() })}>{t('logout')}</Btn></section></Page>
+    <section className="foot"><Lang /><a className="btn line" href="/">{t('cp.to_customer')}</a><Btn kind="line" busy={busy} onClick={() => leaveSafely(t).then((ok) => ok && run(async () => { await api('POST', '/auth/logout'); await refresh() }))}>{t('logout')}</Btn></section></Page>
 }
 function Shell() {
   const { t, me } = useApp()
   const loc = useLocation()
   useEffect(() => { scrollTo(0, 0) }, [loc.pathname])
+  useSync()
   const tabs = [['/', ClipboardList, 'cp.jobs'], ['/schedule', CalendarClock, 'cp.schedule'], ['/profile', IdCard, 'cp.profile']] as const
   return <div className="app pro"><Auth why="cp.login_why"><Routes>
     <Route path="/" element={<Home />} />
     <Route path="/bookings/:id" element={<Booking />} />
+    <Route path="/bookings/:id/report" element={<ProReport />} />
+    <Route path="/inspect/:id/:part?" element={<Inspect />} />
     <Route path="/schedule" element={<Schedule />} />
     <Route path="/profile" element={<Profile />} />
     <Route path="/notifications" element={<Alerts />} />
     <Route path="*" element={<Navigate to="/" replace />} />
-  </Routes></Auth>{me && <nav className="tabs" aria-label="Menu">{tabs.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={23} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav>}</div>
+  </Routes></Auth>{me && !loc.pathname.startsWith('/inspect/') && <nav className="tabs" aria-label="Menu">{tabs.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={23} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav>}</div>
 }
-createRoot(document.getElementById('root')!).render(<StrictMode><AppProvider service="check"><BrowserRouter basename="/pro"><Shell /></BrowserRouter></AppProvider></StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode><AppProvider service="check" offline><BrowserRouter basename="/pro"><Shell /></BrowserRouter></AppProvider></StrictMode>)
+if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch(() => {})

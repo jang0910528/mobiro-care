@@ -52,10 +52,12 @@ const Ctx = createContext<App>(null!)
 export const useApp = () => useContext(Ctx)
 const DICT: Record<Lang, Record<string, string>> = { ko, vi }
 
-export function AppProvider({ children, service }: { children: ReactNode; service?: 'check' }) {
+export function AppProvider({ children, service, offline }: { children: ReactNode; service?: 'check'; offline?: boolean }) {
+  // 현장처럼 통신이 없는 곳에서도 열리도록 마지막 화면 설정과 로그인한 사람(이름만)을 둔다
+  const [kept] = useState<Row | null>(() => { try { return offline ? JSON.parse(localStorage.getItem('check-boot') ?? 'null') : null } catch { return null } })
   const [lang, setLangState] = useState<Lang>(() => (localStorage.getItem('lang') === 'ko' ? 'ko' : 'vi'))
-  const [boot, setBoot] = useState<Row | null>(null)
-  const [session, setSession] = useState<Row>({ user: undefined })
+  const [boot, setBoot] = useState<Row | null>(kept?.boot ?? null)
+  const [session, setSession] = useState<Row>(kept?.session ?? { user: undefined })
   const [failed, setFailed] = useState(false)
   const [msg, setMsg] = useState<{ text: string; bad?: boolean; id: number } | null>(null)
   const chosen = useRef(!!localStorage.getItem('lang'))
@@ -67,10 +69,16 @@ export function AppProvider({ children, service }: { children: ReactNode; servic
   }, [])
   const load = useCallback(() => {
     setFailed(false)
-    Promise.all([api('GET', '/bootstrap' + (service ? `?service=${service}` : '')).then(setBoot), refresh()]).catch(() => setFailed(true))
-  }, [refresh, service])
+    Promise.all([api('GET', '/bootstrap' + (service ? `?service=${service}` : '')).then(setBoot), refresh()]).catch(() => { if (!kept) setFailed(true) })
+  }, [refresh, service, kept])
   useEffect(load, [load])
   useEffect(() => { document.documentElement.lang = lang }, [lang])
+  useEffect(() => {
+    if (!offline || !boot || session.user === undefined) return
+    const u = session.user
+    if (u) try { localStorage.setItem('check-boot', JSON.stringify({ boot, session: { user: { id: u.id, name: u.name, lang: u.lang, role: u.role }, expert: session.expert } })) } catch { /* 저장 공간이 없으면 다음에 */ }
+    else localStorage.removeItem('check-boot')
+  }, [offline, boot, session])
   useEffect(() => {
     if (!msg) return
     const id = setTimeout(() => setMsg(null), 3500)
@@ -80,7 +88,8 @@ export function AppProvider({ children, service }: { children: ReactNode; servic
   useEffect(() => {
     const f = () => document.visibilityState === 'visible' && refresh().catch(() => {})
     document.addEventListener('visibilitychange', f)
-    return () => document.removeEventListener('visibilitychange', f)
+    addEventListener('online', f)
+    return () => { document.removeEventListener('visibilitychange', f); removeEventListener('online', f) }
   }, [refresh])
 
   const app = useMemo<App | null>(() => {

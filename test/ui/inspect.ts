@@ -1,0 +1,161 @@
+// 현장 검수 브라우저 시험: 통신이 끊긴 채 시작·답·사진을 남기고 새로고침한 뒤 연결되면 한 번씩만 전송되는지 본다.
+// 데모 데이터가 들어간 서버가 필요: CHECK_URL, DEMO_PASSWORD
+import { createRequire } from 'node:module'
+import { mkdirSync } from 'node:fs'
+import sharp from 'sharp'
+const { chromium } = createRequire(import.meta.url)('playwright')
+const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', CARE = CHECK.replace('check.', '')
+const PW = process.env.DEMO_PASSWORD!
+const OUT = process.env.SHOTS || 'test/ui/shots'
+mkdirSync(OUT, { recursive: true })
+const browser = await chromium.launch()
+const problems: string[] = []
+const need = (ok: unknown, msg: string) => { if (!ok) problems.push(msg) }
+const open = async (width: number, height = 780, lang = 'ko', workers = 'allow') => {
+  const ctx = await browser.newContext({ viewport: { width, height }, locale: 'vi-VN', serviceWorkers: workers })
+  await ctx.addInitScript((l: string) => localStorage.getItem('lang') || localStorage.setItem('lang', l), lang)
+  const page = await ctx.newPage()
+  page.setDefaultTimeout(8000)
+  page.on('dialog', (d: any) => { problems.push('뜻밖의 확인 창: ' + d.message()); d.dismiss() })
+  page.on('pageerror', (e: Error) => problems.push('JS 오류: ' + e.message))
+  page.on('console', (m: any) => m.type() === 'error' && !/ERR_|Failed to load resource/.test(m.text()) && problems.push('콘솔: ' + m.text().slice(0, 300)))
+  return page
+}
+const check = async (p: any, name: string, full = false) => {
+  await p.waitForTimeout(200)
+  const [w, max] = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth])
+  if (w > max) problems.push(`${name}: 가로 스크롤 ${w} > ${max}`)
+  const raw = await p.evaluate(() => document.body.innerText.match(/\b(?:st|cst|ck|cp|cka|ci|cr|cd|cv|ckq|ckqr|ckqs|an|eq|nt|err|f|ok|note|actor|nav|es)\.[a-z_]+\b/g))
+  if (raw) problems.push(`${name}: 번역 누락 ${raw}`)
+  await p.screenshot({ path: `${OUT}/${name}.png`, fullPage: full })
+}
+const login = async (p: any, email: string) => {
+  const byMail = p.getByRole('button', { name: /이메일로 로그인|bằng email/ })
+  await p.locator('input[type=tel], input[type=email]').first().waitFor()
+  if (await byMail.count()) await byMail.click()
+  await p.locator('input[type=email]').fill(email)
+  await p.locator('input[type=password]').fill(PW)
+  await p.locator('form button[type=submit]').click()
+  await p.locator('input[type=password]').waitFor({ state: 'detached' })
+}
+const step = async (n: string, f: () => Promise<void>) => { const t = Date.now(); await f(); console.log('✔', n, Date.now() - t + 'ms') }
+const jpg = async (i: number) => ({ name: `p${i}.jpg`, mimeType: 'image/jpeg', buffer: await sharp({ create: { width: 1200, height: 900, channels: 3, background: { r: 40 + i * 20, g: 110, b: 140 } } }).jpeg().toBuffer() })
+const toast = (p: any) => p.locator('.toast:not(.bad)').first().waitFor()
+const e = await open(360)
+let id = '', path = ''
+const pack = async () => e.evaluate(async (x: string) => (await fetch(`/api/check/pro/bookings/${x}/inspection`)).json(), id)
+/** 구역 하나를 채운다: 남은 일반 항목은 한 번에, 나머지는 하나씩 정상 */
+const fill = async () => {
+  const rest = e.getByRole('button', { name: /모두 정상으로/ })
+  if (await rest.count()) await rest.click()
+  const todo = e.locator('.answers:not(:has([aria-pressed=true]))')
+  while (await todo.count()) await todo.first().locator('button.ok').click()
+}
+try {
+  await step('전문가: 현장 준비', async () => {
+    await e.goto(CHECK + '/pro'); await login(e, 'chuyengia2@demo.care')
+    await e.locator('.job', { hasText: 'Vios' }).first().click(); await e.getByRole('button', { name: '현장 준비' }).waitFor(); await check(e, 'i1-confirmed', true)
+    path = new URL(e.url()).pathname; id = path.split('/').pop()!
+    await e.getByRole('button', { name: '현장 준비' }).click(); await e.getByText('준비했습니다. 통신이 없어도').waitFor({ timeout: 15000 })
+  })
+  await step('통신 없이: 앱을 다시 열어 시작하고 답과 사진을 남긴다', async () => {
+    await e.context().setOffline(true)
+    await e.goto(CHECK + '/pro'); await e.getByText('이 휴대전화에 있는 검수').waitFor(); await check(e, 'i2-offline-home')
+    await e.locator('.job', { hasText: 'Vios' }).first().click(); await e.getByRole('button', { name: '검수 시작' }).waitFor(); await check(e, 'i3-start', true)
+    const saved = await e.evaluate(() => new Promise<string>((ok) => { const r = indexedDB.open('check-field'); r.onsuccess = () => { const g = r.result.transaction('jobs').objectStore('jobs').getAll(); g.onsuccess = () => ok(JSON.stringify(g.result.map((j: any) => j.booking)) + JSON.stringify({ ...localStorage })) } }))
+    const leak = /.{40}(?:\+84\d|데모 고객|khach).{20}/.exec(saved); need(!leak, '휴대전화에 고객 연락처가 저장됨: ' + leak?.[0])
+    await e.getByRole('button', { name: '검수 시작' }).click(); await e.getByText('120개 중 0개 확인').waitFor(); await check(e, 'i4-list', true)
+    await e.locator('.job', { hasText: '차량 확인' }).click(); await e.locator('input[name=odometer]').fill('61500'); await e.locator('input[name=plate]').fill('51K-123.45'); await e.locator('.dock .btn').click()
+    const files = e.locator('input[type=file]')
+    for (let i = 0; i < 9; i++) { await files.nth(i).setInputFiles([await jpg(i)]); await e.locator('.icard').nth(i).locator('.thumb img').waitFor() }
+    await check(e, 'i5-photos', true); await e.locator('.dock .btn').click()
+    await e.locator('.answers').first().waitFor(); await fill(); const was = await e.locator('h1').innerText(); await e.locator('.dock .btn').click(); await e.waitForFunction((x: string) => document.querySelector('h1')?.textContent !== x, was); await fill()
+    await e.getByText(/전송 안 됨 \d+건/).waitFor(); await check(e, 'i6-items')
+  })
+  await step('통신 없이 새로고침해도 그대로이고, 연결되면 한 번씩만 전송된다', async () => {
+    await e.goto(`${CHECK}/pro/inspect/${id}`); await e.locator('.when').first().waitFor()
+    const before = await e.locator('.when').first().innerText(), n = Number(/중 (\d+)개/.exec(before)![1])
+    need(n > 10, '새로고침 뒤 답이 사라짐: ' + before)
+    need((await e.locator('.job', { hasText: '필수 사진' }).innerText()).includes('9/9'), '새로고침 뒤 사진이 사라짐')
+    await e.context().setOffline(false); await e.getByText('모두 저장하고 보냈습니다').waitFor({ timeout: 30000 })
+    const p = await pack()
+    need(p.answers.length === n, `서버의 답 ${p.answers.length}, 휴대전화 ${n}`)
+    need(p.photos.length === 9 && new Set(p.photos.map((x: any) => x.item)).size === 9, `서버의 사진 ${p.photos.length}`)
+    need(p.inspection.odometer === 61500 && p.booking.status === 'inspecting', '시작이나 주행거리가 전송되지 않음')
+  })
+  await step('응답을 잃어도 두 번 저장되지 않는다', async () => {
+    await e.goto(`${CHECK}/pro/inspect/${id}/photos`); await e.locator('.icard').first().waitFor()
+    let lost = 0
+    await e.context().route('**/photos/**', async (r: any) => { if (r.request().method() === 'POST' && !lost++) { await r.fetch().catch(() => {}); return r.abort() } return r.continue() })
+    await e.locator('input[type=file]').first().setInputFiles([await jpg(11)]); await e.getByText(/전송 안 됨 1건/).waitFor(); await e.getByRole('button', { name: '다시 시도' }).click(); await e.getByText('모두 저장하고 보냈습니다').waitFor()
+    await e.context().unroute('**/photos/**')
+    need(lost === 2, '다시 보내지 않음'); need((await pack()).photos.length === 10, '응답을 잃은 사진이 두 번 저장되거나 사라짐')
+    await e.locator('.icard').first().getByRole('button', { name: '제거' }).last().click(); await e.getByText('모두 저장하고 보냈습니다').waitFor()
+    for (let i = 0; i < 20 && (await pack()).photos.length !== 9; i++) await e.waitForTimeout(150)
+    need((await pack()).photos.length === 9, '지운 사진이 서버에 남음')
+  })
+  await step('다른 기기로 넘기면 앞의 기기는 막힌다', async () => {
+    const d = await open(390); await d.goto(CHECK + '/pro'); await login(d, 'chuyengia2@demo.care'); await d.goto(`${CHECK}/pro/inspect/${id}`)
+    await d.getByRole('button', { name: '이 기기에서 이어서 하기' }).waitFor(); await check(d, 'i7-other-device'); await d.getByRole('button', { name: '이 기기에서 이어서 하기' }).click(); await d.locator('.when').first().waitFor()
+    await e.goto(`${CHECK}/pro/inspect/${id}`); await e.getByRole('button', { name: '이 기기에서 이어서 하기' }).click(); await e.locator('.when').first().waitFor(); await d.context().close()
+    const two = await e.context().newPage(); await two.goto(`${CHECK}/pro/inspect/${id}`); await two.getByText('다른 창에서 이 검수를').waitFor(); await two.close()
+  })
+  await step('이상 항목을 적고 끝낸 뒤 서명해 발행한다', async () => {
+    const left = () => e.locator('.rows .job:has(.left)')
+    await e.locator('.job', { hasText: '브레이크' }).click(); const card = e.locator('.icard').first()
+    await card.locator('button.defect').click(); await card.getByText('사진을 1장 이상').waitFor(); await card.locator('.chip').first().click(); await card.locator('textarea').fill('앞쪽 패드가 거의 닳았습니다'); await card.locator('.two input').first().fill('900000'); await card.locator('.two input').last().fill('1300000')
+    await card.locator('input[type=file]').setInputFiles([await jpg(3)]); await card.locator('.thumb img').waitFor(); await check(e, 'i8-defect'); await e.goBack()
+    await e.locator('.when').first().waitFor()
+    while (await left().filter({ hasNotText: '종합 의견' }).count()) { await left().filter({ hasNotText: '종합 의견' }).first().click(); await e.locator('.answers').first().waitFor(); await fill(); await e.goBack(); await e.locator('.when').first().waitFor() }
+    await e.getByRole('button', { name: '현장 검수 끝내기' }).click(); await e.locator('dialog .btn').click(); await e.getByText('리포트 발행 기한').waitFor(); await check(e, 'i9-reporting', true)
+    await e.locator('.job', { hasText: '종합 의견' }).click(); await e.locator('textarea').fill('제동 부품을 바꾸면 무난하게 탈 수 있는 차입니다. 가격을 협의하세요.'); await e.locator('.dock .btn').click()
+    const pad = e.locator('.sign svg'); await pad.scrollIntoViewIfNeeded(); const b = (await pad.boundingBox())!
+    await e.mouse.move(b.x + 40, b.y + 60); await e.mouse.down(); for (let i = 0; i < 14; i++) await e.mouse.move(b.x + 40 + i * 14, b.y + 60 + (i % 2 ? 25 : -20)); await e.mouse.up()
+    await e.locator('.form input[type=checkbox]').check(); await check(e, 'i10-sign', true); await e.locator('form button[type=submit]').click(); await e.locator('dialog .btn').click(); await e.waitForURL(/bookings/); await e.getByRole('link', { name: '리포트 보기' }).waitFor()
+    need(await e.evaluate(() => new Promise((ok) => { const r = indexedDB.open('check-field'); r.onsuccess = () => { const g = r.result.transaction('shots').objectStore('shots').count(); g.onsuccess = () => ok(g.result === 0) } })), '발행 뒤에도 사진이 휴대전화에 남음')
+    await check(e, 'i11-published', true)
+  })
+  const c = await open(390, 844, 'ko', 'block'), link = `${CHECK}/bookings/${id}`
+  await step('고객: 리포트, 후기, 문제 제기', async () => {
+    await c.goto(link); await login(c, 'khach2@demo.care'); await c.getByRole('link', { name: '리포트 보기' }).waitFor(); await check(c, 'r1-booking', true); await c.getByRole('link', { name: '리포트 보기' }).click()
+    await c.locator('.report').waitFor(); await c.waitForLoadState('networkidle'); await check(c, 'r2-report', true)
+    const text = await c.locator('.report').innerText()
+    for (const x of ['안전 항목에 이상이 있어', '앞쪽 패드가 거의', '900.000', '흔적이 발견되지 않았습니다', '품질 보증이 아닙니다', '검토를 받기 전']) need(text.includes(x), '리포트에 없음: ' + x)
+    need(!text.includes('무사고'), '무사고라고 단정함')
+    await c.goto(link); await c.getByRole('button', { name: '후기 쓰기' }).click(); await c.locator('.starpick input').nth(4).check(); await c.locator('dialog .chip').first().click(); await c.locator('dialog textarea').fill('꼼꼼하게 봐 주셨습니다'); await c.locator('dialog .check input').check(); await check(c, 'r3-review'); await c.locator('dialog button[type=submit]').click(); await toast(c)
+    await c.getByRole('button', { name: '리포트에 문제가 있어요' }).click(); await c.locator('dialog textarea').fill('타이어가 리포트와 다릅니다'); await c.locator('dialog button[type=submit]').click(); await c.getByText('타이어가 리포트와 다릅니다').waitFor(); await check(c, 'r4-dispute', true)
+    await c.goto(CHECK + '/example'); await c.getByText('예시입니다').waitFor(); await check(c, 'r5-example', true)
+  })
+  await step('전문가 답변, 관리자 결정, 새 판', async () => {
+    await e.goto(CHECK + '/pro' + new URL(link).pathname); await e.getByRole('button', { name: '답변 남기기' }).click(); await e.locator('dialog textarea').fill('다시 확인하겠습니다'); await e.locator('dialog button[type=submit]').click(); await toast(e); await check(e, 'i12-dispute', true)
+    const a = await open(1280, 860, 'ko', 'block'); await a.goto(CARE + '/admin/'); await login(a, 'admin@demo.care'); await a.goto(CARE + '/admin/check'); await a.locator('.todo').waitFor(); await check(a, 'm1-todo')
+    await a.locator('.todo a', { hasText: '문제 제기' }).click(); await a.locator('tr', { hasText: 'K-DEMO6' }).getByRole('button', { name: '상세' }).click(); await a.getByText('타이어가 리포트와').waitFor(); await check(a, 'm2-dispute', true)
+    await a.getByLabel(/결정/).first().selectOption('revise'); await a.getByLabel(/설명/).fill('타이어 항목을 고쳐 주세요'); await a.getByRole('button', { name: '결정 저장' }).click(); await toast(a)
+    await a.goto(CARE + '/admin/check/reviews'); await a.getByText('꼼꼼하게 봐').waitFor(); await check(a, 'm3-reviews')
+    await a.goto(CARE + '/admin/check/checklist'); await a.getByText('정비사 검토 전').first().waitFor(); await check(a, 'm4-checklist')
+    await a.getByRole('button', { name: '고친 판 만들기' }).click(); await a.locator('.editor summary').first().click(); await a.locator('.editor input').first().fill('서류와 이력'); await a.getByRole('button', { name: '초안 저장' }).click(); await toast(a); await check(a, 'm5-editor')
+    await a.goto(CARE + '/admin/check/settings'); await a.getByText('사진 용량').waitFor(); await check(a, 'm6-settings', true)
+    await a.setViewportSize({ width: 390, height: 844 }); for (const u of ['reviews', 'checklist', 'settings']) { await a.goto(`${CARE}/admin/check/${u}`); await a.locator('h1').waitFor(); await check(a, 'm7-' + u) }
+    await e.reload(); await e.getByText('타이어 항목을 고쳐 주세요').first().waitFor(); await e.getByRole('button', { name: '리포트 고치기' }).click(); await e.locator('.job', { hasText: '타이어' }).first().click(); await e.locator('.icard').first().locator('button.caution').click(); await e.locator('.icard').first().locator('.chip').first().click()
+    await e.goBack(); const pad = e.locator('.sign svg'); await pad.scrollIntoViewIfNeeded(); const b = (await pad.boundingBox())!
+    await e.mouse.move(b.x + 40, b.y + 60); await e.mouse.down(); for (let i = 0; i < 14; i++) await e.mouse.move(b.x + 40 + i * 14, b.y + 60 + (i % 2 ? 25 : -20)); await e.mouse.up()
+    await e.locator('.form textarea').fill('타이어 상태를 다시 확인했습니다'); await e.locator('.form input[type=checkbox]').check(); await e.locator('form button[type=submit]').click(); await e.locator('dialog .btn').click(); await e.waitForURL(/bookings/)
+    await c.goto(link + '/report'); await c.getByText('2판으로 고쳤습니다').waitFor(); await c.getByText('바뀜').first().waitFor(); await check(c, 'r6-edition', true); await c.locator('.signed select').selectOption('1'); await c.getByText('2판으로 고쳤습니다').waitFor({ state: 'detached' })
+    await a.context().close()
+  })
+  await step('두 언어와 화면 크기', async () => {
+    const [cs, es] = [await c.context().storageState(), await e.context().storageState()], B = new URL(link).pathname
+    await Promise.all(([[320, 'vi'], [390, 'vi'], [768, 'ko'], [1280, 'ko']] as const).map(async ([w, lang]) => {
+      for (const [who, state, urls] of [['c', cs, ['/', '/experts', B, B + '/report', '/example']], ['e', es, ['/pro', '/pro' + B, `/pro${B}/report`]]] as const) {
+        const ctx = await browser.newContext({ viewport: { width: w, height: 800 }, storageState: state, serviceWorkers: 'block' })
+        await ctx.addInitScript((l: string) => localStorage.setItem('lang', l), lang)
+        const p = await ctx.newPage(); p.on('pageerror', (x: Error) => problems.push('JS 오류: ' + x.message))
+        for (const [i, u] of urls.entries()) { await p.goto(CHECK + u); await p.locator('main, .report').first().waitFor(); await p.waitForLoadState('networkidle'); await check(p, `w-${w}-${who}${i}`, true) }
+        await ctx.close()
+      }
+    }))
+  })
+} catch (x) { problems.push('중단: ' + (x as Error).message.slice(0, 700)); await e.screenshot({ path: `${OUT}/fail-inspect.png` }) }
+await browser.close()
+console.log(problems.length ? `✖ 문제 ${problems.length}건\n` + [...new Set(problems)].join('\n') : '✔ 문제 없음')
+process.exit(problems.length ? 1 : 0)
