@@ -1,0 +1,75 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { z } from 'zod'
+import { CHECK_CLASSES, CHECK_EQUIPMENT } from '../../shared/check.ts'
+import { audit, fail, must, one, q, track, tx } from '../core.ts'
+import { attach, fileIds, filesOf } from '../files.ts'
+import { day, money, need, regionFor, text, uuid } from '../http.ts'
+
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+const profile = z.object({
+  intro: text(1000, 5), notice: text(1000).default(''), career_years: z.number().int().min(5).max(70), career: text(2000, 2), certificates: text(1000).default(''),
+  brands: z.array(text(40, 1)).max(40).default([]), equipment: z.array(z.enum(CHECK_EQUIPMENT)).max(20).default([]), excluded_classes: z.array(z.enum(CHECK_CLASSES)).max(4).default([]),
+  ev: z.boolean().default(false), not_dealer: z.literal(true), bank_info: text(200).default(''),
+})
+// 심사의 근거가 되는 항목: 바꾸면 다시 심사한다
+const REVIEWED = ['career_years', 'career', 'certificates'] as const
+
+export async function expertOf(req: FastifyRequest) {
+  const u = need(req)
+  return { u, expert: must(await one('SELECT * FROM check_experts WHERE user_id=$1', [u.id]), 'no_expert') }
+}
+export const expertRegions = (id: string) => q('SELECT r.region_id, r.travel_fee, g.name_ko, g.name_vi FROM check_expert_regions r JOIN regions g ON g.id=r.region_id WHERE r.expert_id=$1 ORDER BY g.sort', [id])
+
+export default async function (app: FastifyInstance) {
+  app.post('/api/check/pro/apply', async (req) => {
+    const u = need(req)
+    const { docs, photo, ...b } = profile.extend({ docs: fileIds, photo: uuid.nullish() }).parse(req.body)
+    const cols = Object.keys(b) as (keyof typeof b)[]
+    return tx(async (db) => {
+      await db.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE', [u.id])
+      const mine = await one('SELECT id,status FROM check_experts WHERE user_id=$1', [u.id], db)
+      if (mine && !['needs_info', 'rejected'].includes(mine.status)) fail(409, 'already_applied')
+      const id: string = mine
+        ? (await db.query(`UPDATE check_experts SET status='applied', ${cols.map((c, i) => `${c}=$${i + 2}`).join(',')} WHERE id=$1`, [mine.id, ...cols.map((c) => b[c])]), mine.id)
+        : must(await one(`INSERT INTO check_experts (user_id,is_test,${cols.join(',')}) VALUES ($1,$2,${cols.map((_, i) => `$${i + 3}`).join(',')}) RETURNING id`, [u.id, u.is_test, ...cols.map((c) => b[c])], db)).id
+      await attach(db, docs, u.id, 'expert_doc', id)
+      if (!(await one(`SELECT 1 FROM files WHERE kind='expert_doc' AND ref_id=$1`, [id], db))) fail(400, 'docs_required')
+      if (photo) await attach(db, [photo], u.id, 'expert_photo', id)
+      await track(db, 'check_expert_applied', u, id)
+      return { id }
+    })
+  })
+  app.get('/api/check/pro/profile', async (req) => {
+    const { expert } = await expertOf(req)
+    return { expert, regions: await expertRegions(expert.id), docs: await filesOf('expert_doc', expert.id), photos: await filesOf('expert_photo', expert.id) }
+  })
+  app.put('/api/check/pro/profile', async (req) => {
+    const { u, expert } = await expertOf(req)
+    const { docs, photo, ...b } = profile.extend({ docs: fileIds, photo: uuid.nullish() }).parse(req.body)
+    const cols = Object.keys(b) as (keyof typeof b)[]
+    const changed = REVIEWED.filter((k) => b[k] !== expert[k])
+    await tx(async (db) => {
+      await db.query(`UPDATE check_experts SET ${cols.map((c, i) => `${c}=$${i + 2}`).join(',')}${changed.length ? `, status=CASE WHEN status='approved' THEN 'reviewing' ELSE status END` : ''} WHERE id=$1`, [expert.id, ...cols.map((c) => b[c])])
+      await attach(db, docs, u.id, 'expert_doc', expert.id)
+      if (photo && !(await one('SELECT 1 FROM files WHERE id=$1 AND ref_id=$2', [photo, expert.id], db))) await attach(db, [photo], u.id, 'expert_photo', expert.id)
+      if (changed.length) await audit(db, u.id, 'check_expert.profile_changed', expert.id, Object.fromEntries(changed.map((k) => [k, [expert[k], b[k]]])), req.ip)
+    })
+    return { ok: true, review: changed.length > 0 }
+  })
+  app.put('/api/check/pro/schedule', async (req) => {
+    const { expert } = await expertOf(req)
+    const b = z.object({
+      hours: z.record(z.string().regex(/^[0-6]$/), z.tuple([time, time]).refine(([a, c]) => a < c)), closed_dates: z.array(day).max(120),
+      regions: z.array(z.object({ region_id: z.number().int(), travel_fee: money })).min(1).max(60).refine((r) => new Set(r.map((x) => x.region_id)).size === r.length),
+    }).parse(req.body)
+    await tx(async (db) => {
+      await db.query('UPDATE check_experts SET hours=$2, closed_dates=$3 WHERE id=$1', [expert.id, JSON.stringify(b.hours), b.closed_dates])
+      await db.query('DELETE FROM check_expert_regions WHERE expert_id=$1', [expert.id])
+      for (const r of b.regions) {
+        await regionFor('check', r.region_id, db)
+        await db.query('INSERT INTO check_expert_regions VALUES ($1,$2,$3)', [expert.id, r.region_id, r.travel_fee])
+      }
+    })
+    return { ok: true }
+  })
+}

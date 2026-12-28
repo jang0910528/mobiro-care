@@ -67,3 +67,17 @@ export async function shop(adm: Client, over: any = {}, ops: any = {}) {
 }
 export const oil = { category_id: 1, name_ko: '엔진오일', name_vi: 'Thay dầu', price: 1_000_000, price_type: 'fixed', duration_min: 60, options: [{ name_ko: '필터', name_vi: 'Lọc dầu', price: 200_000 }] }
 export const key = () => crypto.randomUUID()
+
+/* ── MOBIRO CHECK ── */
+const { default: sharp } = await import('sharp')
+export const png = () => sharp({ create: { width: 40, height: 30, channels: 3, background: '#888' } }).png().toBuffer()
+export const expertProfile = { intro: 'Kỹ sư ô tô, kiểm tra kỹ từng chi tiết.', notice: '', career_years: 8, career: 'Kỹ thuật viên hãng 8 năm', certificates: 'Kỹ sư ô tô 2015', brands: ['Toyota'], equipment: ['paint_gauge', 'scanner'], excluded_classes: [], ev: false, not_dealer: true, bank_info: 'VCB 0011 NGUYEN A' }
+/** 승인된 전문가. 매일 08~18시, 지역 5, 출장비 100,000 */
+export async function expert(adm: Client, over: any = {}, schedule: any = {}) {
+  const c = await customer('Chuyên gia ' + n)
+  const doc = (await c.upload('expert_doc', await png())).json.id
+  const { id } = await c.ok('POST', '/check/pro/apply', { ...expertProfile, docs: [doc], ...over })
+  await adm.ok('POST', `/admin/check/experts/${id}`, { status: 'approved' })
+  await c.ok('PUT', '/check/pro/schedule', { hours: everyday, closed_dates: [], regions: [{ region_id: 5, travel_fee: 100_000 }], ...schedule })
+  return Object.assign(c, { expertId: id as string, doc })
+}

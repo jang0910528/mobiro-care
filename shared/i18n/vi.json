@@ -685,7 +685,7 @@
  "err.location": "Không lấy được vị trí. Hãy bật quyền vị trí hoặc chọn khu vực.",
  "err.account_blocked": "Tài khoản đã bị khóa. Hãy liên hệ hỗ trợ.",
  "err.active_bookings": "Hãy hoàn tất lịch hẹn đang thực hiện rồi thử lại.",
- "err.already_applied": "Bạn đã nộp hồ sơ.",
+ "err.already_applied": "Bạn đã gửi đăng ký rồi.",
  "err.already_decided": "Yêu cầu này đã được xử lý.",
  "err.amount_required": "Hãy nhập số tiền và hình thức thanh toán.",
  "err.bad_origin": "Yêu cầu từ địa chỉ không được phép.",
@@ -771,5 +771,12 @@
  "nt.shop_suspended": "{shop} bị tạm ngưng: {note}",
  "nt.shop_restricted": "{shop} bị hạn chế nhận lịch và báo giá mới.",
  "nt.shop_unrestricted": "{shop} đã được gỡ hạn chế.",
- "month_short": "Th{n}"
+ "month_short": "Th{n}",
+ "err.docs_required": "Vui lòng tải lên giấy tờ chứng minh kinh nghiệm hoặc chứng chỉ.",
+ "err.no_expert": "Chưa có hồ sơ chuyên gia.",
+ "nt.check_expert_reviewing": "Hồ sơ chuyên gia đang được xét duyệt.",
+ "nt.check_expert_needs_info": "Hồ sơ chuyên gia cần bổ sung: {note}",
+ "nt.check_expert_approved": "Bạn đã được duyệt làm chuyên gia. Hãy kiểm tra khu vực và lịch làm việc.",
+ "nt.check_expert_rejected": "Hồ sơ chuyên gia không được duyệt: {note}",
+ "nt.check_expert_suspended": "Hoạt động chuyên gia bị tạm dừng: {note}"
 }

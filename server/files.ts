@@ -8,8 +8,8 @@ import { z } from 'zod'
 import { idOf, need, uuid } from './http.ts'
 import { audit, cfg, fail, must, one, pool, q, type Db } from './core.ts'
 
-const KINDS = ['vehicle', 'quote', 'shop_photo', 'shop_doc', 'product', 'extra', 'receipt', 'review', 'banner'] as const
-const PUBLIC = ['shop_photo', 'product', 'review', 'banner']
+const KINDS = ['vehicle', 'quote', 'shop_photo', 'shop_doc', 'product', 'extra', 'receipt', 'review', 'banner', 'expert_doc', 'expert_photo'] as const
+const PUBLIC = ['shop_photo', 'product', 'review', 'banner', 'expert_photo']
 const dir = resolve(cfg.uploads)
 
 /** 업로드한 본인의 미연결 파일만 업무 데이터에 연결한다 */
@@ -53,7 +53,7 @@ export default async function (app: FastifyInstance) {
     } else if (head.subarray(0, 4).toString('hex') === '1a45dfa3') {
       if (kind !== 'quote') fail(400, 'invalid_file')
       ;[out, mime] = [buf, 'video/webm']
-    } else if (head.subarray(0, 5).toString() === '%PDF-' && ['shop_doc', 'receipt'].includes(kind)) {
+    } else if (head.subarray(0, 5).toString() === '%PDF-' && ['shop_doc', 'receipt', 'expert_doc'].includes(kind)) {
       if (buf.length > 10 * 1024 * 1024) fail(413, 'file_too_large')
       ;[out, mime] = [buf, 'application/pdf']
     } else {
@@ -72,7 +72,7 @@ export default async function (app: FastifyInstance) {
   app.get('/api/files/:id', async (req, reply) => {
     const f = must(await one('SELECT * FROM files WHERE id=$1', [idOf(req)]))
     if (!(await canRead(f, req.user))) fail(404, 'not_found')
-    if (f.kind === 'shop_doc' && f.owner_id !== req.user!.id) await audit(pool, req.user!.id, 'pii.read_document', f.id, { shop: f.ref_id }, req.ip)
+    if (['shop_doc', 'expert_doc'].includes(f.kind) && f.owner_id !== req.user!.id) await audit(pool, req.user!.id, 'pii.read_document', f.id, { kind: f.kind, ref: f.ref_id }, req.ip)
     const full = join(dir, f.path)
     const size = (await stat(full).catch(() => fail(404, 'not_found'))).size
     reply.header('content-type', f.mime).header('accept-ranges', 'bytes').header('cache-control', PUBLIC.includes(f.kind) ? 'public, max-age=86400' : 'private, no-store')

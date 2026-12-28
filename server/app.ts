@@ -8,13 +8,15 @@ import { resolve } from 'node:path'
 import { ZodError } from 'zod'
 import { AppError, cfg, fail, one, q, sha } from './core.ts'
 import type { User } from './bookings.ts'
-import { COOKIE } from './http.ts'
+import { COOKIE, isCheck } from './http.ts'
 import authRoutes from './auth.ts'
 import publicRoutes from './public.ts'
 import customerRoutes from './customer.ts'
 import partnerRoutes from './partner.ts'
 import adminRoutes from './admin.ts'
 import fileRoutes from './files.ts'
+import checkExpertRoutes from './check/expert.ts'
+import checkAdminRoutes from './check/admin.ts'
 
 export async function build(opts: { logger?: boolean } = {}) {
   // 프록시 1단 뒤에서만 X-Forwarded-For를 신뢰
@@ -28,7 +30,6 @@ export async function build(opts: { logger?: boolean } = {}) {
     hsts: cfg.prod,
   })
 
-  const checkHost = cfg.checkOrigin && new URL(cfg.checkOrigin).host
   const origins = [cfg.origin, cfg.checkOrigin].filter(Boolean)
   app.decorateRequest('user', null)
   app.decorateRequest('tokenHash', '')
@@ -58,7 +59,7 @@ export async function build(opts: { logger?: boolean } = {}) {
   })
 
   app.get('/api/health', async () => ({ ok: !!(await one('SELECT 1')) }))
-  for (const r of [authRoutes, publicRoutes, customerRoutes, partnerRoutes, adminRoutes, fileRoutes]) await app.register(r)
+  for (const r of [authRoutes, publicRoutes, customerRoutes, partnerRoutes, adminRoutes, fileRoutes, checkExpertRoutes, checkAdminRoutes]) await app.register(r)
 
   const dist = resolve(import.meta.dirname, '../dist')
   if (existsSync(dist)) {
@@ -66,7 +67,7 @@ export async function build(opts: { logger?: boolean } = {}) {
     const page = (req: FastifyRequest, reply: FastifyReply) => {
       if (req.url.startsWith('/api/') || !['GET', 'HEAD'].includes(req.method) || /\.\w+$/.test(req.url.split('?')[0])) return reply.code(404).send({ error: 'not_found' })
       const area = /^\/(partner|admin|pro)(\/|\?|$)/.exec(req.url)?.[1]
-      const check = !!checkHost && req.host === checkHost
+      const check = isCheck(req)
       if (area && (area === 'pro') !== check) return reply.code(404).send({ error: 'not_found' })
       const name = check ? (area ? 'check-pro' : 'check') : area ?? 'index'
       return reply.sendFile(`${name}.html`)

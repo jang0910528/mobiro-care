@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { day, idOf, need, text, uuid, regionFor } from './http.ts'
+import { day, idOf, isCheck, need, text, uuid, regionFor } from './http.ts'
 import { claimSlot, insertBooking, lockBooking, move, vehicleSnapshot, type User } from './bookings.ts'
 import { code, digits, fail, localDate, must, notify, notifyShop, one, pool, q, settings, track, tx, type Db, type Row } from './core.ts'
 import { attach, fileIds, filesOf } from './files.ts'
@@ -276,9 +276,9 @@ export default async function (app: FastifyInstance) {
     if (b.ref_code) must(await one(`SELECT 1 FROM bookings b WHERE code=$1 AND (user_id=$2 OR EXISTS (SELECT 1 FROM shop_members m WHERE m.shop_id=b.shop_id AND m.user_id=$2)) UNION SELECT 1 FROM quote_requests WHERE code=$1 AND user_id=$2`, [b.ref_code, u.id]), 'code_not_found')
     return one('INSERT INTO inquiries (user_id,ref_code,body) VALUES ($1,$2,$3) RETURNING id', [u.id, b.ref_code || null, b.body])
   })
-  app.get('/api/notifications', async (req) => q('SELECT id,type,params,link,read_at,created_at FROM notifications WHERE user_id=$1 ORDER BY id DESC LIMIT 60', [need(req).id]))
+  app.get('/api/notifications', async (req) => q('SELECT id,type,params,link,read_at,created_at FROM notifications WHERE user_id=$1 AND starts_with(type,\'check_\')=$2 ORDER BY id DESC LIMIT 60', [need(req).id, isCheck(req)]))
   app.post('/api/notifications/read', async (req) => {
-    await q('UPDATE notifications SET read_at=now() WHERE user_id=$1 AND read_at IS NULL', [need(req).id])
+    await q('UPDATE notifications SET read_at=now() WHERE user_id=$1 AND read_at IS NULL AND starts_with(type,\'check_\')=$2', [need(req).id, isCheck(req)])
     return { ok: true }
   })
 }

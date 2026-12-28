@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, describe, it } from 'node:test'
 import { existsSync } from 'node:fs'
-import { app, car, cfg, Client, customer, key, one, pool, q } from './helpers.ts'
+import { admin, app, car, cfg, Client, customer, expert, expertProfile, key, one, png, pool, q } from './helpers.ts'
 
 after(async () => { await app.close(); await pool.end() })
 
@@ -53,5 +53,52 @@ describe('두 주소', () => {
     assert.equal(await page(h, '/admin'), 404)
     assert.equal(await page('localhost:4000', '/'), 'MOBIRO Care')
     assert.equal(await page('localhost:4000', '/admin'), 'MOBIRO Care Admin')
+  })
+})
+
+describe('전문가 가입과 심사', () => {
+  it('자격을 확인하고 심사 상태를 관리한다', async () => {
+    const adm = await admin()
+    const c = await customer('Lê Minh')
+    err(await c.get('/check/pro/profile'), 404, 'no_expert')
+    const doc = (await c.upload('expert_doc', await png())).json.id
+    err(await c.post('/check/pro/apply', { ...expertProfile, docs: [] }), 400, 'docs_required')
+    err(await c.post('/check/pro/apply', { ...expertProfile, docs: [doc], career_years: 4 }), 400, 'invalid_input')
+    err(await c.post('/check/pro/apply', { ...expertProfile, docs: [doc], not_dealer: false }), 400, 'invalid_input')
+    const { id } = await c.ok('POST', '/check/pro/apply', { ...expertProfile, docs: [doc] })
+    assert.deepEqual((await c.get('/me')).json.expert, { id, status: 'applied' })
+    err(await c.post('/check/pro/apply', { ...expertProfile, docs: [] }), 409, 'already_applied')
+    for (const status of ['needs_info', 'rejected', 'suspended']) err(await adm.post(`/admin/check/experts/${id}`, { status }), 400, 'reason_required')
+    await adm.ok('POST', `/admin/check/experts/${id}`, { status: 'needs_info', note: 'Ảnh mờ' })
+    assert.equal((await c.get('/check/pro/profile')).json.expert.review_note, 'Ảnh mờ')
+    const onCheck = await c.call('GET', '/notifications', undefined, { host: new URL(cfg.checkOrigin).host })
+    assert.equal(onCheck.json[0].type, 'check_expert_needs_info')
+    assert.deepEqual((await c.get('/notifications')).json, []) // Care 화면에는 섞이지 않는다
+    await c.ok('POST', '/check/pro/apply', { ...expertProfile, docs: [] }) // 먼저 낸 증빙은 유지된다
+    assert.equal((await c.get('/me')).json.expert.status, 'applied')
+  })
+  it('증빙은 본인과 관리자만 보고 열람을 기록한다', async () => {
+    const adm = await admin()
+    const e = await expert(adm)
+    err(await (await customer()).get(`/files/${e.doc}`), 404, 'not_found')
+    assert.equal((await e.get(`/files/${e.doc}`)).status, 200)
+    assert.equal((await adm.get(`/files/${e.doc}`)).status, 200)
+    assert.equal((await one(`SELECT count(*) n FROM audit_logs WHERE action='pii.read_document' AND target=$1`, [e.doc]))!.n, 1)
+  })
+  it('경력을 바꾸면 다시 심사하고 소개나 일정은 그대로 승인을 유지한다', async () => {
+    const adm = await admin()
+    const e = await expert(adm)
+    const status = async () => (await e.get('/me')).json.expert.status
+    await e.ok('PUT', '/check/pro/profile', { ...expertProfile, intro: 'Xin chào, tôi là kỹ sư.', equipment: ['scanner'] })
+    assert.equal(await status(), 'approved')
+    await e.ok('PUT', '/check/pro/profile', { ...expertProfile, career_years: 12 })
+    assert.equal(await status(), 'reviewing')
+    const hours = { 1: ['09:00', '17:00'] }
+    err(await e.put('/check/pro/schedule', { hours, closed_dates: [], regions: [{ region_id: 99999, travel_fee: 0 }] }), 400, 'invalid_input')
+    err(await e.put('/check/pro/schedule', { hours: { 1: ['17:00', '09:00'] }, closed_dates: [], regions: [{ region_id: 5, travel_fee: 0 }] }), 400, 'invalid_input')
+    err(await (await customer()).get('/admin/check/experts'), 403, 'forbidden')
+    const row = (await adm.get('/admin/check/experts?status=reviewing')).json.find((r: any) => r.id === e.expertId)
+    assert.equal(row.name.startsWith('Chuyên gia'), true)
+    assert.equal((await adm.get(`/admin/check/experts/${e.expertId}`)).json.docs.length, 1)
   })
 })

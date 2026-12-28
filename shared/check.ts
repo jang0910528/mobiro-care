@@ -51,3 +51,5 @@ export function vietQr(p: { bin: string; account: string; amount: number; memo: 
     + f('53', '704') + f('54', String(p.amount)) + f('58', 'VN') + f('62', f('08', p.memo)) + '6304'
   return s + crc16(s)
 }
+export const CHECK_EQUIPMENT = ['paint_gauge', 'scanner', 'battery_tester', 'endoscope', 'thermal_camera', 'tread_gauge', 'brake_fluid_tester', 'coolant_tester', 'portable_lift', 'stethoscope'] as const
+export const CHECK_CLASSES = ['small', 'mid', 'large', 'premium', 'sport'] as const

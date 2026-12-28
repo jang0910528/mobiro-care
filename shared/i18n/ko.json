@@ -685,7 +685,7 @@
  "err.location": "현재 위치를 확인할 수 없습니다. 위치 권한을 켜거나 지역을 선택하세요.",
  "err.account_blocked": "이용이 제한된 계정입니다. 운영팀에 문의하세요.",
  "err.active_bookings": "진행 중인 예약을 마친 뒤 다시 시도하세요.",
- "err.already_applied": "이미 입점을 신청했습니다.",
+ "err.already_applied": "이미 신청했습니다.",
  "err.already_decided": "이미 처리된 요청입니다.",
  "err.amount_required": "금액과 결제 방식을 입력하세요.",
  "err.bad_origin": "허용되지 않은 주소에서 보낸 요청입니다.",
@@ -771,5 +771,12 @@
  "nt.shop_suspended": "{shop} 운영이 중지되었습니다: {note}",
  "nt.shop_restricted": "{shop}의 신규 예약과 입찰이 제한되었습니다.",
  "nt.shop_unrestricted": "{shop}의 거래 제한이 해제되었습니다.",
- "month_short": "{n}월"
+ "month_short": "{n}월",
+ "err.docs_required": "자격이나 경력을 확인할 서류를 올려 주세요.",
+ "err.no_expert": "전문가 신청 정보가 없습니다.",
+ "nt.check_expert_reviewing": "전문가 심사를 진행하고 있습니다.",
+ "nt.check_expert_needs_info": "전문가 신청에 보완이 필요합니다: {note}",
+ "nt.check_expert_approved": "전문가로 승인되었습니다. 지역과 일정을 확인해 주세요.",
+ "nt.check_expert_rejected": "전문가 신청이 승인되지 않았습니다: {note}",
+ "nt.check_expert_suspended": "전문가 활동이 정지되었습니다: {note}"
 }
