@@ -1,5 +1,4 @@
 /* MOBIRO CHECK: 모비로 앱과 같은 파랑. 카드, 둥근 단추, 떠 있는 아래 메뉴는 app.css */
-:root { --navy: #2f5df0; --navy2: #2450cf; --teal: #2f5df0; --mint: #8eaeff; --wash: #edf2ff; --line: #e4e8f1; --ink: #161b26; --muted: #5a6475; --chalk: #dfe8ff; --chalk2: #e6edfd; --page: #f4f5fa }
 /* 차체 도면: 눌러서 그 자리에서 무엇을 보는지 확인한다 */
 .body-map { position: relative; max-width: 560px } .body-map svg { display: block; width: 100%; height: auto; overflow: visible } .body-map path, .body-map circle, .body-map line { fill: none; stroke: var(--navy); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round } .body-map .skin { fill: #fff }
 .body-map button { position: absolute; width: 44px; height: 44px; translate: -50% -50%; border: 0; background: none; display: grid; place-items: center; padding: 0 } .body-map button::before { content: ''; width: 18px; height: 18px; border-radius: 50%; background: var(--chalk); border: 3px solid var(--navy) } .body-map button[aria-pressed=true]::before { width: 28px; height: 28px; background: var(--navy); box-shadow: 0 0 0 4px var(--chalk) }

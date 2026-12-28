@@ -5,6 +5,7 @@ import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useNaviga
 import { api, AppProvider, useApp } from '../lib.tsx'
 import { Alerts, Auth } from '../shell.tsx'
 import '../style.css'
+import '../app.css'
 import Home from './Home.tsx'
 import { Shop, Shops } from './Shops.tsx'
 import { Book } from './Book.tsx'
@@ -32,8 +33,9 @@ function Shell() {
   }, [refresh, toast, t, nav])
   const embed = sessionStorage.getItem('embed') && boot.mobiro.returnUrl
   const tabs = [['/', House, 'nav.home'], ['/gara', Store, 'nav.shops'], ['/bookings', CalendarCheck, 'nav.activity'], ['/me', UserRound, 'nav.me']] as const
+  const focus = /^\/(book|gara)\/./.test(loc.pathname)
   return (
-    <div className="app">
+    <div className={'app' + (focus ? ' focus' : '')}>
       {embed && <a className="return" href={boot.mobiro.returnUrl}>{t('back_to_mobiro')}</a>}
       <Routes>
         <Route path="/" element={<Home />} />
@@ -51,7 +53,7 @@ function Shell() {
         <Route path="/legal" element={<Legal />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-      <nav className="tabs" aria-label="Menu">{tabs.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={23} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav>
+      {!focus && <nav className="tabs" aria-label="Menu">{tabs.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={23} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav>}
     </div>
   )
 }

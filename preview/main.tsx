@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { onStage, reset, run, save, st, type Role } from './mock.ts'
 import '../web/src/style.css'
+import '../web/src/app.css'
 import './preview.css'
 
 const load = (f: () => Promise<any>) => lazy(f)

@@ -3,10 +3,10 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { isoDay, useApi, useApp, type Row } from '../lib.tsx'
 import { Page, BellLink } from '../shell.tsx'
-import { Btn, Lang, Load, Stars } from '../ui.tsx'
+import { Btn, CarArt, Lang, Load, Stars } from '../ui.tsx'
 import { GradeMark } from './Report.tsx'
 import { Face } from './Experts.tsx'
-import { BookingCard, CarArt } from './Bookings.tsx'
+import { BookingCard } from './Bookings.tsx'
 
 export const useCatalog = () => useApi('/check/catalog')
 

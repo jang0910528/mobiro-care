@@ -9,6 +9,7 @@ import { Btn, Files, Form, ICON_NAMES, Lang, Load, Login, Sheet, Status, Timelin
 import { CheckAdmin } from './check.tsx'
 import { Elevate, H, secure } from './ui.tsx'
 import '../style.css'
+import '../app.css'
 
 /* ── 통계 ── */
 function Bars({ data, k, fmt }: { data: Row[]; k: string; fmt: (n: number) => string }) {

@@ -5,6 +5,7 @@ import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, use
 import { api, AppProvider, isoDay, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Files, Form, Hours, Lang, Load, Login, Notifications, Photo, Plate, Sheet, Stars, Status, Timeline, type F } from '../ui.tsx'
 import '../style.css'
+import '../app.css'
 const MapView = lazy(() => import('../Map.tsx'))
 
 const H = ({ title, children }: { title: string; children?: React.ReactNode }) => { useEffect(() => { document.title = `${title} | MOBIRO Care Partner` }, [title]); return <div className="split head"><h1>{title}</h1>{children}</div> }

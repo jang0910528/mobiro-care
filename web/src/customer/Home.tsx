@@ -1,10 +1,11 @@
-import { BadgeCheck, MapPin, Search } from 'lucide-react'
+import { ArrowRight, BadgeCheck, CalendarDays, ChevronRight, MapPin, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useApi, useApp, type Row } from '../lib.tsx'
-import { CatIcon, Load, Photo, Stars } from '../ui.tsx'
+import { CarTile, CatIcon, Load, Photo, Stars, Status } from '../ui.tsx'
 import { fileUrl } from '../lib.tsx'
 import { BellLink } from '../shell.tsx'
+import { TRACK } from '../../../shared/status.ts'
 
 export const useRegion = (): [number, (id: number) => void] => {
   const { boot } = useApp()
@@ -28,8 +29,19 @@ export const ShopRow = ({ s, picked }: { s: Row; picked?: boolean }) => {
     <span className="muted clip">{s.address}</span>{s.from_price != null && <span className="from">{t('from_price', { price: money(s.from_price) })}</span>}</span></Link>
 }
 
+/** 진행 중인 정비. 앱을 다시 열었을 때 가장 먼저 찾는 것이라 맨 위에 둔다 */
+function Ongoing() {
+  const { t, L, date } = useApp()
+  const q = useApi<Row[]>('/bookings')
+  const b = q.data?.find((x) => !['closed', 'cancelled', 'no_show'].includes(x.status))
+  if (!b) return null
+  const next = TRACK[TRACK.indexOf(b.status) + 1]
+  return <div className="block"><div className="blockhead"><h2>{t('home.ongoing')}</h2><Link to="/bookings">{t('ck.see_all')}<ChevronRight size={18} aria-hidden /></Link></div>
+    <Link to={`/bookings/${b.id}`} className="job card"><CarTile /><span className="grow"><b className="name">{L(b, 'title')}</b><Status s={b.status} />{TRACK.includes(b.status) && next && <span className="then"><ArrowRight size={18} aria-hidden /><span>{t('ck.next_step', { v: t('st.' + next) })}</span></span>}
+      <span className="small muted withicon"><CalendarDays size={17} aria-hidden />{date(b.slot_start, { time: true, tz: b.timezone })}</span></span><ChevronRight size={22} className="muted" aria-hidden /></Link></div>
+}
 export default function Home() {
-  const { t, L, boot, date } = useApp()
+  const { t, L, boot, date, me } = useApp()
   const [region, setRegion] = useRegion()
   const home = useApi(`/home?region=${region}`)
   const nav = useNavigate()
@@ -40,7 +52,8 @@ export default function Home() {
       <div className="top"><Link to="/" className="logo">MOBIRO<span>Care</span></Link><RegionSelect value={region} onChange={setRegion} /><BellLink /></div>
       <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); nav('/gara?q=' + encodeURIComponent(String(new FormData(e.currentTarget).get('q') ?? ''))) }}><Search size={20} aria-hidden /><input name="q" type="search" placeholder={t('search.ph')} aria-label={t('search.ph')} /></form>
     </header>
-    <main>
+    <main className="care">
+      {me && <Ongoing />}
       <nav className="cats" aria-label={t('services')}>{boot.categories.map((c: Row) => c.slug === 'inspection' && boot.check?.open ? <a key={c.id} href={boot.check.url}><CatIcon name={c.icon} /><span>{L(c, 'name')}</span></a> : <Link key={c.id} to={c.mode === 'quote' ? `/quotes/new?category=${c.id}` : `/gara?category=${c.id}`}><CatIcon name={c.icon} /><span>{L(c, 'name')}</span></Link>)}</nav>
       {banner('top')}
       <Link to="/quotes/new" className="quotecta"><span><b>{t('home.quote')}</b>{t('home.quote_why')}</span><span className="btn">{t('home.quote_btn')}</span></Link>

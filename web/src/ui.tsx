@@ -8,6 +8,15 @@ export const CatIcon = ({ name, size = 24 }: { name?: string; size?: number }) =
 
 /** 차량번호판. 앱 전체에서 차량을 가리키는 유일한 표식 */
 export const Plate = ({ children, big }: { children: ReactNode; big?: boolean }) => <span className={'plate' + (big ? ' big' : '')}>{children}</span>
+/** 차 그림. 뜻이 없는 장식이라 읽지 않는다 */
+export const CarArt = () => <svg className="car-art" viewBox="0 0 640 214" aria-hidden>
+  <ellipse className="shade" cx="322" cy="204" rx="290" ry="9" />
+  <path className="skin" d="M46 168 C36 164 36 128 50 118 C62 110 104 106 152 102 C192 70 228 52 292 50 L372 50 C428 52 462 74 500 98 L572 108 C600 114 608 136 604 164 L544 168 A44 44 0 0 0 456 168 L194 168 A44 44 0 0 0 106 168 Z" />
+  <path className="glass" d="M176 100 C206 76 236 65 290 64 L290 102 Z M304 64 L370 64 C412 66 438 80 468 102 L304 102 Z" />
+  <path className="lamp" d="M50 124 C64 122 76 124 84 130 L48 136 Z M604 128 L578 124 L580 134 L605 138 Z" />
+  <circle className="tyre" cx="150" cy="170" r="34" /><circle className="hub" cx="150" cy="170" r="17" /><circle className="tyre" cx="500" cy="170" r="34" /><circle className="hub" cx="500" cy="170" r="17" />
+</svg>
+export const CarTile = () => <span className="tile"><CarArt /></span>
 export const Stars = ({ value, count }: { value: number | null; count?: number }) => {
   const { t } = useApp()
   return value ? <span className="stars"><Star size={15} fill="currentColor" aria-hidden /> <b>{Number(value).toFixed(1)}</b>{count != null && <span className="muted"> ({count})</span>}</span> : <span className="muted">{t('no_reviews')}</span>

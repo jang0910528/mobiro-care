@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, ApiError, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
-import { Btn, Form, Load, Sheet, Stars, Status, Timeline } from '../ui.tsx'
+import { Btn, CarTile, Form, Load, Sheet, Stars, Status, Timeline } from '../ui.tsx'
 import { REVIEW_KEYWORDS } from '../../../shared/inspection.ts'
 import { Breakdown } from './Book.tsx'
 import { Consults } from './Consult.tsx'
@@ -21,15 +21,6 @@ export function Left({ until }: { until: string }) {
   return <>{m ? t('ck.time_left', { h: Math.floor(m / 60), m: m % 60, at: date(until, { time: true }) }) : t('ck.time_over')}</>
 }
 const NEXT: Record<string, string> = { requested: 'accepted', accepted: 'confirmed', confirmed: 'inspecting', inspecting: 'reporting', reporting: 'completed' }
-/** 차 그림. 뜻이 없는 장식이라 읽지 않는다 */
-export const CarArt = () => <svg className="car-art" viewBox="0 0 640 214" aria-hidden>
-  <ellipse className="shade" cx="322" cy="204" rx="290" ry="9" />
-  <path className="skin" d="M46 168 C36 164 36 128 50 118 C62 110 104 106 152 102 C192 70 228 52 292 50 L372 50 C428 52 462 74 500 98 L572 108 C600 114 608 136 604 164 L544 168 A44 44 0 0 0 456 168 L194 168 A44 44 0 0 0 106 168 Z" />
-  <path className="glass" d="M176 100 C206 76 236 65 290 64 L290 102 Z M304 64 L370 64 C412 66 438 80 468 102 L304 102 Z" />
-  <path className="lamp" d="M50 124 C64 122 76 124 84 130 L48 136 Z M604 128 L578 124 L580 134 L605 138 Z" />
-  <circle className="tyre" cx="150" cy="170" r="34" /><circle className="hub" cx="150" cy="170" r="17" /><circle className="tyre" cx="500" cy="170" r="34" /><circle className="hub" cx="500" cy="170" r="17" />
-</svg>
-export const CarTile = () => <span className="tile"><CarArt /></span>
 /** 고객의 예약 한 건. next를 주면 다음 단계도 보여 준다 */
 export function BookingCard({ b, next }: { b: Row; next?: boolean }) {
   const { t, date, money } = useApp()
