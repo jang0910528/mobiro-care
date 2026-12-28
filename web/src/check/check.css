@@ -34,3 +34,8 @@
   .experts-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px } .compare { grid-template-columns: 1fr 1fr; gap: 28px }
 }
 @media (max-width: 380px) { .chero { padding-inline: 14px } .finder { padding: 14px } .top .lang button { padding-inline: 7px; font-size: .8125rem } .top .bell { min-width: 36px } }
+/* 전문가 화면 */
+.pro .tabs { grid-template-columns: repeat(3, 1fr) } .pro .bar { border-top: 5px solid var(--chalk) } .calls { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 } .calls .btn { flex: 1 1 140px }
+.fee { display: grid; grid-template-columns: 1fr 130px; gap: 10px; align-items: center; min-height: 48px } .fee > input { min-height: 42px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; text-align: right; min-width: 0; width: 100% } .field summary { min-height: 44px; padding: 10px 0; font-weight: 600; cursor: pointer }
+.next .two .btn { min-width: 0 }
+.pro .hour input[type=time] { padding-inline: 6px; min-width: 0 } .pro .hour input::-webkit-calendar-picker-indicator { margin-left: 0 }

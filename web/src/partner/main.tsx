@@ -3,7 +3,7 @@ import { lazy, StrictMode, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
 import { api, AppProvider, isoDay, useAction, useApi, useApp, type Row } from '../lib.tsx'
-import { Btn, Files, Form, Lang, Load, Login, Notifications, Photo, Plate, Sheet, Stars, Status, Timeline, type F } from '../ui.tsx'
+import { Btn, Files, Form, Hours, Lang, Load, Login, Notifications, Photo, Plate, Sheet, Stars, Status, Timeline, type F } from '../ui.tsx'
 import '../style.css'
 const MapView = lazy(() => import('../Map.tsx'))
 
@@ -153,7 +153,7 @@ function Edit({ d, done }: { d: Row; done: () => void }) {
   const profile = useProfileFields(false)
   if (s.member_role !== 'owner') return <p className="state">{t('err.forbidden')}</p>
   return <><Form submit={t('save')} init={{ ...s, photos: [] }} fields={[...ops, ...profile]} onSubmit={async (v) => { await api('PUT', '/partner/shop', { ...v, ...at, hours }); done() }}>{() => <>
-    <div className="field"><span className="label">{t('f.hours')}</span>{[1, 2, 3, 4, 5, 6, 0].map((x) => <div key={x} className="hour"><label className="check"><input type="checkbox" checked={!!hours[x]} onChange={(e) => { const h = { ...hours }; if (e.target.checked) h[x] = ['08:00', '18:00']; else delete h[x]; setHours(h) }} /><span>{t('day.' + x)}</span></label>{hours[x] ? <><input type="time" required aria-label={t('open')} value={hours[x][0]} onChange={(e) => setHours({ ...hours, [x]: [e.target.value, hours[x][1]] })} /><input type="time" required aria-label={t('close_time')} value={hours[x][1]} onChange={(e) => setHours({ ...hours, [x]: [hours[x][0], e.target.value] })} /></> : <span className="muted">{t('closed_day')}</span>}</div>)}</div><Pin at={at} setAt={setAt} /><p className="note">{t('shop.review_note')}</p></>}</Form>
+    <div className="field"><span className="label">{t('f.hours')}</span><Hours hours={hours} setHours={setHours} /></div><Pin at={at} setAt={setAt} /><p className="note">{t('shop.review_note')}</p></>}</Form>
     <h2>{t('shop.photos')}</h2><Files list={d.photos} />
     <h2>{t('shop.staff')}</h2><p className="muted">{t('shop.staff_how')}</p><div className="rows">{d.staff.map((u: Row) => <div key={u.id} className="job"><span className="grow">{u.name}</span><span>{t('member.' + u.role)}</span>{u.role === 'staff' && <button type="button" className="link" onClick={() => confirm(t('shop.staff_remove')) && run(() => api('DELETE', `/partner/staff/${u.id}`), t('ok.saved')).then(done)}>{t('remove')}</button>}</div>)}</div><Form submit={t('shop.staff_add')} fields={[{ k: 'phone', label: t('f.phone'), type: 'tel', req: true }]} onSubmit={async (v) => { await api('POST', '/partner/staff', v); toast(t('ok.saved')); done() }} /></>
 }

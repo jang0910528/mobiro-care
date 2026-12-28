@@ -118,6 +118,11 @@ export function Form({ fields, init = {}, submit, onSubmit, children, foot }: { 
   )
 }
 
+/** 요일별 시작·종료 시각 */
+export function Hours({ hours, setHours }: { hours: Row; setHours: (h: Row) => void }) {
+  const { t } = useApp()
+  return <>{[1, 2, 3, 4, 5, 6, 0].map((x) => <div key={x} className="hour"><label className="check"><input type="checkbox" checked={!!hours[x]} onChange={(e) => { const h = { ...hours }; if (e.target.checked) h[x] = ['08:00', '18:00']; else delete h[x]; setHours(h) }} /><span>{t('day.' + x)}</span></label>{hours[x] ? <><input type="time" required aria-label={t('open')} value={hours[x][0]} onChange={(e) => setHours({ ...hours, [x]: [e.target.value, hours[x][1]] })} /><input type="time" required aria-label={t('close_time')} value={hours[x][1]} onChange={(e) => setHours({ ...hours, [x]: [hours[x][0], e.target.value] })} /></> : <span className="muted">{t('closed_day')}</span>}</div>)}</>
+}
 export function Files({ list }: { list: Row[] }) {
   if (!list?.length) return null
   return <div className="files">{list.map((x) => x.mime.startsWith('video/') ? <video key={x.id} src={fileUrl(x.id)} controls playsInline preload="metadata" /> : <a key={x.id} className="thumb" href={fileUrl(x.id)} target="_blank" rel="noopener">{x.mime.startsWith('image/') ? <img src={fileUrl(x.id)} alt="" loading="lazy" /> : <FileText aria-label="PDF" />}</a>)}</div>
