@@ -5,6 +5,7 @@ import type { User } from '../bookings.ts'
 import { audit, fail, must, notify, one, pool, q, settings, track, tx, type Db, type Row } from '../core.ts'
 import { dropFiles, saveImage, unlinkAll } from '../files.ts'
 import { idOf, money, need, text, uuid } from '../http.ts'
+import { aiOpen, aiStatus, queueTranslation, reserveDraft, writeDraft } from './ai.ts'
 import { CHECK_ROW, lockCheck, moveCheck } from './bookings.ts'
 import { expertOf } from './expert.ts'
 
@@ -59,6 +60,7 @@ export async function forgetCustomer(db: Db, userId: string): Promise<string[]> 
   const mine = 'booking_id IN (SELECT id FROM check_bookings WHERE user_id=$1)'
   await db.query(`UPDATE check_reports SET private='{}' WHERE ${mine}`, [userId])
   await db.query(`UPDATE check_inspections SET plate='',vin='' WHERE ${mine}`, [userId])
+  await db.query(`UPDATE check_translations SET status='failed',hidden=true WHERE status='waiting' AND ${mine}`, [userId])
   return dropFiles(db, (await q(`SELECT file_id AS id FROM check_photos WHERE ${mine} AND item IN ('base:vin','base:front','base:rear') UNION ALL SELECT id FROM files WHERE kind='check_dispute' AND owner_id=$1`, [userId], db)).map((p) => p.id))
 }
 
@@ -89,7 +91,7 @@ export default async function (app: FastifyInstance) {
     if (!i && b.status !== 'confirmed') fail(409, 'invalid_transition')
     const c = must(await one(`SELECT version, content FROM check_checklists WHERE ${i ? 'version=$1' : `status='active' AND $1::int IS NULL`}`, [i?.checklist_version ?? null]))
     const pick = Object.fromEntries(['id', 'code', 'status', 'slot_start', 'vehicle', 'address', 'region_ko', 'region_vi', 'mode', 'contract', 'notes', 'listing_url'].map((k) => [k, b[k]]))
-    return { booking: pick, inspection: i ?? null, checklist: c, answers: await answersOf(b.id), photos: await photosOf(b.id), edition: (await one('SELECT count(*) n FROM check_reports WHERE booking_id=$1', [b.id]))!.n }
+    return { booking: pick, inspection: i ?? null, checklist: c, answers: await answersOf(b.id), photos: await photosOf(b.id), edition: (await one('SELECT count(*) n FROM check_reports WHERE booking_id=$1', [b.id]))!.n, ai: await aiOpen() }
   })
   app.post(P + '/start', async (req) => {
     const x = z.object({ device, version: z.number().int(), at: z.iso.datetime(), lang }).parse(req.body)
@@ -188,6 +190,24 @@ export default async function (app: FastifyInstance) {
     const base = PHOTO_ITEMS.every((p) => photos.some((x) => x.item === p)) && i.odometer != null
     return { list, photos, answers, lack, base }
   }
+  const contentOf = async (db: Db, b: Row, i: Row, s: Awaited<ReturnType<typeof state>>) => {
+    const reviewed = !!must(await one('SELECT reviewed_by FROM check_checklists WHERE version=$1', [i.checklist_version], db)).reviewed_by
+    return buildContent({ list: s.list, version: i.checklist_version, reviewed, vehicle: i.vehicle, booked: b.vehicle, odometer: i.odometer, inspectedAt: i.started_at, summary: i.summary, lang: i.lang, answers: s.answers, photos: s.photos })
+  }
+  /** 의견 초안. 답을 기다리는 동안 예약을 잠그지 않는다 */
+  app.post(P + '/draft', async (req) => {
+    const x = z.object({ device }).parse(req.body)
+    const { id, use, content } = await edit(req, x.device, async ({ db, u, b, i }) => {
+      if (b.status !== 'reporting' && !i.revising_at) fail(409, 'invalid_transition')
+      const s = await state(db, i)
+      if (!s.base || s.lack.length) fail(409, 'inspection_incomplete')
+      const n = must(await one('SELECT count(*) n FROM check_reports WHERE booking_id=$1', [b.id], db)).n + 1
+      return { id: b.id as string, content: await contentOf(db, b, i, s), use: await reserveDraft(db, b.id, n, u.id) }
+    })
+    const draft = await writeDraft(use, id, content)
+    await edit(req, x.device, ({ db, b }) => db.query('UPDATE check_inspections SET ai_draft=$2 WHERE booking_id=$1', [b.id, draft]))
+    return { draft }
+  })
   app.post(P + '/finish', async (req) => {
     const x = z.object({ device }).parse(req.body)
     await edit(req, x.device, async ({ db, u, b, i }) => {
@@ -202,7 +222,7 @@ export default async function (app: FastifyInstance) {
     return { ok: true }
   })
   // 서명은 화면에서 그린 선을 SVG 경로로 받는다
-  const sign = z.object({ device, name: text(80, 2), signature: z.string().min(5).max(20_000).regex(/^M[ML0-9 .-]+$/), agree: z.literal(true), reason: text(500).default('') })
+  const sign = z.object({ device, name: text(80, 2), signature: z.string().min(5).max(20_000).regex(/^M[ML0-9 .-]+$/), agree: z.literal(true), reason: text(500).default(''), draft_read: z.boolean().default(false) })
   app.post(P + '/publish', async (req) => {
     const x = sign.parse(req.body)
     await edit(req, x.device, async ({ db, u, b, i }) => {
@@ -211,9 +231,11 @@ export default async function (app: FastifyInstance) {
       if (n > 1 && !x.reason) fail(400, 'reason_required')
       const s = await state(db, i)
       if (!s.base || s.lack.length || i.summary.length < 10) fail(409, 'inspection_incomplete')
-      const reviewed = !!must(await one('SELECT reviewed_by FROM check_checklists WHERE version=$1', [i.checklist_version], db)).reviewed_by
-      const content = buildContent({ list: s.list, version: i.checklist_version, reviewed, vehicle: i.vehicle, booked: b.vehicle, odometer: i.odometer, inspectedAt: i.started_at, summary: i.summary, lang: i.lang, answers: s.answers, photos: s.photos })
+      if (i.ai_draft && !x.draft_read && i.summary.normalize('NFC').trim() === i.ai_draft) fail(409, 'draft_unread')
+      const content = await contentOf(db, b, i, s)
       await db.query('INSERT INTO check_reports (booking_id,edition,content,private,reason,signed_name,signature) VALUES ($1,$2,$3,$4,$5,$6,$7)', [b.id, n, content, { plate: i.plate, vin: i.vin }, x.reason, x.name, x.signature])
+      await db.query(`UPDATE check_inspections SET ai_draft='' WHERE booking_id=$1`, [b.id])
+      await queueTranslation(db, b.id, n, i.lang)
       if (n > 1) {
         await db.query(`UPDATE check_inspections SET revising_at=NULL, revise_requested_at=NULL, revise_note='' WHERE booking_id=$1`, [b.id])
         await track(db, 'check_report_revised', u, b.id)
@@ -250,7 +272,19 @@ export default async function (app: FastifyInstance) {
     const u = need(req, 'admin', 'super_admin')
     const r = await reportFor(idOf(req), editionOf(req))
     await audit(pool, u.id, 'pii.read_check_report', idOf(req), { edition: r.report!.edition }, req.ip)
-    return r
+    return { ...r, translation_state: await one('SELECT status,hidden,lang,texts,dropped,tries FROM check_translations WHERE booking_id=$1 AND edition=$2', [idOf(req), r.report!.edition]) ?? null }
+  })
+  app.get('/api/admin/check/ai', async (req) => { need(req, 'admin', 'super_admin'); return aiStatus() })
+  app.post('/api/admin/check/bookings/:id/translation', async (req) => {
+    const u = need(req, 'admin', 'super_admin'), id = idOf(req)
+    const x = z.object({ edition: z.number().int().min(1), action: z.enum(['retry', 'hide', 'show']) }).parse(req.body)
+    const r = must(await one(`SELECT content->>'lang' AS lang FROM check_reports WHERE booking_id=$1 AND edition=$2`, [id, x.edition]))
+    if (x.action === 'retry') {
+      if (!(await aiOpen())) fail(409, 'ai_off')
+      await q(`INSERT INTO check_translations (booking_id,edition,lang) VALUES ($1,$2,$3) ON CONFLICT (booking_id,edition) DO UPDATE SET status='waiting',texts='{}',dropped=0,tries=0,next_at=now(),hidden=false,done_at=NULL`, [id, x.edition, r.lang === 'ko' ? 'vi' : 'ko'])
+    } else must(await one('UPDATE check_translations SET hidden=$3 WHERE booking_id=$1 AND edition=$2 RETURNING edition', [id, x.edition, x.action === 'hide']))
+    await audit(pool, u.id, `check_translation.${x.action}`, id, { edition: x.edition }, req.ip)
+    return { ok: true }
   })
   app.post('/api/admin/check/bookings/:id/request-revision', async (req) => {
     const u = need(req, 'admin', 'super_admin')

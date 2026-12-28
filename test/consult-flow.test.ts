@@ -111,7 +111,7 @@ describe('제휴사에 전달', () => {
 
 describe('관리와 삭제', () => {
   it('목록에는 연락처를 숨기고, 열어 본 기록을 남긴다', async () => {
-    const x = await asked(), phone = x.c.phone
+    const x = await asked(), phone = (await one('SELECT phone FROM users WHERE id=(SELECT user_id FROM check_consults WHERE id=$1)', [x.consult]))!.phone
     const list = await adm.get('/admin/check/consults?status=received')
     assert.ok(list.json.some((r: any) => r.id === x.consult) && !list.text.includes(phone) && !list.text.includes('300 triệu'))
     const d = await adm.ok('GET', `/admin/check/consults/${x.consult}`)
