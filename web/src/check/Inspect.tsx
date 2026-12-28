@@ -6,7 +6,7 @@ import { api, ApiError, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { Btn, Form, Sheet, Stars } from '../ui.tsx'
 import { DisputeView, GradeMark, ReportView } from './Report.tsx'
-import { field, fuelOf, keepApp, lackOf, localJobs, pendingOf, shotsOf, syncAll, type Field, type Job, type Shot, type View } from './store.ts'
+import { badOf, field, fuelOf, keepApp, lackOf, localJobs, pendingOf, shotsOf, syncAll, type Field, type Job, type Shot, type View } from './store.ts'
 
 /** 앱이 열려 있는 동안 남은 전송을 이어 간다 */
 export function useSync() {
@@ -38,12 +38,12 @@ const car = (j: Job) => { const m = j.models.find((x) => x.id === j.info.model_i
 /** 저장과 전송 상태. 검수 화면 위에 항상 보인다 */
 function SyncLine({ f, v }: { f: Field; v: View }) {
   const { t } = useApp()
-  const n = v.job ? pendingOf(v.job) : 0
+  const n = v.job ? pendingOf(v.job) : 0, lost = v.job ? badOf(v.job) : 0
   const bad = v.net === 'offline' || v.net === 'login' || v.net === 'error'
-  return <div className={'syncline' + (v.full || (bad && n) ? ' warn' : '')} role="status">
+  return <div className={'syncline' + (v.full || lost || (bad && n) ? ' warn' : '')} role="status">
     {v.full ? <><X size={16} aria-hidden /><span>{t('err.storage_full')}</span></>
       : !v.job?.started ? <><Check size={16} aria-hidden /><span>{t('ci.saved_phone')}</span></>
-        : !n ? <><Check size={16} aria-hidden /><span>{t('ci.sent_all')}</span></>
+        : !n ? lost ? <><X size={16} aria-hidden /><span>{t('ci.photo_bad')}</span></> : <><Check size={16} aria-hidden /><span>{t('ci.sent_all')}</span></>
           : bad ? <><CloudOff size={16} aria-hidden /><span>{t('ci.unsent', { n })}{v.net === 'login' && ` ${t('ci.need_login')}`}{v.net === 'error' && v.error && ` ${t(v.error)}`}</span><button type="button" className="link" onClick={() => f.sync()}>{t('retry')}</button></>
             : <><RefreshCw size={16} aria-hidden /><span>{t('ci.sending', { n })}</span></>}
   </div>

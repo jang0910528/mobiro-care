@@ -225,6 +225,17 @@ describe('새 판과 기한', () => {
     assert.deepEqual([(await ins(x.id)).plate, (await ins(x.id)).vin], ['', ''])
   })
 })
+describe('답을 고친 항목', () => {
+  it('정상으로 되돌린 항목의 문구와 수리비는 리포트에 싣지 않는다', async () => {
+    const sec = list.sections.find((x) => x.code === 'brake') ?? list.sections[1], code = sec.items[0].code
+    // 화면에서 보이지 않는 수리비가 거꾸로 적혀 있어도 발행을 막지 않는다
+    const x = await published({ [code]: A(code, 'ok', { phrases: [sec.phrases[0].code], cost_min: 2_000_000, cost_max: 1_000_000 }) })
+    const c = (await x.c.get(`/check/bookings/${x.id}/report`)).json.report.content
+    const i = c.sections.flatMap((s: any) => s.items).find((i: any) => i.code === code)
+    assert.deepEqual([i.answer, i.phrases, i.cost_min, i.cost_max], ['ok', [], null, null])
+  })
+})
+
 describe('문제 제기', () => {
   const dispute = (x: { c: Client; id: string }, over = {}) => x.c.post(`/check/bookings/${x.id}/dispute`, { reason: 'Phanh kêu nhưng báo cáo ghi bình thường', photos: [], ...over })
   const resolve = (id: string, b: any) => adm.post(`/admin/check/bookings/${id}/resolve`, { note: 'Đã xem xét', refund: 0, ...b })
@@ -277,6 +288,14 @@ describe('문제 제기', () => {
     await resolve(y.id, { outcome: 'refund', refund: 1_200_000 })
     assert.deepEqual(await pay(y.id), { status: 'cancelled', due: 1_200_000 })
     assert.equal((await y.c.get(`/check/bookings/${y.id}/report`)).status, 200)
+  })
+  it('고치는 중에 전액 환불로 끝나면 고치기도 끝난다', async () => {
+    const x = await published(); await dispute(x)
+    await e.ok('POST', at(x.id, '/revise'), { device: D })
+    await adm.ok('POST', `/admin/check/bookings/${x.id}/request-revision`, { note: 'Thêm ảnh' })
+    assert.equal((await resolve(x.id, { outcome: 'refund', refund: 1_200_000 })).status, 200)
+    const i = await ins(x.id)
+    assert.deepEqual([(await row(x.id)).status, i.revising_at, i.revise_requested_at], ['cancelled', null, null])
   })
   it('문제 제기와 관리자 처리가 겹쳐도 상태는 하나다', async () => {
     const x = await published(); await dispute(x)

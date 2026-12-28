@@ -1,0 +1,130 @@
+// 현장 화면의 저장·전송이 어긋나는 경우: 통신 없이 끝내기, 취소된 예약, 거절된 전송, 보내던 사진 지우기, 다시 로그인.
+// 데모 데이터가 들어간 서버와 그 DB가 필요: CHECK_URL, DEMO_PASSWORD, DATABASE_URL. 예약은 데모 예약을 복사해 만든다
+import { createRequire } from 'node:module'
+import { randomUUID } from 'node:crypto'
+import pg from 'pg'
+import sharp from 'sharp'
+const { chromium } = createRequire(import.meta.url)('playwright')
+const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', PW = process.env.DEMO_PASSWORD!
+const db = new pg.Pool({ connectionString: process.env.DATABASE_URL })
+const one = async (s: string, v: unknown[] = []) => (await db.query(s, v)).rows[0]
+const problems: string[] = []
+const need = (ok: unknown, msg: string) => { if (!ok) problems.push(msg) }
+const step = async (n: string, f: () => Promise<void>) => { const t = Date.now(), had = problems.length; try { await f(); console.log(problems.length > had ? '✖' : '✔', n, Date.now() - t + 'ms') } catch (x) { problems.push(`${n} 중단: ${(x as Error).message.slice(0, 400)}`) } }
+const pic = { name: 'p.jpg', mimeType: 'image/jpeg', buffer: await sharp({ create: { width: 800, height: 600, channels: 3, background: '#6a8' } }).jpeg().toBuffer() }
+
+let n = 0
+const booking = async (model: string): Promise<string> => {
+  const src = await one(`SELECT b.*, (SELECT expert_id FROM check_bookings WHERE code='K-DEMO7') AS other FROM check_bookings b WHERE code='K-DEMO6'`)
+  const { other, id, ...b } = src, now = Date.now()
+  Object.assign(b, { code: `K-F${n++}${now % 1e6}`, expert_id: other, status: 'confirmed', idempotency_key: randomUUID(), vehicle: { ...src.vehicle, model_id: null, model }, slot_start: new Date(now + 18e5), slot_end: new Date(now + 9e6), transfer_reported_at: null })
+  const k = Object.keys(b)
+  return (await one(`INSERT INTO check_bookings (${k.join(',')}) VALUES (${k.map((_, i) => '$' + (i + 1)).join(',')}) RETURNING id`, k.map((x) => b[x]))).id
+}
+const status = async (id: string) => (await one('SELECT status FROM check_bookings WHERE id=$1', [id])).status
+const wait = async (f: () => Promise<boolean>, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await f()) return true; await new Promise((r) => setTimeout(r, 150)) } return false }
+
+const browser = await chromium.launch()
+const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, locale: 'vi-VN' })
+await ctx.addInitScript(() => {
+  localStorage.setItem('lang', 'ko')
+  // 서버에는 도착하지만 응답을 잃거나(lose) 늦게 받는(hold) 통신
+  const w = window as any, real = window.fetch
+  window.fetch = async (u, o) => {
+    const key = `${o?.method ?? 'GET'} ${u}`, r = await real(u, o)
+    if (w.lose && key.includes(w.lose)) throw new TypeError('Failed to fetch')
+    if (w.hold && key.includes(w.hold)) await new Promise((ok) => setTimeout(ok, 2500))
+    return r
+  }
+})
+const net = (v: { lose?: string; hold?: string }) => e.evaluate((x: any) => Object.assign(window, { lose: '', hold: '' }, x), v)
+const e = await ctx.newPage()
+e.setDefaultTimeout(8000)
+e.on('pageerror', (x: Error) => problems.push('JS 오류: ' + x.message))
+e.on('dialog', (d: any) => d.accept())
+const login = async () => {
+  const mail = e.getByRole('button', { name: '이메일로 로그인' })
+  await e.locator('input[type=tel], input[type=email]').first().waitFor()
+  if (await mail.count()) await mail.click()
+  await e.locator('input[type=email]').fill('chuyengia3@demo.care'); await e.locator('input[type=password]').fill(PW)
+  await e.locator('form button[type=submit]').click(); await e.locator('input[type=password]').waitFor({ state: 'detached' })
+}
+const go = (id: string, part = '') => e.goto(`${CHECK}/pro/inspect/${id}${part}`)
+const begin = async (id: string) => { await go(id); await e.getByRole('button', { name: '검수 시작' }).click(); await e.locator('.when').first().waitFor(); await e.getByText('모두 저장하고 보냈습니다').waitFor() }
+const stored = (id: string) => e.evaluate((x: string) => new Promise((ok) => { const r = indexedDB.open('check-field'); r.onsuccess = () => { const g = r.result.transaction('jobs').objectStore('jobs').get(x); g.onsuccess = () => ok(g.result ?? null) } }), id) as Promise<any>
+const photos = async (id: string) => (await one('SELECT count(*)::int n FROM check_photos WHERE booking_id=$1 AND removed_at IS NULL', [id])).n
+
+const [A, B, C, D, F, G, H] = await Promise.all(['Finish', 'Cancel', 'Reject', 'Photo', 'Bad', 'Again', 'Gone'].map(booking))
+await e.goto(CHECK + '/pro'); await login()
+
+await step('통신 없이 끝낸 검수는 화면을 바로 열어도 끝난다', async () => {
+  await e.locator('.job', { hasText: 'Finish' }).first().click(); await e.getByRole('button', { name: '현장 준비' }).click(); await e.getByText('준비했습니다. 통신이 없어도').waitFor({ timeout: 15000 })
+  await ctx.setOffline(true); await go(A)
+  await e.getByRole('button', { name: '검수 시작' }).click(); await e.locator('.when').first().waitFor()
+  await e.locator('.job', { hasText: '차량 확인' }).click(); await e.locator('input[name=odometer]').fill('50000'); await e.locator('.dock .btn').click()
+  const files = e.locator('input[type=file]'); await files.nth(8).waitFor({ state: 'attached' })
+  for (let i = 0; i < 9; i++) { await files.nth(i).setInputFiles([pic]); await e.locator('.icard').nth(i).locator('.thumb img').waitFor() }
+  await e.goBack(); const left = e.locator('.rows .job:has(.left)').filter({ hasNotText: '종합 의견' }); await e.locator('.when').first().waitFor()
+  while (await left.count()) {
+    await left.first().click(); await e.locator('.answers').first().waitFor()
+    const rest = e.getByRole('button', { name: /모두 정상으로/ }); if (await rest.count()) await rest.click()
+    const todo = e.locator('.answers:not(:has([aria-pressed=true]))'); while (await todo.count()) await todo.first().locator('button.ok').click()
+    await e.goBack(); await e.locator('.when').first().waitFor()
+  }
+  await e.getByRole('button', { name: '현장 검수 끝내기' }).click(); await e.locator('dialog .btn').click(); await wait(async () => (await stored(A)).finish)
+  // 앱이 열려 있지 않은 동안 연결된 것처럼, 새로 연 화면이 처음 보내는 요청부터 통하게 한다
+  await ctx.route('**/api/**', (r: any) => r.abort()); await ctx.setOffline(false); await go(A); await e.locator('.when').first().waitFor()
+  need(await status(A) === 'confirmed', '연결되기 전에 시작이 전송됨'); await ctx.unroute('**/api/**'); await go(A)
+  need(await wait(async () => (await status(A)) === 'reporting', 15000), '끝내기가 서버에 도착하지 않음: ' + await status(A))
+})
+await step('시작 전에 취소된 예약은 검수를 막고 휴대전화에서 지운다', async () => {
+  for (const id of [B, H]) { await go(id); await e.getByRole('button', { name: '검수 시작' }).waitFor(); need(await stored(id), '준비한 검수가 저장되지 않음') }
+  await db.query(`UPDATE check_bookings SET status='cancelled' WHERE id=ANY($1)`, [[B, H]])
+  await go(B); await e.getByText('더 이상 고칠 수 없습니다').waitFor(); need(!(await e.getByRole('button', { name: '검수 시작' }).count()), '취소된 예약을 시작할 수 있음')
+  await e.goto(CHECK + '/pro'); await e.locator('main').waitFor()
+  for (const id of [B, H]) need(await wait(async () => !(await stored(id))), '취소된 검수가 휴대전화에 남음')
+})
+await step('서버가 계속 거절해도 요청을 몰아 보내지 않는다', async () => {
+  await begin(C)
+  let sent = 0
+  await ctx.route('**/inspection/answers', (r: any) => { sent++; return r.fulfill({ status: 409, json: { error: 'invalid_transition' } }) })
+  await go(C, '/brake'); await e.locator('.answers').first().locator('button.ok').click(); await wait(async () => sent > 0); await e.waitForTimeout(3000)
+  need(sent > 0 && sent <= 3, `3초 동안 ${sent}번 보냄`)
+  await ctx.unroute('**/inspection/answers')
+})
+await step('고치는 중이던 예약이 취소되면 닫힌다', async () => {
+  await db.query(`UPDATE check_bookings SET status='cancelled' WHERE id=$1`, [C]); await db.query('UPDATE check_inspections SET revising_at=now() WHERE booking_id=$1', [C])
+  await go(C); await e.getByText('더 이상 고칠 수 없습니다').waitFor()
+})
+await step('응답을 잃은 사진을 지우면 서버에서도 지운다', async () => {
+  await begin(D); await go(D, '/photos'); await e.locator('.icard').first().waitFor()
+  await net({ lose: '/photos/' })
+  await e.locator('input[type=file]').first().setInputFiles([pic]); await e.getByText(/전송 안 됨 1건/).waitFor(); need(await photos(D) === 1, '사진이 서버에 도착하지 않음')
+  await e.locator('.icard').first().getByRole('button', { name: '제거' }).click(); await e.locator('.thumb').waitFor({ state: 'detached' }); await net({})
+  need(await wait(async () => (await photos(D)) === 0, 4000), '지운 사진이 서버에 남음')
+})
+await step('보낼 수 없는 사진은 찍은 것으로 세지 않는다', async () => {
+  await begin(F); await go(F, '/photos'); await e.locator('.icard').first().waitFor()
+  await ctx.route('**/photos/**', (r: any) => r.fulfill({ status: 409, json: { error: 'too_many_photos' } }))
+  await e.locator('input[type=file]').first().setInputFiles([pic]); await e.locator('.thumb.failed').waitFor(); await ctx.unroute('**/photos/**')
+  await e.goBack(); await go(F); await e.locator('.when').first().waitFor()
+  const row = await e.locator('.job', { hasText: '필수 사진' }).innerText(); need(row.includes('0/9'), '보내지 못한 사진을 셈: ' + row)
+  need((await e.locator('.syncline').innerText()).includes('보낼 수 없는 사진'), '보내지 못한 사진을 알리지 않음')
+})
+await step('보내는 중에 로그아웃했다가 다시 들어와도 계속 저장된다', async () => {
+  await begin(G)
+  await e.goto(CHECK + '/pro'); await e.locator('.job', { hasText: 'Again' }).first().click(); await e.locator('.job, .when').first().waitFor()
+  if (!e.url().includes('/inspect/')) await e.locator(`a[href$="/inspect/${G}"]`).first().click()
+  await e.locator('.job', { hasText: '차량 확인' }).click()
+  await net({ hold: `PUT /api/check/pro/bookings/${G}/inspection` })
+  const put = e.waitForRequest((r: any) => r.method() === 'PUT'); await e.locator('input[name=odometer]').fill('70000'); await put
+  // 새로고침 없이 앱 안에서만 이동한다
+  await e.evaluate(() => { history.pushState(null, '', '/pro/profile'); dispatchEvent(new PopStateEvent('popstate')) })
+  await e.getByRole('button', { name: '로그아웃' }).click(); await login(); await e.waitForTimeout(2600); await net({})
+  await e.evaluate((x: string) => { history.pushState(null, '', '/pro/inspect/' + x + '/car'); dispatchEvent(new PopStateEvent('popstate')) }, G)
+  await e.locator('input[name=odometer]').fill('71000')
+  need(await wait(async () => (await stored(G))?.info.odometer === 71000, 3000), '다시 들어온 뒤 휴대전화에 저장되지 않음')
+})
+await browser.close(); await db.end()
+console.log(problems.length ? `✖ 문제 ${problems.length}건\n` + [...new Set(problems)].join('\n') : '✔ 문제 없음')
+process.exit(problems.length ? 1 : 0)

@@ -47,6 +47,7 @@ export async function moveCheck(db: Db, b: Row, to: CheckStatus, actor: CheckAct
   if (to === 'cancelled') Object.assign(patch, { cancelled_by: actor, cancel_reason: note })
   const keys = Object.keys(patch)
   const next = must(await one(`UPDATE check_bookings SET ${keys.map((k, i) => `${k}=$${i + 2}`).join(',')} WHERE id=$1 RETURNING *`, [b.id, ...keys.map((k) => patch[k])], db))
+  if (to === 'cancelled') await db.query('UPDATE check_inspections SET revising_at=NULL, revise_requested_at=NULL WHERE booking_id=$1', [b.id])
   await db.query('INSERT INTO check_booking_events (booking_id,from_status,to_status,actor_id,actor_role,note) VALUES ($1,$2,$3,$4,$5,$6)', [b.id, b.status, to, user?.id ?? null, actor, note])
   await track(db, `check_${to}`, { id: b.user_id, is_test: b.is_test }, b.id)
   if (silent) return next

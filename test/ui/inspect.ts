@@ -85,11 +85,10 @@ try {
   })
   await step('응답을 잃어도 두 번 저장되지 않는다', async () => {
     await e.goto(`${CHECK}/pro/inspect/${id}/photos`); await e.locator('.icard').first().waitFor()
-    let lost = 0
-    await e.context().route('**/photos/**', async (r: any) => { if (r.request().method() === 'POST' && !lost++) { await r.fetch().catch(() => {}); return r.abort() } return r.continue() })
-    await e.locator('input[type=file]').first().setInputFiles([await jpg(11)]); await e.getByText(/전송 안 됨 1건/).waitFor(); await e.getByRole('button', { name: '다시 시도' }).click(); await e.getByText('모두 저장하고 보냈습니다').waitFor()
-    await e.context().unroute('**/photos/**')
-    need(lost === 2, '다시 보내지 않음'); need((await pack()).photos.length === 10, '응답을 잃은 사진이 두 번 저장되거나 사라짐')
+    // 요청은 서버에 도착하고 첫 응답만 잃는다
+    await e.evaluate(() => { const w = window as any, real = window.fetch; w.lost = 0; window.fetch = async (u, o) => { const r = await real(u, o); if (o?.method === 'POST' && String(u).includes('/photos/') && !w.lost++) throw new TypeError('Failed to fetch'); return r } })
+    await e.locator('input[type=file]').first().setInputFiles([await jpg(11)]); await e.getByText(/전송 안 됨 1건/).waitFor(); need((await pack()).photos.length === 10, '응답을 잃은 요청이 서버에 도착하지 않음'); await e.getByRole('button', { name: '다시 시도' }).click(); await e.getByText('모두 저장하고 보냈습니다').waitFor()
+    need((await e.evaluate(() => (window as any).lost)) === 2, '다시 보내지 않음'); need((await pack()).photos.length === 10, '응답을 잃은 사진이 두 번 저장되거나 사라짐')
     await e.locator('.icard').first().getByRole('button', { name: '제거' }).last().click(); await e.getByText('모두 저장하고 보냈습니다').waitFor()
     for (let i = 0; i < 20 && (await pack()).photos.length !== 9; i++) await e.waitForTimeout(150)
     need((await pack()).photos.length === 9, '지운 사진이 서버에 남음')

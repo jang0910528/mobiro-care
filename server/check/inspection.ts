@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { ANSWERS, BASE_PHOTOS, checklist, grade, itemsFor, PHOTOS_PER_ITEM, PHOTOS_PER_JOB, problems, RULES, sectionsFor, START_BEFORE, type AnswerRow, type Checklist } from '../../shared/inspection.ts'
+import { type AnswerRow, ANSWERS, BASE_PHOTOS, checklist, type Checklist, grade, hasDefect, itemsFor, PHOTOS_PER_ITEM, PHOTOS_PER_JOB, problems, RULES, sectionsFor, START_BEFORE } from '../../shared/inspection.ts'
 import type { User } from '../bookings.ts'
 import { audit, fail, must, notify, one, pool, q, settings, track, tx, type Db, type Row } from '../core.ts'
 import { dropFiles, saveImage, unlinkAll } from '../files.ts'
@@ -24,8 +24,8 @@ export function buildContent(p: { list: Checklist; version: number; reviewed: bo
   const sections = sectionsFor(p.list, p.vehicle.fuel).map((s) => ({
     code: s.code, name_ko: s.name_ko, name_vi: s.name_vi,
     items: s.items.map((i) => {
-      const a = p.answers.get(i.code)!
-      return { code: i.code, weight: i.weight, name_ko: i.name_ko, name_vi: i.name_vi, answer: a.answer!, phrases: s.phrases.filter((x) => a.phrases.includes(x.code)).map(({ ko, vi }) => ({ ko, vi })), note: a.note, cost_min: a.cost_min, cost_max: a.cost_max, photos: of(i.code) }
+      const a = p.answers.get(i.code)!, bad = hasDefect(a)
+      return { code: i.code, weight: i.weight, name_ko: i.name_ko, name_vi: i.name_vi, answer: a.answer!, phrases: s.phrases.filter((x) => bad && a.phrases.includes(x.code)).map(({ ko, vi }) => ({ ko, vi })), note: a.note, cost_min: bad ? a.cost_min : null, cost_max: bad ? a.cost_max : null, photos: of(i.code) }
     }),
   }))
   return {

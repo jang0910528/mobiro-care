@@ -31,14 +31,16 @@ export const sectionsFor = (c: Checklist, fuel: string): Section[] =>
   c.sections.filter((x) => x.power === 'all' || (x.power === 'combustion' ? fuel !== 'ev' : x.power === fuel))
 export const itemsFor = (c: Checklist, fuel: string): Item[] => sectionsFor(c, fuel).flatMap((x) => x.items.map((i) => ({ ...i, section: x.code })))
 
+/** 문구와 수리비는 주의·이상에만 붙는다. 다른 답으로 고치면 남아 있어도 쓰지 않는다 */
+export const hasDefect = (a: { answer: Answer | null }): boolean => a.answer === 'caution' || a.answer === 'defect'
 /** 답에 빠진 것. 비어 있으면 완성된 답이다 */
 export function problems(item: Pick<Item, 'na'>, a: AnswerRow | undefined, photos: number): string[] {
   if (!a?.answer || (a.answer === 'na' && !item.na)) return ['unanswered']
   const out: string[] = []
-  if (['caution', 'defect'].includes(a.answer) && !a.phrases.length && !a.note.trim()) out.push('note')
+  if (hasDefect(a) && !a.phrases.length && !a.note.trim()) out.push('note')
   if (a.answer === 'defect' && !photos) out.push('photo')
   if (a.answer === 'unknown' && !a.note.trim()) out.push('reason')
-  if (a.cost_max != null && (a.cost_min ?? 0) > a.cost_max) out.push('cost')
+  if (hasDefect(a) && a.cost_max != null && (a.cost_min ?? 0) > a.cost_max) out.push('cost')
   return out
 }
 
