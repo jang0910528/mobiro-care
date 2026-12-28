@@ -87,3 +87,38 @@ DELETE /api/admin/content/:kind/:id|콘텐츠 삭제
 GET /api/admin/settings|운영 설정 조회
 PUT /api/admin/settings|운영 설정 변경
 PUT /api/admin/translations|화면 문구 수정
+GET /api/check/catalog|차급별 가격, 차종, 부가 서비스 가격, 취소 수수료
+GET /api/check/experts|조건(차종, 지역, 날짜)에 맞는 승인된 전문가와 예상 금액
+GET /api/check/experts/:id|전문가 소개
+GET /api/check/experts/:id/slots|날짜별 예약 가능 시간
+POST /api/check/bookings|검수 신청. 금액과 시간은 서버가 다시 확인
+GET /api/check/bookings|내 검수 예약
+GET /api/check/bookings/:id|예약 상세, 입금 안내(QR 문자열), 받은 금액
+POST /api/check/bookings/:id/transfer-reported|입금했다고 알림. 기한 만료 취소가 멈춤
+GET /api/check/bookings/:id/cancel-preview|지금 취소하면 돌려받을 금액
+POST /api/check/bookings/:id/cancel|취소. 환불액이 바뀌었으면 409 refund_changed
+POST /api/check/bookings/:id/refund-account|환불받을 계좌 등록
+POST /api/check/pro/apply|전문가 심사 신청
+GET /api/check/pro/profile|내 전문가 정보
+PUT /api/check/pro/profile|내 정보 수정. 경력·자격이 바뀌면 다시 심사
+PUT /api/check/pro/schedule|요일별 시간, 쉬는 날, 지역별 출장비
+GET /api/check/pro/bookings|받은 예약
+GET /api/check/pro/bookings/:id|예약 상세. 확정 전에는 주소와 연락처가 없음
+POST /api/check/pro/bookings/:id/accept|수락
+POST /api/check/pro/bookings/:id/decline|거절
+POST /api/check/pro/bookings/:id/cancel|수락한 예약 취소. 받은 돈은 전액 환불 대상
+GET /api/admin/check/todo|처리할 일 건수
+GET /api/admin/check/experts|전문가 목록
+GET /api/admin/check/experts/:id|전문가 상세와 서류. 열람 기록이 남음
+POST /api/admin/check/experts/:id|심사 결과와 정지
+GET /api/admin/check/prices|차급별 검수비와 차종
+PUT /api/admin/check/classes/:code|검수비 변경. null이면 신청받지 않음
+POST /api/admin/check/models|차종 추가
+PUT /api/admin/check/models/:id|차종 수정
+GET /api/admin/check/bookings|예약 목록. todo로 처리할 일만 조회
+GET /api/admin/check/bookings/:id|예약 상세와 장부. 열람 기록이 남음
+POST /api/admin/check/bookings/:id/payment|확인한 입금 등록. 전액이면 확정
+POST /api/admin/check/bookings/:id/refund|송금한 환불 등록
+POST /api/admin/check/bookings/:id/reverse|잘못 등록한 기록을 반대 금액으로 정정
+POST /api/admin/check/bookings/:id/cancel|취소 또는 환불 대상 금액 수정
+POST /api/admin/check/bookings/:id/no-show|전문가 불참 처리

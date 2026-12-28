@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto'
 import { addDays, cfg, hashPassword, localDate, localToUtc, one, pool, q, tx, type Row } from './core.ts'
 import { insertBooking, move, type User } from './bookings.ts'
+import { addLedger } from './check/bookings.ts'
 import { migrate } from './migrate.ts'
 
 if (cfg.prod) throw new Error('데모 데이터는 운영환경에 넣을 수 없습니다')
@@ -14,7 +15,7 @@ const password = process.env.DEMO_PASSWORD || randomBytes(6).toString('base64url
 const hash = await hashPassword(password)
 const user = async (email: string, name: string, role: string, lang = 'vi', phone: string | null = null) =>
   (await one('INSERT INTO users (email,password_hash,name,role,lang,phone,is_test,source) VALUES ($1,$2,$3,$4,$5,$6,true,$7) RETURNING *', [email, hash, name, role, lang, phone, role === 'customer' ? 'demo' : null])) as User
-await user('admin@demo.care', 'Demo Admin', 'super_admin', 'ko')
+const boss = await user('admin@demo.care', 'Demo Admin', 'super_admin', 'ko')
 const kh = await user('khach@demo.care', 'Khách Demo', 'customer', 'vi', '+84901000001')
 const k2 = await user('khach2@demo.care', '데모 고객', 'customer', 'ko', '+84901000002')
 
@@ -84,12 +85,27 @@ await q(`INSERT INTO notices (title_ko,title_vi,body_ko,body_vi) VALUES ('데모
 for (const [code, price] of Object.entries({ small: 900_000, mid: 1_100_000, large: 1_400_000, premium: 1_900_000 })) await q('UPDATE check_classes SET price=$2 WHERE code=$1', [code, price])
 for (const [k, v] of Object.entries({ check_open: true, check_contract_price: 200_000, check_cancel_fee: 200_000, check_bank: { bin: '970436', bank: 'Demo Bank', account: '0000000000', name: 'MOBIRO DEMO' } }))
   await q('UPDATE settings SET value=$2 WHERE key=$1', [k, JSON.stringify(v)])
+const checkers: Row[] = []
 const hanoi = (await q(`SELECT id FROM regions WHERE city='HN' ORDER BY sort LIMIT 6`)).map((r) => r.id)
 for (const [i, [years, brands, ev, regions]] of ([[12, ['Toyota', 'Honda'], false, [1, 2, 5, 10]], [8, ['VinFast', 'Hyundai'], true, [5, 10]], [17, ['Mercedes-Benz', 'Ford'], false, hanoi]] as const).entries()) {
   const u = await user(`chuyengia${i + 1}@demo.care`, `Chuyên gia Demo ${i + 1}`, 'customer', 'vi', `+8490200001${i}`)
   const e = (await one(`INSERT INTO check_experts (user_id,intro,career_years,career,certificates,brands,equipment,ev,not_dealer,hours,status,approved_at,is_test)
     VALUES ($1,'Hồ sơ mẫu để xem thử giao diện.',$2,'Kỹ thuật viên sửa chữa ô tô (dữ liệu mẫu)','Kỹ sư ô tô (dữ liệu mẫu)',$3,$4,$5,true,$6,'approved',now(),true) RETURNING id`, [u.id, years, brands, ['paint_gauge', 'scanner', 'tread_gauge', ...(ev ? ['battery_tester'] : [])], ev, hours]))!
   for (const [n, r] of regions.entries()) await q('INSERT INTO check_expert_regions VALUES ($1,$2,$3)', [e.id, r, n * 50_000])
+  checkers.push({ id: e.id, region: regions[0] })
+}
+// 상태별 예약 5건. 실제 진행 순서대로 기록과 장부를 남긴다
+const PATHS = { requested: ['requested'], accepted: ['requested', 'accepted'], confirmed: ['requested', 'accepted', 'confirmed'], cancelled: ['requested', 'accepted', 'confirmed', 'cancelled'], no_show: ['requested', 'accepted', 'confirmed', 'no_show'] }
+for (const [i, [status, make, name, cls, price, days, who]] of ([['requested', 'Hyundai', 'Accent', 'small', 900_000, 4, 1], ['accepted', 'Mazda', 'CX-5', 'mid', 1_100_000, 5, 1], ['confirmed', 'Ford', 'Everest', 'large', 1_400_000, 3, 2], ['cancelled', 'Kia', 'Morning', 'small', 900_000, 6, 2], ['no_show', 'Toyota', 'Camry', 'mid', 1_100_000, -2, 2]] as const).entries()) {
+  const steps = PATHS[status], paid = steps.includes('confirmed'), over = ['cancelled', 'no_show'].includes(status)
+  const start = localToUtc(addDays(localDate(new Date(), 'Asia/Ho_Chi_Minh'), days), '09:00', 'Asia/Ho_Chi_Minh')
+  await tx(async (db) => {
+    const b = (await one(`INSERT INTO check_bookings (code,user_id,expert_id,vehicle,region_id,address,lat,lng,mode,contract,slot_start,slot_end,status,price_inspection,price_contract,travel_fee,total,commission_rate,accept_by,pay_by,accepted_at,confirmed_at,transfer_reported_at,cancelled_by,cancel_reason,refund_due,refund_account,idempotency_key,is_test)
+      SELECT $1,$2,$3,$4,g.id,'Địa chỉ mẫu',g.lat,g.lng,'accompany',false,$6::timestamptz,$6::timestamptz+interval '2 hours',$7,$8,0,0,$8,25,now()+interval '2 hours',CASE WHEN $9 THEN now()+interval '2 hours' END,CASE WHEN $9 THEN now() END,CASE WHEN $10 THEN now() END,CASE WHEN $9 THEN now() END,$11,$12,$13,$14,$1,true FROM regions g WHERE g.id=$5 RETURNING id`,
+      [`K-DEMO${i + 1}`, k2.id, checkers[who].id, { make, model: name, class: cls, ev: false, year: 2020, fuel: 'gasoline', mileage: 60_000 }, checkers[who].region, start, status, price, status !== 'requested', paid, status === 'cancelled' ? 'expert' : null, over ? 'Dữ liệu mẫu' : null, over ? price : 0, over ? 'Demo Bank 0000000000 DEMO' : ''], db))!
+    for (const [n, to] of steps.entries()) await db.query('INSERT INTO check_booking_events (booking_id,from_status,to_status,actor_role) VALUES ($1,$2,$3,$4)', [b.id, steps[n - 1] ?? null, to, { requested: 'customer', accepted: 'expert', confirmed: 'admin', cancelled: 'expert', no_show: 'admin' }[to]!])
+    if (paid) await addLedger(db, { id: b.id }, 'payment', { amount: price, bank_ref: `DEMO-${i + 1}`, note: 'Dữ liệu mẫu' }, boss.id)
+  })
 }
 await pool.query('DELETE FROM notifications WHERE user_id=$1', [k2.id])
 console.log(`데모 계정 비밀번호: ${password}

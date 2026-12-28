@@ -1,6 +1,6 @@
 # DB 구조
 
-원본은 `db/migrations/001_init.sql`(구조)과 `002_base_data.sql`(기초 데이터)입니다. 금액은 정수, 시각은 UTC로 저장합니다.
+원본은 `db/migrations/001_init.sql`(구조)과 `002_base_data.sql`(기초 데이터), `003_check.sql`(MOBIRO CHECK)입니다. 금액은 정수, 시각은 UTC로 저장합니다.
 
 | 묶음 | 테이블 | 핵심 |
 |---|---|---|
@@ -12,9 +12,14 @@
 | 거래 | `bookings`, `booking_events`, `extra_quotes` | 모든 상태 변경이 `booking_events`에 남음 |
 | 수수료 | `commission_policies`, `commissions` | 정책은 수정하지 않고 종료 후 새로 추가. 예약당 수수료 1건 |
 | 운영 | `reviews`, `banners`, `notices`, `inquiries`, `notifications`, `events`, `audit_logs` | 관리자 작업과 개인정보 열람을 `audit_logs`에 기록 |
+| CHECK 기준 | `check_classes`, `check_models` | 차급별 검수비와 차종. 하노이 지역은 `regions.services`로 CHECK에만 표시 |
+| CHECK 전문가 | `check_experts`, `check_expert_regions` | 회원 한 명당 전문가 정보 하나, 지역별 출장비 |
+| CHECK 예약 | `check_bookings`, `check_booking_events` | 신청 당시 금액과 수수료율을 고정 |
+| CHECK 장부 | `check_ledger`, `check_bank_refs` | 입금·환불 기록은 추가만 가능. 정정은 반대 금액으로 |
 
 ## DB가 직접 막는 것
 
+- CHECK 장부의 수정과 삭제, 같은 은행 거래번호의 중복 등록, 같은 기록의 두 번 정정
 - 최종 결제금액이 고객 승인금액을 넘는 저장
 - 같은 요청 키로 만든 중복 예약·견적 요청
 - 한 거래에 수수료·후기·정비 기록이 두 번 생기는 것
@@ -29,6 +34,14 @@ requested → confirmed → checked_in → inspecting → in_repair → complete
 ```
 
 그 밖에 `cancelled`(취소), `no_show`(미방문), `disputed`(분쟁)가 있습니다. 누가 어떤 변경을 할 수 있는지는 `shared/status.ts`에 있습니다. 수수료는 `closed`가 될 때만 생깁니다.
+
+CHECK 예약은 별도 상태를 씁니다.
+
+```
+requested(전문가 응답 대기) → accepted(입금 대기) → confirmed(확정) → 2단계에서 검수·리포트
+```
+
+취소는 `cancelled`, 전문가 불참은 `no_show`입니다. 규칙은 `shared/check.ts`에 있습니다. 돌려줄 돈은 `check_bookings.refund_due`에 남고, 환불을 등록하면 줄어듭니다.
 
 ## 수수료 계산
 

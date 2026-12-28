@@ -41,7 +41,7 @@ export default function Home() {
       <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); nav('/gara?q=' + encodeURIComponent(String(new FormData(e.currentTarget).get('q') ?? ''))) }}><Search size={20} aria-hidden /><input name="q" type="search" placeholder={t('search.ph')} aria-label={t('search.ph')} /></form>
     </header>
     <main>
-      <nav className="cats" aria-label={t('services')}>{boot.categories.map((c: Row) => c.slug === 'inspection' && boot.check.open ? <a key={c.id} href={boot.check.url}><CatIcon name={c.icon} /><span>{L(c, 'name')}</span></a> : <Link key={c.id} to={c.mode === 'quote' ? `/quotes/new?category=${c.id}` : `/gara?category=${c.id}`}><CatIcon name={c.icon} /><span>{L(c, 'name')}</span></Link>)}</nav>
+      <nav className="cats" aria-label={t('services')}>{boot.categories.map((c: Row) => c.slug === 'inspection' && boot.check?.open ? <a key={c.id} href={boot.check.url}><CatIcon name={c.icon} /><span>{L(c, 'name')}</span></a> : <Link key={c.id} to={c.mode === 'quote' ? `/quotes/new?category=${c.id}` : `/gara?category=${c.id}`}><CatIcon name={c.icon} /><span>{L(c, 'name')}</span></Link>)}</nav>
       {banner('top')}
       <Link to="/quotes/new" className="quotecta"><span><b>{t('home.quote')}</b>{t('home.quote_why')}</span><span className="btn">{t('home.quote_btn')}</span></Link>
       <Load q={home}>{(d) => <>

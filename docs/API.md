@@ -32,7 +32,7 @@
 
 | 메서드·경로 | 권한 | 설명 | 입력 |
 |---|---|---|---|
-| `GET /api/bootstrap` | 공개 | 국가·지역·카테고리·번역 수정분·지도 설정 |  |
+| `GET /api/bootstrap` | 공개 | 국가·지역·카테고리·번역 수정분·지도 설정 | `{ service: z.enum(['care', 'check']).default('care') }` |
 | `GET /api/home` | 공개 | 홈 배너·추천 업체·상품·공지 | `{ region: z.coerce.number().int().default(1) }` |
 | `GET /api/shops` | 공개 | 업체 검색(지역 또는 위치, 카테고리, 가격, 예약 가능일, 정렬) | `{ region: z.coerce.number().int().optional(), lat: z.coerce.number().optional(), lng: z.coerce.number().optional(), category: z.coerce.number().int().optional(), kind: z.enum(['official', 'independent']).optional(), brand: z.string().max(40).optional(), ev: z.string().optional(), verified: z.string().optional(), q: z.string().max(60).optional(), max: z.coerce.number().optional(), date: z.iso.date().optional(), sort: z.enum(['distance', 'price', 'rating', 'recommended']).default('distance'), }` |
 | `GET /api/shops/:id` | 공개 | 업체 상세, 상품, 후기 |  |
@@ -130,3 +130,58 @@
 | `GET /api/admin/settings` | 운영 관리자 | 운영 설정 조회 |  |
 | `PUT /api/admin/settings` | 최고 관리자 + 비밀번호 재확인 | 운영 설정 변경 |  |
 | `PUT /api/admin/translations` | 운영 관리자 | 화면 문구 수정 | `{ key: text(100, 1), lang: z.enum(['vi', 'ko']), value: text(5000) }` |
+
+## CHECK 공개 조회
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `GET /api/check/catalog` | 공개 | 차급별 가격, 차종, 부가 서비스 가격, 취소 수수료 |  |
+| `GET /api/check/experts` | 공개 | 조건(차종, 지역, 날짜)에 맞는 승인된 전문가와 예상 금액 | `{ model: z.coerce.number().int().optional(), region: z.coerce.number().int().optional(), date: day.optional(), ev: z.string().optional(), sort: z.enum(['recommended', 'career', 'new']).default('recommended') }` |
+| `GET /api/check/experts/:id` | 공개 | 전문가 소개 |  |
+| `GET /api/check/experts/:id/slots` | 공개 | 날짜별 예약 가능 시간 | `{ date: day }` |
+
+## CHECK 고객
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `POST /api/check/bookings` | 로그인 | 검수 신청. 금액과 시간은 서버가 다시 확인 |  |
+| `GET /api/check/bookings` | 로그인 | 내 검수 예약 |  |
+| `GET /api/check/bookings/:id` | 로그인 | 예약 상세, 입금 안내(QR 문자열), 받은 금액 |  |
+| `POST /api/check/bookings/:id/transfer-reported` | 로그인 | 입금했다고 알림. 기한 만료 취소가 멈춤 |  |
+| `GET /api/check/bookings/:id/cancel-preview` | 로그인 | 지금 취소하면 돌려받을 금액 |  |
+| `POST /api/check/bookings/:id/cancel` | 로그인 | 취소. 환불액이 바뀌었으면 409 refund_changed | `{ reason: text(300).default(''), expected_refund: money, refund_account: account.optional() }` |
+| `POST /api/check/bookings/:id/refund-account` | 로그인 | 환불받을 계좌 등록 | `{ refund_account: account }` |
+
+## CHECK 전문가
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `POST /api/check/pro/apply` | 로그인 | 전문가 심사 신청 |  |
+| `GET /api/check/pro/profile` | 로그인 | 내 전문가 정보 |  |
+| `PUT /api/check/pro/profile` | 로그인 | 내 정보 수정. 경력·자격이 바뀌면 다시 심사 |  |
+| `PUT /api/check/pro/schedule` | 로그인 | 요일별 시간, 쉬는 날, 지역별 출장비 | `{ hours: z.record(z.string().regex(/^[0-6]$/), z.tuple([time, time]).refine(([a, c]) => a < c)), closed_dates: z.array(day).max(120), regions: z.array(z.object({ region_id: z.number().int(), travel_fee: money })).min(1).max(60).refine((r) => new Set(r.map((x) => x.region_id)).size === r.length), }` |
+| `GET /api/check/pro/bookings` | 로그인 | 받은 예약 |  |
+| `GET /api/check/pro/bookings/:id` | 로그인 | 예약 상세. 확정 전에는 주소와 연락처가 없음 |  |
+| `POST /api/check/pro/bookings/:id/accept` | 로그인 | 수락 |  |
+| `POST /api/check/pro/bookings/:id/decline` | 로그인 | 거절 | `{ reason: text(300, 2) }` |
+| `POST /api/check/pro/bookings/:id/cancel` | 로그인 | 수락한 예약 취소. 받은 돈은 전액 환불 대상 | `{ reason: text(300, 2) }` |
+
+## CHECK 관리자
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `GET /api/admin/check/todo` | 운영 관리자 | 처리할 일 건수 |  |
+| `GET /api/admin/check/experts` | 운영 관리자 | 전문가 목록 |  |
+| `GET /api/admin/check/experts/:id` | 운영 관리자 | 전문가 상세와 서류. 열람 기록이 남음 |  |
+| `POST /api/admin/check/experts/:id` | 운영 관리자 | 심사 결과와 정지 | `{ status: z.enum(['reviewing', 'needs_info', 'approved', 'rejected', 'suspended']), note: text(1000).default('') }` |
+| `GET /api/admin/check/prices` | 운영 관리자 | 차급별 검수비와 차종 |  |
+| `PUT /api/admin/check/classes/:code` | 운영 관리자 + 비밀번호 재확인 | 검수비 변경. null이면 신청받지 않음 | `{ price: money.min(1).nullable() }` |
+| `POST /api/admin/check/models` | 운영 관리자 | 차종 추가 |  |
+| `PUT /api/admin/check/models/:id` | 운영 관리자 | 차종 수정 |  |
+| `GET /api/admin/check/bookings` | 운영 관리자 | 예약 목록. todo로 처리할 일만 조회 |  |
+| `GET /api/admin/check/bookings/:id` | 운영 관리자 | 예약 상세와 장부. 열람 기록이 남음 | `{ amount: money.min(1), bank_ref: text(80, 3), note: text(300).default('') }` |
+| `POST /api/admin/check/bookings/:id/payment` | 운영 관리자 | 확인한 입금 등록. 전액이면 확정 |  |
+| `POST /api/admin/check/bookings/:id/refund` | 운영 관리자 + 비밀번호 재확인 | 송금한 환불 등록 |  |
+| `POST /api/admin/check/bookings/:id/reverse` | 운영 관리자 + 비밀번호 재확인 | 잘못 등록한 기록을 반대 금액으로 정정 | `{ ledger_id: z.number().int(), note: text(300, 2) }` |
+| `POST /api/admin/check/bookings/:id/cancel` | 운영 관리자 + 비밀번호 재확인 | 취소 또는 환불 대상 금액 수정 | `{ reason: text(300, 2), refund: money }` |
+| `POST /api/admin/check/bookings/:id/no-show` | 운영 관리자 | 전문가 불참 처리 | `{ note: text(300, 1) }` |
