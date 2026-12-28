@@ -1566,5 +1566,10 @@
  "cpo.m_owing": "Chuyên gia còn phải trả lại",
  "cpo.base": "Phần cơ bản",
  "cpo.s_none": "Không có khoản phải trả",
- "nt.check_payout_owed": "Khoản {amount} đã nhận bị hủy và sẽ trừ vào lần trả tới: {note}"
+ "nt.check_payout_owed": "Khoản {amount} đã nhận bị hủy và sẽ trừ vào lần trả tới: {note}",
+ "cr.auto": "(Dịch tự động)",
+ "cr.original": "Bản gốc:",
+ "cr.auto_note": "Bản dịch tự động có thể có chỗ sai. Nếu khác nghĩa, bản gốc do chuyên gia viết được ưu tiên.",
+ "err.share_closed": "Liên kết đã đóng. Hãy nhờ người gửi tạo liên kết mới.",
+ "err.too_many_shares": "Chỉ tạo được tối đa 5 liên kết cùng lúc. Hãy hủy liên kết không dùng."
 }

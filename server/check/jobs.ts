@@ -1,5 +1,6 @@
 import type { CheckStatus } from '../../shared/check.ts'
 import { notify, q, tx, type Db, type Row } from '../core.ts'
+import { purgeConsults } from './consult.ts'
 import { expertUser, lockCheck, moveCheck, netPaid } from './bookings.ts'
 
 const each = async (sql: string, status: CheckStatus, fn: (db: Db, b: Row, now: Date) => Promise<unknown>) => {
@@ -16,6 +17,7 @@ const pro = async (db: Db, b: Row, type: string) => notify(db, await expertUser(
 const cust = (db: Db, b: Row, type: string) => notify(db, b.user_id, type, { code: b.code }, `/bookings/${b.id}`, `${type}:${b.id}`)
 
 export async function runCheckJobs(): Promise<void> {
+  await purgeConsults()
   await each('accept_by < now()', 'requested', async (db, b, now) => { if (b.accept_by < now) await moveCheck(db, b, 'cancelled', 'system', null, {}, 'accept_timeout') })
   await each('(pay_by < now() OR slot_start < now())', 'accepted', async (db, b, now) => {
     const paid = await netPaid(db, b.id)

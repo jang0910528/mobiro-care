@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict'
+import { after, before, describe, it } from 'node:test'
+import { addShot, admin, app, Client, customer, elevate, expert, one, openCheck, png, pool, publish, published, q, reporting, revise } from './helpers.ts'
+const { outline } = await import('../server/check/pdf.ts')
+const { reportFor } = await import('../server/check/inspection.ts')
+const { wordsFor } = await import('../server/check/pdf.ts')
+const { default: sharp } = await import('sharp')
+
+after(async () => { await app.close(); await pool.end() })
+const err = (r: any, status: number, code: string) => assert.deepEqual([r.status, r.json?.error], [status, code])
+let adm: Client, e: Awaited<ReturnType<typeof expert>>
+before(async () => { adm = await admin(); await elevate(adm); await openCheck(); e = await expert(adm) })
+const raw = (c: Client, url: string) => app.inject({ method: 'GET', url: '/api' + url, remoteAddress: c.ip, headers: { cookie: c.cookie } })
+const NOTE = 'Gọi 0907 654 321, xe 51K-123.45, sửa khoảng 3.500.000 ₫'
+const BAD = { engine9: { answer: 'defect', note: NOTE, cost_min: 3_000_000, cost_max: 3_500_000 }, body1: { answer: 'caution', note: 'Trầy nhẹ' }, engine10: { answer: 'unknown', note: 'Máy nguội' } }
+
+describe('PDF', () => {
+  it('고객만 자기 리포트를 받는다', async () => {
+    const x = await published(adm, e, { answers: BAD }), url = `/check/bookings/${x.id}/report.pdf`
+    for (const lang of ['ko', 'vi']) {
+      const r = await raw(x.c, `${url}?lang=${lang}`)
+      assert.equal(r.statusCode, 200)
+      assert.equal(r.headers['content-type'], 'application/pdf')
+      assert.match(r.headers['content-disposition'] as string, new RegExp(`attachment; filename="mobiro-check-${x.code}.pdf"`))
+      assert.match(r.headers['cache-control'] as string, /no-store/)
+      assert.equal(r.rawPayload.subarray(0, 5).toString(), '%PDF-')
+      assert.match(r.rawPayload.subarray(-8).toString(), /%%EOF/)
+    }
+    err(await (await customer()).get(url), 404, 'not_found')
+    err(await new Client().get(url), 401, 'login_required')
+    err(await x.c.get(url + '?edition=2'), 404, 'not_found')
+    err(await x.c.get(url + '?lang=en'), 400, 'invalid_input')
+  })
+  it('심각한 문제부터 적고, 번호판과 책임 범위를 넣고, 정한 언어로 쓴다', async () => {
+    const x = await published(adm, e, { answers: BAD })
+    const text = async (lang: 'ko' | 'vi') => outline(await reportFor(x.id), lang, await wordsFor(lang)).map((b: any) => [b.text, b.side, b.sub, ...(b.rows ?? []).map((r: any) => `${r.name} ${r.side}`)].filter(Boolean).join(' ')).join('\n')
+    const ko = await text('ko'), vi = await text('vi')
+    const order = ['Toyota Vios 2022', '꼭 확인하세요', '냉각수 누수', '그 밖의 이상과 주의', '앞 범퍼', '확인하지 못한 것 1개', '엔진 온도', '\n예상 수리비\n', '종합 의견', '차량 사진', '전체 항목', '책임 범위', '전문가 서명'].map((s) => ko.indexOf(s))
+    assert.ok(order.every((n, i) => n >= 0 && (!i || n > order[i - 1])), order.join())
+    for (const s of ['51K-123.45', 'RLA1234567ABCDEFG', '품질 보증이 아닙니다', '3.000.000', '전문가가 베트남어로 작성', 'Lê Minh']) assert.ok(ko.includes(s), s)
+    for (const s of ['Rò nước làm mát', 'không phải bảo hành', 'Chữ ký chuyên gia']) assert.ok(vi.includes(s), s)
+    assert.ok(!/[가-힣]/.test(vi), vi.match(/.*[가-힣].*/)?.[0])
+    for (const t of [ko, vi]) assert.ok(!/\bcr\.|undefined|NaN|\{\w+\}/.test(t))
+  })
+  it('사진이 100장이어도 10MB를 넘지 않고, 지워진 사진과 그림글자가 있어도 만든다', async () => {
+    const image = () => sharp({ create: { width: 1600, height: 1200, channels: 3, background: '#888', noise: { type: 'gaussian', mean: 128, sigma: 40 } } as any }).png().toBuffer()
+    const many = Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`body${i + 1}`, { answer: 'defect', note: 'Hỏng 🚗 𝒳' }]))
+    const x = await published(adm, e, { answers: many, image, shots: Object.fromEntries(Object.keys(many).map((k) => [k, 6])) })
+    await q('DELETE FROM files WHERE id=$1', [x.files.body1[0]])
+    const r = await raw(x.c, `/check/bookings/${x.id}/report.pdf`)
+    assert.equal(r.statusCode, 200)
+    assert.ok(r.rawPayload.length > 200_000 && r.rawPayload.length < 10 * 1024 * 1024, String(r.rawPayload.length))
+  })
+})
+
+describe('공유 링크', () => {
+  const make = async (over: any = {}, body: any = {}) => {
+    const x = await published(adm, e, { answers: BAD, summary: `Xe tốt. Chủ xe Anh Tuấn, ${NOTE}`, ...over })
+    const pre = await x.c.ok('GET', `/check/bookings/${x.id}/share-preview`)
+    const photos = pre.photos as string[]
+    const s = await x.c.ok('POST', `/check/bookings/${x.id}/shares`, { days: 7, photos, ...body })
+    return { ...x, photos, share: s.id as string, token: s.token as string }
+  }
+  const see = (token: string) => new Client().get(`/check/shared/${token}`)
+  const list = async (x: any) => (await x.c.ok('GET', `/check/bookings/${x.id}/shares`)) as any[]
+  it('로그인 없이 열리고 개인정보가 응답 어디에도 없다', async () => {
+    const x = await make(), r = await see(x.token)
+    assert.equal(r.status, 200)
+    for (const s of ['51K-123.45', '51K', 'RLA1234567', '0907', 'Tuấn', 'Phạm Hoa', 'Nguyễn Thị Thập', 'chotot', x.code, x.id, 'Lê Minh', 'M1 1L20 20', x.files['base:front'][0], x.files['base:rear'][0], x.files['base:vin'][0]]) assert.ok(!r.text.includes(s), s)
+    for (const s of ['3.500.000', 'Trầy nhẹ', x.files['base:left'][0], x.files.engine9[0]]) assert.ok(r.text.includes(s), s)
+    assert.ok(r.json.expert.startsWith('Chuyên gia'))
+    assert.match(r.headers['x-robots-tag'] as string, /noindex/)
+    assert.match(r.headers['cache-control'] as string, /no-store/)
+    const page = await app.inject({ method: 'GET', url: `/s/${x.token}`, headers: { host: 'check.localhost:4000' } })
+    if (page.statusCode === 200) { assert.match(page.headers['x-robots-tag'] as string, /noindex/); assert.equal(page.headers['referrer-policy'], 'no-referrer') }
+    // 만들기 전에 보는 모습도 같은 기준으로 가린다
+    const pre = await x.c.get(`/check/bookings/${x.id}/share-preview`)
+    assert.ok(!pre.text.includes('0907') && !pre.text.includes('RLA1234567') && !x.photos.includes(x.files['base:front'][0]))
+  })
+  it('고른 사진만 링크로 열리고, 다른 사진과 다른 리포트의 사진은 열리지 않는다', async () => {
+    const x = await make(), y = await make()
+    const left = x.files['base:left'][0], pic = (t: string, f: string) => raw(new Client(), `/check/shared/${t}/photos/${f}`).then((r) => r.statusCode)
+    assert.equal(await pic(x.token, left), 200)
+    assert.equal(await pic(x.token, x.files['base:vin'][0]), 404)
+    assert.equal(await pic(x.token, y.files['base:left'][0]), 404)
+    assert.equal((await raw(new Client(), `/files/${left}`)).statusCode, 404)
+    const s = await x.c.ok('POST', `/check/bookings/${x.id}/shares`, { days: 1, photos: [x.files.engine9[0]] })
+    assert.equal(await pic(s.token, left), 404)
+    assert.ok(!(await see(s.token)).text.includes(left))
+    err(await x.c.post(`/check/bookings/${x.id}/shares`, { days: 1, photos: [x.files['base:front'][0]] }), 400, 'invalid_file')
+    err(await x.c.post(`/check/bookings/${x.id}/shares`, { days: 1, photos: [y.files['base:left'][0]] }), 400, 'invalid_file')
+  })
+  it('기간이 끝나거나 취소하면 글과 사진이 함께 닫힌다', async () => {
+    const x = await make(), left = x.files['base:left'][0]
+    const shut = async () => { err(await see(x.token), 404, 'share_closed'); assert.equal((await raw(new Client(), `/check/shared/${x.token}/photos/${left}`)).statusCode, 404) }
+    assert.ok(Math.abs(Date.parse((await list(x))[0].expires_at) - Date.now() - 7 * 864e5) < 60_000)
+    await q(`UPDATE check_shares SET expires_at=now()-interval '1 second' WHERE id=$1`, [x.share]); await shut()
+    await q(`UPDATE check_shares SET expires_at=now()+interval '1 day' WHERE id=$1`, [x.share]); assert.equal((await see(x.token)).status, 200)
+    err(await (await customer()).del(`/check/bookings/${x.id}/shares/${x.share}`), 404, 'not_found')
+    await x.c.ok('DELETE', `/check/bookings/${x.id}/shares/${x.share}`); await shut()
+    assert.deepEqual(await list(x), [])
+    for (const t of ['x', x.token.slice(0, -1) + (x.token.endsWith('0') ? '1' : '0'), x.share]) err(await see(t), 404, 'share_closed')
+  })
+  it('기간은 1·7·30일, 동시에 5개까지. 같은 때 만들어도 넘지 않는다', async () => {
+    const x = await make(), at = `/check/bookings/${x.id}/shares`
+    err(await x.c.post(at, { days: 3, photos: [] }), 400, 'invalid_input')
+    err(await (await customer()).post(at, { days: 7, photos: [] }), 404, 'not_found')
+    const rs = await Promise.all(Array.from({ length: 7 }, () => x.c.post(at, { days: 30, photos: [] })))
+    assert.equal(rs.filter((r) => r.status === 200).length, 4)
+    err(rs.find((r) => r.status !== 200), 409, 'too_many_shares')
+    await x.c.ok('DELETE', `${at}/${x.share}`)
+    assert.equal((await x.c.post(at, { days: 1, photos: [] })).status, 200)
+    const open = await reporting(adm, e)
+    err(await open.c.post(`/check/bookings/${open.id}/shares`, { days: 7, photos: [] }), 404, 'not_found')
+  })
+  it('새 판이 나오면 글은 새 판을, 사진은 고객이 고른 것만 보여 준다', async () => {
+    const x = await make(); await revise(e, x.id)
+    const user = (await one('SELECT user_id FROM check_experts WHERE id=$1', [e.expertId]))!.user_id
+    const fresh = await addShot(x.id, user, 'engine9', await png())
+    await q(`UPDATE check_answers SET note='Đã thay ống mới', rev=2 WHERE booking_id=$1 AND item='engine9'`, [x.id])
+    assert.equal((await publish(e, x.id, { reason: 'Sửa số 0907654321' })).status, 200)
+    const r = await see(x.token)
+    assert.equal(r.json.report.edition, 2)
+    assert.ok(r.text.includes('Đã thay ống mới') && !r.text.includes('0907654321') && !r.text.includes(fresh))
+    assert.equal((await list(x))[0].stale, true)
+  })
+  it('탈퇴하면 바로 닫힌다', async () => {
+    const x = await make()
+    await x.c.ok('DELETE', '/me')
+    err(await see(x.token), 404, 'share_closed')
+  })
+})

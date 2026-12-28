@@ -4,6 +4,7 @@ import { acceptBy, CHECK_TZ, vietQr } from '../../shared/check.ts'
 import { code, fail, localDate, must, notify, one, pool, q, settings, track, tx, type Db } from '../core.ts'
 import { day, idOf, money, need, regionFor, text, uuid } from '../http.ts'
 import { CHECK_ROW, checkEvents, checkSlots, lockCheck, memoOf, moneyOf, moveCheck, quote, refundFor, viewFor } from './bookings.ts'
+import { consultsOf } from './consult.ts'
 import { afterOf } from './after.ts'
 import { LIVE_EXPERT } from './public.ts'
 
@@ -57,7 +58,7 @@ export default async function (app: FastifyInstance) {
     const bank = b.status === 'accepted' ? (await settings()).check_bank as { bin: string; bank: string; account: string; name: string } | null : null
     const due = b.total - (money.paid - money.refunded), memo = memoOf(b)
     const payment = bank && { bank: bank.bank, account: bank.account, name: bank.name, amount: due, memo, qr: vietQr({ bin: bank.bin, account: bank.account, amount: due, memo }), pay_by: b.pay_by }
-    return { booking: viewFor(b, 'customer'), events: await checkEvents(b.id), payment, money, retry, ...await afterOf(b.id) }
+    return { booking: viewFor(b, 'customer'), events: await checkEvents(b.id), payment, money, retry, ...await afterOf(b.id), ...await consultsOf(b.id) }
   })
 
   const mine = async (db: Db, userId: string, id: string) => {

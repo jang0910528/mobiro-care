@@ -70,3 +70,22 @@ export function grade(rows: { weight: Weight; answer: Answer }[]): Result {
   const caps = final === by ? [] : hit.filter(([cap]) => cap === final).map(([, why]) => why)
   return { score, grade: counts.unknown * 5 > rows.length - counts.na ? null : final, caps, counts }
 }
+
+export type ReportItem = { code: string; weight: Weight; name_ko: string; name_vi: string; answer: Answer; phrases: { ko: string; vi: string }[]; note: string; cost_min: number | null; cost_max: number | null; photos: string[] }
+/** 적은 수리비의 범위. 한쪽만 적었으면 같은 값으로 본다 */
+export const costOf = (i: Pick<ReportItem, 'cost_min' | 'cost_max'>): [number, number] | null => { const a = i.cost_min ?? i.cost_max, b = i.cost_max ?? i.cost_min; return a == null || b == null ? null : [a, b] }
+/** 리포트를 읽는 순서로 나눈 것. 화면, PDF, AI 초안이 같은 기준을 쓴다 */
+export function digest(sections: { code: string; items: ReportItem[] }[]) {
+  const all = sections.flatMap((s) => s.items), priced = all.filter((i) => costOf(i))
+  const trace = (code: string) => {
+    const s = sections.find((x) => x.code === code)
+    return s ? { found: s.items.filter((i) => hasDefect(i)).length, miss: s.items.filter((i) => i.answer === 'unknown').length } : null
+  }
+  return {
+    all, unknown: all.filter((i) => i.answer === 'unknown'), unpriced: all.filter((i) => i.answer === 'defect' && !costOf(i)).length,
+    must: all.filter((i) => i.answer === 'defect' && i.weight !== 'normal').sort((a, b) => Number(b.weight === 'safety') - Number(a.weight === 'safety')),
+    minor: all.filter((i) => i.answer === 'caution' || (i.answer === 'defect' && i.weight === 'normal')),
+    cost: priced.length ? priced.reduce<[number, number]>(([a, b], i) => { const c = costOf(i)!; return [a + c[0], b + c[1]] }, [0, 0]) : null,
+    traces: { frame: trace('frame'), flood: trace('flood') },
+  }
+}

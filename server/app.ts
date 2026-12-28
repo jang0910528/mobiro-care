@@ -23,6 +23,9 @@ import checkChecklistRoutes from './check/checklist.ts'
 import checkInspectionRoutes from './check/inspection.ts'
 import checkAdminRoutes from './check/admin.ts'
 import checkPayoutRoutes from './check/payouts.ts'
+import checkShareRoutes from './check/share.ts'
+import checkConsultRoutes from './check/consult.ts'
+import checkStatsRoutes from './check/stats.ts'
 
 export async function build(opts: { logger?: boolean } = {}) {
   // 프록시 1단 뒤에서만 X-Forwarded-For를 신뢰
@@ -65,7 +68,7 @@ export async function build(opts: { logger?: boolean } = {}) {
   })
 
   app.get('/api/health', async () => ({ ok: !!(await one('SELECT 1')) }))
-  for (const r of [authRoutes, publicRoutes, customerRoutes, partnerRoutes, adminRoutes, fileRoutes, checkPublicRoutes, checkCustomerRoutes, checkExpertRoutes, checkInspectionRoutes, checkAfterRoutes, checkChecklistRoutes, checkAdminRoutes, checkPayoutRoutes]) await app.register(r)
+  for (const r of [authRoutes, publicRoutes, customerRoutes, partnerRoutes, adminRoutes, fileRoutes, checkPublicRoutes, checkCustomerRoutes, checkExpertRoutes, checkInspectionRoutes, checkAfterRoutes, checkChecklistRoutes, checkAdminRoutes, checkPayoutRoutes, checkShareRoutes, checkStatsRoutes, checkConsultRoutes]) await app.register(r)
 
   const dist = resolve(import.meta.dirname, '../dist')
   if (existsSync(dist)) {
@@ -76,6 +79,8 @@ export async function build(opts: { logger?: boolean } = {}) {
       const check = isCheck(req)
       if (area && (area === 'pro') !== check) return reply.code(404).send({ error: 'not_found' })
       const name = check ? (area ? 'check-pro' : 'check') : area ?? 'index'
+      // 공유 링크의 주소가 검색이나 다른 사이트에 남지 않게 한다
+      if (check && req.url.startsWith('/s/')) reply.header('x-robots-tag', 'noindex, nofollow').header('referrer-policy', 'no-referrer')
       return reply.sendFile(`${name}.html`)
     }
     app.get('/', page)

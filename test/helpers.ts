@@ -99,3 +99,43 @@ export async function checkBooking(e: Client & { expertId: string }, upto: 'requ
   if (upto === 'accepted') await e.ok('POST', `/check/pro/bookings/${id}/accept`)
   return { c, id: id as string }
 }
+const { BASE_PHOTOS, itemsFor } = await import('../shared/inspection.ts')
+const { saveImage } = await import('../server/files.ts')
+export const DEVICE = 'device-aaaaaaaa'
+export const SIGN = { device: DEVICE, name: 'Lê Minh', signature: 'M1 1L20 20', agree: true }
+let slot = 0
+/** 현장 검수가 끝나 리포트만 남은 예약. answers로 일부 답을, shots로 항목별 사진 수를 정한다 */
+export async function reporting(adm: Client, e: Client & { expertId: string }, over: { answers?: Record<string, any>; shots?: Record<string, number>; summary?: string; lang?: string; order?: any; image?: () => Promise<Buffer> } = {}) {
+  const x = await checkBooking(e, 'accepted', { date: new Date(Date.now() + (3 + (slot++ % 50)) * 864e5).toISOString().slice(0, 10), ...over.order })
+  const b = (await one('SELECT * FROM check_bookings WHERE id=$1', [x.id]))!
+  await adm.ok('POST', `/admin/check/bookings/${x.id}/payment`, { amount: b.total, bank_ref: key() })
+  await q(`UPDATE check_bookings SET status='reporting', slot_start=now()-interval '3 hours', slot_end=now()-interval '1 hour' WHERE id=$1`, [x.id])
+  const c = (await one(`SELECT version,content FROM check_checklists WHERE status='active'`))!
+  await q(`INSERT INTO check_inspections (booking_id,checklist_version,device,vehicle,odometer,plate,vin,summary,lang,rev,started_at,finished_at,report_due) VALUES ($1,$2,$3,$4,61000,'51K-123.45','RLA1234567ABCDEFG',$5,$6,1,now()-interval '3 hours',now(),now()+interval '2 days')`, [x.id, c.version, DEVICE, b.vehicle, over.summary ?? 'Xe chạy tốt, cần thay má phanh trước.', over.lang ?? 'vi'])
+  const shots: Record<string, number> = { ...Object.fromEntries(BASE_PHOTOS.map((p) => ['base:' + p, 1])), ...over.shots }
+  for (const i of itemsFor(c.content, b.vehicle.fuel)) {
+    const a = { answer: 'ok', phrases: [], note: '', cost_min: null, cost_max: null, ...over.answers?.[i.code] }
+    if (a.answer === 'defect') shots[i.code] ??= 1
+    await q('INSERT INTO check_answers VALUES ($1,$2,$3,$4,$5,$6,$7,1)', [x.id, i.code, a.answer, a.phrases, a.note, a.cost_min, a.cost_max])
+  }
+  const user = (await one('SELECT user_id FROM check_experts WHERE id=$1', [e.expertId]))!.user_id, files: Record<string, string[]> = {}
+  const f = await saveImage(await (over.image ?? png)()) // 같은 파일을 함께 쓴다
+  for (const [item, n] of Object.entries(shots)) for (let k = 0; k < n; k++) (files[item] ??= []).push(await shotRow(x.id, user, item, f))
+  return { ...x, code: b.code as string, files }
+}
+export async function addShot(id: string, user: string, item: string, buf: Buffer): Promise<string> {
+  return shotRow(id, user, item, await saveImage(buf))
+}
+async function shotRow(id: string, user: string, item: string, f: { path: string; mime: string; size: number }): Promise<string> {
+  const { id: file } = (await one(`INSERT INTO files (owner_id,kind,ref_id,mime,size,path) VALUES ($1,'check_photo',$2,$3,$4,$5) RETURNING id`, [user, id, f.mime, f.size, f.path]))!
+  await q('INSERT INTO check_photos (id,booking_id,file_id,item) VALUES (gen_random_uuid(),$1,$2,$3)', [id, file, item])
+  return file
+}
+export const publish = (e: Client, id: string, over: any = {}) => e.post(`/check/pro/bookings/${id}/inspection/publish`, { ...SIGN, ...over })
+export async function published(adm: Client, e: Client & { expertId: string }, over: Parameters<typeof reporting>[2] = {}) {
+  const x = await reporting(adm, e, over), r = await publish(e, x.id)
+  if (r.status !== 200) throw new Error('publish ' + r.text)
+  return x
+}
+/** 발행한 리포트를 고칠 수 있게 연다 */
+export const revise = (e: Client, id: string) => e.ok('POST', `/check/pro/bookings/${id}/inspection/revise`, { device: DEVICE })

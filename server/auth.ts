@@ -2,6 +2,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { COOKIE, isCheck, need, text } from './http.ts'
 import { forgetCustomer } from './check/inspection.ts'
+import { forgetConsults } from './check/consult.ts'
+import { closeShares } from './check/share.ts'
 import { unlinkAll } from './files.ts'
 import { AppError, audit, cfg, checkPassword, digits, fail, hashPassword, hmac, must, one, q, safeEq, sha, token, track, tx, type Db, type Row, NOTICE_HERE } from './core.ts'
 import { CHECK_ACTIVE } from '../shared/check.ts'
@@ -194,6 +196,8 @@ export default async function (app: FastifyInstance) {
       await db.query('DELETE FROM notifications WHERE user_id=$1', [u.id])
       await db.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1', [u.id])
       await audit(db, u.id, 'user.delete_self', u.id, {}, req.ip)
+      await closeShares(db, u.id)
+      await forgetConsults(db, u.id)
       return forgetCustomer(db, u.id)
     })
     await unlinkAll(paths)

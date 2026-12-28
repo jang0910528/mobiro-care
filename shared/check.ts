@@ -72,3 +72,6 @@ export const canBookToday = (now: Date) => {
   const h = Number(now.toLocaleTimeString('en-GB', { timeZone: CHECK_TZ, hour: '2-digit', hour12: false }).slice(0, 2))
   return h >= 8 && h < 17
 }
+/** 상담 신청 동의 문구의 판. shared/i18n의 cs.terms_* 를 고치면 함께 바꾼다 */
+export const CONSULT_TERMS = '2026-12-draft'
+export const CONSULT_KINDS = ['loan', 'insurance'] as const

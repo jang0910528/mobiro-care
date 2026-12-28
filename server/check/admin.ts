@@ -7,6 +7,7 @@ import { filesOf } from '../files.ts'
 import { idOf, money, need, needElevated, text } from '../http.ts'
 import { addLedger, CHECK_ROW, checkEvents, lockCheck, moneyOf, moveCheck, netPaid, viewFor } from './bookings.ts'
 import { afterOf } from './after.ts'
+import { consultTodo } from './consult.ts'
 import { expertRegions } from './expert.ts'
 import { guardPaid, payoutTodo, payOf } from './payouts.ts'
 
@@ -27,7 +28,7 @@ const TODO = {
 export default async function (app: FastifyInstance) {
   app.get('/api/admin/check/todo', async (req) => {
     need(req, ...A)
-    return { ...await one(`SELECT (SELECT count(*) FROM check_experts WHERE status IN ('applied','reviewing')) AS experts, (SELECT count(*) FROM check_reviews WHERE status='reported') AS reviews, ${Object.entries(TODO).map(([k, w]) => `count(*) FILTER (WHERE ${w}) AS ${k}`).join(', ')} FROM check_bookings b`), ...await payoutTodo() }
+    return { ...await one(`SELECT (SELECT count(*) FROM check_experts WHERE status IN ('applied','reviewing')) AS experts, (SELECT count(*) FROM check_reviews WHERE status='reported') AS reviews, ${Object.entries(TODO).map(([k, w]) => `count(*) FILTER (WHERE ${w}) AS ${k}`).join(', ')} FROM check_bookings b`), ...await payoutTodo(), ...await consultTodo() }
   })
   app.get('/api/admin/check/experts', async (req) => {
     need(req, ...A)

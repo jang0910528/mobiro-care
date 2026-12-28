@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyReply } from 'fastify'
 import { randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, stat, unlink, writeFile } from 'node:fs/promises'
@@ -37,6 +37,12 @@ export async function saveImage(buf: Buffer) { const out = await shrink(buf); re
 export const dropFiles = async (db: Db, ids: string[]): Promise<string[]> => (await q('DELETE FROM files WHERE id=ANY($1) RETURNING path', [ids], db)).map((f) => f.path)
 export const unlinkAll = (paths: string[]) => Promise.all(paths.map((p) => unlink(join(dir, p)).catch(() => {})))
 
+/** 볼 수 있는지는 부르는 쪽이 먼저 확인한다 */
+export async function sendFile(reply: FastifyReply, f: any) {
+  const full = join(dir, f.path)
+  const { size } = await stat(full).catch(() => fail(404, 'not_found'))
+  return reply.header('content-type', f.mime).header('content-length', size).send(createReadStream(full))
+}
 async function canRead(f: any, u: any): Promise<boolean> {
   if (PUBLIC.includes(f.kind) && f.ref_id) return true
   if (!u) return false

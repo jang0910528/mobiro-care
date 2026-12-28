@@ -40,6 +40,7 @@ const settingsSchema = z.object({
   bid_window_minutes: z.number().int().min(10).max(10080), bid_radius_km: z.number().min(1).max(200), commission_due_days: z.number().int().min(0).max(180), auto_close_hours: z.number().int().min(1).max(720),
   commission_on_discount: z.boolean(), commission_tax_percent: z.number().min(0).max(50), overdue_visit_hours: z.number().int().min(1).max(72),
   check_open: z.boolean(), check_commission_rate: z.number().min(0).max(100), check_cancel_fee: money, check_report_hours: z.number().int().min(1).max(240), check_dispute_days: z.number().int().min(1).max(60), check_call_days: z.number().int().min(1).max(60), check_contract_price: money.min(1).nullable(), check_payout_weekday: z.number().int().min(0).max(6),
+  check_consult_open: z.boolean(), check_ai_open: z.boolean(), check_ai_monthly: z.number().int().min(0).max(100_000),
   check_bank: z.object({ bin: z.string().regex(/^\d{6}$/), bank: text(60, 2), account: z.string().regex(/^[0-9A-Za-z]{4,19}$/), name: text(80, 2) }).nullable(),
 }).partial()
 

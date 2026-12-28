@@ -49,7 +49,8 @@ export async function reportFor(bookingId: string, edition?: number) {
   const live = new Set((await q('SELECT id FROM files WHERE id=ANY($1)', [ids])).map((f) => f.id))
   c.base_photos = c.base_photos.filter((x) => live.has(x.file))
   for (const s of c.sections) for (const i of s.items) i.photos = i.photos.filter((f) => live.has(f))
-  return { report, editions, changed }
+  const tr = await one(`SELECT lang,texts FROM check_translations WHERE booking_id=$1 AND edition=$2 AND status='done' AND NOT hidden`, [bookingId, n])
+  return { report, editions, changed, translation: (tr ?? null) as { lang: 'ko' | 'vi'; texts: { summary?: string; reason?: string; notes?: Record<string, string> } } | null }
 }
 export const editionOf = (req: FastifyRequest) => z.object({ edition: z.coerce.number().int().min(1).optional() }).parse(req.query).edition
 
