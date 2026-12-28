@@ -16,6 +16,7 @@ def balanced(s, i):
     return s[i:]
 for f, title in names:
     s = (root / f'server/{f}.ts').read_text()
+    s = s.replace("(P + '", "('/api/check/pro/bookings/:id/inspection").replace('(P,', "('/api/check/pro/bookings/:id/inspection',")
     ms = list(re.finditer(r"app\.(get|post|put|patch|delete)\('([^']+)'", s))
     out.append(f'\n## {title}\n\n| 메서드·경로 | 권한 | 설명 | 입력 |\n|---|---|---|---|')
     for i, m in enumerate(ms):

@@ -155,3 +155,13 @@ POST /api/admin/check/experts/:id/debit|다음 지급에서 뺄 금액. 음수�
 POST /api/admin/check/bookings/:id/pay|전문가 지급액 정하기. null이면 규칙대로
 GET /api/admin/check/money|월별 돈 맞추기
 GET /api/admin/check/money.csv|월별 입출금 CSV
+GET /api/check/pro/bookings/:id/inspection|현장 준비에 필요한 체크리스트와 지금까지의 기록
+POST /api/check/pro/bookings/:id/inspection/start|검수 시작
+POST /api/check/pro/bookings/:id/inspection/take-over|이 기기에서 이어서 하기
+PUT /api/check/pro/bookings/:id/inspection|차량 정보와 종합 의견 저장
+PUT /api/check/pro/bookings/:id/inspection/answers|항목별 답 저장. 순번이 더 큰 것만 반영
+POST /api/check/pro/bookings/:id/inspection/photos/:photo|사진 전송
+DELETE /api/check/pro/bookings/:id/inspection/photos/:photo|사진 지우기
+POST /api/check/pro/bookings/:id/inspection/finish|현장 검수 끝내기
+POST /api/check/pro/bookings/:id/inspection/publish|서명하고 리포트 발행
+POST /api/check/pro/bookings/:id/inspection/revise|발행한 리포트 고치기 시작

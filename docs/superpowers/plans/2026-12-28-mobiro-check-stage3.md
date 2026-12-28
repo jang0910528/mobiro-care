@@ -26,15 +26,15 @@
 ### Task 1: 규칙과 테이블
 **Files:** `db/migrations/005_check_payouts.sql`, `shared/check.ts`, `shared/banks.ts`, `test/check-rules.test.ts`
 **Produces:** `payFor({share,total,kept}): number`, `payday(ready: Date, weekday: number): string`, `BANKS`
-- [ ] 시험: 설계의 금액 다섯 가지, 반올림, 정산일 경계(당일 0시, 1초 뒤, 요일 0과 6) → 실패 → 구현 → 통과
+- [x] 시험: 설계의 금액 다섯 가지, 반올림, 정산일 경계(당일 0시, 1초 뒤, 요일 0과 6) → 실패 → 구현 → 통과
 
 ### Task 2: 지급 API
 **Files:** `server/check/payouts.ts`, `server/check/{admin,after,bookings,expert}.ts`, `server/admin.ts`, `test/payout-flow.test.ts`
 **Produces:** `GET/POST /api/admin/check/payouts`, `GET .../payouts/history`, `POST .../payouts/:id/reverse`, `POST .../experts/:id/{debit,bank-check}`, `POST .../bookings/:id/pay`, `GET .../money[.csv]`, `GET /api/check/pro/payouts[.csv]`, `PUT /api/check/pro/bank`
-- [ ] 시험: 7일 경계, 분쟁·보완 요청 대기, 동시 지급, 바뀐 금액·계좌, 되돌리고 다시, 차감 초과, 공제, 확인 안 된 계좌, 남의 내역, 고객 비공개, 월별 합계 → 실패 → 구현 → 통과
+- [x] 시험: 7일 경계, 분쟁·보완 요청 대기, 동시 지급, 바뀐 금액·계좌, 되돌리고 다시, 차감 초과, 공제, 확인 안 된 계좌, 남의 내역, 고객 비공개, 월별 합계 → 실패 → 구현 → 통과
 
 ### Task 3: 화면
 **Files:** `web/src/admin/payouts.tsx`, `web/src/check/Payouts.tsx`, `web/src/admin/{check,quality}.tsx`, `web/src/check/pro.tsx`, `server/seed-demo.ts`, `test/ui/payout.ts`
-- [ ] 브라우저 시험: 계좌 등록 → 확인 → 지급 → 전문가 내역 → 되돌리기 → 돈 맞추기, 두 언어와 320~1280px
+- [x] 브라우저 시험: 계좌 등록 → 확인 → 지급 → 전문가 내역 → 되돌리기 → 돈 맞추기, 두 언어와 320~1280px
 
 ### Task 4: 문서, 전체 시험, 최종 검토

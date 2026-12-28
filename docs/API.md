@@ -170,6 +170,16 @@
 
 | 메서드·경로 | 권한 | 설명 | 입력 |
 |---|---|---|---|
+| `GET /api/check/pro/bookings/:id/inspection` | 로그인 | 현장 준비에 필요한 체크리스트와 지금까지의 기록 |  |
+| `POST /api/check/pro/bookings/:id/inspection/start` | 로그인 | 검수 시작 | `{ device, version: z.number().int(), at: z.iso.datetime(), lang }` |
+| `POST /api/check/pro/bookings/:id/inspection/take-over` | 로그인 | 이 기기에서 이어서 하기 | `{ device }` |
+| `PUT /api/check/pro/bookings/:id/inspection` | 로그인 | 차량 정보와 종합 의견 저장 | `{ device, rev, model_id: z.number().int().nullish(), year: z.number().int().min(1980).max(2100), fuel: z.enum(['gasoline', 'diesel', 'hybrid', 'ev', 'lpg']), odometer: z.number().int().min(0).max(3_000_000).nullable(), plate: text(20), vin: text(30), summary: text(4000), lang }` |
+| `PUT /api/check/pro/bookings/:id/inspection/answers` | 로그인 | 항목별 답 저장. 순번이 더 큰 것만 반영 | `{ device, answers: z.array(entry).min(1).max(30) }` |
+| `POST /api/check/pro/bookings/:id/inspection/photos/:photo` | 로그인 | 사진 전송 | `{ device, item: z.string().max(40) }` |
+| `DELETE /api/check/pro/bookings/:id/inspection/photos/:photo` | 로그인 | 사진 지우기 | `{ device }` |
+| `POST /api/check/pro/bookings/:id/inspection/finish` | 로그인 | 현장 검수 끝내기 | `{ device }` |
+| `POST /api/check/pro/bookings/:id/inspection/publish` | 로그인 | 서명하고 리포트 발행 |  |
+| `POST /api/check/pro/bookings/:id/inspection/revise` | 로그인 | 발행한 리포트 고치기 시작 | `{ device }` |
 | `GET /api/check/pro/bookings/:id/report` | 로그인 | 담당 전문가가 보는 리포트 |  |
 | `GET /api/check/bookings/:id/report` | 로그인 | 고객이 보는 리포트와 지난 판 |  |
 | `GET /api/admin/check/bookings/:id/report` | 운영 관리자 | 관리자가 보는 리포트 |  |
@@ -211,9 +221,9 @@
 | `GET /api/admin/check/payouts/history` | 운영 관리자 | 지급 기록 검색 |  |
 | `GET /api/admin/check/payouts/:id` | 운영 관리자 | 전문가 한 명의 계좌, 예약별 금액, 차감, 지급 기록 |  |
 | `POST /api/admin/check/payouts/:id` | 운영 관리자 + 비밀번호 재확인 | 지급 등록(:id는 전문가). 관리자가 본 금액·차감·계좌와 다르면 409 | `{ id: uuid, amount: money }` |
-| `POST /api/admin/check/payouts/:id/reverse` | 운영 관리자 + 비밀번호 재확인 | 지급 묶음 되돌리기(:id는 지급) | `{ reason }` |
+| `POST /api/admin/check/payouts/:id/reverse` | 운영 관리자 + 비밀번호 재확인 | 지급 묶음 되돌리기(:id는 지급) | `{ reason, returned: z.boolean() }` |
 | `POST /api/admin/check/experts/:id/bank-check` | 운영 관리자 + 비밀번호 재확인 | 계좌 확인 또는 다시 입력 요청 |  |
-| `POST /api/admin/check/experts/:id/debit` | 운영 관리자 + 비밀번호 재확인 | 다음 지급에서 뺄 금액. 음수는 줄이기 | `{ amount: z.number().int().min(-100_000_000_000).max(100_000_000_000).refine((v) => v !== 0), reason }` |
+| `POST /api/admin/check/experts/:id/debit` | 운영 관리자 + 비밀번호 재확인 | 다음 지급에서 뺄 금액. 음수는 줄이기 | `{ amount: z.number().int().min(-100_000_000_000).max(100_000_000_000).refine((v) => v !== 0), reason, sent: z.boolean() }` |
 | `POST /api/admin/check/bookings/:id/pay` | 운영 관리자 + 비밀번호 재확인 | 전문가 지급액 정하기. null이면 규칙대로 | `{ amount: money.nullable(), reason }` |
 | `GET /api/admin/check/money` | 운영 관리자 | 월별 돈 맞추기 |  |
 | `GET /api/admin/check/money.csv` | 운영 관리자 | 월별 입출금 CSV |  |

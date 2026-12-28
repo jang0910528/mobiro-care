@@ -17,10 +17,11 @@ const nextMonth = (m: string) => addDays(m + '-28', 4).slice(0, 7)
 /* ── 금액과 때 ── */
 /** 예약에 남은 돈: 받은 돈에서 돌려준 돈과 돌려줄 돈을 뺀 것. 예약 금액을 넘는 돈은 payFor가 뺀다 */
 const keptOf = (b: Row) => b.paid - b.refunded - b.refund_due
+const within = (b: Row) => Math.max(0, Math.min(keptOf(b), b.total))
 const amountOf = (b: Row) => payFor({ share: expertShare({ inspection: b.price_inspection, contract: b.price_contract, travel: b.travel_fee, rate: b.commission_rate }), total: b.total, kept: keptOf(b), override: b.pay_override })
 const JOBS = `SELECT b.id,b.code,b.status,b.vehicle,b.slot_start,b.expert_id,b.is_test=e.is_test AS payable,b.total,b.price_inspection,b.price_contract,b.travel_fee,b.commission_rate,b.refund_due,b.pay_override,b.pay_reason,
     m.paid,m.refunded,i.dispute_until,i.revise_requested_at,d.resolved_at,(SELECT max(r.at) FROM check_reports r WHERE r.booking_id=b.id AND r.edition>1) AS revised_at,
-    (SELECT max(v.at) FROM check_booking_events v WHERE v.booking_id=b.id) AS moved_at,x.payout_id,x.amount AS paid_out
+    (SELECT max(v.at) FROM check_booking_events v WHERE v.booking_id=b.id) AS moved_at,x.payout_id,x.amount AS paid_out,x.kept AS paid_kept
   FROM check_bookings b JOIN check_experts e ON e.id=b.expert_id
     CROSS JOIN LATERAL (SELECT coalesce(sum(amount) FILTER (WHERE kind='payment'),0)::bigint AS paid, coalesce(sum(amount) FILTER (WHERE kind='refund'),0)::bigint AS refunded FROM check_ledger l WHERE l.booking_id=b.id) m
     LEFT JOIN check_inspections i ON i.booking_id=b.id LEFT JOIN check_disputes d ON d.booking_id=b.id LEFT JOIN check_payout_items x ON x.booking_id=b.id AND NOT x.released`
@@ -29,8 +30,9 @@ const JOBS = `SELECT b.id,b.code,b.status,b.vehicle,b.slot_start,b.expert_id,b.i
 function jobOf(b: Row, now = new Date()): Row {
   const at = b.status === 'completed' ? (b.resolved_at ?? b.dispute_until ?? b.slot_start) : (b.moved_at ?? b.slot_start)
   const ready = b.revised_at && b.status === 'completed' && b.revised_at > at ? b.revised_at : at
-  const state = b.payout_id ? 'paid' : b.status === 'disputed' ? 'disputed' : b.status === 'completed' && b.revise_requested_at ? 'revising' : ready > now ? 'window' : 'ready'
-  return { id: b.id, code: b.code, status: b.status, vehicle: b.vehicle, slot_start: b.slot_start, expert_id: b.expert_id, total: b.total, kept: Math.max(0, Math.min(keptOf(b), b.total)), state, amount: b.paid_out ?? amountOf(b), reason: b.pay_override == null ? '' : b.pay_reason, custom: b.pay_override != null, ready_at: ['disputed', 'revising'].includes(state) ? null : ready }
+  const amount = b.paid_out ?? (b.payable ? amountOf(b) : 0)
+  const state = b.payout_id ? 'paid' : !b.payable ? 'none' : b.status === 'disputed' ? 'disputed' : b.status === 'completed' && b.revise_requested_at ? 'revising' : amount === 0 ? 'none' : ready > now ? 'window' : 'ready'
+  return { id: b.id, code: b.code, status: b.status, vehicle: b.vehicle, slot_start: b.slot_start, expert_id: b.expert_id, total: b.total, kept: within(b), state, amount, reason: b.pay_override == null ? '' : b.pay_reason, custom: b.pay_override != null, ready_at: ['disputed', 'revising', 'none'].includes(state) ? null : ready }
 }
 /** 아직 지급하지 않은 예약. 시험용 예약은 시험용 전문가에게만 해당한다 */
 const unpaid = async (db: Db, expertId?: string): Promise<Row[]> =>
@@ -38,14 +40,14 @@ const unpaid = async (db: Db, expertId?: string): Promise<Row[]> =>
 /** 예약 상세에 보여 주는 지급 상태. 끝나지 않은 예약이면 null */
 export async function payOf(db: Db, id: string): Promise<Row | null> {
   const b = await one(`${JOBS} WHERE b.id=$1`, [id], db)
-  if (!b || !b.payable || !ENDED.includes(b.status) || !(keptOf(b) > 0 || b.payout_id)) return null
+  if (!b || !ENDED.includes(b.status)) return null
   const j = jobOf(b), p = b.payout_id && await one('SELECT id,at,bank_ref FROM check_payouts WHERE id=$1', [b.payout_id], db)
   return { state: j.state, amount: j.amount, kept: j.kept, reason: j.reason, custom: j.custom, ready_at: j.ready_at, payday: j.state === 'window' || j.state === 'ready' ? payday(j.ready_at, (await settings(db)).check_payout_weekday) : null, payout: p || null }
 }
 /** 이미 지급한 예약의 돈이 달라지면 막는다. 예약의 돈을 바꾸는 모든 길의 끝에서 부른다 */
 export async function guardPaid(db: Db, id: string): Promise<void> {
   const b = must(await one(`${JOBS} WHERE b.id=$1`, [id], db))
-  if (b.payout_id && amountOf(b) !== b.paid_out) fail(409, 'payout_locked')
+  if (b.payout_id && (amountOf(b) !== b.paid_out || within(b) !== b.paid_kept)) fail(409, 'payout_locked')
 }
 /** 관리자가 지급액을 정한다. null이면 규칙대로 되돌린다. 호출자는 예약을 잠근 상태여야 한다 */
 export async function setPay(db: Db, b: Row, amount: number | null, reason: string): Promise<void> {
@@ -60,7 +62,7 @@ const bankState = (e: Row): string => (!e.bank_account ? 'none' : e.bank_confirm
 const bankOf = (e: Row) => ({ bin: e.bank_bin, account: e.bank_account, holder: e.bank_holder, bank: BANKS[e.bank_bin] ?? null, state: bankState(e), note: e.bank_note })
 const DEBIT = `((SELECT coalesce(sum(amount),0) FROM check_debits WHERE expert_id=e.id)-(SELECT coalesce(sum(offset_amount),0) FROM check_payouts WHERE expert_id=e.id AND reversed_at IS NULL))::bigint`
 const debitOf = async (db: Db, id: string): Promise<number> => must(await one(`SELECT ${DEBIT} AS n FROM check_experts e WHERE id=$1`, [id], db)).n
-const historyOf = (where: string, args: unknown[]) => q(`SELECT p.id,p.expert_id,p.gross,p.offset_amount,p.deduction,p.deduction_reason,p.net,p.bank,p.bank_ref,p.note,p.is_test,p.at,p.reversed_at,p.reverse_reason,u.name AS expert,
+const historyOf = (where: string, args: unknown[]) => q(`SELECT p.id,p.expert_id,p.gross,p.offset_amount,p.deduction,p.deduction_reason,p.net,p.bank,p.bank_ref,p.note,p.is_test,p.at,p.reversed_at,p.reverse_reason,p.unreturned,u.name AS expert,
     (SELECT json_agg(json_build_object('id',b.id,'code',b.code,'vehicle',b.vehicle,'amount',i.amount) ORDER BY b.slot_start) FROM check_payout_items i JOIN check_bookings b ON b.id=i.booking_id WHERE i.payout_id=p.id) AS items
   FROM check_payouts p JOIN check_experts e ON e.id=p.expert_id JOIN users u ON u.id=e.user_id WHERE ${where} ORDER BY p.at DESC LIMIT 200`, args)
 const lockExpert = async (db: Db, id: string) => must(await one('SELECT * FROM check_experts WHERE id=$1 FOR UPDATE', [id], db))
@@ -137,7 +139,7 @@ export default async function (app: FastifyInstance) {
     const e = must(await one('SELECT e.*,u.name,u.phone FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1', [idOf(req)]))
     await audit(pool, u.id, 'pii.read_expert', e.id, { bank: true }, req.ip)
     return { expert: { id: e.id, name: e.name, phone: e.phone, status: e.status, is_test: e.is_test }, bank: bankOf(e), old_bank: e.bank_info, jobs: await unpaid(pool, e.id), debit: await debitOf(pool, e.id),
-      debits: await q('SELECT d.amount,d.reason,d.at,u.name AS actor FROM check_debits d LEFT JOIN users u ON u.id=d.created_by WHERE expert_id=$1 ORDER BY d.id DESC LIMIT 50', [e.id]), payouts: await historyOf('p.expert_id=$1', [e.id]) }
+      debits: await q('SELECT d.amount,d.reason,d.sent,d.at,u.name AS actor FROM check_debits d LEFT JOIN users u ON u.id=d.created_by WHERE expert_id=$1 ORDER BY d.id DESC LIMIT 50', [e.id]), payouts: await historyOf('p.expert_id=$1', [e.id]) }
   })
   /** 지급 등록. 전문가와 예약을 잠근 뒤 다시 계산하고, 관리자가 본 값과 하나라도 다르면 등록하지 않는다 */
   app.post('/api/admin/check/payouts/:id', async (req) => {
@@ -153,8 +155,8 @@ export default async function (app: FastifyInstance) {
     return tx(async (db) => {
       const e = await lockExpert(db, idOf(req))
       await db.query('SELECT 1 FROM check_bookings WHERE id=ANY($1) ORDER BY id FOR UPDATE', [x.items.map((i) => i.id)])
-      const jobs = new Map((await unpaid(db, e.id)).filter((j) => j.state === 'ready').map((j) => [j.id, j.amount]))
-      if (x.items.some((i) => jobs.get(i.id) !== i.amount) || x.offset !== Math.min(gross, await debitOf(db, e.id))) fail(409, 'payout_changed')
+      const jobs = new Map((await unpaid(db, e.id)).filter((j) => j.state === 'ready').map((j) => [j.id, j]))
+      if (x.items.some((i) => jobs.get(i.id)?.amount !== i.amount) || x.offset !== Math.min(gross, await debitOf(db, e.id))) fail(409, 'payout_changed')
       if (net > 0) {
         if (!e.bank_confirmed_at) fail(409, 'bank_unconfirmed')
         if (!sameBank(e, x as z.infer<typeof bank>)) fail(409, 'payout_changed')
@@ -163,7 +165,7 @@ export default async function (app: FastifyInstance) {
       const p = must(await one('INSERT INTO check_payouts (expert_id,gross,offset_amount,deduction,deduction_reason,bank,bank_ref,note,is_test,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,gross,offset_amount,deduction,net', [e.id, gross, x.offset, x.deduction, x.deduction_reason, to, x.bank_ref, x.note, e.is_test, u.id], db))
       for (const i of x.items) {
         const l = must(await one(`INSERT INTO check_ledger (booking_id,kind,amount,bank_ref,created_by) VALUES ($1,'payout',$2,$3,$4) RETURNING id`, [i.id, i.amount, x.bank_ref, u.id], db))
-        await db.query('INSERT INTO check_payout_items (payout_id,booking_id,amount,ledger_id) VALUES ($1,$2,$3,$4)', [p.id, i.id, i.amount, l.id])
+        await db.query('INSERT INTO check_payout_items (payout_id,booking_id,amount,kept,ledger_id) VALUES ($1,$2,$3,$4,$5)', [p.id, i.id, i.amount, jobs.get(i.id)!.kept, l.id])
       }
       await notify(db, e.user_id, 'check_payout_paid', { amount: vnd(net) }, '/pro/payouts')
       await audit(db, u.id, 'check_payout.create', p.id, { expert: e.id, gross, offset: x.offset, deduction: x.deduction, net, bank_ref: x.bank_ref, items: x.items.length }, req.ip)
@@ -172,7 +174,8 @@ export default async function (app: FastifyInstance) {
   })
   app.post('/api/admin/check/payouts/:id/reverse', async (req) => {
     const u = needElevated(req, ...A)
-    const x = z.object({ reason }).parse(req.body)
+    // returned: 보낸 돈이 은행으로 돌아왔거나 기록만 잘못됐다. false면 돈은 나간 채로 두고 같은 금액을 다음 지급에서 뺀다
+    const x = z.object({ reason, returned: z.boolean() }).parse(req.body)
     await tx(async (db) => {
       const { expert_id } = must(await one('SELECT expert_id FROM check_payouts WHERE id=$1', [idOf(req)], db))
       const e = await lockExpert(db, expert_id)
@@ -182,8 +185,10 @@ export default async function (app: FastifyInstance) {
       await db.query('SELECT 1 FROM check_bookings WHERE id=ANY($1) ORDER BY id FOR UPDATE', [items.map((i) => i.booking_id)])
       for (const i of items) await db.query(`INSERT INTO check_ledger (booking_id,kind,amount,bank_ref,reverses_id,note,created_by) VALUES ($1,'payout',$2,$3,$4,$5,$6)`, [i.booking_id, -i.amount, p.bank_ref, i.ledger_id, x.reason, u.id])
       await db.query('UPDATE check_payout_items SET released=true WHERE payout_id=$1', [p.id])
-      await db.query('UPDATE check_payouts SET reversed_at=now(), reversed_by=$2, reverse_reason=$3 WHERE id=$1', [p.id, u.id, x.reason])
-      await notify(db, e.user_id, 'check_payout_reversed', { amount: vnd(p.net), note: x.reason }, '/pro/payouts')
+      const lost = !x.returned && p.net > 0
+      await db.query('UPDATE check_payouts SET reversed_at=now(), reversed_by=$2, reverse_reason=$3, unreturned=$4 WHERE id=$1', [p.id, u.id, x.reason, lost])
+      if (lost) await db.query('INSERT INTO check_debits (expert_id,amount,reason,sent,created_by) VALUES ($1,$2,$3,false,$4)', [e.id, p.net, x.reason, u.id]) // 나간 돈은 지급 기록에 이미 있다
+      await notify(db, e.user_id, lost ? 'check_payout_owed' : 'check_payout_reversed', { amount: vnd(p.net), note: x.reason }, '/pro/payouts')
       await audit(db, u.id, 'check_payout.reverse', p.id, { ...x, net: p.net, bank_ref: p.bank_ref }, req.ip)
     })
     return { ok: true }
@@ -203,11 +208,11 @@ export default async function (app: FastifyInstance) {
   })
   app.post('/api/admin/check/experts/:id/debit', async (req) => {
     const u = needElevated(req, ...A)
-    const x = z.object({ amount: z.number().int().min(-100_000_000_000).max(100_000_000_000).refine((v) => v !== 0), reason }).parse(req.body)
+    const x = z.object({ amount: z.number().int().min(-100_000_000_000).max(100_000_000_000).refine((v) => v !== 0), reason, sent: z.boolean() }).parse(req.body)
     await tx(async (db) => {
       const e = await lockExpert(db, idOf(req))
       if (await debitOf(db, e.id) + x.amount < 0) fail(409, 'debit_exceeds')
-      await db.query('INSERT INTO check_debits (expert_id,amount,reason,created_by) VALUES ($1,$2,$3,$4)', [e.id, x.amount, x.reason, u.id])
+      await db.query('INSERT INTO check_debits (expert_id,amount,reason,sent,created_by) VALUES ($1,$2,$3,$4,$5)', [e.id, x.amount, x.reason, x.sent, u.id])
       await notify(db, e.user_id, x.amount > 0 ? 'check_debit_added' : 'check_debit_reduced', { amount: vnd(Math.abs(x.amount)), note: x.reason }, '/pro/payouts')
       await audit(db, u.id, 'check_payout.debit', e.id, x, req.ip)
     })
@@ -230,25 +235,30 @@ export default async function (app: FastifyInstance) {
   const range = z.object({ month: month.optional(), test: z.enum(['0', '1']).default('0') })
   const FLOW = `SELECT l.at, l.kind, b.code, u.name AS expert, l.bank_ref, CASE WHEN l.kind='payment' THEN l.amount ELSE -l.amount END AS amount, 0::bigint AS deducted, 0::bigint AS offset_amount, l.id::text AS k
       FROM check_ledger l JOIN check_bookings b ON b.id=l.booking_id JOIN check_experts e ON e.id=b.expert_id JOIN users u ON u.id=e.user_id WHERE l.kind<>'payout' AND b.is_test=$1
-    UNION ALL SELECT x.at, 'payout', '', u.name, p.bank_ref, -x.sign*p.net, x.sign*p.deduction, x.sign*p.offset_amount, p.id::text
-      FROM check_payouts p JOIN check_experts e ON e.id=p.expert_id JOIN users u ON u.id=e.user_id CROSS JOIN LATERAL (VALUES (p.at,1),(p.reversed_at,-1)) x(at,sign) WHERE x.at IS NOT NULL AND p.is_test=$1`
+    UNION ALL SELECT x.at, 'payout', '', u.name, p.bank_ref, CASE WHEN x.sign<0 AND p.unreturned THEN 0 ELSE -x.sign*p.net END, x.sign*p.deduction, x.sign*p.offset_amount, p.id::text
+      FROM check_payouts p JOIN check_experts e ON e.id=p.expert_id JOIN users u ON u.id=e.user_id CROSS JOIN LATERAL (VALUES (p.at,1),(p.reversed_at,-1)) x(at,sign) WHERE x.at IS NOT NULL AND p.is_test=$1
+    UNION ALL SELECT d.at, 'debit', '', u.name, '', -d.amount, 0, 0, d.id::text FROM check_debits d JOIN check_experts e ON e.id=d.expert_id JOIN users u ON u.id=e.user_id WHERE d.sent AND e.is_test=$1`
   app.get('/api/admin/check/money', async (req) => {
     need(req, ...A)
     const f = range.parse(req.query), m = f.month ?? thisMonth(), test = f.test === '1'
     const s = await one(`SELECT coalesce(sum(amount) FILTER (WHERE at<$2),0)::bigint AS opening, coalesce(sum(amount) FILTER (WHERE at>=$2 AND kind='payment'),0)::bigint AS received, coalesce(-sum(amount) FILTER (WHERE at>=$2 AND kind='refund'),0)::bigint AS refunded,
-        coalesce(-sum(amount) FILTER (WHERE at>=$2 AND kind='payout'),0)::bigint AS paid, coalesce(sum(deducted) FILTER (WHERE at>=$2),0)::bigint AS deducted, coalesce(sum(offset_amount) FILTER (WHERE at>=$2),0)::bigint AS offset, coalesce(sum(amount),0)::bigint AS closing
+        coalesce(-sum(amount) FILTER (WHERE at>=$2 AND kind IN ('payout','debit')),0)::bigint AS paid, coalesce(sum(deducted) FILTER (WHERE at>=$2),0)::bigint AS deducted, coalesce(sum(offset_amount) FILTER (WHERE at>=$2),0)::bigint AS offset, coalesce(sum(amount),0)::bigint AS closing
       FROM (${FLOW}) f WHERE at<$3`, [test, monthStart(m), monthStart(nextMonth(m))])
     // 지금 은행에 있어야 할 돈을 누구 몫인지로 나눈다
     const now: Row = { refunds: 0, experts: 0, working: 0, mobiro: 0 }
     for (const b of await q(`${JOBS} WHERE b.is_test=$1 AND m.paid<>0`, [test])) {
-      const kept = keptOf(b), pay = b.paid_out ?? (b.payable ? amountOf(b) : 0)
+      const kept = keptOf(b), pay = jobOf(b).amount
       now.refunds += b.refund_due
       if (!['completed', 'cancelled', 'no_show'].includes(b.status)) { now.working += kept; continue }
       if (!b.payout_id) now.experts += pay
       now.mobiro += kept - pay
     }
     const held = must(await one('SELECT coalesce(sum(offset_amount+deduction),0)::bigint AS n, coalesce(sum(deduction),0)::bigint AS deducted FROM check_payouts WHERE is_test=$1 AND reversed_at IS NULL', [test]))
-    now.mobiro += held.n
+    // 되받지 못한 돈은 남은 차감만큼 전문가에게 받을 돈이고, 받지 않기로 한 나머지는 모비로가 부담한다
+    const out = must(await one(`SELECT coalesce(sum(x.lost),0)::bigint AS lost, coalesce(sum(LEAST(greatest(x.lost,0),x.debit)),0)::bigint AS owed FROM (SELECT ${DEBIT} AS debit,
+        ((SELECT coalesce(sum(net),0) FROM check_payouts WHERE expert_id=e.id AND unreturned)+(SELECT coalesce(sum(amount),0) FROM check_debits WHERE expert_id=e.id AND sent))::bigint AS lost FROM check_experts e WHERE e.is_test=$1) x`, [test]))
+    now.owing = -out.owed || 0
+    now.mobiro += held.n - out.lost + out.owed
     now.deducted = held.deducted // 모비로 몫 안에 있지만 세금으로 낼 수 있는 돈
     now.balance = must(await one(`SELECT coalesce(sum(amount),0)::bigint AS n FROM (${FLOW}) f`, [test])).n
     return { month: m, ...s, now }

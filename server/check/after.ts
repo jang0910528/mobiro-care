@@ -52,12 +52,13 @@ export default async function (app: FastifyInstance) {
     await tx(async (db) => {
       const b = await lockCheck(db, idOf(req))
       if (b.status !== 'disputed') fail(409, 'invalid_transition')
+      if (b.pay_override != null) needElevated(req, ...A) // 전에 정한 금액이 바뀌거나 풀린다
       // 이미 돌려주기로 한 초과 입금분을 뺀 나머지 안에서만 정한다
       const held = await netPaid(db, b.id) - b.refund_due
       if (x.refund > held) fail(409, 'refund_exceeds')
       if (x.outcome === 'revise') await requestRevision(db, b, x.note, u, req.ip)
       await moveCheck(db, b, x.refund === held && held > 0 ? 'cancelled' : 'completed', 'admin', u, { refund_due: b.refund_due + x.refund, refund_agreed: b.refund_agreed + x.refund }, x.note, true)
-      if (x.pay != null) await setPay(db, b, x.pay, x.note)
+      await setPay(db, b, x.pay ?? null, x.note)
       await db.query('UPDATE check_disputes SET outcome=$2,refund=$3,note=$4,resolved_by=$5,resolved_at=now() WHERE booking_id=$1', [b.id, x.outcome, x.refund, x.note, u.id])
       const type = `check_dispute_${x.outcome}`
       await notify(db, b.user_id, type, { code: b.code, note: x.note }, `/bookings/${b.id}`)

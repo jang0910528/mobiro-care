@@ -37,6 +37,7 @@ const mailLogin = async (p: any, email: string) => {
 const step = async (n: string, f: () => Promise<void>) => { const t = Date.now(); await f(); console.log('✔', n, Date.now() - t + 'ms') }
 let bookingPath = ''
 const c = await open(390)
+await c.route(/\/Map-.*\.js/, async (r: any) => { await new Promise((ok) => setTimeout(ok, 1200)); await r.continue() }) // 지도가 늦게 떠도 자리표시를 누르지 않아야 한다
 try {
   await step('고객: 조건을 골라 전문가를 찾는다', async () => {
     await c.goto(CHECK + '/'); await c.locator('.finder').waitFor(); await check(c, 'k1-home', true)
@@ -50,7 +51,7 @@ try {
   await step('고객: 비회원으로 4단계를 채우고 로그인해 신청한다', async () => {
     await c.locator('.dock .btn').click()
     await c.locator('input[name=year]').fill('2021'); await c.locator('input[name=mileage]').fill('46000'); await check(c, 'k4-vehicle'); await c.locator('.dock .btn').click()
-    await c.locator('input[name=address]').fill('99 Nguyễn Thị Thập'); await c.locator('.map').click(); await c.locator('input[name=seller_agreed]').check(); await c.locator('input[name=contract]').check(); await check(c, 'k5-place', true); await c.locator('.dock .btn').click()
+    await c.locator('input[name=address]').fill('99 Nguyễn Thị Thập'); await c.locator('.leaflet-container').click(); await c.locator('input[name=seller_agreed]').check(); await c.locator('input[name=contract]').check(); await check(c, 'k5-place', true); await c.locator('.dock .btn').click()
     await c.locator('.slots button:not(:disabled)').first().click(); await check(c, 'k6-time')
     await c.goBack(); if (await c.locator('input[name=address]').inputValue() !== '99 Nguyễn Thị Thập') problems.push('뒤로 가면 입력이 사라짐')
     await c.locator('.dock .btn').click(); await c.locator('.slots [aria-pressed=true]').waitFor(); await c.locator('.dock .btn').click()

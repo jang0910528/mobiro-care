@@ -200,7 +200,7 @@ describe('지급 등록', () => {
     await adm.ok('POST', `/admin/check/bookings/${x.id}/pay`, { amount: 600_000, reason: 'Thay đổi' })
     err(await send(e, f), 409, 'payout_changed')
     const g = await form(e)
-    await adm.ok('POST', `/admin/check/experts/${e.expertId}/debit`, { amount: 100_000, reason: 'Trả thừa' })
+    await adm.ok('POST', `/admin/check/experts/${e.expertId}/debit`, { amount: 100_000, reason: 'Trả thừa', sent: false })
     err(await send(e, g), 409, 'payout_changed')
     const h = await form(e)
     await e.ok('PUT', '/check/pro/bank', { ...BANK, account: '777777' })
@@ -221,7 +221,7 @@ describe('지급 등록', () => {
     err(await adm.post(`${at}/reverse`, { ledger_id: ledger.find((l: any) => l.kind === 'payment').id, note: 'Sai số', amount: 200_000 }), 409, 'payout_locked')
     err(await adm.post(`${at}/reverse`, { ledger_id: ledger.find((l: any) => l.kind === 'payout').id, note: 'Sai số' }), 409, 'payout_reverse_only')
     await adm.ok('POST', `${at}/refund`, { amount: 600_000, bank_ref: key() }) // 이미 정한 환불은 그대로 보낼 수 있다
-    await adm.ok('POST', `/admin/check/payouts/${id}/reverse`, { reason: 'Đổi hoàn tiền' })
+    await adm.ok('POST', `/admin/check/payouts/${id}/reverse`, { reason: 'Đổi hoàn tiền', returned: true })
     const r = await adm.post(`${at}/pay`, { amount: 100_000, reason: 'Đổi lại' })
     assert.equal(r.status, 200)
     assert.equal((await due(e)).jobs[0].amount, 100_000)
@@ -233,9 +233,9 @@ describe('되돌리기와 차감', () => {
     const e = await pro(), x = await done(e), ref = key()
     const { id } = await pay(e, { bank_ref: ref })
     const undo = (b: any, c = adm) => c.post(`/admin/check/payouts/${id}/reverse`, b)
-    err(await undo({ reason: 'Bị trả lại' }, await admin()), 403, 'elevation_required')
-    err(await undo({ reason: '' }), 400, 'invalid_input')
-    const r = await Promise.all([undo({ reason: 'Bị trả lại' }), undo({ reason: 'Bị trả lại' })])
+    err(await undo({ reason: 'Bị trả lại', returned: true }, await admin()), 403, 'elevation_required')
+    err(await undo({ reason: '', returned: true }), 400, 'invalid_input')
+    const r = await Promise.all([undo({ reason: 'Bị trả lại', returned: true }), undo({ reason: 'Bị trả lại', returned: true })])
     assert.deepEqual(r.map((v) => v.status).sort(), [200, 409])
     assert.equal((await one(`SELECT sum(amount)::int n FROM check_ledger WHERE booking_id=$1 AND kind='payout'`, [x.id]))!.n, 0)
     assert.equal((await due(e)).jobs[0].state, 'ready')
@@ -246,18 +246,18 @@ describe('되돌리기와 차감', () => {
   it('차감이 지급액보다 크면 0원으로 등록하고 나머지는 다음으로 넘어간다', async () => {
     const e = await pro(); await done(e)
     const debit = (b: any) => adm.post(`/admin/check/experts/${e.expertId}/debit`, b)
-    err(await debit({ amount: -1, reason: 'Sửa lại' }), 409, 'debit_exceeds')
-    await debit({ amount: 800_000, reason: 'Trả thừa lần trước' })
+    err(await debit({ amount: -1, reason: 'Sửa lại', sent: false }), 409, 'debit_exceeds')
+    await debit({ amount: 800_000, reason: 'Trả thừa lần trước', sent: false })
     assert.equal(await told(e, 'check_debit_added'), 1)
     err(await send(e, await form(e, { bank_ref: 'X-1' })), 400, 'invalid_input') // 보내지 않은 돈에는 거래번호가 없다
     const { id, net } = await pay(e, { bank_ref: '' })
     assert.equal(net, 0)
     assert.equal((await mine(e)).debit, 125_000)
-    await debit({ amount: -25_000, reason: 'Giảm bớt' })
+    await debit({ amount: -25_000, reason: 'Giảm bớt', sent: false })
     await done(e)
     assert.equal((await pay(e)).net, 575_000)
     assert.equal((await mine(e)).debit, 0)
-    await adm.ok('POST', `/admin/check/payouts/${id}/reverse`, { reason: 'Kiểm tra lại' })
+    await adm.ok('POST', `/admin/check/payouts/${id}/reverse`, { reason: 'Kiểm tra lại', returned: true })
     assert.equal((await mine(e)).debit, 675_000, '되돌린 묶음의 차감도 돌아온다')
   })
   it('지급 기록은 데이터베이스에서도 고치거나 지울 수 없고 두 번 넣을 수 없다', async () => {
@@ -265,8 +265,8 @@ describe('되돌리기와 차감', () => {
     await assert.rejects(q('UPDATE check_payouts SET gross=1 WHERE id=$1', [id]), /immutable/)
     await assert.rejects(q('DELETE FROM check_payouts WHERE id=$1', [id]), /immutable/)
     await assert.rejects(q('UPDATE check_payout_items SET amount=1 WHERE payout_id=$1', [id]), /immutable/)
-    await assert.rejects(q('INSERT INTO check_payout_items (payout_id,booking_id,amount) VALUES ($1,$2,1)', [id, x.id]), /duplicate|unique/)
-    await adm.ok('POST', `/admin/check/experts/${e.expertId}/debit`, { amount: 1000, reason: 'Trả thừa' })
+    await assert.rejects(q('INSERT INTO check_payout_items (payout_id,booking_id,amount,kept) VALUES ($1,$2,1,1)', [id, x.id]), /duplicate|unique/)
+    await adm.ok('POST', `/admin/check/experts/${e.expertId}/debit`, { amount: 1000, reason: 'Trả thừa', sent: false })
     await assert.rejects(q('UPDATE check_debits SET amount=1'), /immutable/)
   })
 })
@@ -299,7 +299,7 @@ describe('목록과 돈 맞추기', () => {
   })
   it('전문가에게 다음 정산일과 예정 금액을 알려 준다', async () => {
     const e = await pro(); await done(e, "now()-interval '7 days'"); await done(e, "now()+interval '30 days'")
-    await adm.ok('POST', `/admin/check/experts/${e.expertId}/debit`, { amount: 75_000, reason: 'Trả thừa' })
+    await adm.ok('POST', `/admin/check/experts/${e.expertId}/debit`, { amount: 75_000, reason: 'Trả thừa', sent: false })
     const m = await mine(e)
     assert.equal(new Date(m.next.date + 'T00:00:00Z').getUTCDay(), 2)
     assert.equal(m.next.amount, 600_000)
@@ -308,7 +308,7 @@ describe('목록과 돈 맞추기', () => {
   it('월별 합계가 장부와 맞고, 나눈 몫의 합이 은행에 있어야 할 돈과 같다', async () => {
     const e = await pro(), { code } = await row((await done(e)).id); await paid(e)
     const { id } = await pay(e, { deduction: 50_000, deduction_reason: 'Thuế' })
-    await adm.ok('POST', `/admin/check/payouts/${id}/reverse`, { reason: 'Thử lại' })
+    await adm.ok('POST', `/admin/check/payouts/${id}/reverse`, { reason: 'Thử lại', returned: true })
     await pay(e, { deduction: 60_000, deduction_reason: 'Thuế' })
     await q(`UPDATE check_bookings SET is_test=true WHERE id=$1`, [(await paid(await pro())).id])
     const month = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7)
@@ -330,5 +330,73 @@ describe('목록과 돈 맞추기', () => {
   it('시험용 예약은 따로 본다', async () => {
     const t = await adm.ok('GET', '/admin/check/money?test=1')
     assert.equal(t.now.balance, 900_000 * Number((await one('SELECT count(*) n FROM check_bookings WHERE is_test'))!.n))
+  })
+})
+
+describe('되받지 못한 돈', () => {
+  /** 은행 잔액을 따로 계산해 장부와 비교한다 */
+  const books = async () => (await adm.ok('GET', '/admin/check/money')).now
+  const adds = (n: any) => assert.equal(n.refunds + n.experts + n.working + n.mobiro + n.owing, n.balance)
+  it('되돌릴 때 돈이 돌아오지 않았다고 하면 바로 차감이 되고, 장부가 은행과 계속 맞는다', async () => {
+    const e = await pro(), x = await paid(e), at = `/admin/check/bookings/${x.id}`
+    await q(`UPDATE check_bookings SET slot_start=now()-interval '1 hour', slot_end=now()+interval '1 hour' WHERE id=$1`, [x.id])
+    await adm.ok('POST', `${at}/cancel`, { refund: 0, reason: 'Khách hủy muộn' })
+    let bank = (await books()).balance
+    const ref = key(), { id } = await pay(e, { bank_ref: ref }); bank -= 675_000
+    const undo = (b: any) => adm.post(`/admin/check/payouts/${id}/reverse`, { reason: 'Hoàn thêm cho khách', ...b })
+    err(await undo({}), 400, 'invalid_input')
+    assert.equal((await undo({ returned: false })).status, 200)
+    let n = await books(); adds(n); assert.equal(n.balance, bank)
+    assert.equal(n.owing, -675_000)
+    assert.equal((await mine(e)).debit, 675_000)
+    await adm.ok('POST', `${at}/cancel`, { refund: 300_000, reason: 'Hoàn một phần' })
+    await adm.ok('POST', `${at}/refund`, { amount: 300_000, bank_ref: key() }); bank -= 300_000
+    assert.equal((await pay(e, { bank_ref: '' })).net, 0)
+    n = await books(); adds(n); assert.equal(n.balance, bank)
+    await done(e); bank += 900_000
+    err(await send(e, await form(e, { bank_ref: ref })), 409, 'duplicate') // 실제로 나간 거래번호는 다시 쓸 수 없다
+    assert.equal((await pay(e)).net, 450_000); bank -= 450_000
+    n = await books(); adds(n); assert.deepEqual([n.balance, n.owing], [bank, 0])
+  })
+  it('이미 더 보낸 돈은 나간 돈으로, 전문가가 돌려준 돈은 들어온 돈으로 적는다', async () => {
+    const e = await pro(), bank = (await books()).balance
+    const debit = (b: any) => adm.post(`/admin/check/experts/${e.expertId}/debit`, { reason: 'Chuyển thừa', ...b })
+    err(await debit({ amount: 200_000 }), 400, 'invalid_input')
+    const before = await books()
+    assert.equal((await debit({ amount: 200_000, sent: true })).status, 200)
+    let n = await books(); adds(n); assert.deepEqual([n.balance, n.owing - before.owing], [bank - 200_000, -200_000])
+    await debit({ amount: -50_000, sent: true }) // 돌려받음
+    n = await books(); adds(n); assert.deepEqual([n.balance, n.owing - before.owing], [bank - 150_000, -150_000])
+    await debit({ amount: -150_000, sent: false }) // 받지 않기로 함
+    n = await books(); adds(n); assert.deepEqual([n.balance, n.owing - before.owing, n.mobiro - before.mobiro], [bank - 150_000, 0, -150_000])
+  })
+})
+describe('화면과 실제 금액', () => {
+  it('문제 제기 결정에서 금액을 따로 정하지 않으면 전에 정한 금액도 규칙대로 돌아간다', async () => {
+    const e = await pro(), x = await done(e, "now()+interval '1 day'")
+    await adm.ok('POST', `/admin/check/bookings/${x.id}/pay`, { amount: 300_000, reason: 'Tạm giảm' })
+    await x.c.ok('POST', `/check/bookings/${x.id}/dispute`, { reason: 'Khác với báo cáo', photos: [] })
+    const body = { outcome: 'keep', refund: 0, pay: null, note: 'Giữ nguyên' }
+    err(await (await admin()).post(`/admin/check/bookings/${x.id}/resolve`, body), 403, 'elevation_required')
+    await adm.ok('POST', `/admin/check/bookings/${x.id}/resolve`, body)
+    assert.deepEqual((await due(e)).jobs.map((j: any) => [j.amount, j.custom]), [[675_000, false]])
+  })
+  it('받을 돈이 없는 예약은 전문가에게 0으로 알려 준다', async () => {
+    const e = await pro(), off = await paid(e), zero = await done(e), test = await done(e)
+    const pay = async (id: string) => { const { pay: p } = await e.ok('GET', `/check/pro/bookings/${id}`); return p && [p.state, p.amount] }
+    assert.equal(await pay(off.id), null, '끝나지 않은 예약')
+    await e.ok('POST', `/check/pro/bookings/${off.id}/cancel`, { reason: 'Bận' })
+    await adm.ok('POST', `/admin/check/bookings/${zero.id}/pay`, { amount: 0, reason: 'Không trả' })
+    await q('UPDATE check_bookings SET is_test=true WHERE id=$1', [test.id])
+    assert.deepEqual([await pay(off.id), await pay(zero.id), await pay(test.id)], [['none', 0], ['none', 0], ['none', 0]])
+  })
+  it('지급액을 따로 정한 예약도 지급한 뒤에는 환불 금액을 바꿀 수 없다', async () => {
+    const e = await pro(), x = await paid(e), at = `/admin/check/bookings/${x.id}`
+    await q(`UPDATE check_bookings SET slot_start=now()-interval '1 hour', slot_end=now()+interval '1 hour' WHERE id=$1`, [x.id])
+    await adm.ok('POST', `${at}/cancel`, { refund: 100_000, reason: 'Khách hủy' })
+    await adm.ok('POST', `${at}/pay`, { amount: 300_000, reason: 'Thỏa thuận' })
+    await pay(e)
+    err(await adm.post(`${at}/cancel`, { refund: 600_000, reason: 'Hoàn thêm' }), 409, 'payout_locked')
+    await adm.ok('POST', `${at}/refund`, { amount: 100_000, bank_ref: key() })
   })
 })

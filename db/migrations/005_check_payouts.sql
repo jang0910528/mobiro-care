@@ -12,23 +12,24 @@ CREATE TABLE check_payouts (
   net bigint NOT NULL GENERATED ALWAYS AS (gross - offset_amount - deduction) STORED CHECK (net >= 0),
   bank jsonb NOT NULL, bank_ref text NOT NULL, note text NOT NULL DEFAULT '', is_test boolean NOT NULL, created_by uuid REFERENCES users, at timestamptz NOT NULL DEFAULT now(),
   reversed_at timestamptz, reversed_by uuid REFERENCES users, reverse_reason text NOT NULL DEFAULT '',
+  unreturned boolean NOT NULL DEFAULT false CHECK (NOT unreturned OR reversed_at IS NOT NULL), -- 기록은 되돌렸지만 보낸 돈은 돌아오지 않음
   CHECK ((gross = offset_amount + deduction) = (bank_ref = '')) -- 보낸 돈이 없으면 거래번호도 없다
 );
 CREATE INDEX ON check_payouts (expert_id, at);
-CREATE UNIQUE INDEX ON check_payouts (bank_ref) WHERE reversed_at IS NULL AND bank_ref <> '';
+CREATE UNIQUE INDEX ON check_payouts (bank_ref) WHERE (reversed_at IS NULL OR unreturned) AND bank_ref <> '';
 CREATE TABLE check_payout_items (
-  payout_id uuid NOT NULL REFERENCES check_payouts, booking_id uuid NOT NULL REFERENCES check_bookings, amount bigint NOT NULL CHECK (amount > 0),
+  payout_id uuid NOT NULL REFERENCES check_payouts, booking_id uuid NOT NULL REFERENCES check_bookings, amount bigint NOT NULL CHECK (amount > 0), kept bigint NOT NULL, -- kept는 지급할 때 예약에 남아 있던 돈
   ledger_id bigint REFERENCES check_ledger, released boolean NOT NULL DEFAULT false, PRIMARY KEY (payout_id, booking_id)
 );
 CREATE UNIQUE INDEX ON check_payout_items (booking_id) WHERE NOT released; -- 한 예약은 살아 있는 지급에 한 번만
--- 다음 지급에서 뺄 금액. 음수는 앞서 적은 차감을 줄이는 기록이다
-CREATE TABLE check_debits (id bigserial PRIMARY KEY, expert_id uuid NOT NULL REFERENCES check_experts, amount bigint NOT NULL CHECK (amount <> 0), reason text NOT NULL, created_by uuid REFERENCES users, at timestamptz NOT NULL DEFAULT now());
+-- 다음 지급에서 뺄 금액. 음수는 앞서 적은 차감을 줄이는 기록이다. sent는 은행에서 실제로 나가거나(양수) 돌아온(음수) 돈
+CREATE TABLE check_debits (id bigserial PRIMARY KEY, expert_id uuid NOT NULL REFERENCES check_experts, amount bigint NOT NULL CHECK (amount <> 0), reason text NOT NULL, sent boolean NOT NULL, created_by uuid REFERENCES users, at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX ON check_debits (expert_id);
 
 -- 되돌리는 표시만 한 번 할 수 있고, 나머지는 고치거나 지울 수 없다
 CREATE FUNCTION check_payouts_locked() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
   IF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'check_payouts' THEN
-    IF OLD.reversed_at IS NULL AND NEW.reversed_at IS NOT NULL AND to_jsonb(NEW) - '{reversed_at,reversed_by,reverse_reason,net}'::text[] = to_jsonb(OLD) - '{reversed_at,reversed_by,reverse_reason,net}'::text[] THEN RETURN NEW; END IF;
+    IF OLD.reversed_at IS NULL AND NEW.reversed_at IS NOT NULL AND to_jsonb(NEW) - '{reversed_at,reversed_by,reverse_reason,unreturned,net}'::text[] = to_jsonb(OLD) - '{reversed_at,reversed_by,reverse_reason,unreturned,net}'::text[] THEN RETURN NEW; END IF;
   ELSIF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'check_payout_items' THEN
     IF NOT OLD.released AND NEW.released AND to_jsonb(NEW) - 'released' = to_jsonb(OLD) - 'released' THEN RETURN NEW; END IF;
   END IF;

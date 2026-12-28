@@ -30,6 +30,8 @@ function Expert({ id, close, reload }: { id: string; close: () => void; reload: 
   const { t, date } = useApp()
   const q = useApi(`/admin/check/payouts/${id}`)
   const done = () => { q.reload(); reload() }
+  // 은행 앱에 다녀온 사이 다른 관리자가 지급했거나 계좌가 바뀌었을 수 있다
+  useEffect(() => { const on = () => { if (document.visibilityState === 'visible') q.reload() }; addEventListener('focus', on); document.addEventListener('visibilitychange', on); return () => { removeEventListener('focus', on); document.removeEventListener('visibilitychange', on) } }, [q.reload])
   return <Sheet title={t('cpo.pay_title')} onClose={close}><Load q={q}>{(d) => {
     const ready = d.jobs.filter((j: Row) => j.state === 'ready'), wait = d.jobs.filter((j: Row) => j.state !== 'ready')
     return <><h3>{d.expert.name} {d.expert.phone && <a href={`tel:${d.expert.phone}`}>{d.expert.phone}</a>}</h3>
@@ -79,7 +81,7 @@ function Debits({ id, debit, list, done }: { id: string; debit: number; list: Ro
   return <><h3>{t('cpo.debit')}</h3><p>{debit ? t('cpo.debit_left', { v: money(debit) }) : t('none')}</p>
     {list.length > 0 && <ul className="plain">{list.map((x, i) => <li key={i}>{date(x.at)} {money(x.amount)}, {x.reason}{x.actor && `, ${x.actor}`}</li>)}</ul>}
     <div className="actions"><button type="button" className="link" onClick={() => setAct(act === 'add' ? '' : 'add')}>{t('cpo.debit_add')}</button>{debit > 0 && <button type="button" className="link" onClick={() => setAct(act === 'less' ? '' : 'less')}>{t('cpo.debit_less')}</button>}</div>
-    {act && <Form key={act} submit={t(act === 'add' ? 'cpo.debit_add' : 'cpo.debit_less')} fields={[{ k: 'amount', label: t('cpo.amount'), type: 'money', req: true, hint: t(act === 'add' ? 'cpo.debit_hint' : 'cpo.debit_less_hint', { v: money(debit) }) }, { k: 'reason', label: t('f.reason'), req: true, hint: t('cpo.seen') }]} onSubmit={async (v) => { await secure('POST', `/admin/check/experts/${id}/debit`, { amount: act === 'add' ? v.amount : -v.amount, reason: v.reason }); toast(t('ok.saved')); setAct(''); done() }} />}</>
+    {act && <Form key={act} submit={t(act === 'add' ? 'cpo.debit_add' : 'cpo.debit_less')} fields={[{ k: 'amount', label: t('cpo.amount'), type: 'money', req: true, hint: t(act === 'add' ? 'cpo.debit_hint' : 'cpo.debit_less_hint', { v: money(debit) }) }, { k: 'sent', label: t('cpo.kind'), type: 'select', req: true, opts: [['', '-'], ['yes', t(act === 'add' ? 'cpo.sent_yes' : 'cpo.back_yes')], ['no', t(act === 'add' ? 'cpo.sent_no' : 'cpo.back_no')]] }, { k: 'reason', label: t('f.reason'), req: true, hint: t('cpo.seen') }]} onSubmit={async (v) => { await secure('POST', `/admin/check/experts/${id}/debit`, { amount: act === 'add' ? v.amount : -v.amount, reason: v.reason, sent: v.sent === 'yes' }); toast(t('ok.saved')); setAct(''); done() }} />}</>
 }
 /** 지급 기록. 거래번호를 잘못 넣었거나 송금이 반송되면 묶음 전체를 되돌린다 */
 function List({ list, done, name }: { list: Row[]; done: () => void; name?: boolean }) {
@@ -88,8 +90,8 @@ function List({ list, done, name }: { list: Row[]; done: () => void; name?: bool
   return <ul className="entries bare">{list.map((p) => <li key={p.id} className={p.reversed_at ? 'struck' : ''}><div className="split"><span>{name && <>{p.expert}{p.is_test && <small className="muted"> {t('test')}</small>}, </>}{date(p.at, { time: true })}</span><b>{money(p.net)}</b></div>
     <small>{p.bank_ref && `${p.bank_ref}, ${p.bank.bank} ${p.bank.account}`}{p.note && `, ${p.note}`}</small>{p.net !== p.gross && <small>{t('cpo.gross')} {money(p.gross)}{p.offset_amount > 0 && `, ${t('cpo.debit')} ${money(p.offset_amount)}`}{p.deduction > 0 && `, ${t('cpo.deduction')} ${money(p.deduction)} (${p.deduction_reason})`}</small>}
     <small>{p.items.map((i: Row) => `${i.code} ${money(i.amount)}`).join(', ')}</small>
-    {p.reversed_at ? <small className="bad-text">{t('cpo.reversed', { at: date(p.reversed_at, { time: true }) })} {p.reverse_reason}</small> : <button type="button" className="link" onClick={() => setRev(rev === p.id ? '' : p.id)}>{t('cpo.reverse')}</button>}
-    {rev === p.id && !p.reversed_at && <Form submit={t('cpo.reverse')} fields={[{ k: 'reason', label: t('f.reason'), req: true, hint: t('cpo.reverse_hint') }]} onSubmit={async (v) => { await secure('POST', `/admin/check/payouts/${p.id}/reverse`, v); toast(t('ok.saved')); setRev(''); done() }} />}</li>)}</ul>
+    {p.reversed_at ? <small className="bad-text">{t('cpo.reversed', { at: date(p.reversed_at, { time: true }) })} {p.unreturned && `${t('cpo.unreturned')} `}{p.reverse_reason}</small> : <button type="button" className="link" onClick={() => setRev(rev === p.id ? '' : p.id)}>{t('cpo.reverse')}</button>}
+    {rev === p.id && !p.reversed_at && <Form submit={t('cpo.reverse')} fields={[...(p.net > 0 ? [{ k: 'returned', label: t('cpo.returned'), type: 'select' as const, req: true, opts: [['', '-'], ['yes', t('cpo.returned_yes')], ['no', t('cpo.returned_no')]] as [string, string][] }] : []), { k: 'reason', label: t('f.reason'), req: true, hint: t('cpo.reverse_hint') }]} onSubmit={async (v) => { await secure('POST', `/admin/check/payouts/${p.id}/reverse`, { reason: v.reason, returned: v.returned !== 'no' }); toast(t('ok.saved')); setRev(''); done() }} />}</li>)}</ul>
 }
 function History() {
   const { t } = useApp()
@@ -105,7 +107,7 @@ function Money() {
   const Lines = ({ rows }: { rows: [string, number, boolean?][] }) => <table className="ledger"><tbody>{rows.map(([k, v, sum]) => <tr key={k} className={sum ? 'sum' : ''}><th>{t(`cpo.m_${k}`)}</th><td>{money(v || 0)}</td></tr>)}</tbody></table>
   return <><div className="filters"><input type="month" aria-label={t('f.month')} value={m} max={now} onChange={(e) => e.target.value && setM(e.target.value)} /><label className="chip"><input type="checkbox" checked={test} onChange={(e) => setTest(e.target.checked)} />{t('cpo.test_only')}</label><a className="btn line" href={`/api/admin/check/money.csv?${arg}`}>CSV</a></div>
     <Load q={q}>{(d) => <div className="moneys"><section><h2>{t('cpo.m_month')}</h2><Lines rows={[['opening', d.opening], ['received', d.received], ['refunded', -d.refunded], ['paid', -d.paid], ['closing', d.closing, true]]} />{(d.deducted !== 0 || d.offset !== 0) && <p className="muted">{t('cpo.m_not_sent', { a: money(d.deducted), b: money(d.offset) })}</p>}</section>
-      <section><h2>{t('cpo.m_now')}</h2><Lines rows={[['refunds', d.now.refunds], ['experts', d.now.experts], ['working', d.now.working], ['mobiro', d.now.mobiro], ['balance', d.now.balance, true]]} />{d.now.deducted > 0 && <p className="muted">{t('cpo.m_tax', { v: money(d.now.deducted) })}</p>}<p className="note">{t('cpo.m_how')}</p></section></div>}</Load></>
+      <section><h2>{t('cpo.m_now')}</h2><Lines rows={[['refunds', d.now.refunds], ['experts', d.now.experts], ['working', d.now.working], ['mobiro', d.now.mobiro], ...(d.now.owing ? [['owing', d.now.owing] as [string, number]] : []), ['balance', d.now.balance, true]]} />{d.now.deducted > 0 && <p className="muted">{t('cpo.m_tax', { v: money(d.now.deducted) })}</p>}<p className="note">{t('cpo.m_how')}</p></section></div>}</Load></>
 }
 /** 예약 상세의 전문가 지급액. 관리자가 사유를 적고 바꿀 수 있다 */
 export function PayBox({ b, pay, done }: { b: Row; pay: Row; done: (p: Promise<unknown>) => Promise<void> }) {
@@ -113,6 +115,6 @@ export function PayBox({ b, pay, done }: { b: Row; pay: Row; done: (p: Promise<u
   const [edit, setEdit] = useState(false)
   const put = (amount: number | null, reason: string) => done(secure('POST', `/admin/check/bookings/${b.id}/pay`, { amount, reason })).then(() => setEdit(false))
   return <><h3>{t('cpo.box')}</h3><div className="split"><span>{pay.payout ? t('cpo.s_paid', { at: date(pay.payout.at) }) : t(`cpo.s_${pay.state}`, { at: date(pay.ready_at) })}{pay.custom && <small className="muted"> {t('cpo.custom')} {pay.reason}</small>}</span><b>{money(pay.amount)}</b></div>
-    {pay.payout ? <p className="muted">{t('cpo.box_paid', { ref: pay.payout.bank_ref || '-' })}</p> : pay.state !== 'disputed' && <><button type="button" className="link" onClick={() => setEdit(!edit)}>{t('cpo.edit')}</button>
+    {pay.payout ? <p className="muted">{t('cpo.box_paid', { ref: pay.payout.bank_ref || '-' })}</p> : pay.state !== 'disputed' && pay.kept > 0 && <><button type="button" className="link" onClick={() => setEdit(!edit)}>{t('cpo.edit')}</button>
       {edit && <Form submit={t('save')} init={{ mode: 'set', amount: pay.amount }} fields={[...(pay.custom ? [{ k: 'mode', label: t('cpo.mode'), type: 'select' as const, req: true, opts: [['set', t('cpo.mode_set')], ['rule', t('cpo.mode_rule')]] as [string, string][] }] : []), { k: 'amount', label: t('cpo.amount'), type: 'money', req: true, hint: t('cka.will_refund_hint', { v: money(pay.kept) }), show: (v) => v.mode !== 'rule' }, { k: 'reason', label: t('f.reason'), req: true, hint: t('cpo.seen') }]} onSubmit={(v) => put(v.mode === 'rule' ? null : v.amount, v.reason)} />}</>}</>
 }

@@ -17,10 +17,10 @@ export function Quality({ b, dispute, review, net, done }: { b: Row; dispute: Ro
     {b.published_at && <div className="actions"><button type="button" className="link" onClick={() => setOpen(true)}>{t('cr.open')}</button>{b.status === 'completed' && !b.revise_requested_at && <button type="button" className="link" onClick={() => setAsk(!ask)}>{t('ckq.ask')}</button>}</div>}
     {ask && <Form submit={t('ckq.ask')} fields={[{ k: 'note', label: t('ckq.ask_note'), type: 'area', req: true, hint: t('ckq.ask_hint') }]} onSubmit={async (v) => { await done(api('POST', `${at}/request-revision`, v)); setAsk(false) }} />}
     {dispute && <><h3>{t('cd.title')}</h3><DisputeView d={dispute} />{!dispute.reply && b.status === 'disputed' && <p className="note">{t('ckq.no_reply')}</p>}</>}
-    {b.status === 'disputed' && <div className="next calm"><h3>{t('ckq.decide')}</h3><Form submit={t('ckq.decide_do')} fields={[
+    {b.status === 'disputed' && <div className="next calm"><h3>{t('ckq.decide')}</h3><Form submit={t('ckq.decide_do')} init={{ custom: b.pay_override != null, pay: b.pay_override }} fields={[
       { k: 'outcome', label: t('ckq.outcome'), type: 'select', req: true, opts: ['keep', 'revise', 'refund'].map((x) => [x, t(`ckq.o_${x}`)]) },
       { k: 'refund', label: t('cka.will_refund'), type: 'money', req: true, hint: t('ckq.refund_hint', { v: money(held) }), show: (v) => v.outcome === 'refund' }, { k: 'custom', label: t('cpo.edit'), type: 'check', hint: t('cpo.edit_hint') }, { k: 'pay', label: t('cpo.amount'), type: 'money', req: true, show: (v) => v.custom }, { k: 'note', label: t('ckq.note'), type: 'area', req: true, hint: t('ckq.note_hint') }]}
-      onSubmit={({ custom, pay, ...v }) => done((v.outcome === 'refund' || custom ? secure : api)('POST', `${at}/resolve`, { ...v, refund: v.refund ?? 0, pay: custom ? pay : null }))}>{(v) => {
+      onSubmit={({ custom, pay, ...v }) => done(secure('POST', `${at}/resolve`, { ...v, refund: v.refund ?? 0, pay: custom ? pay : null }))}>{(v) => {
         const kept = Math.max(0, Math.min(held - (v.outcome === 'refund' ? Number(v.refund) || 0 : 0), b.total))
         return <table className="ledger"><tbody><tr><th>{t('cpo.kept_now')}</th><td>{money(kept)}</td></tr><tr className="sum"><th>{t('cpo.box')}</th><td>{money(payFor({ share: b.share, total: b.total, kept, override: v.custom ? Number(v.pay) || 0 : null }))}</td></tr></tbody></table>
       }}</Form></div>}

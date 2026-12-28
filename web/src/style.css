@@ -92,3 +92,4 @@ main > section, section { padding: 20px } .rows { display: grid } section > .row
 .entries { margin: 0; padding-left: 1.4em } .entries li { padding: 10px 0; border-bottom: 1px solid var(--line) } .entries .struck b { text-decoration: line-through; color: var(--muted) } .entries small { display: block; color: var(--muted) } .grid.slim { min-width: 0; max-width: 560px } .sheet .next { border-left: 4px solid var(--navy); padding: 14px 16px; margin: 16px 0; background: #f4f6fa }
 .payqr { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 0 } .payqr img { background: #fff; border-radius: 8px } .payqr b { font-size: 1.25rem; font-variant-numeric: tabular-nums } .moneys { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 0 48px } .check .grow { flex: 1; min-width: 0 }
 .desk .tabs3 { margin: 4px 0 18px }
+.entries.bare li > small { display: block } .entries.bare .split small { display: inline }

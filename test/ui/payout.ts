@@ -60,6 +60,12 @@ try {
     const qr = await sheet.locator('.payqr img').getAttribute('src')
     await field(sheet, /^공제/).fill('67500'); await field(sheet, /공제 이유/).fill('Thuế TNCN'); await has(sheet, /607\.500/, '공제 뒤 금액')
     await a.waitForFunction((old: string) => document.querySelector('.payqr img')?.getAttribute('src') !== old, qr)
+    // 화면을 연 사이 다른 창에서 차감이 등록되면, 은행 앱에서 돌아올 때 새 금액이 보인다
+    const id = (await (await a.request.get(CARE + '/api/admin/check/payouts')).json()).experts.find((x: any) => x.name.endsWith('Demo 3')).id
+    const debit = async (amount: number) => { const r = await a.evaluate(([u, n]: any) => fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ amount: n, reason: 'Thử nghiệm', sent: false }) }).then((x) => x.status), [`/api/admin/check/experts/${id}/debit`, amount]); if (r !== 200) problems.push('차감 준비 실패 ' + r) }
+    await debit(5000); await a.evaluate(() => dispatchEvent(new Event('focus'))); await has(sheet, /670\.000/, '돌아왔을 때 새 금액')
+    await debit(-5000); await a.evaluate(() => dispatchEvent(new Event('focus'))); await sheet.locator('.ledger').getByText(/670\.000/).waitFor({ state: 'detached' })
+    await field(sheet, /^공제/).fill('67500'); await field(sheet, /공제 이유/).fill('Thuế TNCN')
     await field(sheet, /은행 거래번호/).fill('FT-UI-1'); await check(a, 'p5-pay')
     await sheet.getByRole('button', { name: '송금 등록' }).click(); await has(sheet, /FT-UI-1/, '지급 기록'); await check(a, 'p6-paid')
   })
@@ -78,9 +84,9 @@ try {
   })
   await step('관리자: 되돌리고, 차감을 등록하고, 돈을 맞춰 본다', async () => {
     await admin('/payouts'); await a.getByRole('button', { name: '지급 기록' }).click(); await a.locator('.entries li', { hasText: 'FT-UI-1' }).getByRole('button', { name: '지급 되돌리기' }).click()
-    await field(a, /이유|사유/).fill('Bị ngân hàng trả lại'); await a.locator('.entries form button[type=submit]').click(); await has(a, /Bị ngân hàng trả lại/, '되돌린 기록'); await check(a, 'p10-history')
+    await field(a, /보낸 돈은/).selectOption('yes'); await field(a, /이유|사유/).fill('Bị ngân hàng trả lại'); await a.locator('.entries form button[type=submit]').click(); await has(a, /Bị ngân hàng trả lại/, '되돌린 기록'); await check(a, 'p10-history')
     await a.getByRole('button', { name: '지급하기' }).click(); await row('Chuyên gia Demo 3').getByRole('button').click()
-    await sheet.getByRole('button', { name: '차감 등록' }).click(); await field(sheet, /^금액/).fill('2000000'); await field(sheet, /이유|사유/).fill('Trả thừa'); await sheet.locator('form', { hasText: '되받지' }).locator('button[type=submit]').click()
+    await sheet.getByRole('button', { name: '차감 등록' }).click(); await field(sheet, /^금액/).fill('2000000'); await field(sheet, /어떤 돈/).selectOption('no'); await field(sheet, /이유|사유/).fill('Trả thừa'); await sheet.locator('form', { hasText: '어떤 돈' }).locator('button[type=submit]').click()
     await has(sheet, /이번에는 보낼 돈이 없습니다/, '차감이 더 큰 지급'); await sheet.getByRole('button', { name: '송금 등록' }).click(); await has(sheet, /825\.000/, '남은 차감')
     await admin('/payouts'); await a.getByRole('button', { name: '월별 돈 맞추기' }).click(); await a.getByLabel('시험용만 보기').check(); await a.locator('.ledger .sum').nth(1).waitFor(); await check(a, 'p11-money')
     const sums = await a.locator('.ledger .sum td').allInnerTexts(); if (sums[0] !== sums[1]) problems.push('월말 금액과 지금 잔액이 다름: ' + sums)
