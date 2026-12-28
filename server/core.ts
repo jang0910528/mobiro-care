@@ -18,7 +18,11 @@ export const cfg = {
   uploads: env.UPLOAD_DIR || './uploads',
   secret: env.APP_SECRET || '',
   smsUrl: env.SMS_WEBHOOK_URL || '', smsToken: env.SMS_WEBHOOK_TOKEN || '',
-  otpEcho: env.NODE_ENV !== 'production' && env.OTP_DEV_ECHO === 'true',
+  /** 시험용 사이트의 접속 암호. 실제 운영에서는 비운다 */
+  accessCode: env.ACCESS_CODE || '',
+  /** 디스크가 남지 않는 서버에서는 파일을 DB에 보관하고 디스크는 임시로만 쓴다 */
+  filesInDb: env.FILE_STORE === 'db',
+  otpEcho: (env.NODE_ENV !== 'production' || !!env.ACCESS_CODE) && env.OTP_DEV_ECHO === 'true',
   mapTiles: env.MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   mapAttribution: env.MAP_ATTRIBUTION || '© OpenStreetMap contributors',
   ssoUrl: env.MOBIRO_SSO_EXCHANGE_URL || '', ssoId: env.MOBIRO_SSO_CLIENT_ID || '', ssoSecret: env.MOBIRO_SSO_CLIENT_SECRET || '',
@@ -29,7 +33,7 @@ export const cfg = {
 }
 if (cfg.prod && cfg.secret.length < 32) throw new Error('APP_SECRET must be at least 32 characters in production')
 
-export const pool = new pg.Pool({ connectionString: cfg.db, max: 15 })
+export const pool = new pg.Pool({ connectionString: cfg.db, max: Number(env.DB_POOL || 15) })
 export type Row = Record<string, any>
 export type Db = { query: (sql: string, params?: any[]) => Promise<{ rows: Row[]; rowCount: number | null }> }
 export const q = async (sql: string, params: any[] = [], db: Db = pool) => (await db.query(sql, params)).rows

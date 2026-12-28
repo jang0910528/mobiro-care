@@ -6,6 +6,7 @@ import statics from '@fastify/static'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { ZodError } from 'zod'
+import { trialGate } from './trial.ts'
 import { AppError, cfg, fail, one, q, sha } from './core.ts'
 import type { User } from './bookings.ts'
 import { COOKIE, isCheck } from './http.ts'
@@ -41,6 +42,7 @@ export async function build(opts: { logger?: boolean; stream?: { write: (line: s
     hsts: cfg.prod,
   })
 
+  trialGate(app)
   const origins = [cfg.origin, cfg.checkOrigin].filter(Boolean)
   app.decorateRequest('user', null)
   app.decorateRequest('tokenHash', '')

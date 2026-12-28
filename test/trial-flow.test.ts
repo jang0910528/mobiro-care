@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict'
+import { rm } from 'node:fs/promises'
+import { after, describe, it } from 'node:test'
+import sharp from 'sharp'
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgres://care:care@localhost:5432/mobiro_care_test'
+if (!/_test(\?|$)/.test(process.env.DATABASE_URL)) throw new Error('테스트 DB 이름은 _test로 끝나야 합니다')
+process.env.ACCESS_CODE = 'thu-nghiem-2026'; process.env.FILE_STORE = 'db'; process.env.UPLOAD_DIR = '/tmp/trial-uploads-' + process.pid
+const { build } = await import('../server/app.ts')
+const { pool, one } = await import('../server/core.ts')
+const { saveImage, ensure, unlinkAll } = await import('../server/files.ts')
+await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public')
+await (await import('../server/migrate.ts')).migrate()
+const app = await build()
+after(async () => { await app.close(); await pool.end(); await rm(process.env.UPLOAD_DIR!, { recursive: true, force: true }) })
+const enter = (code: string, next = '/') => app.inject({ method: 'POST', url: '/trial', headers: { 'content-type': 'application/x-www-form-urlencoded' }, payload: new URLSearchParams({ code, next }).toString() })
+
+describe('시험용 사이트', () => {
+  it('접속 암호가 없으면 화면도 API도 열리지 않는다', async () => {
+    const page = await app.inject('/'), api = await app.inject('/api/bootstrap')
+    assert.deepEqual([page.statusCode, api.statusCode, api.json().error], [401, 401, 'access_code'])
+    assert.match(page.body, /<form method="post" action="\/trial">/)
+    assert.equal(page.headers['x-robots-tag'], 'noindex, nofollow')
+    assert.equal((await app.inject({ url: '/api/bootstrap', cookies: { care_trial: 'x' } })).statusCode, 401)
+  })
+  it('맞는 암호를 넣으면 들어간다', async () => {
+    const bad = await enter('thu-nghiem-2025')
+    assert.deepEqual([bad.statusCode, bad.cookies.length], [401, 0])
+    const r = await enter(' thu-nghiem-2026 '), c = r.cookies.find((x) => x.name === 'care_trial')!
+    assert.deepEqual([r.statusCode, r.headers.location, c.httpOnly], [303, '/', true])
+    assert.ok(!c.value.includes('2026'))
+    assert.equal((await app.inject({ url: '/api/bootstrap', cookies: { care_trial: c.value } })).statusCode, 200)
+    // 처음 열려던 화면으로 돌아가되 다른 사이트로는 보내지 않는다
+    assert.equal((await enter('thu-nghiem-2026', '/pro/bookings')).headers.location, '/pro/bookings')
+    for (const x of ['//evil.example', 'https://evil.example', '/\\evil.example']) assert.equal((await enter('thu-nghiem-2026', x)).headers.location, '/')
+  })
+  it('올린 파일은 DB에서 다시 꺼내고, 지우면 DB에서도 사라진다', async () => {
+    const f = await saveImage(await sharp({ create: { width: 20, height: 20, channels: 3, background: '#f00' } }).png().toBuffer())
+    await rm(process.env.UPLOAD_DIR!, { recursive: true })
+    const full = await ensure(f.path)
+    assert.equal((await sharp(full).metadata()).width, 20)
+    await unlinkAll([f.path])
+    assert.equal(await one('SELECT 1 FROM file_blobs WHERE path=$1', [f.path]), undefined)
+  })
+})

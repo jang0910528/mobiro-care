@@ -4,6 +4,7 @@ import vi from '../../shared/i18n/vi.json' with { type: 'json' }
 import { CHECK_TZ } from '../../shared/check.ts'
 import { costOf, digest, type ReportItem } from '../../shared/inspection.ts'
 import { cfg, fail, q, type Row } from '../core.ts'
+import { ensure } from '../files.ts'
 
 type Lang = 'ko' | 'vi'
 type Words = (key: string, params?: Row) => string
@@ -70,6 +71,7 @@ export async function reportPdf(d: Row, lang: Lang, code: string): Promise<Buffe
   try {
     const blocks = outline(d, lang, await wordsFor(lang)), ids = blocks.flatMap((b) => (b.kind === 'photos' ? b.ids : []))
     const files = Object.fromEntries((await q('SELECT id,path FROM files WHERE id=ANY($1)', [ids])).map((f) => [f.id, f.path as string]))
+    if (cfg.filesInDb) for (const p of Object.values<string>(files)) await ensure(p)
     return await new Promise<Buffer>((ok, no) => {
       const w = new Worker(new URL('./pdf-draw.ts', import.meta.url), { workerData: { blocks, files, code, uploads: cfg.uploads }, resourceLimits: { maxOldGenerationSizeMb: 512 } })
       const late = setTimeout(() => { w.terminate(); no(new Error('pdf timeout')) }, 60_000)

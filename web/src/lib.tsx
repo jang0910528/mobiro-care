@@ -28,9 +28,20 @@ export async function api<T = any>(method: string, path: string, body?: unknown)
     throw new ApiError(j?.error ?? 'server_error', j?.fields)
   }
 }
+/** 큰 사진은 보내기 전에 줄인다. 줄이지 못하면 그대로 보낸다 */
+async function lighter(file: File): Promise<Blob> {
+  if (!file.type.startsWith('image/') || file.size < 2_000_000) return file
+  try {
+    const img = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = Math.min(1, 2000 / Math.max(img.width, img.height)), c = document.createElement('canvas')
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k)
+    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
+    img.close()
+    return await new Promise((ok) => c.toBlob((b) => ok(b ?? file), 'image/jpeg', 0.85))
+  } catch { return file }
+}
 export async function upload(kind: string, file: File): Promise<{ id: string; mime: string }> {
   const f = new FormData()
-  f.append('file', file)
+  f.append('file', await lighter(file), file.name)
   return api('POST', `/files?kind=${kind}`, f)
 }
 export const fileUrl = (id: string) => `/api/files/${id}`

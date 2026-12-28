@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { randomUUID } from 'node:crypto'
-import { createReadStream } from 'node:fs'
-import { mkdir, stat, unlink, writeFile } from 'node:fs/promises'
+import { createReadStream, existsSync } from 'node:fs'
+import { mkdir, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import sharp from 'sharp'
 import { z } from 'zod'
@@ -30,16 +30,29 @@ const store = async (out: Buffer) => {
   await mkdir(dir, { recursive: true })
   const path = randomUUID()
   await writeFile(join(dir, path), out, { flag: 'wx' })
+  if (cfg.filesInDb) await q('INSERT INTO file_blobs (path,data) VALUES ($1,$2)', [path, out])
   return path
+}
+/** 읽을 파일의 자리. DB에만 있으면 임시 디스크로 꺼내 온다 */
+export async function ensure(path: string) {
+  const full = join(dir, path)
+  if (cfg.filesInDb && !existsSync(full)) {
+    const b = await one('SELECT data FROM file_blobs WHERE path=$1', [path])
+    if (b) { const part = `${full}.${randomUUID()}`; await mkdir(dir, { recursive: true }); await writeFile(part, b.data); await rename(part, full) }
+  }
+  return full
 }
 export async function saveImage(buf: Buffer) { const out = await shrink(buf); return { path: await store(out), mime: 'image/webp', size: out.length } }
 /** 파일 기록을 지우고 경로를 돌려준다. 디스크에서는 커밋 뒤 unlinkAll로 지운다 */
 export const dropFiles = async (db: Db, ids: string[]): Promise<string[]> => (await q('DELETE FROM files WHERE id=ANY($1) RETURNING path', [ids], db)).map((f) => f.path)
-export const unlinkAll = (paths: string[]) => Promise.all(paths.map((p) => unlink(join(dir, p)).catch(() => {})))
+export const unlinkAll = async (paths: string[]) => {
+  if (cfg.filesInDb && paths.length) await q('DELETE FROM file_blobs WHERE path=ANY($1)', [paths])
+  await Promise.all(paths.map((p) => unlink(join(dir, p)).catch(() => {})))
+}
 
 /** 볼 수 있는지는 부르는 쪽이 먼저 확인한다 */
 export async function sendFile(reply: FastifyReply, f: any) {
-  const full = join(dir, f.path)
+  const full = await ensure(f.path)
   const { size } = await stat(full).catch(() => fail(404, 'not_found'))
   return reply.header('content-type', f.mime).header('content-length', size).send(createReadStream(full))
 }
@@ -94,7 +107,7 @@ export default async function (app: FastifyInstance) {
     const f = must(await one('SELECT * FROM files WHERE id=$1', [idOf(req)]))
     if (!(await canRead(f, req.user))) fail(404, 'not_found')
     if (['shop_doc', 'expert_doc'].includes(f.kind) && f.owner_id !== req.user!.id) await audit(pool, req.user!.id, 'pii.read_document', f.id, { kind: f.kind, ref: f.ref_id }, req.ip)
-    const full = join(dir, f.path)
+    const full = await ensure(f.path)
     const size = (await stat(full).catch(() => fail(404, 'not_found'))).size
     reply.header('content-type', f.mime).header('accept-ranges', 'bytes').header('cache-control', PUBLIC.includes(f.kind) ? 'public, max-age=86400' : 'private, no-store')
     if (f.mime === 'application/pdf') reply.header('content-disposition', 'attachment; filename="document.pdf"')
@@ -110,7 +123,7 @@ export default async function (app: FastifyInstance) {
   app.delete('/api/files/:id', async (req) => {
     const u = need(req)
     const f = must(await one(`DELETE FROM files WHERE id=$1 AND owner_id=$2 AND (ref_id IS NULL OR kind IN ('vehicle','shop_photo','product','banner')) RETURNING path`, [idOf(req), u.id]))
-    await unlink(join(dir, f.path)).catch(() => {})
+    await unlinkAll([f.path])
     return { ok: true }
   })
 }

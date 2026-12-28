@@ -5,7 +5,7 @@
 | 시험 | 명령 | 결과 |
 |---|---|---|
 | 타입 검사 | `npm run typecheck` | 통과 |
-| API·번역 | `npm test` | 185개 중 185개 통과 |
+| API·번역 | `npm test` | 188개 중 188개 통과 |
 | 브라우저 전체 흐름 | `npm run test:ui` | 13단계 모두 통과 |
 | CHECK 브라우저 흐름 | `node test/ui/check.ts` | 6단계 모두 통과 |
 | CHECK 현장 검수 브라우저 흐름 | `node test/ui/inspect.ts` | 9단계 모두 통과 |
