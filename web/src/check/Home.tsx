@@ -1,4 +1,4 @@
-import { Calendar, ChevronRight } from 'lucide-react'
+import { Calendar, ChevronRight, ClipboardCheck, UsersRound } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { isoDay, useApi, useApp, type Row } from '../lib.tsx'
@@ -86,7 +86,7 @@ function ExpertStrip() {
   const { t, money } = useApp()
   const q = useApi('/check/experts')
   const [f, setF] = useState<keyof typeof FILTERS>('all')
-  return <div className="block"><div className="blockhead"><h2>{t('ck.experts')}</h2><Link to="/experts">{t('ck.see_all')}<ChevronRight size={18} aria-hidden /></Link></div>
+  return <div className="block"><div className="blockhead"><h2>{t('ck.approved')}</h2><Link to="/experts">{t('ck.see_all')}<ChevronRight size={18} aria-hidden /></Link></div><p className="why">{t('ck.approved_d')}</p>
     <Load q={q}>{(d) => { const list = d.experts.filter(FILTERS[f]).slice(0, 8); return <>
       <div className="pills" role="group" aria-label={t('ck.sort')}>{(Object.keys(FILTERS) as (keyof typeof FILTERS)[]).map((k) => <button type="button" key={k} aria-pressed={f === k} onClick={() => setF(k)}>{t(FILTER_NAME[k])}</button>)}</div>
       {list.length ? <div className="xstrip">{list.map((e: Row) => <Link key={e.id} className="xcard" to={`/experts/${e.id}`}><span className="who"><Face e={e} /><span><b>{e.name}</b><span className="small muted">{t('ck.career_years', { n: e.career_years })}</span>
@@ -96,13 +96,14 @@ function ExpertStrip() {
 export default function Home() {
   const { t, me } = useApp()
   document.title = 'MOBIRO CHECK'
-  const quick = [['/experts', 'ck.q_experts'], ['/example', 'ck.q_example'], ['/price', 'ck.q_price'], ['/guide', 'ck.q_guide'], ['/support', 'ck.q_support']] as const
+  const quick = [['/example', 'ck.q_example'], ['/price', 'ck.q_price'], ['/guide', 'ck.q_guide'], ['/refund', 'ck.q_refund'], ['/support', 'ck.q_support']] as const
   return <main className="home">
     <header className="top"><b className="logo">MOBIRO <span>CHECK</span></b><Lang short />{me && <BellLink />}</header>
     {me && <Ongoing />}
     <div className="intro"><img src={hero} width={719} height={408} alt="" /><div><h1>{t('ck.hero')}</h1><p>{t('ck.hero_sub')}</p></div></div>
     <Finder title={t('ck.finder')} />
     <nav className="quick" aria-label={t('ck.quick')}>{quick.map(([to, k], i) => <Link key={k} to={to}><i style={{ backgroundImage: `url(${icons})`, backgroundPositionX: `${i * 25}%` }} aria-hidden /><span>{t(k)}</span></Link>)}</nav>
+    <section className="ways"><h2>{t('ck.modes')}</h2>{([['accompany', UsersRound], ['proxy', ClipboardCheck]] as const).map(([m, I]) => <div key={m}><i aria-hidden><I size={24} strokeWidth={1.8} /></i><span><b>{t(`ck.mode_${m}`)}</b><span className="small muted">{t(`ck.mode_${m}_d`)}</span></span></div>)}</section>
     <ExpertStrip />
     <div className="cards">
       <section><h2>{t('ck.how')}</h2><Steps /></section>
@@ -121,12 +122,15 @@ export function PriceList() {
   const { t } = useApp()
   return <Page title={t('ck.price')}><section><Prices /></section><section><Link className="btn wide" to="/experts">{t('ck.find')}</Link></section></Page>
 }
+export function Refund() {
+  const { t } = useApp()
+  return <Page title={t('ck.refund_rules')}><section><RefundRules /><p className="note">{t('ck.a4')}</p></section></Page>
+}
 export function Guide() {
   const { t } = useApp()
   return <Page title={t('ck.guide')}>
     <section><h2>{t('ck.modes')}</h2><div className="compare">{(['accompany', 'proxy'] as const).map((m) => <div key={m}><b>{t(`ck.mode_${m}`)}</b><p className="muted">{t(`ck.mode_${m}_d`)}</p></div>)}</div></section>
     <section><h2>{t('ck.looks')}</h2><dl className="info">{POINTS.map(([k]) => <div className="pair" key={k}><dt>{t(`ck.pt_${k}`)}</dt><dd>{t(`ck.pt_${k}_d`)}</dd></div>)}</dl></section>
-    <section><h2>{t('ck.refund_rules')}</h2><RefundRules /></section>
     <section><h2>{t('ck.prepare')}</h2><ul className="plain">{[1, 2, 3].map((n) => <li key={n}>{t(`ck.prep${n}`)}</li>)}</ul></section>
     <section><Link className="btn wide" to="/experts">{t('ck.find')}</Link></section>
   </Page>

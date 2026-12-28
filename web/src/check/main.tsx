@@ -7,7 +7,7 @@ import { Alerts, Auth } from '../shell.tsx'
 import '../style.css'
 import '../app.css'
 import './check.css'
-import Home, { Guide, PriceList } from './Home.tsx'
+import Home, { Guide, PriceList, Refund } from './Home.tsx'
 import { Expert, Experts } from './Experts.tsx'
 import { Book } from './Book.tsx'
 import { Booking, Mine } from './Bookings.tsx'
@@ -29,6 +29,7 @@ function Shell() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/guide" element={<Guide />} />
+      <Route path="/refund" element={<Refund />} />
       <Route path="/price" element={<PriceList />} />
       <Route path="/experts" element={<Experts />} />
       <Route path="/experts/:id" element={<Expert />} />
