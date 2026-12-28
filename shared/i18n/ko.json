@@ -782,5 +782,17 @@
  "err.model_not_found": "선택한 차종을 찾을 수 없습니다.",
  "err.price_not_set": "이 차급은 아직 가격이 정해지지 않아 예약할 수 없습니다.",
  "err.region_not_served": "이 전문가는 선택한 지역에 출장하지 않습니다.",
- "err.contract_unavailable": "계약서 작성 동행은 아직 제공하지 않습니다."
+ "err.contract_unavailable": "계약서 작성 동행은 아직 제공하지 않습니다.",
+ "err.check_not_open": "아직 예약을 받지 않습니다. 곧 시작합니다.",
+ "err.expert_unavailable": "지금 예약할 수 없는 전문가입니다. 다른 전문가를 선택해 주세요.",
+ "err.expert_inactive": "승인 상태가 아니어서 예약을 수락할 수 없습니다.",
+ "err.own_booking": "본인에게는 검수를 신청할 수 없습니다.",
+ "nt.check_pro_requested": "새 검수 신청 {code}이(가) 들어왔습니다. 2시간 안에 답해 주세요.",
+ "nt.check_booking_accepted": "전문가가 {code} 검수를 수락했습니다. 입금하면 예약이 확정됩니다.",
+ "nt.check_booking_confirmed": "{code} 입금을 확인했습니다. 예약이 확정되었습니다.",
+ "nt.check_booking_cancelled": "{code} 예약이 취소되었습니다.",
+ "nt.check_booking_no_show": "{code} 검수에 전문가가 오지 않은 것으로 처리되어 전액 환불됩니다.",
+ "nt.check_pro_confirmed": "{code} 예약이 확정되었습니다. 주소와 연락처를 확인하세요.",
+ "nt.check_pro_cancelled": "{code} 예약이 취소되었습니다.",
+ "nt.check_pro_no_show": "{code} 예약이 불참으로 처리되었습니다."
 }

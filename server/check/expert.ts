@@ -1,9 +1,10 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
+import { CHECK_ROW, checkEvents, lockCheck, moveCheck, viewFor } from './bookings.ts'
 import { CHECK_CLASSES, CHECK_EQUIPMENT } from '../../shared/check.ts'
-import { audit, fail, must, one, q, track, tx } from '../core.ts'
+import { audit, fail, must, one, q, track, tx, type Db } from '../core.ts'
 import { attach, fileIds, filesOf } from '../files.ts'
-import { day, money, need, regionFor, text, uuid } from '../http.ts'
+import { day, idOf, money, need, regionFor, text, uuid } from '../http.ts'
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 const profile = z.object({
@@ -69,6 +70,42 @@ export default async function (app: FastifyInstance) {
         await regionFor('check', r.region_id, db)
         await db.query('INSERT INTO check_expert_regions VALUES ($1,$2,$3)', [expert.id, r.region_id, r.travel_fee])
       }
+    })
+    return { ok: true }
+  })
+
+  // 예약함
+  app.get('/api/check/pro/bookings', async (req) => {
+    const { expert } = await expertOf(req)
+    return (await q(`${CHECK_ROW} WHERE b.expert_id=$1 ORDER BY b.slot_start DESC LIMIT 200`, [expert.id])).map((b) => viewFor(b, 'expert'))
+  })
+  app.get('/api/check/pro/bookings/:id', async (req) => {
+    const { expert } = await expertOf(req)
+    const b = must(await one(`${CHECK_ROW} WHERE b.id=$1 AND b.expert_id=$2`, [idOf(req), expert.id]))
+    return { booking: viewFor(b, 'expert'), events: await checkEvents(b.id) }
+  })
+  const mine = async (db: Db, expertId: string, id: string) => {
+    const b = await lockCheck(db, id)
+    if (b.expert_id !== expertId) fail(404, 'not_found')
+    return b
+  }
+  app.post('/api/check/pro/bookings/:id/accept', async (req) => {
+    const { u, expert } = await expertOf(req)
+    await tx(async (db) => {
+      const b = await mine(db, expert.id, idOf(req))
+      if (expert.status !== 'approved') fail(409, 'expert_inactive')
+      if (b.accept_by < new Date()) fail(409, 'invalid_transition')
+      await moveCheck(db, b, 'accepted', 'expert', u)
+    })
+    return { ok: true }
+  })
+  app.post('/api/check/pro/bookings/:id/decline', async (req) => {
+    const { u, expert } = await expertOf(req)
+    const { reason } = z.object({ reason: text(300, 2) }).parse(req.body)
+    await tx(async (db) => {
+      const b = await mine(db, expert.id, idOf(req))
+      if (b.status !== 'requested') fail(409, 'invalid_transition')
+      await moveCheck(db, b, 'cancelled', 'expert', u, {}, reason)
     })
     return { ok: true }
   })

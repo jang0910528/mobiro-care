@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, describe, it } from 'node:test'
 import { existsSync } from 'node:fs'
-import { admin, app, car, cfg, Client, customer, elevate, expert, expertProfile, key, model, one, openCheck, png, pool, q, tomorrow } from './helpers.ts'
+import { admin, app, car, cfg, checkBooking, checkOrder, Client, customer, elevate, expert, expertProfile, key, model, one, openCheck, png, pool, q, tomorrow } from './helpers.ts'
 
 after(async () => { await app.close(); await pool.end() })
 
@@ -170,5 +170,111 @@ describe('가격과 전문가 찾기', () => {
     const now = localToUtc(d, '10:30', 'Asia/Ho_Chi_Minh')
     assert.deepEqual((await checkSlots(pool, row!, d, now)).filter((s) => s.free).map((s) => s.time), ['14:00', '15:00', '16:00'])
     assert.deepEqual((await checkSlots(pool, row!, d, localToUtc(d, '07:30', 'Asia/Ho_Chi_Minh'))).filter((s) => s.free), [])
+  })
+})
+
+describe('예약 신청과 수락', () => {
+  it('열기 전이거나 계좌가 없으면 신청받지 않는다', async () => {
+    const adm = await admin()
+    const e = await expert(adm)
+    const c = await customer()
+    await openCheck()
+    for (const [k, v] of [['check_open', 'false'], ['check_bank', 'null']]) {
+      await q('UPDATE settings SET value=$2 WHERE key=$1', [k, v])
+      err(await c.post('/check/bookings', await checkOrder(e.expertId)), 409, 'check_not_open')
+      await openCheck()
+    }
+    assert.equal((await c.post('/check/bookings', await checkOrder(e.expertId))).status, 200)
+  })
+  it('같은 시간은 한 명만, 같은 요청은 한 번만 예약된다', async () => {
+    const e = await expert(await admin())
+    const all = await Promise.all(Array.from({ length: 5 }, () => customer()))
+    const order = await checkOrder(e.expertId)
+    const rs = await Promise.all(all.map((c) => c.post('/check/bookings', { ...order, key: key() })))
+    assert.deepEqual(rs.map((r) => r.status).sort(), [200, 409, 409, 409, 409])
+    assert.ok(rs.filter((r) => r.status === 409).every((r) => r.json.error === 'slot_unavailable'))
+    const c = await customer()
+    const again = await checkOrder(e.expertId, { time: '14:00' })
+    const [a, b] = await Promise.all([c.post('/check/bookings', again), c.post('/check/bookings', again)])
+    assert.deepEqual([a.status, b.status, a.json.id], [200, 200, b.json.id])
+  })
+  it('잘못된 신청을 거부한다', async () => {
+    const e = await expert(await admin())
+    const c = await customer()
+    const send = async (over: any) => c.post('/check/bookings', await checkOrder(e.expertId, over))
+    err(await send({ seller_agreed: false }), 400, 'invalid_input')
+    err(await send({ listing_url: 'javascript:alert(1)' }), 400, 'invalid_input')
+    err(await send({ expected_total: 1 }), 409, 'price_changed')
+    err(await send({ region_id: 1 }), 404, 'region_not_served')
+    err(await send({ time: '10:30' }), 409, 'slot_unavailable')
+    err(await e.post('/check/bookings', await checkOrder(e.expertId)), 400, 'own_booking')
+    await q(`UPDATE settings SET value='null' WHERE key='check_contract_price'`)
+    err(await send({}), 400, 'contract_unavailable')
+    await openCheck()
+  })
+  it('확정 전에는 주소와 연락처를 숨긴다', async () => {
+    const e = await expert(await admin())
+    const { c, id } = await checkBooking(e, 'requested')
+    const secrets = ['99 Nguyễn', '0907654321', 'Anh Tuấn', 'chotot', 'Gọi trước', '10.738', '+849']
+    for (const url of [`/check/pro/bookings/${id}`, '/check/pro/bookings']) { const r = await e.get(url); assert.equal(r.status, 200); for (const x of secrets) assert.ok(!r.text.includes(x), `${url} ${x}`) }
+    const mine = await c.get(`/check/bookings/${id}`)
+    assert.ok(mine.text.includes('99 Nguyễn') && !mine.text.includes(e.phone.slice(1)) && !mine.text.includes('commission_rate'))
+    await q(`UPDATE check_bookings SET status='confirmed' WHERE id=$1`, [id])
+    const open = (await e.get(`/check/pro/bookings/${id}`)).text
+    assert.ok(open.includes('99 Nguyễn') && open.includes('0907654321') && open.includes(c.phone.slice(1)))
+    assert.ok((await c.get(`/check/bookings/${id}`)).text.includes(e.phone.slice(1)))
+    await q(`UPDATE check_bookings SET status='cancelled' WHERE id=$1`, [id])
+    assert.ok(!(await e.get(`/check/pro/bookings/${id}`)).text.includes('0907654321'))
+  })
+  it('담당 전문가만 기한 안에 수락하고, 거절하면 시간이 다시 열린다', async () => {
+    const adm = await admin()
+    const [e, other] = [await expert(adm), await expert(adm)]
+    const { c, id } = await checkBooking(e, 'requested')
+    err(await other.post(`/check/pro/bookings/${id}/accept`), 404, 'not_found')
+    err(await c.post(`/check/pro/bookings/${id}/accept`), 404, 'no_expert')
+    err(await (await customer()).get(`/check/bookings/${id}`), 404, 'not_found')
+    await e.ok('POST', `/check/pro/bookings/${id}/decline`, { reason: 'Bận việc' })
+    const b = (await c.get(`/check/bookings/${id}`)).json
+    assert.equal(b.booking.status, 'cancelled')
+    assert.deepEqual(b.retry, { model: await model('Vios'), region: 5, date: tomorrow(3) })
+    const second = await checkBooking(e, 'requested') // 같은 시간을 다시 예약할 수 있다
+    await q(`UPDATE check_bookings SET accept_by=now()-interval '1 second' WHERE id=$1`, [second.id])
+    err(await e.post(`/check/pro/bookings/${second.id}/accept`), 409, 'invalid_transition')
+  })
+  it('신청 뒤에 가격과 수수료율이 바뀌어도 예약은 그대로다', async () => {
+    const e = await expert(await admin())
+    const { id } = await checkBooking(e, 'requested')
+    await q('UPDATE check_classes SET price=5000000'); await q(`UPDATE settings SET value='40' WHERE key='check_commission_rate'`)
+    await e.ok('POST', `/check/pro/bookings/${id}/accept`)
+    const b = await one('SELECT total,commission_rate,status FROM check_bookings WHERE id=$1', [id])
+    assert.deepEqual(b, { total: 1_200_000, commission_rate: 25, status: 'accepted' })
+    assert.equal((await e.get(`/check/pro/bookings/${id}`)).json.booking.share, 925_000)
+    await openCheck(); await q(`UPDATE settings SET value='25' WHERE key='check_commission_rate'`)
+  })
+  it('정지된 전문가는 새 예약을 받지 못하지만 진행 중인 예약은 열린다', async () => {
+    const adm = await admin()
+    const e = await expert(adm)
+    const { id } = await checkBooking(e, 'accepted')
+    const waiting = await checkBooking(e, 'requested', { time: '14:00' })
+    await adm.ok('POST', `/admin/check/experts/${e.expertId}`, { status: 'suspended', note: 'Khiếu nại' })
+    err(await (await customer()).post('/check/bookings', await checkOrder(e.expertId, { date: tomorrow(4) })), 404, 'expert_unavailable')
+    err(await e.post(`/check/pro/bookings/${waiting.id}/accept`), 409, 'expert_inactive')
+    assert.equal((await e.get(`/check/pro/bookings/${id}`)).status, 200)
+    const row = (await adm.get('/admin/check/bookings?status=accepted')).json.find((r: any) => r.id === id)
+    assert.equal(row.expert_status, 'suspended')
+    assert.equal((await adm.get(`/admin/check/bookings/${id}`)).json.booking.seller_phone, '0907654321')
+  })
+  it('진행 중인 예약이 있으면 탈퇴할 수 없고, 탈퇴하면 개인정보를 지운다', async () => {
+    const e = await expert(await admin())
+    const { c, id } = await checkBooking(e, 'requested')
+    err(await c.del('/me'), 409, 'active_bookings')
+    err(await e.del('/me'), 409, 'partner_cannot_leave')
+    assert.equal((await c.get('/me/export')).json.checkBookings.length, 1)
+    const code = (await c.get('/check/bookings')).json[0].code
+    assert.equal((await c.post('/inquiries', { ref_code: code, body: 'Xin hỏi lịch' })).status, 200)
+    await e.ok('POST', `/check/pro/bookings/${id}/decline`, { reason: 'Bận' })
+    await c.ok('DELETE', '/me')
+    const b = await one('SELECT address,seller_phone,seller_name,notes,listing_url,refund_account FROM check_bookings WHERE id=$1', [id])
+    assert.deepEqual(b, { address: '—', seller_phone: '', seller_name: '', notes: '', listing_url: null, refund_account: '' })
   })
 })

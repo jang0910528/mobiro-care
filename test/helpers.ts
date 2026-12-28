@@ -88,3 +88,14 @@ export async function openCheck() {
     await q('UPDATE settings SET value=$2 WHERE key=$1', [k, JSON.stringify(v)])
 }
 export const model = async (name: string) => (await one('SELECT id FROM check_models WHERE model=$1', [name]))!.id as number
+export async function checkOrder(expertId: string, over: any = {}) {
+  return { key: key(), expert_id: expertId, model_id: await model('Vios'), year: 2022, fuel: 'gasoline', mileage: 58320, listing_url: 'https://chotot.com/123', region_id: 5, address: '99 Nguyễn Thị Thập, Quận 7', lat: 10.738, lng: 106.71,
+    seller_name: 'Anh Tuấn', seller_phone: '0907654321', seller_agreed: true, mode: 'accompany', contract: true, date: tomorrow(3), time: '10:00', notes: 'Gọi trước', expected_total: 1_200_000, ...over }
+}
+/** 신청부터 원하는 상태까지 진행한 예약 */
+export async function checkBooking(e: Client & { expertId: string }, upto: 'requested' | 'accepted' = 'accepted', over: any = {}) {
+  const c = await customer('Phạm Hoa')
+  const { id } = await c.ok('POST', '/check/bookings', await checkOrder(e.expertId, over))
+  if (upto === 'accepted') await e.ok('POST', `/check/pro/bookings/${id}/accept`)
+  return { c, id: id as string }
+}

@@ -273,7 +273,8 @@ export default async function (app: FastifyInstance) {
   app.post('/api/inquiries', async (req) => {
     const u = need(req)
     const b = z.object({ ref_code: text(20).transform((s) => s.toUpperCase()).default(''), body: text(2000, 5) }).parse(req.body)
-    if (b.ref_code) must(await one(`SELECT 1 FROM bookings b WHERE code=$1 AND (user_id=$2 OR EXISTS (SELECT 1 FROM shop_members m WHERE m.shop_id=b.shop_id AND m.user_id=$2)) UNION SELECT 1 FROM quote_requests WHERE code=$1 AND user_id=$2`, [b.ref_code, u.id]), 'code_not_found')
+    if (b.ref_code) must(await one(`SELECT 1 FROM bookings b WHERE code=$1 AND (user_id=$2 OR EXISTS (SELECT 1 FROM shop_members m WHERE m.shop_id=b.shop_id AND m.user_id=$2)) UNION SELECT 1 FROM quote_requests WHERE code=$1 AND user_id=$2
+      UNION SELECT 1 FROM check_bookings b JOIN check_experts e ON e.id=b.expert_id WHERE b.code=$1 AND $2 IN (b.user_id,e.user_id)`, [b.ref_code, u.id]), 'code_not_found')
     return one('INSERT INTO inquiries (user_id,ref_code,body) VALUES ($1,$2,$3) RETURNING id', [u.id, b.ref_code || null, b.body])
   })
   app.get('/api/notifications', async (req) => q('SELECT id,type,params,link,read_at,created_at FROM notifications WHERE user_id=$1 AND starts_with(type,\'check_\')=$2 ORDER BY id DESC LIMIT 60', [need(req).id, isCheck(req)]))

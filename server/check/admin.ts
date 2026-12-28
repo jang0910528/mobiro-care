@@ -4,6 +4,7 @@ import { audit, must, fail, notify, one, pool, q, tx } from '../core.ts'
 import { CHECK_CLASSES } from '../../shared/check.ts'
 import { filesOf } from '../files.ts'
 import { idOf, money, need, needElevated, text } from '../http.ts'
+import { CHECK_ROW, checkEvents, viewFor } from './bookings.ts'
 import { expertRegions } from './expert.ts'
 
 const A = ['admin', 'super_admin']
@@ -72,5 +73,20 @@ export default async function (app: FastifyInstance) {
     must(await one('UPDATE check_models SET make=$2,model=$3,class=$4,ev=$5,active=$6 WHERE id=$1 RETURNING id', [id, b.make, b.model, b.class, b.ev, b.active]))
     await audit(pool, u.id, 'check_model.update', String(id), b, req.ip)
     return { ok: true }
+  })
+
+  // 예약
+  app.get('/api/admin/check/bookings', async (req) => {
+    need(req, ...A)
+    const f = filters.parse(req.query)
+    return q(`SELECT b.id,b.code,b.status,b.slot_start,b.total,b.refund_due,b.transfer_reported_at,b.vehicle,b.is_test,cu.name AS customer,eu.name AS expert,e.status AS expert_status,g.name_vi AS region
+      FROM check_bookings b JOIN users cu ON cu.id=b.user_id JOIN check_experts e ON e.id=b.expert_id JOIN users eu ON eu.id=e.user_id JOIN regions g ON g.id=b.region_id
+      WHERE ($1::text IS NULL OR b.code ILIKE $1 OR cu.name ILIKE $1 OR eu.name ILIKE $1 OR cu.phone ILIKE $1) AND ($2='' OR b.status=ANY(string_to_array($2,','))) ORDER BY b.created_at DESC LIMIT 300`, [like(f.q), f.status])
+  })
+  app.get('/api/admin/check/bookings/:id', async (req) => {
+    const u = need(req, ...A)
+    const b = must(await one(`${CHECK_ROW} WHERE b.id=$1`, [idOf(req)]))
+    await audit(pool, u.id, 'pii.read_check_booking', b.id, {}, req.ip)
+    return { booking: viewFor(b, 'admin'), events: await checkEvents(b.id) }
   })
 }

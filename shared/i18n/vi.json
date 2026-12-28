@@ -782,5 +782,17 @@
  "err.model_not_found": "Không tìm thấy dòng xe đã chọn.",
  "err.price_not_set": "Hạng xe này chưa có giá nên chưa thể đặt lịch.",
  "err.region_not_served": "Chuyên gia này không nhận khu vực đã chọn.",
- "err.contract_unavailable": "Dịch vụ đồng hành ký hợp đồng chưa được cung cấp."
+ "err.contract_unavailable": "Dịch vụ đồng hành ký hợp đồng chưa được cung cấp.",
+ "err.check_not_open": "Dịch vụ chưa mở đặt lịch. Sẽ sớm bắt đầu.",
+ "err.expert_unavailable": "Chuyên gia này hiện không nhận lịch. Vui lòng chọn chuyên gia khác.",
+ "err.expert_inactive": "Hồ sơ chưa ở trạng thái được duyệt nên không thể nhận lịch.",
+ "err.own_booking": "Bạn không thể tự đặt lịch với chính mình.",
+ "nt.check_pro_requested": "Có yêu cầu kiểm tra mới {code}. Vui lòng phản hồi trong 2 giờ.",
+ "nt.check_booking_accepted": "Chuyên gia đã nhận lịch {code}. Hãy chuyển khoản để xác nhận.",
+ "nt.check_booking_confirmed": "Đã nhận thanh toán {code}. Lịch hẹn đã được xác nhận.",
+ "nt.check_booking_cancelled": "Lịch hẹn {code} đã bị hủy.",
+ "nt.check_booking_no_show": "Chuyên gia không đến lịch {code}. Bạn sẽ được hoàn toàn bộ tiền.",
+ "nt.check_pro_confirmed": "Lịch {code} đã được xác nhận. Hãy xem địa chỉ và liên hệ.",
+ "nt.check_pro_cancelled": "Lịch {code} đã bị hủy.",
+ "nt.check_pro_no_show": "Lịch {code} được ghi nhận là vắng mặt."
 }

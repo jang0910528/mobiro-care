@@ -1,0 +1,57 @@
+import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
+import { acceptBy, CHECK_TZ } from '../../shared/check.ts'
+import { code, fail, localDate, must, notify, one, q, settings, track, tx } from '../core.ts'
+import { day, idOf, money, need, regionFor, text, uuid } from '../http.ts'
+import { CHECK_ROW, checkEvents, checkSlots, quote, viewFor } from './bookings.ts'
+import { LIVE_EXPERT } from './public.ts'
+
+const order = z.object({
+  key: z.string().min(8).max(64), expert_id: uuid, model_id: z.number().int(), year: z.number().int().min(1980).max(2100), fuel: z.enum(['gasoline', 'diesel', 'hybrid', 'ev', 'lpg']), mileage: z.number().int().min(0).max(3_000_000).nullish(),
+  listing_url: z.union([z.url({ protocol: /^https?$/ }).max(500), z.literal('')]).nullish(), region_id: z.number().int(), address: text(300, 5), lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180),
+  seller_name: text(60).default(''), seller_phone: text(20).default(''), seller_agreed: z.literal(true), mode: z.enum(['accompany', 'proxy']), contract: z.boolean(),
+  date: day, time: z.string().regex(/^\d\d:\d\d$/), notes: text(1000).default(''), expected_total: money,
+})
+
+export default async function (app: FastifyInstance) {
+  app.post('/api/check/bookings', async (req) => {
+    const u = need(req)
+    const b = order.parse(req.body)
+    return tx(async (db) => {
+      // 전문가 단위로 줄을 세워 같은 시간에 두 건이 들어가지 않게 한다
+      await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['check:' + b.expert_id])
+      const same = await one('SELECT id FROM check_bookings WHERE user_id=$1 AND idempotency_key=$2', [u.id, b.key], db)
+      if (same) return { id: same.id }
+      const s = await settings(db)
+      if (s.check_open !== true || !s.check_bank) fail(409, 'check_not_open')
+      const e = must(await one(`SELECT e.* FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1 AND ${LIVE_EXPERT}`, [b.expert_id], db), 'expert_unavailable')
+      if (e.user_id === u.id) fail(400, 'own_booking')
+      await regionFor('check', b.region_id, db)
+      const p = await quote(db, { modelId: b.model_id, regionId: b.region_id, expertId: e.id, contract: b.contract })
+      const m = must(await one('SELECT * FROM check_models WHERE id=$1', [b.model_id], db))
+      if (e.excluded_classes.includes(p.class) || (m.ev && !e.ev)) fail(409, 'expert_unavailable')
+      if (p.total !== b.expected_total) fail(409, 'price_changed')
+      const slot = (await checkSlots(db, e, b.date)).find((x) => x.time === b.time)
+      if (!slot?.free) return fail(409, 'slot_unavailable')
+      const vehicle = { model_id: m.id, make: m.make, model: m.model, class: m.class, ev: m.ev, year: b.year, fuel: b.fuel, mileage: b.mileage ?? null }
+      const row = {
+        code: code('K'), user_id: u.id, expert_id: e.id, vehicle, listing_url: b.listing_url || null, region_id: b.region_id, address: b.address, lat: b.lat, lng: b.lng, seller_name: b.seller_name, seller_phone: b.seller_phone,
+        mode: b.mode, contract: b.contract, notes: b.notes, slot_start: slot.start, slot_end: slot.end, price_inspection: p.inspection, price_contract: p.contract, travel_fee: p.travel, total: p.total,
+        commission_rate: s.check_commission_rate, accept_by: acceptBy(new Date()), idempotency_key: b.key, is_test: u.is_test || e.is_test,
+      }
+      const cols = Object.keys(row)
+      const { id } = must(await one(`INSERT INTO check_bookings (${cols.join(',')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(',')}) RETURNING id`, Object.values(row), db))
+      await db.query(`INSERT INTO check_booking_events (booking_id,to_status,actor_id,actor_role) VALUES ($1,'requested',$2,'customer')`, [id, u.id])
+      await track(db, 'check_requested', u, id)
+      await notify(db, e.user_id, 'check_pro_requested', { code: row.code }, `/pro/bookings/${id}`)
+      return { id }
+    })
+  })
+  app.get('/api/check/bookings', async (req) => (await q(`${CHECK_ROW} WHERE b.user_id=$1 ORDER BY b.created_at DESC LIMIT 100`, [need(req).id])).map((b) => viewFor(b, 'customer')))
+  app.get('/api/check/bookings/:id', async (req) => {
+    const b = must(await one(`${CHECK_ROW} WHERE b.id=$1 AND b.user_id=$2`, [idOf(req), need(req).id]))
+    // 전문가 사정이나 시간 초과로 끝난 예약은 같은 조건으로 다시 찾게 한다
+    const retry = b.status === 'cancelled' && b.cancelled_by !== 'customer' ? { model: b.vehicle.model_id, region: b.region_id, date: localDate(b.slot_start, CHECK_TZ) } : null
+    return { booking: viewFor(b, 'customer'), events: await checkEvents(b.id), retry }
+  })
+}

@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { COOKIE, isCheck, need, text } from './http.ts'
 import { AppError, audit, cfg, checkPassword, digits, fail, hashPassword, hmac, must, one, q, safeEq, sha, token, track, tx, type Db, type Row } from './core.ts'
+import { CHECK_ACTIVE } from '../shared/check.ts'
 import { ACTIVE } from '../shared/status.ts'
 
 const SESSION_DAYS = 30
@@ -166,6 +167,7 @@ export default async function (app: FastifyInstance) {
       vehicles: await q('SELECT * FROM vehicles WHERE user_id=$1 AND deleted_at IS NULL', [u.id]),
       quoteRequests: await q('SELECT code,items,symptom,notes,status,created_at FROM quote_requests WHERE user_id=$1', [u.id]),
       bookings: await q('SELECT code,title_ko,title_vi,status,slot_start,price_final,created_at FROM bookings WHERE user_id=$1', [u.id]),
+      checkBookings: await q('SELECT code,vehicle,listing_url,address,seller_name,seller_phone,mode,contract,notes,slot_start,status,total,refund_account,created_at FROM check_bookings WHERE user_id=$1', [u.id]),
       reviews: await q('SELECT overall,body,created_at FROM reviews WHERE user_id=$1', [u.id]),
       inquiries: await q('SELECT ref_code,body,reply,created_at FROM inquiries WHERE user_id=$1', [u.id]),
     }
@@ -176,12 +178,15 @@ export default async function (app: FastifyInstance) {
     const u = need(req)
     await tx(async (db) => {
       if (await one('SELECT 1 FROM shop_members WHERE user_id=$1', [u.id], db)) fail(409, 'partner_cannot_leave')
+      if (await one('SELECT 1 FROM check_experts WHERE user_id=$1', [u.id], db)) fail(409, 'partner_cannot_leave')
       if (['admin', 'super_admin'].includes(u.role)) throw new AppError(409, 'forbidden')
       if (await one('SELECT 1 FROM bookings WHERE user_id=$1 AND status=ANY($2)', [u.id, ACTIVE], db)) fail(409, 'active_bookings')
+      if (await one('SELECT 1 FROM check_bookings WHERE user_id=$1 AND (status=ANY($2) OR refund_due>0)', [u.id, CHECK_ACTIVE], db)) fail(409, 'active_bookings')
       // 거래·정산 기록은 남기되 개인을 식별하는 값은 지운다
       await db.query(`UPDATE users SET phone=NULL,email=NULL,password_hash=NULL,name='—',mobiro_user_id=NULL,marketing_consent=false,status='deleted',deleted_at=now() WHERE id=$1`, [u.id])
       await db.query(`UPDATE vehicles SET plate='—',vin=NULL,mobiro_vehicle_id=NULL,is_primary=false,deleted_at=now() WHERE user_id=$1`, [u.id])
       await db.query(`UPDATE quote_requests SET symptom='',notes='',status=CASE WHEN status='open' THEN 'cancelled' ELSE status END WHERE user_id=$1`, [u.id])
+      await db.query(`UPDATE check_bookings SET address='—',seller_name='',seller_phone='',notes='',listing_url=NULL,refund_account='' WHERE user_id=$1`, [u.id])
       await db.query('DELETE FROM notifications WHERE user_id=$1', [u.id])
       await db.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1', [u.id])
       await audit(db, u.id, 'user.delete_self', u.id, {}, req.ip)
