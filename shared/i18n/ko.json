@@ -1719,7 +1719,7 @@
  "cai.show": "번역 다시 보이기",
  "cai.retry": "다시 번역하기",
  "cai.make": "번역하기",
- "cka.t_consults": "새 상담 신청",
+ "cka.t_consults": "새 상담 신청과 제휴사 답변",
  "cka.t_consults_withdrawn": "제휴사에 취소 알리기",
  "cka.t_translations": "번역 실패",
  "cka.t_ai_limit": "AI 한도 도달",

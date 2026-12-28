@@ -1719,7 +1719,7 @@
  "cai.show": "Hiện lại bản dịch",
  "cai.retry": "Dịch lại",
  "cai.make": "Dịch",
- "cka.t_consults": "Yêu cầu tư vấn mới",
+ "cka.t_consults": "Yêu cầu tư vấn mới, trả lời về đối tác",
  "cka.t_consults_withdrawn": "Báo đối tác khách đã hủy",
  "cka.t_translations": "Dịch lỗi",
  "cka.t_ai_limit": "Hết lượt AI",
