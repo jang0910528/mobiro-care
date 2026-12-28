@@ -67,7 +67,7 @@ function Shoot({ f, j, item, label }: { f: Field; j: Job; item: string; label: s
     {list.some((s) => s.bad) && <p className="error">{t('ci.photo_bad')}</p>}</div>
 }
 /** 치는 동안에는 화면에 두고, 멈추면 저장한다. 화면을 벗어날 때도 저장한다 */
-function Text({ value, onSave, area, ...p }: { value: string; onSave: (v: string) => void; area?: boolean } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value'>) {
+function Text({ value, onSave, area, ...p }: { value: string; onSave: (v: string) => void; area?: boolean; readOnly?: boolean } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value'>) {
   const [v, setV] = useState(value)
   const last = useRef(value), save = useRef(onSave), timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   save.current = onSave
@@ -81,7 +81,7 @@ function Text({ value, onSave, area, ...p }: { value: string; onSave: (v: string
     return () => { document.removeEventListener('visibilitychange', h); h() }
   }, [])
   const on = (e: React.ChangeEvent<any>) => { const x = e.target.value; setV(x); clearTimeout(timer.current); timer.current = setTimeout(() => flush.current(x), 300) }
-  return area ? <textarea rows={3} maxLength={p.maxLength} aria-label={p['aria-label']} name={p.name} value={v} onChange={on} onBlur={() => flush.current(v)} /> : <input {...p} value={v} onChange={on} onBlur={() => flush.current(v)} />
+  return area ? <textarea rows={3} maxLength={p.maxLength} aria-label={p['aria-label']} name={p.name} readOnly={p.readOnly} value={v} onChange={on} onBlur={() => flush.current(v)} /> : <input {...p} value={v} onChange={on} onBlur={() => flush.current(v)} />
 }
 const Money = ({ label, value, onSave }: { label: string; value: number | null; onSave: (v: number | null) => void }) =>
   <label className="field">{label}<input inputMode="numeric" value={value == null ? '' : value.toLocaleString('vi-VN')} onChange={(e) => { const d = e.target.value.replace(/\D/g, '').slice(0, 11); onSave(d ? Number(d) : null) }} /></label>
@@ -94,7 +94,7 @@ function Card({ f, j, item, lack, show }: { f: Field; j: Job; item: Item; lack?:
     <h3>{L(item, 'name')}<span className={'weight ' + item.weight}>{t(`cr.w_${item.weight}`)}</span></h3><p className="small muted">{L(item, 'how')}</p>
     <div className={'answers' + (item.na ? ' five' : '')} role="group" aria-label={L(item, 'name')}>{ANSWERS.filter((x) => x !== 'na' || item.na).map((x) => <button type="button" key={x} className={x} aria-pressed={a?.answer === x} onClick={() => f.answer(item, { answer: x })}>{t(`cr.a_${x}`)}</button>)}</div>
     {bad && <div className="chips">{sec.phrases.map((p) => <label key={p.code} className="chip"><input type="checkbox" checked={a.phrases.includes(p.code)} onChange={(e) => f.answer(item, { phrases: e.target.checked ? [...a.phrases, p.code] : a.phrases.filter((x) => x !== p.code) })} />{p[lang]}</label>)}</div>}
-    {a?.answer && a.answer !== 'na' && (a.answer !== 'ok' || a.note) && <label className="field">{t(a.answer === 'unknown' ? 'ci.reason' : 'ci.memo')}<Text area maxLength={1000} value={a.note} onSave={(note) => f.answer(item, { note })} /></label>}
+    {a?.answer && a.answer !== 'na' && (a.answer !== 'ok' || a.note) && <label className="field">{t(a.answer === 'unknown' ? 'ci.reason' : 'ci.memo')}<Text area maxLength={1000} value={a.note} onSave={(note) => f.answer(item, { note })} /><small className="muted">{t('ci.no_names')}</small></label>}
     {bad && <div className="two"><Money label={t('ci.cost_min')} value={a.cost_min} onSave={(cost_min) => f.answer(item, { cost_min })} /><Money label={t('ci.cost_max')} value={a.cost_max} onSave={(cost_max) => f.answer(item, { cost_max })} /></div>}
     {(a?.answer || shotsOf(j, item.code).length > 0) && <Shoot f={f} j={j} item={item.code} label={L(item, 'name')} />}
     {(show || (a?.answer && !lack?.includes('unanswered'))) && lack?.map((x) => <p key={x} className="lack">{t(`ci.lack_${x}`)}</p>)}
@@ -163,16 +163,16 @@ function Overview({ f, v }: { f: Field; v: View }) {
   </>
 }
 /** 의견 초안 받기. 받은 글은 의견 칸에 들어가고 전문가가 고친다 */
-function Draft({ f, j }: { f: Field; j: Job }) {
+function Draft({ f, j, lock }: { f: Field; j: Job; lock: (on: boolean) => void }) {
   const { t, toast } = useApp()
   const { busy, run } = useAction()
   const l = lackOf(j), ready = !j.finish && (!!j.reportDue || j.revising) && l.all - (l.summary ? 1 : 0) === 0
-  return <div className="draft">{ready ? <><Btn kind="line" busy={busy} onClick={() => (!j.info.summary.trim() || confirm(t('ci.draft_over'))) && run(async () => { const summary = await f.draft(); f.info({ summary }); toast(t('ci.draft_done')) })}>{t(busy ? 'ci.draft_wait' : 'ci.draft')}</Btn><p className="note">{t('ci.draft_note')}</p></> : <p className="note">{t('ci.draft_later')}</p>}</div>
+  return <div className="draft">{ready ? <><Btn kind="line" busy={busy} onClick={() => (!j.info.summary.trim() || confirm(t('ci.draft_over'))) && run(async () => { lock(true); try { const summary = await f.draft(); f.info({ summary }); toast(t('ci.draft_done')) } finally { lock(false) } })}>{t(busy ? 'ci.draft_wait' : 'ci.draft')}</Btn><p className="note">{t('ci.draft_note')}</p></> : <p className="note">{t('ci.draft_later')}</p>}</div>
 }
 function Part({ f, j, part }: { f: Field; j: Job; part: string }) {
   const { t, L } = useApp()
   const nav = useNavigate()
-  const [show, setShow] = useState(false)
+  const [show, setShow] = useState(false), [drafting, setDrafting] = useState(false)
   const secs = sectionsFor(j.content, fuelOf(j)), order = ['car', 'photos', ...secs.map((s) => s.code), 'opinion']
   const next = order[order.indexOf(part) + 1], s = secs.find((x) => x.code === part), lack = lackOf(j)
   const items = s ? itemsFor(j.content, fuelOf(j)).filter((i) => i.section === s.code) : []
@@ -184,7 +184,7 @@ function Part({ f, j, part }: { f: Field; j: Job; part: string }) {
   return <>
     {part === 'car' && <section><CarForm f={f} j={j} /></section>}
     {part === 'photos' && <section><p className="note">{t('ci.photos_note')}</p>{BASE_PHOTOS.map((b) => { const name = t(b === 'engine' && fuelOf(j) === 'ev' ? 'cr.p_frunk' : `cr.p_${b}`); return <div className="icard" key={b}><h3>{name}</h3><Shoot f={f} j={j} item={'base:' + b} label={name} /></div> })}</section>}
-    {part === 'opinion' && <section><p className="note">{t('ci.opinion_note')}</p><label className="field">{t('cr.opinion')}<Text area maxLength={4000} name="summary" value={j.info.summary} onSave={(summary) => f.info({ summary })} /></label>{j.ai && <Draft f={f} j={j} />}<label className="field">{t('ci.opinion_lang')}<select value={j.info.lang} onChange={(e) => f.info({ lang: e.target.value as 'ko' })}><option value="vi">Tiếng Việt</option><option value="ko">한국어</option></select></label></section>}
+    {part === 'opinion' && <section><p className="note">{t('ci.opinion_note')}</p><label className="field">{t('cr.opinion')}<Text area maxLength={4000} name="summary" readOnly={drafting} value={j.info.summary} onSave={(summary) => f.info({ summary })} /></label>{j.ai && <Draft f={f} j={j} lock={setDrafting} />}<label className="field">{t('ci.opinion_lang')}<select value={j.info.lang} onChange={(e) => f.info({ lang: e.target.value as 'ko' })}><option value="vi">Tiếng Việt</option><option value="ko">한국어</option></select></label></section>}
     {s && <section>{items.map((i) => <Card key={i.code} f={f} j={j} item={i} lack={lack.byItem.get(i.code)} show={show} />)}{rest > 0 && <Btn kind="line" className="wide" onClick={() => f.restOk(items)}>{t('ci.rest_ok', { n: rest })}</Btn>}</section>}
     <div className="dock"><Btn onClick={go}>{next ? t('ci.next', { v: secs.find((x) => x.code === next) ? L(secs.find((x) => x.code === next), 'name') : t(`ci.${next}`) }) : t('ci.to_list')}</Btn></div>
   </>

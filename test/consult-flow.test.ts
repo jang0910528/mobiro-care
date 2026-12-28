@@ -109,6 +109,59 @@ describe('제휴사에 전달', () => {
   })
 })
 
+describe('전달과 취소가 엇갈릴 때', () => {
+  const agreed = async () => {
+    const x = await asked()
+    await adm.ok('POST', `/admin/check/consults/${x.consult}`, { action: 'ask_partner', partner_id: bank })
+    await x.c.ok('POST', `/check/consults/${x.consult}/partner`, yes(bank))
+    return x
+  }
+  it('보낸 뒤 기록하기 전에 취소해도 전달을 적을 수 있고 할 일에 나온다', async () => {
+    const x = await agreed(), before = (await todo()).consults_withdrawn
+    await x.c.ok('POST', `/check/consults/${x.consult}/cancel`)
+    await adm.ok('POST', `/admin/check/consults/${x.consult}`, { action: 'forwarded' })
+    const r = await row(x.consult); assert.deepEqual([r.status, !!r.forwarded_at], ['cancelled', true])
+    assert.equal((await todo()).consults_withdrawn, before + 1)
+    const y = await asked(); await y.c.ok('POST', `/check/consults/${y.consult}/cancel`)
+    err(await act(y.consult, { action: 'forwarded' }), 409, 'partner_consent_needed')
+  })
+  it('전달하고 끝낸 상담도 고객이 취소할 수 있다', async () => {
+    const x = await agreed(), z = await asked()
+    for (const action of ['forwarded', 'closed']) await adm.ok('POST', `/admin/check/consults/${x.consult}`, { action })
+    const before = (await todo()).consults_withdrawn
+    await x.c.ok('POST', `/check/consults/${x.consult}/cancel`)
+    assert.equal((await todo()).consults_withdrawn, before + 1)
+    await adm.ok('POST', `/admin/check/consults/${z.consult}`, { action: 'closed' })
+    err(await z.c.post(`/check/consults/${z.consult}/cancel`), 409, 'invalid_transition')
+  })
+  it('탈퇴해도 제휴사에 알릴 때까지는 누구인지 알 수 있다', async () => {
+    for (const last of ['forwarded', 'closed']) {
+      const x = await agreed(), u = (await one('SELECT name,phone FROM users WHERE id=(SELECT user_id FROM check_consults WHERE id=$1)', [x.consult]))!, before = (await todo()).consults_withdrawn
+      await adm.ok('POST', `/admin/check/consults/${x.consult}`, { action: 'forwarded' })
+      if (last === 'closed') await adm.ok('POST', `/admin/check/consults/${x.consult}`, { action: 'closed' })
+      await x.c.ok('DELETE', '/me')
+      assert.equal((await todo()).consults_withdrawn, before + 1)
+      const d = await adm.ok('GET', `/admin/check/consults/${x.consult}`)
+      assert.deepEqual([d.customer, d.phone], [u.name, u.phone])
+      await adm.ok('POST', `/admin/check/consults/${x.consult}`, { action: 'told' })
+      const r = await row(x.consult); assert.deepEqual([r.left_name, r.left_phone], [null, null])
+    }
+    const y = await agreed(); await y.c.ok('DELETE', '/me')
+    await q(`UPDATE check_consults SET ended_at=now()-interval '91 days' WHERE id=$1`, [y.consult]); await runCheckJobs()
+    assert.equal((await row(y.consult)).left_name, null)
+    const n = await asked(); await n.c.ok('DELETE', '/me'); assert.equal((await row(n.consult)).left_name, null)
+  })
+  it('고객이 제휴사를 거절하면 관리자 할 일로 돌아온다', async () => {
+    const x = await asked()
+    await adm.ok('POST', `/admin/check/consults/${x.consult}`, { action: 'contacted' })
+    await adm.ok('POST', `/admin/check/consults/${x.consult}`, { action: 'ask_partner', partner_id: bank })
+    const before = (await todo()).consults
+    await x.c.ok('POST', `/check/consults/${x.consult}/partner`, { ...yes(bank), answer: 'no' })
+    assert.equal((await todo()).consults, before + 1)
+    assert.ok((await adm.ok('GET', '/admin/check/consults?status=todo')).some((r: any) => r.id === x.consult))
+  })
+})
+
 describe('관리와 삭제', () => {
   it('목록에는 연락처를 숨기고, 열어 본 기록을 남긴다', async () => {
     const x = await asked(), phone = (await one('SELECT phone FROM users WHERE id=(SELECT user_id FROM check_consults WHERE id=$1)', [x.consult]))!.phone

@@ -159,6 +159,17 @@ describe('자동 번역', () => {
     await set('check_ai_monthly', 100_000); await due(y.id); await runTranslations()
     assert.equal((await tr(y.id)).status, 'done')
   })
+  it('탈퇴한 고객의 예약은 초안, 새 판, 다시 번역에서도 보내지 않는다', async () => {
+    const x = await published(adm, e, { answers: BAD }); await runTranslations(); await revise(e, x.id)
+    await x.c.ok('DELETE', '/me'); ai.seen.length = 0
+    err(await draft(x), 409, 'customer_left')
+    err(await adm.post(`/admin/check/bookings/${x.id}/translation`, { edition: 1, action: 'retry' }), 409, 'customer_left')
+    assert.equal((await publish(e, x.id, { reason: 'Bổ sung' })).status, 200)
+    await runTranslations(); assert.equal(ai.seen.length, 0)
+    // 이미 기다리던 번역이 남아 있어도 보내지 않고 지운다
+    await q(`INSERT INTO check_translations (booking_id,edition,lang) VALUES ($1,2,'ko') ON CONFLICT DO NOTHING`, [x.id])
+    await runTranslations(); assert.equal(ai.seen.length, 0); assert.equal(await one('SELECT 1 FROM check_translations WHERE booking_id=$1 AND edition=2', [x.id]), undefined)
+  })
   it('탈퇴한 고객의 글은 더 보내지 않는다', async () => {
     const x = await published(adm, e); await x.c.ok('DELETE', '/me'); await runTranslations()
     assert.equal(ai.seen.length, 0)

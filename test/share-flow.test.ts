@@ -124,6 +124,13 @@ describe('공유 링크', () => {
     assert.ok(r.text.includes('Đã thay ống mới') && !r.text.includes('0907654321') && !r.text.includes(fresh))
     assert.equal((await list(x))[0].stale, true)
   })
+  it('서버 기록에 링크 주소를 남기지 않는다', async () => {
+    const { build } = await import('../server/app.ts'), x = await make(); let log = ''
+    const own = await build({ logger: true, stream: { write: (l: string) => { log += l } } })
+    for (const url of [`/api/check/shared/${x.token}`, `/api/check/shared/${x.token}/photos/${x.id}`, `/s/${x.token}`]) await own.inject({ method: 'GET', url })
+    await own.close()
+    assert.ok(log.includes('/api/check/shared/') && !log.includes(x.token), log.slice(0, 400))
+  })
   it('탈퇴하면 바로 닫힌다', async () => {
     const x = await make()
     await x.c.ok('DELETE', '/me')

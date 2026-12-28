@@ -5,7 +5,7 @@ import type { User } from '../bookings.ts'
 import { audit, fail, must, notify, one, pool, q, settings, track, tx, type Db, type Row } from '../core.ts'
 import { dropFiles, saveImage, unlinkAll } from '../files.ts'
 import { idOf, money, need, text, uuid } from '../http.ts'
-import { aiOpen, aiStatus, queueTranslation, reserveDraft, writeDraft } from './ai.ts'
+import { aiOpen, aiStatus, customerHere, queueTranslation, reserveDraft, writeDraft } from './ai.ts'
 import { CHECK_ROW, lockCheck, moveCheck } from './bookings.ts'
 import { expertOf } from './expert.ts'
 
@@ -281,6 +281,7 @@ export default async function (app: FastifyInstance) {
     const r = must(await one(`SELECT content->>'lang' AS lang FROM check_reports WHERE booking_id=$1 AND edition=$2`, [id, x.edition]))
     if (x.action === 'retry') {
       if (!(await aiOpen())) fail(409, 'ai_off')
+      if (!(await customerHere(id))) fail(409, 'customer_left')
       await q(`INSERT INTO check_translations (booking_id,edition,lang) VALUES ($1,$2,$3) ON CONFLICT (booking_id,edition) DO UPDATE SET status='waiting',texts='{}',dropped=0,tries=0,next_at=now(),hidden=false,done_at=NULL`, [id, x.edition, r.lang === 'ko' ? 'vi' : 'ko'])
     } else must(await one('UPDATE check_translations SET hidden=$3 WHERE booking_id=$1 AND edition=$2 RETURNING edition', [id, x.edition, x.action === 'hide']))
     await audit(pool, u.id, `check_translation.${x.action}`, id, { edition: x.edition }, req.ip)

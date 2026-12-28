@@ -188,6 +188,7 @@ export default async function (app: FastifyInstance) {
       if (['admin', 'super_admin'].includes(u.role)) throw new AppError(409, 'forbidden')
       if (await one('SELECT 1 FROM bookings WHERE user_id=$1 AND status=ANY($2)', [u.id, ACTIVE], db)) fail(409, 'active_bookings')
       if (await one('SELECT 1 FROM check_bookings WHERE user_id=$1 AND (status=ANY($2) OR refund_due>0 OR transfer_reported_at IS NOT NULL)', [u.id, CHECK_ACTIVE], db)) fail(409, 'active_bookings')
+      await forgetConsults(db, u.id)
       // 거래·정산 기록은 남기되 개인을 식별하는 값은 지운다
       await db.query(`UPDATE users SET phone=NULL,email=NULL,password_hash=NULL,name='—',mobiro_user_id=NULL,marketing_consent=false,status='deleted',deleted_at=now() WHERE id=$1`, [u.id])
       await db.query(`UPDATE vehicles SET plate='—',vin=NULL,mobiro_vehicle_id=NULL,is_primary=false,deleted_at=now() WHERE user_id=$1`, [u.id])
@@ -197,7 +198,6 @@ export default async function (app: FastifyInstance) {
       await db.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1', [u.id])
       await audit(db, u.id, 'user.delete_self', u.id, {}, req.ip)
       await closeShares(db, u.id)
-      await forgetConsults(db, u.id)
       return forgetCustomer(db, u.id)
     })
     await unlinkAll(paths)

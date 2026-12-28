@@ -417,7 +417,7 @@
  "me.partner": "Dành cho đối tác gara",
  "me.export": "Tải dữ liệu của tôi",
  "me.leave": "Xóa tài khoản",
- "me.leave_note": "Tên, số điện thoại và biển số sẽ bị xóa vĩnh viễn. Hồ sơ giao dịch được giữ lại ở dạng ẩn danh.",
+ "me.leave_note": "Tên, số điện thoại và biển số sẽ bị xóa vĩnh viễn. Hồ sơ giao dịch được giữ lại ở dạng ẩn danh. Nếu có yêu cầu tư vấn đã chuyển cho đối tác, tên và số điện thoại được giữ đến khi Mobiro báo đối tác xóa, tối đa 90 ngày.",
  "legal.draft": "Bản nháp chưa qua thẩm định pháp lý. Cần thay bằng văn bản đã được luật sư tại Việt Nam duyệt trước khi ra mắt.",
  "legal.terms": "Điều khoản sử dụng",
  "legal.terms_body": "MOBIRO Care là dịch vụ trung gian kết nối khách hàng và gara. Hợp đồng sửa chữa được giao kết giữa khách hàng và gara.\nChi phí phát sinh chỉ được tính khi khách hàng duyệt trên ứng dụng.",
@@ -1587,7 +1587,7 @@
  "sh.make": "Tạo và sao chép liên kết",
  "sh.days": "Thời gian mở",
  "sh.day_n": "{n} ngày",
- "sh.hidden": "Người nhận không thấy biển số, số khung, địa chỉ, tên và số điện thoại của khách và người bán, chữ ký chuyên gia. Số điện thoại và biển số trong phần ghi chú được thay bằng [***].",
+ "sh.hidden": "Người nhận không thấy biển số, số khung, địa chỉ, tên và số điện thoại của khách và người bán, chữ ký chuyên gia. Tên và số trong ghi chú cũng được thay bằng [***] nhưng có thể còn sót. Hãy xem nội dung người nhận sẽ thấy ở bên dưới.",
  "sh.see_text": "Xem nội dung người nhận sẽ thấy",
  "sh.photos": "Ảnh sẽ hiển thị",
  "sh.photos_note": "Biển số hoặc người trong ảnh không được che tự động. Hãy bỏ chọn ảnh không muốn cho xem.",
@@ -1694,7 +1694,7 @@
  "ci.draft_wait": "Đang tạo bản nháp",
  "ci.draft_done": "Đã điền bản nháp. Hãy đọc và chỉnh sửa.",
  "ci.draft_over": "Thay nhận xét hiện tại bằng bản nháp?",
- "ci.draft_note": "AI viết bản nháp từ kết quả kiểm tra và có thể sai. Hãy đọc, chỉnh sửa rồi mới phát hành. Tên, số điện thoại, biển số không được gửi đi.",
+ "ci.draft_note": "AI viết bản nháp từ kết quả kiểm tra và có thể sai. Hãy đọc, chỉnh sửa rồi mới phát hành. Tên và số trong ghi chú được che trước khi gửi đi nhưng có thể còn sót, vì vậy đừng ghi vào.",
  "ci.draft_later": "Bạn có thể tạo bản nháp nhận xét sau khi kết thúc kiểm tra và điền đủ các mục.",
  "ci.draft_same": "Nhận xét vẫn giống hệt bản nháp của AI. Hãy đọc hết nội dung dưới đây.",
  "ci.draft_read": "Tôi đã đọc hết và xác nhận đúng với kết quả kiểm tra.",
@@ -1732,5 +1732,8 @@
  "err.ai_limit": "Đã hết lượt AI tháng này. Hãy tự viết nhận xét.",
  "err.draft_unusable": "Bản nháp có nội dung khác kết quả kiểm tra nên đã bị bỏ. Hãy tạo lại hoặc tự viết.",
  "err.too_many_drafts": "Mỗi báo cáo chỉ tạo được 5 bản nháp. Hãy tự viết nhận xét.",
- "err.draft_unread": "Hãy xác nhận bạn đã đọc bản nháp của AI."
+ "err.draft_unread": "Hãy xác nhận bạn đã đọc bản nháp của AI.",
+ "ci.no_names": "Đừng ghi tên, số điện thoại, biển số. Báo cáo có thể được chia sẻ cho gia đình hoặc người bán.",
+ "csa.late": "Khách đã hủy. Đừng gửi thông tin cho {name}. Nếu đã gửi, hãy ghi nhận để hệ thống nhắc báo đối tác xóa.",
+ "err.customer_left": "Khách đã xóa tài khoản nên không dùng AI cho lịch hẹn này. Hãy tự viết nhận xét."
 }

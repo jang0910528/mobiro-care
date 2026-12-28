@@ -48,7 +48,7 @@ try {
   })
   await step('고객: 사진을 골라 링크를 만들고, 받은 사람은 로그인 없이 본다', async () => {
     await c.getByRole('button', { name: '링크로 공유' }).click(); const s = c.locator('dialog'); await s.locator('.picks img').first().waitFor()
-    const n = await s.locator('.picks input').count(); await s.locator('.picks input').first().uncheck(); await s.locator('summary').click(); await check(c, 'x2-share')
+    const n = await s.locator('.picks input').count(); await s.locator('.picks input').first().uncheck(); await s.locator('summary').click(); await has(s, '앞 브레이크 패드가 30% 정도 남았습니다.', '받는 사람에게 보이는 번역'); await check(c, 'x2-share')
     await s.getByRole('button', { name: '링크 만들고 복사하기' }).click(); link = await s.locator('.links input').inputValue(); await check(c, 'x3-links')
     const g = await open(390); await g.goto(link); await has(g, /검수 리포트를 공유받았습니다/, '공유 안내'); await g.locator('.carshots img').first().waitFor(); await check(g, 'x4-shared')
     need((await g.locator('.carshots img').count()) + (await g.locator('.ritems .thumb').count()) >= n - 1, '고른 사진이 안 보임')
@@ -70,10 +70,17 @@ try {
     c.on('dialog', (d: any) => d.accept()); await c.reload(); await c.getByRole('button', { name: '상담 취소' }).first().click(); await has(c, '취소', '취소 상태')
     await admin(''); await a.locator('.todo a', { hasText: '제휴사에 취소 알리기' }).click(); await a.locator('.grid tr', { hasText: 'K-DEMO7' }).getByRole('button').click(); await sheet.getByRole('button', { name: '제휴사에 알렸음' }).click(); await sheet.locator('.next').waitFor({ state: 'detached' })
   })
+  await step('고객이 동의한 뒤 취소하면, 이미 보낸 경우만 기록한다', async () => {
+    await c.reload(); await c.getByRole('button', { name: '상담 신청하기' }).click(); let s = c.locator('dialog'); await s.getByRole('checkbox').check(); await s.getByRole('button', { name: '신청 보내기' }).click(); await s.waitFor({ state: 'detached' })
+    await a.goto(CARE + '/admin/check/consults?status=todo'); await a.locator('.grid tr', { hasText: 'K-DEMO7' }).getByRole('button').click(); await field(sheet, /^제휴사/).selectOption({ label: 'Ngân hàng Demo (mẫu)' }); await sheet.getByRole('button', { name: '고객에게 동의 묻기' }).click(); await has(sheet, /답 기다리는 중/, '동의 대기')
+    await c.reload(); await c.getByRole('button', { name: '확인하기' }).click(); s = c.locator('dialog'); await s.getByRole('button', { name: '동의하고 전달하기' }).click(); await s.waitFor({ state: 'detached' }); await c.getByRole('button', { name: '상담 취소' }).first().click(); await c.getByRole('button', { name: '상담 취소' }).waitFor({ state: 'detached' })
+    await a.goto(CARE + '/admin/check/consults?status=cancelled'); await a.locator('.grid tr', { hasText: 'K-DEMO7' }).first().getByRole('button').click(); await has(sheet, /정보를 보내지 마세요/, '취소 안내'); await check(a, 'x15-late'); await sheet.getByRole('button', { name: '전달했음으로 기록' }).click(); await has(sheet, /지워 달라고 알리세요/, '삭제 요청 안내')
+  })
   await step('전문가: 초안을 받아, 읽었다고 확인하고 발행한다', async () => {
     const e = await open(360); e.on('dialog', (d: any) => d.accept()); await login(e, CHECK + '/pro', 'chuyengia3@demo.care'); await e.goto(`${CHECK}/pro/bookings/${id}`)
     await e.getByRole('button', { name: '리포트 고치기' }).click(); await e.waitForURL(/inspect/); await e.locator('.job', { hasText: '종합 의견' }).click()
-    await e.getByRole('button', { name: '의견 초안 만들기' }).click(); await e.waitForFunction(() => document.querySelector('textarea')?.value.startsWith('Xe đã được')); await check(e, 'x9-draft'); await e.locator('.dock .btn').click()
+    let go = () => {}; const held = new Promise<void>((ok) => { go = ok }); await e.route('**/inspection/draft', async (r: any) => { await held; await r.continue() })
+    await e.getByRole('button', { name: '의견 초안 만들기' }).click(); await e.getByText('초안을 만드는 중입니다').waitFor(); need(!(await e.locator('textarea').isEditable()), '초안을 기다리는 동안 쓴 글이 사라질 수 있음'); go(); await e.waitForFunction(() => document.querySelector('textarea')?.value.startsWith('Xe đã được')); await check(e, 'x9-draft'); await e.locator('.dock .btn').click()
     await field(e, /이유|바꾼/).fill('Bổ sung nhận xét'); const pad = e.locator('.sign svg'); await pad.scrollIntoViewIfNeeded(); const b = (await pad.boundingBox())!; await e.mouse.move(b.x + 40, b.y + 60); await e.mouse.down(); for (let i = 0; i < 14; i++) await e.mouse.move(b.x + 40 + i * 14, b.y + 60 + (i % 2 ? 25 : -20)); await e.mouse.up()
     await e.getByRole('checkbox').check(); await e.locator('form button[type=submit]').click(); const s = e.locator('dialog'); await s.locator('.btn').last().click()
     await has(s, /바뀐 곳이 없습니다/, '그대로 발행 경고'); need(await s.locator('.btn').last().isDisabled(), '읽지 않아도 발행 버튼이 눌림'); await check(e, 'x10-unread'); await s.getByRole('checkbox').check(); await s.locator('.btn').last().click(); await e.waitForURL(/bookings/); await e.context().close()

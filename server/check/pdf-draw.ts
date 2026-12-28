@@ -35,7 +35,7 @@ async function draw(): Promise<Buffer> {
   }
   for (const [n, b] of blocks.entries()) {
     if (b.kind === 'title') write(b.text, { bold: true, size: 20, gap: 2 })
-    else if (b.kind === 'head') { room(kinds[n + 1] === 'sign' ? 200 : 70); doc.y += 12; doc.moveTo(M, doc.y).lineTo(M + W, doc.y).lineWidth(0.7).strokeColor(RULE).stroke(); doc.y += 10; write(b.text, { bold: true, size: 13, gap: 6 }) }
+    else if (b.kind === 'head') { room({ sign: 200, table: 130 }[kinds[n + 1] as string] ?? 70); doc.y += 12; doc.moveTo(M, doc.y).lineTo(M + W, doc.y).lineWidth(0.7).strokeColor(RULE).stroke(); doc.y += 10; write(b.text, { bold: true, size: 13, gap: 6 }) }
     else if (b.kind === 'strong') { room(20); doc.y += 4; write(b.text, { bold: true }) }
     else if (b.kind === 'text') write(b.text)
     else if (b.kind === 'muted') write(b.text, { size: 9, color: MUTED })

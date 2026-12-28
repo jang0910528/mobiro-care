@@ -16,7 +16,8 @@ CREATE TABLE check_consults (
   call_time text NOT NULL DEFAULT '', note text NOT NULL DEFAULT '', consent_version text NOT NULL, consented_at timestamptz NOT NULL DEFAULT now(),
   status text NOT NULL DEFAULT 'received' CHECK (status IN ('received','contacted','forwarded','closed','cancelled')), admin_note text NOT NULL DEFAULT '',
   partner_id uuid REFERENCES check_partners, partner_name text, partner_asked_at timestamptz, partner_answer text CHECK (partner_answer IN ('yes','no')), partner_answered_at timestamptz, partner_consent_version text, share_report boolean NOT NULL DEFAULT false,
-  forwarded_at timestamptz, ended_at timestamptz, withdraw_told_at timestamptz, purged_at timestamptz, is_test boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now(),
+  forwarded_at timestamptz, ended_at timestamptz, left_name text, left_phone text, -- 탈퇴한 고객. 제휴사에 삭제를 알릴 때까지만 둔다
+  withdraw_told_at timestamptz, purged_at timestamptz, is_test boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now(),
   CHECK (forwarded_at IS NULL OR partner_answer = 'yes')
 );
 CREATE UNIQUE INDEX ON check_consults (booking_id, kind) WHERE status IN ('received','contacted','forwarded');
