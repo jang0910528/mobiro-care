@@ -1,5 +1,5 @@
-import { Calendar, ChevronRight, ClipboardCheck, UsersRound } from 'lucide-react'
-import { useMemo, useState, type FormEvent } from 'react'
+import { Calendar, ChevronDown, ChevronRight, ClipboardCheck, UsersRound } from 'lucide-react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { isoDay, useApi, useApp, type Row } from '../lib.tsx'
 import { Page, BellLink } from '../shell.tsx'
@@ -8,6 +8,12 @@ import { Face } from './Experts.tsx'
 import { BookingCard } from './Bookings.tsx'
 import hero from './hero.webp'
 import icons from './quick.webp'
+import car from './parts/car.webp'
+import engine from './parts/engine.webp'
+import paint from './parts/paint.webp'
+import cabin from './parts/cabin.webp'
+import under from './parts/under.webp'
+import tire from './parts/tire.webp'
 
 export const useCatalog = () => useApi('/check/catalog')
 
@@ -47,21 +53,23 @@ export function Finder({ init = {}, title, done }: { init?: Row; title?: string;
   </form>
 }
 
-const POINTS = [['engine', 15, 54], ['paint', 38, 62], ['cabin', 55, 33], ['tire', 78, 80], ['under', 51, 85]] as const
-function BodyMap() {
+/** 검수 항목: 자동차 사진 위 번호의 위치(%)와 부품 사진. 순서가 곧 번호다 */
+const POINTS = [['engine', 16.9, 33.9, engine], ['paint', 40.7, 49.3, paint], ['cabin', 59.5, 18.7, cabin], ['under', 50.2, 75.6, under], ['tire', 79.8, 77.3, tire]] as const
+function CarParts() {
   const { t } = useApp()
-  const [on, setOn] = useState<string>('paint')
-  return <div>
-    <div className="body-map" role="group" aria-label={t('ck.map_label')}>
-      <svg viewBox="0 0 640 214" aria-hidden>
-        <path className="skin" d="M46 168 C36 164 36 128 50 118 C62 110 104 106 152 102 C192 70 228 52 292 50 L372 50 C428 52 462 74 500 98 L572 108 C600 114 608 136 604 164 L544 168 A44 44 0 0 0 456 168 L194 168 A44 44 0 0 0 106 168 Z" />
-        <path d="M176 100 C206 76 236 65 290 64 L290 102 Z M304 64 L370 64 C412 66 438 80 468 102 L304 102 Z M297 56 L297 164 M178 104 C172 128 184 150 198 164 M424 106 C430 126 440 136 446 142 M262 118 L280 118 M400 118 L418 118 M50 124 C64 122 76 124 84 130 L48 136 M604 128 L578 124" />
-        <circle className="skin" cx="150" cy="170" r="34" /><circle cx="150" cy="170" r="17" /><circle className="skin" cx="500" cy="170" r="34" /><circle cx="500" cy="170" r="17" />
-        <line x1="6" y1="206" x2="634" y2="206" />
-      </svg>
-      {POINTS.map(([k, x, y]) => <button type="button" key={k} style={{ left: x + '%', top: y + '%' }} aria-pressed={on === k} aria-label={t(`ck.pt_${k}`)} onClick={() => setOn(k)} />)}
+  const [on, setOn] = useState<string>('engine')
+  const tabs = useRef<HTMLDivElement>(null)
+  const pick = (k: string, i: number) => {
+    setOn(k)
+    const row = tabs.current, b = row?.children[i] as HTMLElement | undefined
+    if (row && b) row.scrollTo({ left: b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' })
+  }
+  return <div className="parts">
+    <div className="carmap" role="group" aria-label={t('ck.map_label')}><img src={car} width={1095} height={422} alt="" />
+      {POINTS.map(([k, x, y], i) => <button type="button" key={k} style={{ left: x + '%', top: y + '%' }} aria-pressed={on === k} aria-label={`${i + 1}. ${t(`ck.pt_${k}`)}`} onClick={() => pick(k, i)}><i>{i + 1}</i></button>)}
     </div>
-    <p className="point" aria-live="polite"><b>{t(`ck.pt_${on}`)}</b>{t(`ck.pt_${on}_d`)}</p>
+    <div className="ptabs" ref={tabs} role="group" aria-label={t('ck.looks')}>{POINTS.map(([k], i) => <button type="button" key={k} aria-pressed={on === k} onClick={() => pick(k, i)}>{t(`ck.pt_${k}`)}</button>)}</div>
+    <div className="part">{POINTS.map(([k, , , src]) => <img key={k} src={src} width={400} height={320} alt="" hidden={on !== k} />)}<p aria-live="polite"><b>{t(`ck.pt_${on}`)}</b>{t(`ck.pt_${on}_d`)}</p></div>
   </div>
 }
 export function Prices() {
@@ -107,8 +115,8 @@ export default function Home() {
     <ExpertStrip />
     <div className="cards">
       <section><h2>{t('ck.how')}</h2><Steps /></section>
-      <section><h2>{t('ck.looks')}</h2><BodyMap /></section>
-      <section className="faq"><h2>{t('ck.faq')}</h2>{[1, 2, 3, 4, 5].map((n) => <details key={n}><summary>{t(`ck.q${n}`)}</summary><p>{t(`ck.a${n}`)}</p></details>)}</section>
+      <section><h2>{t('ck.looks')}</h2><CarParts /></section>
+      <div className="faq"><h2>{t('ck.faq')}</h2><section>{[1, 2, 3, 4, 5].map((n) => <details key={n}><summary>{t(`ck.q${n}`)}<ChevronDown size={22} strokeWidth={1.8} aria-hidden /></summary><p>{t(`ck.a${n}`)}</p></details>)}</section></div>
     </div>
     <footer className="cfoot"><Link to="/guide">{t('ck.guide')}</Link><Link to="/support">{t('support')}</Link><Link to="/legal">{t('legal')}</Link><a href="/pro">{t('ck.for_experts')}</a></footer>
   </main>

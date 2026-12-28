@@ -42,6 +42,15 @@ try {
   await step('고객: 조건을 골라 전문가를 찾는다', async () => {
     await c.goto(CHECK + '/'); await c.locator('.finder').waitFor(); await check(c, 'k1-home', true)
     await c.locator('.quick a[href="/price"]').click(); await c.locator('table.tariff tr').first().waitFor(); await check(c, 'k1-price'); await c.goBack(); await c.locator('.finder').waitFor()
+    const part = async () => [await c.locator('.carmap [aria-pressed=true]').innerText(), await c.locator('.ptabs [aria-pressed=true]').innerText(), await c.locator('.part b').innerText(), (await c.locator('.part img:visible').getAttribute('src'))!].join('|')
+    const seen = new Set<string>()
+    for (let i = 0; i < 5; i++) {
+      await c.locator('.ptabs button').nth(i).click(); const byTab = await part(), name = await c.locator('.ptabs button').nth(i).innerText()
+      if (!byTab.startsWith(`${i + 1}|${name}|${name}|`)) throw new Error('검수 항목 단추가 맞지 않음: ' + byTab)
+      await c.locator('.carmap button').nth((i + 1) % 5).click(); await c.locator('.carmap button').nth(i).click(); if (await part() !== byTab) throw new Error('번호와 단추가 다름: ' + await part())
+      seen.add(byTab.split('|')[3]!); await c.locator('.cards').screenshot({ path: `${OUT}/part-${i + 1}.png` })
+    }
+    if (seen.size !== 5) throw new Error('부품 사진이 항목마다 다르지 않음')
     await c.locator('.quick a[href="/refund"]').click(); await c.locator('table.tariff tr').nth(3).waitFor(); await check(c, 'k1-refund'); await c.goBack(); await c.locator('.finder').waitFor()
     await c.locator('.finder select[name=make]').selectOption('Toyota')
     await c.locator('.finder select[name=model]').selectOption({ label: 'Vios' })
