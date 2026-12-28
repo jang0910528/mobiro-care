@@ -1,0 +1,53 @@
+// MOBIRO CHECK 규칙. 서버가 판정하고 화면은 표시용으로만 참조한다.
+export type CheckStatus = 'requested' | 'accepted' | 'confirmed' | 'inspecting' | 'reporting' | 'completed' | 'cancelled' | 'no_show' | 'disputed'
+export type CheckActor = 'customer' | 'expert' | 'admin' | 'system'
+
+const T: Record<CheckStatus, Partial<Record<CheckStatus, CheckActor[]>>> = {
+  requested: { accepted: ['expert'], cancelled: ['customer', 'expert', 'admin', 'system'] },
+  accepted: { confirmed: ['admin'], cancelled: ['customer', 'expert', 'admin', 'system'] },
+  confirmed: { inspecting: ['expert'], cancelled: ['customer', 'expert', 'admin'], no_show: ['admin'] },
+  inspecting: { reporting: ['expert'], disputed: ['customer'], cancelled: ['admin'] },
+  reporting: { completed: ['expert'], disputed: ['customer'] },
+  completed: { disputed: ['customer'] },
+  disputed: { completed: ['admin'], cancelled: ['admin'] },
+  cancelled: {},
+  no_show: {},
+}
+export const canMoveCheck = (from: CheckStatus, to: CheckStatus, actor: CheckActor) => !!T[from][to]?.includes(actor)
+export const CHECK_ACTIVE: CheckStatus[] = ['requested', 'accepted', 'confirmed', 'inspecting', 'reporting', 'disputed']
+/** 전문가의 시간을 차지하는 상태 */
+export const CHECK_OCCUPYING: CheckStatus[] = ['requested', 'accepted', 'confirmed', 'inspecting']
+/** 연락처와 정확한 주소를 상대에게 보여 주는 상태 */
+export const CHECK_OPEN_CONTACT: CheckStatus[] = ['confirmed', 'inspecting', 'reporting', 'completed', 'disputed']
+
+const HOUR = 3600e3
+export const total = (p: { inspection: number; contract: number; travel: number }) => p.inspection + p.contract + p.travel
+/** 전문가 몫: 출장비에는 수수료가 없다 */
+export const expertShare = (p: { inspection: number; contract: number; travel: number; rate: number }) => {
+  const base = p.inspection + p.contract
+  return base - Math.round((base * p.rate) / 100) + p.travel
+}
+export const acceptBy = (created: Date) => new Date(created.getTime() + 2 * HOUR)
+export const payBy = (accepted: Date, slotStart: Date) => new Date(Math.min(accepted.getTime() + 2 * HOUR, slotStart.getTime() - HOUR))
+
+export function refundAmount(p: { paid: number; paidAt: Date; slotStart: Date; dayBefore18: Date; now: Date; by: CheckActor; fee: number }): number {
+  if (p.by !== 'customer') return p.paid
+  if (p.now.getTime() - p.paidAt.getTime() <= HOUR || p.now < p.dayBefore18) return p.paid
+  return p.now >= p.slotStart ? 0 : Math.max(0, p.paid - p.fee)
+}
+
+export function crc16(s: string): string {
+  let c = 0xffff
+  for (const ch of new TextEncoder().encode(s)) {
+    c ^= ch << 8
+    for (let i = 0; i < 8; i++) c = (c & 0x8000 ? (c << 1) ^ 0x1021 : c << 1) & 0xffff
+  }
+  return c.toString(16).toUpperCase().padStart(4, '0')
+}
+/** VietQR(NAPAS) 계좌이체 문자열. 이용자가 은행 앱으로 읽으면 금액과 내용이 채워진다. */
+export function vietQr(p: { bin: string; account: string; amount: number; memo: string }): string {
+  const f = (id: string, v: string) => id + String(v.length).padStart(2, '0') + v
+  const s = f('00', '01') + f('01', '12') + f('38', f('00', 'A000000727') + f('01', f('00', p.bin) + f('01', p.account)) + f('02', 'QRIBFTTA'))
+    + f('53', '704') + f('54', String(p.amount)) + f('58', 'VN') + f('62', f('08', p.memo)) + '6304'
+  return s + crc16(s)
+}
