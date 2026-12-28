@@ -2,16 +2,17 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { CHECK_ROW, checkEvents, lockCheck, moveCheck, refundFor, viewFor } from './bookings.ts'
 import { CHECK_CLASSES, CHECK_EQUIPMENT } from '../../shared/check.ts'
-import { audit, fail, must, one, q, track, tx, type Db } from '../core.ts'
+import { audit, fail, must, one, pool, q, track, tx, type Db } from '../core.ts'
 import { attach, fileIds, filesOf } from '../files.ts'
 import { afterOf } from './after.ts'
+import { payOf } from './payouts.ts'
 import { day, idOf, money, need, regionFor, text, uuid } from '../http.ts'
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 const profile = z.object({
   intro: text(1000, 5), notice: text(1000).default(''), career_years: z.number().int().min(5).max(70), career: text(2000, 2), certificates: text(1000).default(''),
   brands: z.array(text(40, 1)).max(40).default([]), equipment: z.array(z.enum(CHECK_EQUIPMENT)).max(20).default([]), excluded_classes: z.array(z.enum(CHECK_CLASSES)).max(4).default([]),
-  ev: z.boolean().default(false), not_dealer: z.literal(true), bank_info: text(200).default(''),
+  ev: z.boolean().default(false), not_dealer: z.literal(true),
 })
 // 심사의 근거가 되는 항목: 바꾸면 다시 심사한다
 const REVIEWED = ['career_years', 'career', 'certificates'] as const
@@ -85,7 +86,7 @@ export default async function (app: FastifyInstance) {
   app.get('/api/check/pro/bookings/:id', async (req) => {
     const { expert } = await expertOf(req)
     const b = must(await one(`${CHECK_ROW} WHERE b.id=$1 AND b.expert_id=$2`, [idOf(req), expert.id]))
-    return { booking: viewFor(b, 'expert'), events: await checkEvents(b.id), ...await afterOf(b.id) }
+    return { booking: viewFor(b, 'expert'), events: await checkEvents(b.id), pay: await payOf(pool, b.id), ...await afterOf(b.id) }
   })
   const mine = async (db: Db, expertId: string, id: string) => {
     const b = await lockCheck(db, id)

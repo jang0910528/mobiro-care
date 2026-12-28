@@ -27,6 +27,16 @@ export const expertShare = (p: { inspection: number; contract: number; travel: n
   const base = p.inspection + p.contract
   return base - Math.round((base * p.rate) / 100) + p.travel
 }
+/** 전문가에게 보낼 금액: 기본 몫 × 남은 돈 ÷ 예약 금액. 초과 입금은 넣지 않고, 관리자가 정한 금액도 남은 돈을 넘지 않는다 */
+export const payFor = (p: { share: number; total: number; kept: number; override: number | null }): number => {
+  const kept = Math.max(0, Math.min(p.kept, p.total))
+  return p.override == null ? Math.round((p.share * kept) / p.total) : Math.min(p.override, kept)
+}
+/** 정산일. 정산일 0시 전에 조건이 된 예약까지 그날 지급한다 */
+export const payday = (ready: Date, weekday: number): string => {
+  const next = new Date(ready.getTime() + 7 * HOUR + 24 * HOUR) // 베트남은 서머타임이 없다
+  return new Date(next.getTime() + ((weekday - next.getUTCDay() + 7) % 7) * 24 * HOUR).toISOString().slice(0, 10)
+}
 /** 답변 기한은 신청 후 2시간. 가까운 예약은 입금할 시간이 1시간 이상 남도록 앞당긴다 */
 export const acceptBy = (created: Date, slotStart: Date) => new Date(Math.min(created.getTime() + 2 * HOUR, slotStart.getTime() - 2 * HOUR))
 export const payBy = (accepted: Date, slotStart: Date) => new Date(Math.min(accepted.getTime() + 2 * HOUR, slotStart.getTime() - HOUR))

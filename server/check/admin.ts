@@ -8,6 +8,7 @@ import { idOf, money, need, needElevated, text } from '../http.ts'
 import { addLedger, CHECK_ROW, checkEvents, lockCheck, moneyOf, moveCheck, netPaid, viewFor } from './bookings.ts'
 import { afterOf } from './after.ts'
 import { expertRegions } from './expert.ts'
+import { guardPaid, payoutTodo, payOf } from './payouts.ts'
 
 const A = ['admin', 'super_admin']
 const filters = z.object({ q: z.string().max(80).default(''), status: z.string().max(200).default('') })
@@ -26,7 +27,7 @@ const TODO = {
 export default async function (app: FastifyInstance) {
   app.get('/api/admin/check/todo', async (req) => {
     need(req, ...A)
-    return one(`SELECT (SELECT count(*) FROM check_experts WHERE status IN ('applied','reviewing')) AS experts, (SELECT count(*) FROM check_reviews WHERE status='reported') AS reviews, ${Object.entries(TODO).map(([k, w]) => `count(*) FILTER (WHERE ${w}) AS ${k}`).join(', ')} FROM check_bookings b`)
+    return { ...await one(`SELECT (SELECT count(*) FROM check_experts WHERE status IN ('applied','reviewing')) AS experts, (SELECT count(*) FROM check_reviews WHERE status='reported') AS reviews, ${Object.entries(TODO).map(([k, w]) => `count(*) FILTER (WHERE ${w}) AS ${k}`).join(', ')} FROM check_bookings b`), ...await payoutTodo() }
   })
   app.get('/api/admin/check/experts', async (req) => {
     need(req, ...A)
@@ -104,7 +105,7 @@ export default async function (app: FastifyInstance) {
     const u = need(req, ...A)
     const b = must(await one(`${CHECK_ROW} WHERE b.id=$1`, [idOf(req)]))
     await audit(pool, u.id, 'pii.read_check_booking', b.id, {}, req.ip)
-    return { booking: viewFor(b, 'admin'), events: await checkEvents(b.id), money: await moneyOf(pool, b.id), ...await afterOf(b.id),
+    return { booking: viewFor(b, 'admin'), events: await checkEvents(b.id), money: await moneyOf(pool, b.id), pay: await payOf(pool, b.id), ...await afterOf(b.id),
       ledger: await q('SELECT l.*, u.name AS actor, EXISTS (SELECT 1 FROM check_ledger r WHERE r.reverses_id=l.id) AS reversed FROM check_ledger l LEFT JOIN users u ON u.id=l.created_by WHERE booking_id=$1 ORDER BY l.id', [b.id]) }
   })
 
@@ -129,6 +130,7 @@ export default async function (app: FastifyInstance) {
       await db.query('UPDATE check_bookings SET transfer_reported_at=NULL WHERE id=$1', [b.id])
       if (b.status === 'accepted') return settle(db, b, u)
       await db.query('UPDATE check_bookings SET refund_due=refund_due+$2 WHERE id=$1', [b.id, x.amount]) // 취소 뒤 입금이나 중복 입금
+      await guardPaid(db, b.id)
       await notify(db, b.user_id, 'check_booking_refund_due', { code: b.code }, `/bookings/${b.id}`)
     })
     return { ok: true }
@@ -141,6 +143,7 @@ export default async function (app: FastifyInstance) {
       if (x.amount > b.refund_due) fail(409, 'refund_exceeds')
       await addLedger(db, b, 'refund', x, u.id)
       await db.query('UPDATE check_bookings SET refund_due=refund_due-$2 WHERE id=$1', [b.id, x.amount])
+      await guardPaid(db, b.id)
       await audit(db, u.id, 'check_ledger.refund', b.id, x, req.ip)
       await notify(db, b.user_id, 'check_booking_refunded', { code: b.code }, `/bookings/${b.id}`)
     })
@@ -153,6 +156,7 @@ export default async function (app: FastifyInstance) {
     await tx(async (db) => {
       const b = await lockCheck(db, idOf(req))
       const l = must(await one('SELECT * FROM check_ledger WHERE id=$1 AND booking_id=$2 AND reverses_id IS NULL', [x.ledger_id, b.id], db))
+      if (l.kind === 'payout') fail(409, 'payout_reverse_only') // 여러 예약을 묶어 보낸 돈이라 묶음째 되돌린다
       await db.query('INSERT INTO check_ledger (booking_id,kind,amount,bank_ref,reverses_id,note,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7)', [b.id, l.kind, -l.amount, l.bank_ref, l.id, x.note, u.id])
       await db.query('DELETE FROM check_bank_refs WHERE ledger_id=$1', [l.id])
       if (x.amount) await addLedger(db, b, l.kind, { amount: x.amount, bank_ref: x.bank_ref || l.bank_ref, note: x.note }, u.id)
@@ -169,6 +173,7 @@ export default async function (app: FastifyInstance) {
         if (due < 0) fail(409, 'refund_exceeds')
         await db.query('UPDATE check_bookings SET refund_due=$2 WHERE id=$1', [b.id, due])
       }
+      await guardPaid(db, b.id)
       await audit(db, u.id, 'check_ledger.reverse', b.id, x, req.ip)
     })
     return { ok: true }
@@ -194,6 +199,7 @@ export default async function (app: FastifyInstance) {
       if (x.refund > await netPaid(db, b.id)) fail(409, 'refund_exceeds')
       if (['cancelled', 'no_show'].includes(b.status)) await db.query('UPDATE check_bookings SET refund_due=$2 WHERE id=$1', [b.id, x.refund])
       else await moveCheck(db, b, 'cancelled', 'admin', u, { refund_due: x.refund }, x.reason)
+      await guardPaid(db, b.id)
       await audit(db, u.id, 'check_booking.cancel', b.id, { before: b.refund_due, ...x }, req.ip)
     })
     return { ok: true }

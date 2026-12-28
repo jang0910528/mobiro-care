@@ -116,7 +116,7 @@
 | `POST /api/admin/shops/:id` | 운영 관리자 | 심사 결과, 인증·추천·거래 제한 | `{ status: z.enum(['reviewing', 'needs_info', 'approved', 'rejected', 'suspended']).optional(), note: text(1000).default(''), verified: z.boolean().optional(), recommended: z.boolean().optional(), restricted: z.boolean().optional() }` |
 | `POST /api/admin/users/:id` | 운영 관리자(권한 변경은 최고 관리자) + 비밀번호 재확인 | 회원 제한, 권한 변경(권한은 최고 관리자) | `{ status: z.enum(['active', 'blocked']).optional(), role: z.enum(['customer', 'inspector', 'admin']).optional(), reason: text(300, 2) }` |
 | `GET /api/admin/bookings/:id` | 운영 관리자 | 예약 상세(열람 기록 남음) |  |
-| `POST /api/admin/bookings/:id/resolve` | 운영 관리자 + 비밀번호 재확인 | 분쟁 처리, 거래 확정 또는 취소 | `{ to: z.enum(['closed', 'cancelled']), amount: money.optional(), method: z.enum(['cash', 'transfer', 'card']).optional(), note: text(1000, 2) }` |
+| `POST /api/admin/bookings/:id/resolve` | 운영 관리자. 돈을 바꾸면 비밀번호 재확인 | 분쟁 처리, 거래 확정 또는 취소 | `{ to: z.enum(['closed', 'cancelled']), amount: money.optional(), method: z.enum(['cash', 'transfer', 'card']).optional(), note: text(1000, 2) }` |
 | `GET /api/admin/requests/:id` | 운영 관리자 | 견적 요청과 전체 입찰 |  |
 | `POST /api/admin/commissions/:id` | 운영 관리자 + 비밀번호 재확인 | 납부 확인·면제·금액 조정·되돌리기 | `{ action: z.enum(['paid', 'waive', 'reopen', 'adjust']), amount: money.optional(), note: text(500).default('') }` |
 | `POST /api/admin/policies` | 최고 관리자 + 비밀번호 재확인 | 수수료 정책 추가(기존 정책은 종료 처리) | `{ country: z.enum(['VN', 'KR']).default('VN'), category_id: z.number().int().nullish(), shop_id: z.uuid().nullish(), min_amount: money.default(0), rate: z.number().min(0).max(100), note: text(300).default('') }` |
@@ -165,6 +165,58 @@
 | `POST /api/check/pro/bookings/:id/accept` | 로그인 | 수락 |  |
 | `POST /api/check/pro/bookings/:id/decline` | 로그인 | 거절 | `{ reason: text(300, 2) }` |
 | `POST /api/check/pro/bookings/:id/cancel` | 로그인 | 수락한 예약 취소. 받은 돈은 전액 환불 대상 | `{ reason: text(300, 2) }` |
+
+## CHECK 검수·리포트
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `GET /api/check/pro/bookings/:id/report` | 로그인 | 담당 전문가가 보는 리포트 |  |
+| `GET /api/check/bookings/:id/report` | 로그인 | 고객이 보는 리포트와 지난 판 |  |
+| `GET /api/admin/check/bookings/:id/report` | 운영 관리자 | 관리자가 보는 리포트 |  |
+| `POST /api/admin/check/bookings/:id/request-revision` | 운영 관리자 | 전문가에게 리포트 보완 요청 | `{ note: text(500, 2) }` |
+
+## CHECK 문제 제기·후기
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `POST /api/check/bookings/:id/dispute` | 로그인 | 문제 제기. 리포트 발행 뒤 정해진 기간 안에 한 번 | `{ reason: text(2000, 5), photos: fileIds }` |
+| `POST /api/check/pro/bookings/:id/dispute-reply` | 로그인 | 문제 제기에 답변 | `{ reply: text(2000, 2) }` |
+| `POST /api/admin/check/bookings/:id/resolve` | 운영 관리자. 돈을 바꾸면 비밀번호 재확인 | 문제 제기 결정. 환불하거나 pay로 전문가 지급액을 정하면 비밀번호 재확인 | `{ outcome: z.enum(['keep', 'revise', 'refund']), refund: money, pay: money.nullish(), note: text(1000, 2) }` |
+| `POST /api/check/bookings/:id/review` | 로그인 | 후기 쓰기 | `{ rating: z.number().int().min(1).max(5), keywords: z.array(z.enum(REVIEW_KEYWORDS)).max(3), body: text(2000), share_result: z.boolean() }` |
+| `POST /api/check/pro/reviews/:id/reply` | 로그인 | 후기에 답글(한 번) | `{ reply: text(1000, 2) }` |
+| `POST /api/check/pro/reviews/:id/report` | 로그인 | 부적절한 후기 신고 | `{ reason: text(500, 2) }` |
+| `GET /api/admin/check/reviews` | 운영 관리자 | 후기 목록 | `{ status: z.enum(['', 'visible', 'reported', 'hidden']).default('') }` |
+| `POST /api/admin/check/reviews/:id` | 운영 관리자 | 후기 숨기기·다시 보이기 | `{ hidden: z.boolean(), reason: text(500) }` |
+
+## CHECK 체크리스트
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `GET /api/check/example` | 공개 | 홈에 보여 주는 예시 리포트 |  |
+| `GET /api/admin/check/checklists` | 운영 관리자 | 체크리스트 판 목록 |  |
+| `GET /api/admin/check/checklists/:version` | 운영 관리자 | 체크리스트 한 판 |  |
+| `POST /api/admin/check/checklists` | 운영 관리자 | 지금 판을 복사해 초안 만들기 |  |
+| `PUT /api/admin/check/checklists/:version` | 운영 관리자 | 초안 저장 | `{ content: z.unknown(), reviewed_by: text(80), reviewed_on: day.nullable() }` |
+| `POST /api/admin/check/checklists/:version/apply` | 운영 관리자 | 초안 적용 |  |
+| `GET /api/admin/check/storage` | 운영 관리자 | 사진 용량 |  |
+
+## CHECK 정산
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `GET /api/check/pro/payouts` | 로그인 | 다음 정산일과 예정 금액, 기다리는 예약, 받은 내역, 내 계좌 |  |
+| `GET /api/check/pro/payouts.csv` | 로그인 | 월별 정산 CSV |  |
+| `PUT /api/check/pro/bank` | 로그인 | 정산 계좌 등록. 바꾸면 관리자가 다시 확인 |  |
+| `GET /api/admin/check/payouts` | 운영 관리자 | 지급하거나 계좌를 확인할 전문가 |  |
+| `GET /api/admin/check/payouts/history` | 운영 관리자 | 지급 기록 검색 |  |
+| `GET /api/admin/check/payouts/:id` | 운영 관리자 | 전문가 한 명의 계좌, 예약별 금액, 차감, 지급 기록 |  |
+| `POST /api/admin/check/payouts/:id` | 운영 관리자 + 비밀번호 재확인 | 지급 등록(:id는 전문가). 관리자가 본 금액·차감·계좌와 다르면 409 | `{ id: uuid, amount: money }` |
+| `POST /api/admin/check/payouts/:id/reverse` | 운영 관리자 + 비밀번호 재확인 | 지급 묶음 되돌리기(:id는 지급) | `{ reason }` |
+| `POST /api/admin/check/experts/:id/bank-check` | 운영 관리자 + 비밀번호 재확인 | 계좌 확인 또는 다시 입력 요청 |  |
+| `POST /api/admin/check/experts/:id/debit` | 운영 관리자 + 비밀번호 재확인 | 다음 지급에서 뺄 금액. 음수는 줄이기 | `{ amount: z.number().int().min(-100_000_000_000).max(100_000_000_000).refine((v) => v !== 0), reason }` |
+| `POST /api/admin/check/bookings/:id/pay` | 운영 관리자 + 비밀번호 재확인 | 전문가 지급액 정하기. null이면 규칙대로 | `{ amount: money.nullable(), reason }` |
+| `GET /api/admin/check/money` | 운영 관리자 | 월별 돈 맞추기 |  |
+| `GET /api/admin/check/money.csv` | 운영 관리자 | 월별 입출금 CSV |  |
 
 ## CHECK 관리자
 

@@ -47,6 +47,8 @@ export const Lang = () => {
 export type F = {
   k: string; label: string; type?: 'text' | 'area' | 'int' | 'money' | 'date' | 'select' | 'check' | 'tags' | 'multi' | 'files' | 'photo' | 'tel' | 'email' | 'password' | 'num'
   opts?: [string | number, string][]; req?: boolean; hint?: string; kind?: string; half?: boolean; min?: string | number; max?: string | number; accept?: string; show?: (v: Row) => boolean; auto?: string
+  /** 입력 칸 대신 그 자리에 보여 줄 내용 */
+  view?: (v: Row) => ReactNode
 }
 export function Form({ fields, init = {}, submit, onSubmit, children, foot }: { fields: F[]; init?: Row; submit: string; onSubmit: (v: Row) => Promise<unknown>; children?: (v: Row, set: (k: string, x: any) => void) => ReactNode; foot?: ReactNode }) {
   const { t } = useApp()
@@ -62,6 +64,7 @@ export function Form({ fields, init = {}, submit, onSubmit, children, foot }: { 
     setBad(null)
     const out: Row = {}
     for (const f of shown) {
+      if (f.view) continue
       const x = v[f.k]
       out[f.k] = ['int', 'money', 'num'].includes(f.type ?? '') ? (x === '' || x == null ? null : Number(x)) : ['date', 'photo'].includes(f.type ?? '') ? x || null : f.type === 'files' ? x.map((y: Row) => y.id) : f.type === 'select' && x === '' ? null : x
       if (f.req && f.type === 'multi' && !x.length) return setBad({ msg: t('err.invalid_input'), fields: [f.k] })
@@ -107,7 +110,7 @@ export function Form({ fields, init = {}, submit, onSubmit, children, foot }: { 
   }
   return (
     <form className="form" onSubmit={send}>
-      {shown.map((f) => f.type === 'check'
+      {shown.map((f) => f.view ? <div key={f.k}>{f.view(v)}</div> : f.type === 'check'
         ? <label key={f.k} className="check"><input type="checkbox" checked={v[f.k]} required={f.req} onChange={(e) => set(f.k, e.target.checked)} /><span>{f.label}{f.hint && <small>{f.hint}</small>}</span></label>
         : <div key={f.k} className={'field' + (f.half ? ' half' : '') + (bad?.fields.includes(f.k) ? ' bad' : '')}><label htmlFor={id + f.k}>{f.label}{f.req && <span className="req" aria-hidden> *</span>}</label>{input(f)}{f.hint && <small id={id + f.k + 'h'}>{f.hint}</small>}</div>)}
       {children?.(v, set)}

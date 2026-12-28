@@ -17,10 +17,12 @@
 | CHECK 예약 | `check_bookings`, `check_booking_events` | 신청 당시 금액과 수수료율을 고정 |
 | CHECK 검수 | `check_checklists`, `check_inspections`, `check_answers`, `check_photos` | 체크리스트는 판 단위로 보관. 답은 기기가 매긴 순번이 더 큰 것만 받아 재전송해도 결과가 같음 |
 | CHECK 리포트 | `check_reports`, `check_disputes`, `check_reviews` | 발행한 판은 수정·삭제 불가. 회원이 탈퇴하면 번호판과 차대번호(`private`)만 비움 |
-| CHECK 장부 | `check_ledger`, `check_bank_refs` | 입금·환불 기록은 추가만 가능. 정정은 반대 금액으로 |
+| CHECK 장부 | `check_ledger`, `check_bank_refs` | 입금·환불·지급 기록은 추가만 가능. 정정은 반대 금액으로 |
+| CHECK 정산 | `check_payouts`, `check_payout_items`, `check_debits` | 전문가별로 묶은 송금과 예약별 금액, 다음 지급에서 뺄 금액. 되돌리는 표시만 한 번 가능. 지급 대기 금액은 저장하지 않고 장부에서 계산 |
 
 ## DB가 직접 막는 것
 
+- CHECK 지급 기록의 수정과 삭제, 한 예약을 두 지급에 넣기, 지급 거래번호의 중복, 지급액보다 큰 공제
 - CHECK 장부의 수정과 삭제, 같은 은행 거래번호의 중복 등록, 같은 기록의 두 번 정정
 - 최종 결제금액이 고객 승인금액을 넘는 저장
 - 같은 요청 키로 만든 중복 예약·견적 요청

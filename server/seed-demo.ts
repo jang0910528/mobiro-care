@@ -125,8 +125,10 @@ async function report(id: string, vehicle: Row, expert: string, start: Date, dis
   if (disputed) await q(`INSERT INTO check_disputes (booking_id,reason) VALUES ($1,'Dữ liệu mẫu. Lốp sau mòn hơn so với báo cáo.')`, [id])
   else await q(`INSERT INTO check_reviews (booking_id,expert_id,user_id,rating,keywords,body,share_result) VALUES ($1,$2,$3,5,'{kind,detailed}','Đánh giá mẫu để xem thử giao diện.',true)`, [id, expert, k2.id])
 }
+const old: string[] = [] // 문제 제기 기간이 끝나 지급할 수 있는 예약
 for (const [i, [status, make, name, cls, price, days, who]] of ([['requested', 'Hyundai', 'Accent', 'small', 900_000, 4, 1], ['accepted', 'Mazda', 'CX-5', 'mid', 1_100_000, 5, 1], ['confirmed', 'Ford', 'Everest', 'large', 1_400_000, 3, 2], ['cancelled', 'Kia', 'Morning', 'small', 900_000, 6, 2], ['no_show', 'Toyota', 'Camry', 'mid', 1_100_000, -2, 2],
-  ['confirmed', 'Toyota', 'Vios', 'small', 900_000, 0, 1], ['completed', 'Mazda', '3', 'small', 900_000, -1, 2], ['disputed', 'Honda', 'City', 'small', 900_000, -3, 2]] as const).entries()) {
+  ['confirmed', 'Toyota', 'Vios', 'small', 900_000, 0, 1], ['completed', 'Mazda', '3', 'small', 900_000, -1, 2], ['disputed', 'Honda', 'City', 'small', 900_000, -3, 2],
+  ['completed', 'Toyota', 'Vios', 'small', 900_000, -14, 2], ['completed', 'Hyundai', 'Tucson', 'mid', 1_100_000, -20, 2]] as const).entries()) {
   const steps = PATHS[status], paid = steps.includes('confirmed'), over = ['cancelled', 'no_show'].includes(status)
   // 0일은 지금 바로 현장 검수를 시작해 볼 수 있는 예약이다
   const start = days ? localToUtc(addDays(localDate(new Date(), 'Asia/Ho_Chi_Minh'), days), '09:00', 'Asia/Ho_Chi_Minh') : new Date(Date.now() + 30 * 60_000)
@@ -141,7 +143,20 @@ for (const [i, [status, make, name, cls, price, days, who]] of ([['requested', '
     return b.id as string
   })
   if (status === 'completed' || status === 'disputed') await report(id, vehicle, checkers[who].id, start, status === 'disputed')
+  if (days < -10) {
+    await q(`UPDATE check_inspections SET published_at=$2::timestamptz+interval '1 day', dispute_until=$2::timestamptz+interval '8 days', call_until=$2::timestamptz+interval '4 days' WHERE booking_id=$1`, [id, start])
+    old.push(id)
+  }
 }
+// 정산: 전문가 3은 지급 대기 한 건과 받은 내역 한 건, 전문가 2는 계좌 확인 대기, 전문가 1은 계좌 없음
+await q(`UPDATE check_experts SET bank_bin='970436', bank_account='0000000003', bank_holder='CHUYEN GIA DEMO 3', bank_confirmed_at=now() WHERE id=$1`, [checkers[2].id])
+await q(`UPDATE check_experts SET bank_bin='970407', bank_account='0000000002', bank_holder='CHUYEN GIA DEMO 2' WHERE id=$1`, [checkers[1].id])
+await tx(async (db) => {
+  const ref = 'DEMO-PAY-1', pay = 825_000
+  const p = (await one(`INSERT INTO check_payouts (expert_id,gross,offset_amount,deduction,bank,bank_ref,note,is_test,created_by,at) VALUES ($1,$2,0,0,$3,$4,'Dữ liệu mẫu',true,$5,now()-interval '5 days') RETURNING id`, [checkers[2].id, pay, { bin: '970436', bank: 'Vietcombank', account: '0000000003', holder: 'CHUYEN GIA DEMO 3' }, ref, boss.id], db))!
+  const l = (await one(`INSERT INTO check_ledger (booking_id,kind,amount,bank_ref,created_by,at) VALUES ($1,'payout',$2,$3,$4,now()-interval '5 days') RETURNING id`, [old[1], pay, ref, boss.id], db))!
+  await db.query('INSERT INTO check_payout_items (payout_id,booking_id,amount,ledger_id) VALUES ($1,$2,$3,$4)', [p.id, old[1], pay, l.id])
+})
 await pool.query('DELETE FROM notifications WHERE user_id=$1', [k2.id])
 console.log(`데모 계정 비밀번호: ${password}
   고객   khach@demo.care

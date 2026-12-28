@@ -1,5 +1,6 @@
 // CHECK 품질 관리: 리포트와 문제 제기, 후기, 체크리스트 판, 사진 용량
 import { useState } from 'react'
+import { payFor } from '../../../shared/check.ts'
 import { BASE_PHOTOS, WEIGHTS, type Checklist, type Section } from '../../../shared/inspection.ts'
 import { DisputeView, ReportView } from '../check/Report.tsx'
 import { api, ApiError, useAction, useApi, useApp, type Row } from '../lib.tsx'
@@ -18,8 +19,11 @@ export function Quality({ b, dispute, review, net, done }: { b: Row; dispute: Ro
     {dispute && <><h3>{t('cd.title')}</h3><DisputeView d={dispute} />{!dispute.reply && b.status === 'disputed' && <p className="note">{t('ckq.no_reply')}</p>}</>}
     {b.status === 'disputed' && <div className="next calm"><h3>{t('ckq.decide')}</h3><Form submit={t('ckq.decide_do')} fields={[
       { k: 'outcome', label: t('ckq.outcome'), type: 'select', req: true, opts: ['keep', 'revise', 'refund'].map((x) => [x, t(`ckq.o_${x}`)]) },
-      { k: 'refund', label: t('cka.will_refund'), type: 'money', req: true, hint: t('ckq.refund_hint', { v: money(held) }), show: (v) => v.outcome === 'refund' }, { k: 'note', label: t('ckq.note'), type: 'area', req: true, hint: t('ckq.note_hint') }]}
-      onSubmit={(v) => done((v.outcome === 'refund' ? secure : api)('POST', `${at}/resolve`, { ...v, refund: v.refund ?? 0 }))} /></div>}
+      { k: 'refund', label: t('cka.will_refund'), type: 'money', req: true, hint: t('ckq.refund_hint', { v: money(held) }), show: (v) => v.outcome === 'refund' }, { k: 'custom', label: t('cpo.edit'), type: 'check', hint: t('cpo.edit_hint') }, { k: 'pay', label: t('cpo.amount'), type: 'money', req: true, show: (v) => v.custom }, { k: 'note', label: t('ckq.note'), type: 'area', req: true, hint: t('ckq.note_hint') }]}
+      onSubmit={({ custom, pay, ...v }) => done((v.outcome === 'refund' || custom ? secure : api)('POST', `${at}/resolve`, { ...v, refund: v.refund ?? 0, pay: custom ? pay : null }))}>{(v) => {
+        const kept = Math.max(0, Math.min(held - (v.outcome === 'refund' ? Number(v.refund) || 0 : 0), b.total))
+        return <table className="ledger"><tbody><tr><th>{t('cpo.kept_now')}</th><td>{money(kept)}</td></tr><tr className="sum"><th>{t('cpo.box')}</th><td>{money(payFor({ share: b.share, total: b.total, kept, override: v.custom ? Number(v.pay) || 0 : null }))}</td></tr></tbody></table>
+      }}</Form></div>}
     {review && <><h3>{t('cv.title')}</h3><Stars value={review.rating} /><p className="pre">{review.body}</p></>}
     {open && <AdminReport id={b.id} close={() => setOpen(false)} />}
   </>

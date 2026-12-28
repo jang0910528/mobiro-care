@@ -22,6 +22,7 @@ import checkAfterRoutes from './check/after.ts'
 import checkChecklistRoutes from './check/checklist.ts'
 import checkInspectionRoutes from './check/inspection.ts'
 import checkAdminRoutes from './check/admin.ts'
+import checkPayoutRoutes from './check/payouts.ts'
 
 export async function build(opts: { logger?: boolean } = {}) {
   // 프록시 1단 뒤에서만 X-Forwarded-For를 신뢰
@@ -64,7 +65,7 @@ export async function build(opts: { logger?: boolean } = {}) {
   })
 
   app.get('/api/health', async () => ({ ok: !!(await one('SELECT 1')) }))
-  for (const r of [authRoutes, publicRoutes, customerRoutes, partnerRoutes, adminRoutes, fileRoutes, checkPublicRoutes, checkCustomerRoutes, checkExpertRoutes, checkInspectionRoutes, checkAfterRoutes, checkChecklistRoutes, checkAdminRoutes]) await app.register(r)
+  for (const r of [authRoutes, publicRoutes, customerRoutes, partnerRoutes, adminRoutes, fileRoutes, checkPublicRoutes, checkCustomerRoutes, checkExpertRoutes, checkInspectionRoutes, checkAfterRoutes, checkChecklistRoutes, checkAdminRoutes, checkPayoutRoutes]) await app.register(r)
 
   const dist = resolve(import.meta.dirname, '../dist')
   if (existsSync(dist)) {

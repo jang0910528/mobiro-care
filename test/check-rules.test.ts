@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { acceptBy, canBookToday, canMoveCheck, CHECK_ACTIVE, CHECK_OCCUPYING, crc16, expertShare, payBy, refundAmount, total, vietQr } from '../shared/check.ts'
+import { acceptBy, canBookToday, canMoveCheck, CHECK_ACTIVE, CHECK_OCCUPYING, crc16, expertShare, payBy, payday, payFor, refundAmount, total, vietQr } from '../shared/check.ts'
 
 const slot = new Date('2027-01-10T03:00:00Z') // 현지 10:00
 const dayBefore18 = new Date('2027-01-09T11:00:00Z') // 현지 전날 18:00
@@ -51,4 +51,22 @@ it('VietQR', () => {
 it('당일 접수는 현지 8시부터 17시 전까지', () => {
   const at = (t: string) => canBookToday(new Date(`2027-01-10T${t}+07:00`))
   assert.deepEqual([at('07:59:59'), at('08:00:00'), at('16:59:59'), at('17:00:00')], [false, true, true, false])
+})
+it('전문가 지급액: 기본 몫을 모비로에 남은 돈의 비율대로 나눈다', () => {
+  const share = expertShare({ inspection: 900_000, contract: 0, travel: 0, rate: 25 })
+  const pay = (kept: number, over: number | null = null) => payFor({ share, total: 900_000, kept, override: over })
+  assert.deepEqual([900_000, 600_000, 100_000, 0].map((k) => pay(k)), [675_000, 450_000, 75_000, 0])
+  assert.equal(pay(1_000_000), 675_000, '초과 입금은 넣지 않는다')
+  assert.equal(pay(-5), 0)
+  assert.equal(payFor({ share: 675_000, total: 900_000, kept: 333_333, override: null }), 250_000) // 249.999,75
+  assert.equal(pay(600_000, 0), 0)
+  assert.equal(pay(600_000, 600_000), 600_000)
+  assert.equal(pay(600_000, 900_000), 600_000, '관리자가 정한 금액도 남은 돈을 넘지 않는다')
+})
+it('정산일: 그날 0시 전에 조건이 된 예약까지', () => {
+  // 2027-01-05는 화요일. 현지 0시는 전날 17:00Z
+  assert.equal(payday(new Date('2027-01-04T16:59:59Z'), 2), '2027-01-05')
+  assert.equal(payday(new Date('2027-01-04T17:00:00Z'), 2), '2027-01-12')
+  assert.equal(payday(new Date('2027-01-04T17:00:00Z'), 0), '2027-01-10')
+  assert.equal(payday(new Date('2027-01-08T16:00:00Z'), 6), '2027-01-09')
 })

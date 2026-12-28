@@ -1,4 +1,4 @@
-import { CalendarClock, ClipboardList, IdCard, MapPin, Phone } from 'lucide-react'
+import { Banknote, CalendarClock, ClipboardList, IdCard, MapPin, Phone } from 'lucide-react'
 import { StrictMode, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useParams } from 'react-router'
@@ -12,6 +12,7 @@ import { Inspect, LocalJobs, FieldPanel, ProReport, useSync } from './Inspect.ts
 import { leaveSafely } from './store.ts'
 import { carName, Left, usePolling } from './Bookings.tsx'
 import { useCatalog } from './Home.tsx'
+import { PayLine, Payouts } from './Payouts.tsx'
 
 function ProfileForm({ prev, apply, done }: { prev?: Row; apply: boolean; done: () => void }) {
   const { t, L } = useApp()
@@ -23,7 +24,7 @@ function ProfileForm({ prev, apply, done }: { prev?: Row; apply: boolean; done: 
       { k: 'docs', label: t('cp.docs'), type: 'files', kind: 'expert_doc', accept: 'image/*,application/pdf', hint: t('cp.docs_hint') }, { k: 'photo', label: t('cp.photo'), type: 'photo', kind: 'expert_photo' },
       { k: 'brands', label: t('ck.brands'), type: 'tags', hint: 'Toyota, Hyundai, VinFast' }, { k: 'equipment', label: t('ck.equipment'), type: 'multi', opts: CHECK_EQUIPMENT.map((x) => [x, t('eq.' + x)]) },
       { k: 'excluded_classes', label: t('cp.excluded'), type: 'multi', opts: c.classes.map((x: Row) => [x.code, L(x, 'name')]) }, { k: 'ev', label: t('cp.ev'), type: 'check' },
-      { k: 'notice', label: t('cp.notice'), type: 'area' }, { k: 'bank_info', label: t('cp.bank'), hint: t('cp.bank_hint') }, { k: 'not_dealer', label: t('cp.not_dealer'), type: 'check', req: true },
+      { k: 'notice', label: t('cp.notice'), type: 'area' }, { k: 'not_dealer', label: t('cp.not_dealer'), type: 'check', req: true },
     ]
     return <Form submit={t(apply ? 'cp.send' : 'save')} init={prev ?? {}} fields={fields} onSubmit={async (v) => { await api(apply ? 'POST' : 'PUT', apply ? '/check/pro/apply' : '/check/pro/profile', v); done() }} />
   }}</Load>
@@ -61,7 +62,7 @@ function Booking() {
   const [sheet, setSheet] = useState('')
   const { busy, run } = useAction()
   usePolling(q.reload)
-  return <Page title={t('ck.booking')}><Load q={q}>{({ booking: b, events, dispute, review }) => {
+  return <Page title={t('ck.booking')}><Load q={q}>{({ booking: b, events, dispute, review, pay }) => {
     const open = b.address != null
     return <>
       <section className="jobhead"><Status s={b.status} ns="cst" /><h2>{carName(b)}</h2><p className="when">{date(b.slot_start, { time: true, long: true })}</p><p className="muted">{b.code}</p></section>
@@ -71,7 +72,7 @@ function Booking() {
       <section><h2>{t('ck.details')}</h2>
         {open ? <><p className="when">{b.address}</p><div className="calls"><a className="btn line" href={`https://www.google.com/maps/search/?api=1&query=${b.lat},${b.lng}`} target="_blank" rel="noopener"><MapPin size={18} aria-hidden />{t('cp.map')}</a>{b.user_phone && <a className="btn line" href={`tel:${b.user_phone}`}><Phone size={18} aria-hidden />{t('cp.call_customer')}</a>}{b.seller_phone && <a className="btn line" href={`tel:${b.seller_phone}`}><Phone size={18} aria-hidden />{t('cp.call_seller')}</a>}</div></> : ['requested', 'accepted'].includes(b.status) && <p className="note">{t('cp.hidden')}</p>}
         <dl className="info">{([['f.region', L(b, 'region')], ['actor.customer', b.user_name], ['ck.seller', b.seller_name], ['f.fuel', t('fuel.' + b.vehicle.fuel)], ['f.mileage', b.vehicle.mileage?.toLocaleString('vi-VN')], ['ck.modes', t(`ck.mode_${b.mode}`)], ['ck.contract', b.contract && t('yes')], ['ck.listing', b.listing_url && <a className="link" href={b.listing_url} target="_blank" rel="noopener noreferrer">{t('open_detail')}</a>], ['ck.ask', b.notes]] as [string, ReactNode][]).filter(([, x]) => x).map(([k, x]) => <div className="pair" key={k}><dt>{t(k)}</dt><dd>{x}</dd></div>)}</dl></section>
-      <section><h2>{t('cp.earn')}</h2><table className="tariff breakdown"><tbody><tr><th scope="row">{t('ck.inspection_fee')}</th><td>{money(b.price_inspection)}</td></tr>{b.price_contract > 0 && <tr><th scope="row">{t('ck.contract')}</th><td>{money(b.price_contract)}</td></tr>}<tr><th scope="row">{t('ck.travel_fee')}</th><td>{money(b.travel_fee)}</td></tr><tr><th scope="row">{t('commission')} {b.commission_rate}%</th><td>-{money(b.total - b.share)}</td></tr><tr className="grand"><th scope="row">{t('cp.share')}</th><td>{money(b.share)}</td></tr></tbody></table><p className="note">{t('cp.earn_note')}</p></section>
+      <section><h2>{t('cp.earn')}</h2><table className="tariff breakdown"><tbody><tr><th scope="row">{t('ck.inspection_fee')}</th><td>{money(b.price_inspection)}</td></tr>{b.price_contract > 0 && <tr><th scope="row">{t('ck.contract')}</th><td>{money(b.price_contract)}</td></tr>}<tr><th scope="row">{t('ck.travel_fee')}</th><td>{money(b.travel_fee)}</td></tr><tr><th scope="row">{t('commission')} {b.commission_rate}%</th><td>-{money(b.total - b.share)}</td></tr><tr className="grand"><th scope="row">{t('cp.share')}</th><td>{money(b.share)}</td></tr></tbody></table>{pay ? <PayLine pay={pay} /> : <p className="note">{t('cp.earn_note')}</p>}</section>
       <section><h2>{t('history')}</h2><Timeline events={events} ns="cst" /></section>
       {['accepted', 'confirmed'].includes(b.status) && <section className="foot"><button type="button" className="link bad-text" onClick={() => setSheet('cancel')}>{t('ck.cancel')}</button></section>}
       {sheet && <Sheet title={t(sheet === 'cancel' ? 'ck.cancel' : 'cp.decline')} onClose={() => setSheet('')}><p>{t(sheet === 'cancel' ? 'cp.cancel_note' : 'cp.decline_note')}</p><Form submit={t(sheet === 'cancel' ? 'ck.cancel_do' : 'cp.decline')} fields={[{ k: 'reason', label: t('f.reason'), type: 'area', req: true }]} onSubmit={async (v) => { await api('POST', `/check/pro/bookings/${id}/${sheet}`, v); setSheet(''); toast(t('ok.saved')); q.reload() }} /></Sheet>}
@@ -105,13 +106,14 @@ function Shell() {
   const loc = useLocation()
   useEffect(() => { scrollTo(0, 0) }, [loc.pathname])
   useSync()
-  const tabs = [['/', ClipboardList, 'cp.jobs'], ['/schedule', CalendarClock, 'cp.schedule'], ['/profile', IdCard, 'cp.profile']] as const
+  const tabs = [['/', ClipboardList, 'cp.jobs'], ['/schedule', CalendarClock, 'cp.schedule'], ['/payouts', Banknote, 'cpo.title'], ['/profile', IdCard, 'cp.profile']] as const
   return <div className="app pro"><Auth why="cp.login_why"><Routes>
     <Route path="/" element={<Home />} />
     <Route path="/bookings/:id" element={<Booking />} />
     <Route path="/bookings/:id/report" element={<ProReport />} />
     <Route path="/inspect/:id/:part?" element={<Inspect />} />
     <Route path="/schedule" element={<Schedule />} />
+    <Route path="/payouts" element={<Payouts />} />
     <Route path="/profile" element={<Profile />} />
     <Route path="/notifications" element={<Alerts />} />
     <Route path="*" element={<Navigate to="/" replace />} />

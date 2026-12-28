@@ -7,6 +7,7 @@ import { idOf, money, need, needElevated, text } from '../http.ts'
 import { expertUser, lockCheck, moveCheck, netPaid } from './bookings.ts'
 import { expertOf } from './expert.ts'
 import { requestRevision } from './inspection.ts'
+import { setPay } from './payouts.ts'
 
 const A = ['admin', 'super_admin']
 /** 예약 상세에 함께 보여 주는 문제 제기와 후기 */
@@ -46,8 +47,8 @@ export default async function (app: FastifyInstance) {
     return { ok: true }
   })
   app.post('/api/admin/check/bookings/:id/resolve', async (req) => {
-    const x = z.object({ outcome: z.enum(['keep', 'revise', 'refund']), refund: money, note: text(1000, 2) }).refine((v) => (v.outcome === 'refund') === (v.refund > 0)).parse(req.body)
-    const u = x.outcome === 'refund' ? needElevated(req, ...A) : need(req, ...A)
+    const x = z.object({ outcome: z.enum(['keep', 'revise', 'refund']), refund: money, pay: money.nullish(), note: text(1000, 2) }).refine((v) => (v.outcome === 'refund') === (v.refund > 0)).parse(req.body)
+    const u = x.outcome === 'refund' || x.pay != null ? needElevated(req, ...A) : need(req, ...A)
     await tx(async (db) => {
       const b = await lockCheck(db, idOf(req))
       if (b.status !== 'disputed') fail(409, 'invalid_transition')
@@ -56,6 +57,7 @@ export default async function (app: FastifyInstance) {
       if (x.refund > held) fail(409, 'refund_exceeds')
       if (x.outcome === 'revise') await requestRevision(db, b, x.note, u, req.ip)
       await moveCheck(db, b, x.refund === held && held > 0 ? 'cancelled' : 'completed', 'admin', u, { refund_due: b.refund_due + x.refund, refund_agreed: b.refund_agreed + x.refund }, x.note, true)
+      if (x.pay != null) await setPay(db, b, x.pay, x.note)
       await db.query('UPDATE check_disputes SET outcome=$2,refund=$3,note=$4,resolved_by=$5,resolved_at=now() WHERE booking_id=$1', [b.id, x.outcome, x.refund, x.note, u.id])
       const type = `check_dispute_${x.outcome}`
       await notify(db, b.user_id, type, { code: b.code, note: x.note }, `/bookings/${b.id}`)

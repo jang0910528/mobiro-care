@@ -38,4 +38,10 @@ Trong 3 ngày sau khi phát hành, khách có thể gọi hỏi bạn. Nếu kh�
 
 Phí kiểm tra và phí hỗ trợ hợp đồng trừ hoa hồng, cộng phí đi lại. Phí đi lại không tính hoa hồng. Không nhận tiền trực tiếp từ khách.
 
+1. Trong mục **Thanh toán**, đăng ký ngân hàng, số tài khoản và tên chủ tài khoản. Mobiro gọi điện xác nhận rồi mới trả tiền. Mỗi lần đổi tài khoản sẽ xác nhận lại. Nếu nhận được thông báo mà bạn không đổi, hãy liên hệ ngay.
+2. Sau khi phát hành báo cáo và hết thời hạn khiếu nại (thường 7 ngày), tiền được trả vào ngày thanh toán kế tiếp (thường là thứ Ba). Nếu có khiếu nại hoặc yêu cầu bổ sung, tiền được trả sau khi giải quyết xong.
+3. Mục **Thanh toán** cho biết số tiền sắp nhận, các lịch đang chờ và lý do, các khoản đã nhận kèm mã giao dịch, và tệp CSV theo tháng.
+
+Với lịch bị hoàn tiền, bạn nhận theo tỷ lệ số tiền còn giữ. Nếu Mobiro đổi số tiền, giữ lại hoặc khấu trừ, lý do sẽ hiện cùng khoản đó.
+
 Nếu đổi kinh nghiệm hoặc chứng chỉ, hồ sơ sẽ được duyệt lại và bạn tạm thời không nhận lịch mới. Các lịch đã nhận vẫn tiếp tục.
