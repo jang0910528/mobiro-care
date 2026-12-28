@@ -1,4 +1,4 @@
-import { BookOpenText, Calendar, ChevronRight, FileCheck2, MessageCircleQuestion, Tag, UserRoundCheck } from 'lucide-react'
+import { Calendar, ChevronRight } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { isoDay, useApi, useApp, type Row } from '../lib.tsx'
@@ -7,6 +7,7 @@ import { Btn, Lang, Load, Stars } from '../ui.tsx'
 import { Face } from './Experts.tsx'
 import { BookingCard } from './Bookings.tsx'
 import hero from './hero.webp'
+import icons from './quick.webp'
 
 export const useCatalog = () => useApi('/check/catalog')
 
@@ -88,22 +89,23 @@ function ExpertStrip() {
   return <div className="block"><div className="blockhead"><h2>{t('ck.experts')}</h2><Link to="/experts">{t('ck.see_all')}<ChevronRight size={18} aria-hidden /></Link></div>
     <Load q={q}>{(d) => { const list = d.experts.filter(FILTERS[f]).slice(0, 8); return <>
       <div className="pills" role="group" aria-label={t('ck.sort')}>{(Object.keys(FILTERS) as (keyof typeof FILTERS)[]).map((k) => <button type="button" key={k} aria-pressed={f === k} onClick={() => setF(k)}>{t(FILTER_NAME[k])}</button>)}</div>
-      {list.length ? <div className="xstrip">{list.map((e: Row) => <Link key={e.id} className="xcard" to={`/experts/${e.id}`}><Face e={e} /><b>{e.name}</b><span className="small muted">{t('ck.career_years', { n: e.career_years })}</span>
-        <span className="small">{e.stats.reviews ? <Stars value={e.stats.rating} count={e.stats.reviews} /> : <span className="fresh">{t('cv.new')}</span>}</span>{e.brands.length > 0 && <span className="small muted clip">{e.brands.join(', ')}</span>}{e.price != null && <b className="amount">{money(e.price)}</b>}</Link>)}</div> : <p className="state">{t('ck.no_experts_yet')}</p>}</> }}</Load></div>
+      {list.length ? <div className="xstrip">{list.map((e: Row) => <Link key={e.id} className="xcard" to={`/experts/${e.id}`}><span className="who"><Face e={e} /><span><b>{e.name}</b><span className="small muted">{t('ck.career_years', { n: e.career_years })}</span>
+        <span className="small">{e.stats.reviews ? <Stars value={e.stats.rating} count={e.stats.reviews} /> : <span className="fresh">{t('cv.new')}</span>}</span></span></span>
+        {e.brands.length > 0 && <span className="brands">{e.brands.slice(0, 3).map((b: string) => <i key={b}>{b}</i>)}</span>}{e.price != null && <b className="amount">{money(e.price)}</b>}<span className="more">{t('ck.profile')}</span></Link>)}</div> : <p className="state">{t('ck.no_experts_yet')}</p>}</> }}</Load></div>
 }
 export default function Home() {
   const { t, me } = useApp()
   document.title = 'MOBIRO CHECK'
-  const quick = [['/experts', UserRoundCheck, 'ck.q_experts'], ['/example', FileCheck2, 'ck.q_example'], ['/price', Tag, 'ck.q_price'], ['/guide', BookOpenText, 'ck.q_guide'], ['/support', MessageCircleQuestion, 'ck.q_support']] as const
+  const quick = [['/experts', 'ck.q_experts'], ['/example', 'ck.q_example'], ['/price', 'ck.q_price'], ['/guide', 'ck.q_guide'], ['/support', 'ck.q_support']] as const
   return <main className="home">
     <header className="top"><b className="logo">MOBIRO <span>CHECK</span></b><Lang short />{me && <BellLink />}</header>
     {me && <Ongoing />}
     <div className="intro"><img src={hero} width={719} height={408} alt="" /><div><h1>{t('ck.hero')}</h1><p>{t('ck.hero_sub')}</p></div></div>
     <Finder title={t('ck.finder')} />
-    <nav className="quick" aria-label={t('ck.quick')}>{quick.map(([to, I, k]) => <Link key={k} to={to}><I size={30} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></Link>)}</nav>
+    <nav className="quick" aria-label={t('ck.quick')}>{quick.map(([to, k], i) => <Link key={k} to={to}><i style={{ backgroundImage: `url(${icons})`, backgroundPositionX: `${i * 25}%` }} aria-hidden /><span>{t(k)}</span></Link>)}</nav>
     <ExpertStrip />
     <div className="cards">
-      <section><h2>{t('ck.how')}</h2><Steps /><Link className="btn soft wide" to="/guide">{t('ck.guide_more')}<ChevronRight size={18} aria-hidden /></Link></section>
+      <section><h2>{t('ck.how')}</h2><Steps /></section>
       <section><h2>{t('ck.looks')}</h2><BodyMap /></section>
       <section className="faq"><h2>{t('ck.faq')}</h2>{[1, 2, 3, 4, 5].map((n) => <details key={n}><summary>{t(`ck.q${n}`)}</summary><p>{t(`ck.a${n}`)}</p></details>)}</section>
     </div>

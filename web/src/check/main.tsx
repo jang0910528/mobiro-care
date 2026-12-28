@@ -25,7 +25,7 @@ function Shell() {
   const tabs = [['/', House, 'nav.home'], ['/experts', UsersRound, 'ck.nav_experts'], ['/bookings', CalendarCheck, 'ck.mine'], ['/me', UserRound, 'nav.me']] as const
   // 예약을 고르고 적는 동안에는 아래 메뉴 대신 진행 단추만 둔다
   const focus = /^\/(book|experts)\/./.test(loc.pathname)
-  return <div className={'app' + (focus ? ' focus' : '')}>
+  return <div className={'app ck' + (focus ? ' focus' : '')}>
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/guide" element={<Guide />} />

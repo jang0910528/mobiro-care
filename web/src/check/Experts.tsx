@@ -5,7 +5,7 @@ import { Page } from '../shell.tsx'
 import { Btn, Load, Sheet, Stars } from '../ui.tsx'
 import { Finder, useCatalog } from './Home.tsx'
 
-export const Face = ({ e, big }: { e: Row; big?: boolean }) => e.photo ? <img className={'face' + (big ? ' big' : '')} src={fileUrl(e.photo)} alt="" loading="lazy" /> : <span className={'face' + (big ? ' big' : '')} aria-hidden>{e.name.trim().split(/\s+/).at(-1)[0]}</span>
+export const Face = ({ e, big }: { e: Row; big?: boolean }) => e.photo ? <img className={'face' + (big ? ' big' : '')} src={fileUrl(e.photo)} alt="" loading="lazy" /> : <span className={'face' + (big ? ' big' : '')} aria-hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="7.6" r="4.4" /><path d="M3.4 21.4c0-5 3.6-7.7 8.6-7.7s8.6 2.7 8.6 7.7c0 .4-.3.6-.7.6H4.1c-.4 0-.7-.2-.7-.6Z" /></svg></span>
 export function ExpertRow({ e, to }: { e: Row; to: string }) {
   const { t, L, money } = useApp()
   return <Link className="expert" to={to}><Face e={e} /><span className="grow"><b>{e.name}</b><span className="small">{t('ck.career_years', { n: e.career_years })}{e.ev && `, ${t('ck.sees_ev')}`}</span>
