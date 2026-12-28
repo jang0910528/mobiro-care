@@ -7,7 +7,7 @@ export type Entry = AnswerRow & { rev: number }
 export type Shot = { id: string; item: string; file?: string; sent: boolean; gone?: boolean; bad?: boolean }
 export type Info = { model_id: number | null; year: number; fuel: string; odometer: number | null; plate: string; vin: string; summary: string; lang: 'ko' | 'vi'; rev: number }
 export type Job = {
-  id: string; user: string; version: number; content: Checklist; booking: Row; models: Row[]; edition: number; readyAt: string
+  id: string; user: string; version: number; content: Checklist; booking: Row; models: Row[]; edition: number; readyAt: string; ai?: boolean
   started: string | null; startSent: boolean; finish: boolean; reportDue: string | null; revising: boolean
   info: Info; infoSent: number; answers: Record<string, Entry>; sent: Record<string, number>; shots: Shot[]
 }
@@ -195,7 +195,7 @@ export class Field {
     for (const x of there.values()) if (!shots.some((s) => s.id === x.id)) shots.push({ id: x.id, item: x.item, file: x.file_id, sent: true })
     const editable = ['confirmed', 'inspecting', 'reporting'].includes(st) || (!!i?.revising_at && ['completed', 'disputed'].includes(st))
     const job: Job = {
-      id: this.id, user: this.user, booking: p.booking, models, edition: p.edition, readyAt: new Date().toISOString(),
+      id: this.id, user: this.user, booking: p.booking, models, edition: p.edition, ai: p.ai, readyAt: new Date().toISOString(),
       // 통신 없이 시작했으면 그때 쓰던 체크리스트를 유지한다
       ...(old?.started && !i ? { version: old.version, content: old.content } : { version: p.checklist.version, content: p.checklist.content }),
       started: i?.started_at ?? old?.started ?? null, startSent: !!i, finish: !!old?.finish && (st === 'inspecting' || (!i && st === 'confirmed')), reportDue: i?.report_due ?? null, revising: !!i?.revising_at,
@@ -213,11 +213,17 @@ export class Field {
   }
   async takeOver() { await api('POST', this.base + '/take-over', { device: device() }); this.set({ block: '' }); await this.pull() }
   async revise() { await api('POST', this.base + '/revise', { device: device() }); await this.pull() }
-  async publish(x: { name: string; signature: string; agree: true; reason: string }) {
+  async publish(x: { name: string; signature: string; agree: true; reason: string; draft_read?: boolean }) {
     await this.sync()
     if (pendingOf(this.view.job!)) throw new ApiError('unsent')
     await api('POST', this.base + '/publish', { ...x, device: device() })
     await this.forget()
+  }
+  /** AI 의견 초안. 적은 것을 모두 보낸 뒤에 부탁한다 */
+  async draft(): Promise<string> {
+    await this.sync()
+    if (pendingOf(this.view.job!)) throw new ApiError('unsent')
+    return (await api('POST', this.base + '/draft', { device: device() })).draft
   }
   /** 이 검수를 휴대전화에서 지운다 */
   async forget() {

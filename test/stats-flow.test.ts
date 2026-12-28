@@ -55,6 +55,7 @@ describe('통계', () => {
     assert.deepEqual([await count('2024-03-10', '2024-03-10'), await count('2024-03-11', '2024-03-11')], [1, 0])
     await q('UPDATE check_bookings SET is_test=true WHERE id=$1', [x.id])
     assert.equal(await count('2024-03-10', '2024-03-10'), 0)
+    assert.equal(mine(await adm.ok('GET', '/admin/check/stats?by=expert&from=2024-03-10&to=2024-03-10&test=1'), e.expertId).requested, 1)
   })
   it('10건부터 비율을 보여 준다', async () => {
     for (let i = 0; i < 9; i++) { const x = await checkBooking(e2, 'accepted', { region_id: 6, expected_total: 1_100_000, date: new Date(Date.now() + (3 + i) * 864e5).toISOString().slice(0, 10) }); await q(`UPDATE check_bookings SET status='completed', confirmed_at=now() WHERE id=$1`, [x.id]) }

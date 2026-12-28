@@ -57,9 +57,9 @@ export async function setPay(db: Db, b: Row, amount: number | null, reason: stri
   await guardPaid(db, b.id)
 }
 
-/** 통계: 기간에 신청한 예약의 돈을 누구 몫인지로 나눈다. 돈 맞추기와 같은 계산이고 시험용은 뺀다 */
-export async function splitBetween(from: Date, to: Date): Promise<Map<string, Row>> {
-  const rows = await q(`${JOBS} WHERE NOT b.is_test AND b.created_at>=$1 AND b.created_at<$2 AND m.paid<>0`, [from, to])
+/** 통계: 기간에 신청한 예약의 돈을 누구 몫인지로 나눈다. 돈 맞추기와 같은 계산이다 */
+export async function splitBetween(from: Date, to: Date, test: boolean): Promise<Map<string, Row>> {
+  const rows = await q(`${JOBS} WHERE b.is_test=$3 AND b.created_at>=$1 AND b.created_at<$2 AND m.paid<>0`, [from, to, test])
   return new Map(rows.map((b) => {
     const kept = keptOf(b), ended = ['completed', 'cancelled', 'no_show'].includes(b.status), pay = ended ? jobOf(b).amount : 0
     return [b.id, { paid: b.paid, refunded: b.refunded, refund_due: b.refund_due, expert_share: pay, mobiro_share: ended ? kept - pay : 0, working: ended ? 0 : kept }]

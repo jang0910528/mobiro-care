@@ -14,7 +14,7 @@ export const consultsOf = async (bookingId: string) => ({
   consult_open: (await settings()).check_consult_open === true,
   consults: await q('SELECT id,kind,call_time,note,status,partner_id,partner_name,partner_answer,share_report,forwarded_at,created_at FROM check_consults WHERE booking_id=$1 ORDER BY created_at DESC', [bookingId]),
 })
-export const consultTodo = async (): Promise<Row> => must(await one(`SELECT count(*) FILTER (WHERE status='received' OR (status='contacted' AND partner_answer='yes')) AS consults, count(*) FILTER (WHERE status='cancelled' AND forwarded_at IS NOT NULL AND withdraw_told_at IS NULL) AS consults_withdrawn FROM check_consults`))
+export const consultTodo = async (): Promise<Row> => must(await one(`SELECT count(*) FILTER (WHERE status='received' OR (status='contacted' AND 'yes'=partner_answer)) AS consults, count(*) FILTER (WHERE status='cancelled' AND forwarded_at IS NOT NULL AND withdraw_told_at IS NULL) AS consults_withdrawn FROM check_consults`))
 /** 끝난 지 90일이 지난 신청의 글을 지운다. 언제 무엇에 동의했는지는 남긴다 */
 export const purgeConsults = () => q(`UPDATE check_consults SET call_time='',note='',admin_note='',purged_at=now() WHERE purged_at IS NULL AND ended_at<now()-$1*interval '1 day'`, [KEEP_DAYS])
 export async function forgetConsults(db: Db, userId: string) {
@@ -66,7 +66,7 @@ export default async function (app: FastifyInstance) {
     need(req, ...A)
     const f = z.object({ status: z.string().max(100).default('') }).parse(req.query)
     return q(`SELECT c.id,c.kind,c.status,c.partner_name,c.partner_answer,c.created_at,c.is_test,c.forwarded_at IS NOT NULL AND c.status='cancelled' AND c.withdraw_told_at IS NULL AS tell,b.code,b.vehicle,u.name AS customer FROM check_consults c JOIN check_bookings b ON b.id=c.booking_id JOIN users u ON u.id=c.user_id
-      WHERE $1='' OR ($1='withdrawn' AND c.status='cancelled' AND c.forwarded_at IS NOT NULL AND c.withdraw_told_at IS NULL) OR c.status=ANY(string_to_array($1,',')) ORDER BY (c.status='received') DESC, c.created_at DESC LIMIT 300`, [f.status])
+      WHERE $1='' OR ($1='todo' AND (c.status='received' OR (c.status='contacted' AND c.partner_answer='yes'))) OR ($1='withdrawn' AND c.status='cancelled' AND c.forwarded_at IS NOT NULL AND c.withdraw_told_at IS NULL) OR c.status=ANY(string_to_array($1,',')) ORDER BY (c.status='received') DESC, c.created_at DESC LIMIT 300`, [f.status])
   })
   app.get('/api/admin/check/consults/:id', async (req) => {
     const u = need(req, ...A)

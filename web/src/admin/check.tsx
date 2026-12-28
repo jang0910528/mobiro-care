@@ -3,6 +3,7 @@ import { Link, Navigate, NavLink, Route, Routes, useSearchParams } from 'react-r
 import { api, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Files, Form, Load, Sheet, Status, Timeline } from '../ui.tsx'
 import { H, secure } from './ui.tsx'
+import { AiPanel, ConsultAdmin, Stats } from './more.tsx'
 import { Checklists, Quality, Reviews, Storage } from './quality.tsx'
 import { PayBox, Payouts } from './payouts.tsx'
 
@@ -12,7 +13,7 @@ const Info = ({ rows }: { rows: [string, React.ReactNode][] }) => { const { t } 
 function Todo() {
   const { t } = useApp()
   const q = useApi('/admin/check/todo'), s = useApi('/admin/settings'), p = useApi('/admin/check/prices')
-  const links = { experts: '/check/experts?status=applied,reviewing', payments: '/check/bookings?todo=payments', refunds: '/check/bookings?todo=refunds', overdue: '/check/bookings?todo=overdue', report_late: '/check/bookings?todo=report_late', disputes: '/check/bookings?todo=disputes', reviews: '/check/reviews?status=reported', payouts: '/check/payouts', accounts: '/check/payouts', suspended_with_bookings: '/check/bookings?todo=suspended_with_bookings' }
+  const links = { experts: '/check/experts?status=applied,reviewing', payments: '/check/bookings?todo=payments', refunds: '/check/bookings?todo=refunds', overdue: '/check/bookings?todo=overdue', report_late: '/check/bookings?todo=report_late', disputes: '/check/bookings?todo=disputes', reviews: '/check/reviews?status=reported', payouts: '/check/payouts', accounts: '/check/payouts', suspended_with_bookings: '/check/bookings?todo=suspended_with_bookings', consults: '/check/consults?status=todo', consults_withdrawn: '/check/consults?status=withdrawn', translations: '/check/settings', ai_limit: '/check/settings' }
   return <><H title={t('cka.todo')} /><Load q={q}>{(d) => <div className="todo">{Object.entries(links).map(([k, to]) => <Link key={k} to={to} className={d[k] ? 'has' : ''}><b>{d[k]}</b><span>{t(`cka.t_${k}`)}</span></Link>)}</div>}</Load>
     {s.data && p.data && !s.data.check_open && <div className="note warn"><b>{t('cka.closed')}</b><ul className="plain">{!s.data.check_bank && <li>{t('cka.need_bank')} <Link className="link" to="/check/settings">{t('cka.settings')}</Link></li>}{!p.data.classes.some((c: Row) => c.price) && <li>{t('cka.need_price')} <Link className="link" to="/check/prices">{t('cka.prices')}</Link></li>}<li>{t('cka.need_open')} <Link className="link" to="/check/settings">{t('cka.settings')}</Link></li></ul></div>}</>
 }
@@ -104,11 +105,12 @@ function CheckSettings() {
     { k: 'check_cancel_fee', label: t('cka.cancel_fee'), type: 'money', req: true, hint: t('cka.cancel_fee_hint') }, { k: 'check_report_hours', label: t('ckq.hours'), type: 'int', req: true, min: 1, max: 240, hint: t('ckq.hours_hint') }, { k: 'check_dispute_days', label: t('ckq.dispute_days'), type: 'int', req: true, min: 1, max: 60, half: true }, { k: 'check_call_days', label: t('ckq.call_days'), type: 'int', req: true, min: 1, max: 60, half: true },
     { k: 'check_payout_weekday', label: t('cpo.weekday'), type: 'select', req: true, hint: t('cpo.weekday_hint'), opts: [0,1,2,3,4,5,6].map((x) => [x, t(`wd.${x}`)]) },
     { k: 'check_contract_price', label: t('cka.contract_price'), type: 'money', hint: t('cka.contract_hint') },
+    { k: 'check_consult_open', label: t('csa.open'), type: 'check', hint: t('csa.open_hint') }, { k: 'check_ai_open', label: t('cai.open'), type: 'check', hint: t('cai.open_hint') }, { k: 'check_ai_monthly', label: t('cai.monthly'), type: 'int', req: true, min: 0, max: 100000, hint: t('cai.monthly_hint') },
     { k: 'bin', label: t('cka.bin'), hint: t('cka.bin_hint') }, { k: 'bank', label: t('cka.bank') }, { k: 'account', label: t('cka.account'), half: true }, { k: 'name', label: t('cka.holder'), half: true },
-  ]} onSubmit={async ({ bin, bank, account, name, ...v }) => { await secure('PUT', '/admin/settings', { ...v, check_bank: bin || bank || account || name ? { bin, bank, account, name } : null }); toast(t('ok.saved')); q.reload() }} />{me!.role !== 'super_admin' && <p className="note">{t('set.super_only')}</p>}</div>}</Load><Storage /></>
+  ]} onSubmit={async ({ bin, bank, account, name, ...v }) => { await secure('PUT', '/admin/settings', { ...v, check_bank: bin || bank || account || name ? { bin, bank, account, name } : null }); toast(t('ok.saved')); q.reload() }} />{me!.role !== 'super_admin' && <p className="note">{t('set.super_only')}</p>}</div>}</Load><AiPanel /><Storage /></>
 }
 export function CheckAdmin() {
   const { t } = useApp()
-  return <><nav className="subnav" aria-label="MOBIRO CHECK">{[['', 'cka.todo'], ['/bookings', 'cka.bookings'], ['/experts', 'cka.experts'], ['/payouts', 'cpo.title'], ['/reviews', 'ckq.reviews'], ['/checklist', 'ckq.checklist'], ['/prices', 'cka.prices'], ['/settings', 'cka.settings']].map(([to, k]) => <NavLink key={k} to={'/check' + to} end>{t(k)}</NavLink>)}</nav>
-    <Routes><Route path="/" element={<Todo />} /><Route path="/bookings" element={<Bookings />} /><Route path="/experts" element={<Experts />} /><Route path="/payouts" element={<Payouts />} /><Route path="/reviews" element={<Reviews />} /><Route path="/checklist" element={<Checklists />} /><Route path="/prices" element={<Prices />} /><Route path="/settings" element={<CheckSettings />} /><Route path="*" element={<Navigate to="/check" replace />} /></Routes></>
+  return <><nav className="subnav" aria-label="MOBIRO CHECK">{[['', 'cka.todo'], ['/bookings', 'cka.bookings'], ['/experts', 'cka.experts'], ['/payouts', 'cpo.title'], ['/reviews', 'ckq.reviews'], ['/checklist', 'ckq.checklist'], ['/prices', 'cka.prices'], ['/consults', 'csa.title'], ['/stats', 'ckst.title'], ['/settings', 'cka.settings']].map(([to, k]) => <NavLink key={k} to={'/check' + to} end>{t(k)}</NavLink>)}</nav>
+    <Routes><Route path="/" element={<Todo />} /><Route path="/bookings" element={<Bookings />} /><Route path="/experts" element={<Experts />} /><Route path="/payouts" element={<Payouts />} /><Route path="/reviews" element={<Reviews />} /><Route path="/checklist" element={<Checklists />} /><Route path="/prices" element={<Prices />} /><Route path="/consults" element={<ConsultAdmin />} /><Route path="/stats" element={<Stats />} /><Route path="/settings" element={<CheckSettings />} /><Route path="*" element={<Navigate to="/check" replace />} /></Routes></>
 }

@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { addDays, cfg, hashPassword, localDate, localToUtc, one, pool, q, tx, type Row } from './core.ts'
 import { insertBooking, move, type User } from './bookings.ts'
 import sharp from 'sharp'
+import { CONSULT_TERMS } from '../shared/check.ts'
 import { BASE_PHOTOS, checklist, itemsFor, type AnswerRow } from '../shared/inspection.ts'
 import { addLedger } from './check/bookings.ts'
 import { buildContent } from './check/inspection.ts'
@@ -148,6 +149,11 @@ for (const [i, [status, make, name, cls, price, days, who]] of ([['requested', '
     old.push(id)
   }
 }
+// 4단계: 번역이 붙은 리포트 한 건, 상담과 제휴사
+await q(`INSERT INTO check_translations (booking_id,edition,lang,status,texts,done_at) SELECT id,1,'ko','done',$1,now() FROM check_bookings WHERE code='K-DEMO7'`, [{ summary: '예시 자료입니다. 차는 안정적으로 움직이며, 앞 브레이크 패드와 스태빌라이저 고무를 바꾸는 것이 좋습니다.', notes: { brake6: '앞 브레이크 패드가 30% 정도 남았습니다.', under6: '앞 스태빌라이저 고무가 갈라졌습니다.', doc8: '판매자가 정비 수첩을 아직 주지 않았습니다.' } }])
+await q(`UPDATE settings SET value='true' WHERE key IN ('check_consult_open','check_ai_open')`)
+await q(`INSERT INTO check_partners (name,kinds) VALUES ('Ngân hàng Demo (mẫu)','{loan}'),('Bảo hiểm Demo (mẫu)','{insurance}')`)
+await q(`INSERT INTO check_consults (booking_id,user_id,kind,call_time,note,consent_version,is_test) SELECT id,user_id,'insurance','Sau 18 giờ','Dữ liệu mẫu',$1,true FROM check_bookings WHERE code='K-DEMO9'`, [CONSULT_TERMS])
 // 정산: 전문가 3은 지급 대기 한 건과 받은 내역 한 건, 전문가 2는 계좌 확인 대기, 전문가 1은 계좌 없음
 await q(`UPDATE check_experts SET bank_bin='970436', bank_account='0000000003', bank_holder='CHUYEN GIA DEMO 3', bank_confirmed_at=now() WHERE id=$1`, [checkers[2].id])
 await q(`UPDATE check_experts SET bank_bin='970407', bank_account='0000000002', bank_holder='CHUYEN GIA DEMO 2' WHERE id=$1`, [checkers[1].id])

@@ -5,6 +5,7 @@ import { BASE_PHOTOS, WEIGHTS, type Checklist, type Section } from '../../../sha
 import { DisputeView, ReportView } from '../check/Report.tsx'
 import { api, ApiError, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Form, Load, Sheet, Stars, Status } from '../ui.tsx'
+import { Translation } from './more.tsx'
 import { H, secure } from './ui.tsx'
 
 /** 예약 상세의 리포트와 문제 제기 */
@@ -32,7 +33,7 @@ function AdminReport({ id, close }: { id: string; close: () => void }) {
   const { t } = useApp()
   const [edition, setEdition] = useState(0)
   const q = useApi(`/admin/check/bookings/${id}/report${edition ? `?edition=${edition}` : ''}`)
-  return <Sheet title={t('cr.title')} onClose={close}><ReportView q={q} onEdition={setEdition} /></Sheet>
+  return <Sheet title={t('cr.title')} onClose={close}><ReportView q={q} onEdition={setEdition} head={(d) => <Translation id={id} d={d} reload={q.reload} />} /></Sheet>
 }
 export function Reviews() {
   const { t, date, toast } = useApp()

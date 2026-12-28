@@ -1,0 +1,101 @@
+// MOBIRO CHECK PDF, 공유, 상담, 통계, AI 브라우저 시험. 서버에 OPENAI_*를 test/fake-ai.ts 주소로 넣어야 한다. 데모 데이터가 들어간 서버가 필요: CHECK_URL, CARE_URL, DEMO_PASSWORD
+import { createRequire } from 'node:module'
+import { mkdirSync } from 'node:fs'
+const { chromium } = createRequire(import.meta.url)('playwright')
+const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', CARE = process.env.CARE_URL || 'http://localhost:4000'
+const PW = process.env.DEMO_PASSWORD!, OUT = process.env.SHOTS || 'test/ui/shots'
+mkdirSync(OUT, { recursive: true })
+const browser = await chromium.launch(), problems: string[] = []
+const open = async (width: number, height = 844, lang = 'ko', storageState?: any) => {
+  const ctx = await browser.newContext({ viewport: { width, height }, locale: 'vi-VN', serviceWorkers: 'block', storageState })
+  await ctx.addInitScript((l: string) => { try { localStorage.setItem('lang', l) } catch {} }, lang)
+  const p = await ctx.newPage()
+  p.setDefaultTimeout(8000)
+  p.on('pageerror', (e: Error) => problems.push('JS 오류: ' + e.message))
+  p.on('console', (m: any) => m.type() === 'error' && !/ERR_|Failed to load resource/.test(m.text()) && problems.push('콘솔: ' + m.text().slice(0, 300)))
+  return p
+}
+const check = async (p: any, name: string) => {
+  await p.waitForLoadState('networkidle').catch(() => {})
+  const [w, max] = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth])
+  if (w > max) problems.push(`${name}: 가로 스크롤 ${w} > ${max}`)
+  const raw = await p.evaluate(() => document.body.innerText.match(/\b(?:cst|ck|ci|cr|cp|cpo|cka|ckq|sh|cs|css|csa|ckst|cai|nt|err|f|ok|wd|actor)\.[a-z_0-9]+\b|\{\w+\}|NaN|undefined|Invalid Date/g))
+  if (raw) problems.push(`${name}: 번역·값 누락 ${raw}`)
+  await p.screenshot({ path: `${OUT}/${name}.png`, fullPage: true })
+}
+const login = async (p: any, url: string, email: string) => {
+  await p.goto(url)
+  const by = p.getByRole('button', { name: /이메일로 로그인|bằng email/ })
+  await p.locator('input[type=tel], input[type=email]').first().waitFor()
+  if (await by.count()) await by.click()
+  await p.locator('input[type=email]').fill(email); await p.locator('input[type=password]').fill(PW)
+  await p.locator('form button[type=submit]').click(); await p.locator('input[type=password]').waitFor({ state: 'detached' })
+}
+const has = async (l: any, text: string | RegExp, why: string) => { try { await l.getByText(text).first().waitFor() } catch { problems.push(`${why}: '${text}' 없음`) } }
+const step = async (n: string, f: () => Promise<void>) => { const t = Date.now(); await f(); console.log('✔', n, Date.now() - t + 'ms') }
+const c = await open(390), a = await open(1280, 900), sheet = a.locator('[role=dialog], dialog').first()
+const need = (ok: unknown, why: string) => { if (!ok) problems.push(why) }
+const field = (p: any, label: string | RegExp) => p.getByLabel(label).last()
+const admin = async (path: string) => { await a.goto(CARE + '/admin/check' + path); await a.locator('h1').waitFor() }
+let id = '', link = ''
+try {
+  await step('고객: 번역과 원문을 함께 보고 PDF를 받는다', async () => {
+    await login(c, CHECK + '/bookings', 'khach2@demo.care')
+    id = await c.evaluate(async () => (await (await fetch('/api/check/bookings')).json()).find((b: any) => b.code === 'K-DEMO7').id)
+    await c.goto(`${CHECK}/bookings/${id}/report`); await has(c, /앞 브레이크 패드가 30% 정도 남았습니다/, '번역'); await has(c, /원문: Má phanh trước còn khoảng 30%/, '원문'); await has(c, /전문가가 쓴 원문이 우선합니다/, '번역 안내'); await check(c, 'x1-report')
+    const [d] = await Promise.all([c.waitForEvent('download'), c.getByRole('button', { name: 'PDF 받기' }).click()])
+    need(d.suggestedFilename() === 'mobiro-check-K-DEMO7.pdf', 'PDF 이름 ' + d.suggestedFilename()); await d.saveAs(`${OUT}/x1.pdf`)
+  })
+  await step('고객: 사진을 골라 링크를 만들고, 받은 사람은 로그인 없이 본다', async () => {
+    await c.getByRole('button', { name: '링크로 공유' }).click(); const s = c.locator('dialog'); await s.locator('.picks img').first().waitFor()
+    const n = await s.locator('.picks input').count(); await s.locator('.picks input').first().uncheck(); await s.locator('summary').click(); await check(c, 'x2-share')
+    await s.getByRole('button', { name: '링크 만들고 복사하기' }).click(); link = await s.locator('.links input').inputValue(); await check(c, 'x3-links')
+    const g = await open(390); await g.goto(link); await has(g, /검수 리포트를 공유받았습니다/, '공유 안내'); await g.locator('.carshots img').first().waitFor(); await check(g, 'x4-shared')
+    need((await g.locator('.carshots img').count()) + (await g.locator('.ritems .thumb').count()) >= n - 1, '고른 사진이 안 보임')
+    need(await g.evaluate(async () => { for (const i of document.querySelectorAll('img')) { i.loading = 'eager'; await i.decode().catch(() => {}) } return [...document.querySelectorAll('img')].every((i) => i.naturalWidth > 0) }), '공유 사진이 열리지 않음')
+    need(!/51K-000|DEMO00000|K-DEMO7|Địa chỉ/.test(await g.content()), '공유 화면에 개인정보')
+    await s.getByRole('button', { name: '링크 취소' }).click(); await s.locator('.links').waitFor({ state: 'detached' }); await g.reload(); await has(g, /닫힌 링크입니다/, '닫힌 링크'); await check(g, 'x5-closed'); await g.context().close()
+  })
+  await step('고객: 대출 상담을 신청한다', async () => {
+    await c.goto(`${CHECK}/bookings/${id}`); await c.getByRole('button', { name: '상담 신청하기' }).click(); const s = c.locator('dialog')
+    await field(s, /연락받기 좋은 시간/).fill('평일 저녁'); await field(s, /남길 말/).fill('3억 동 정도'); await s.getByRole('button', { name: '신청 보내기' }).click()
+    need(await s.isVisible(), '동의하지 않았는데 신청됨'); await s.getByRole('checkbox').check(); await check(c, 'x6-consult'); await s.getByRole('button', { name: '신청 보내기' }).click(); await s.waitFor({ state: 'detached' }); await has(c, '접수', '접수 상태')
+  })
+  await step('관리자: 제휴사 동의를 묻고, 동의한 뒤에만 전달로 적는다', async () => {
+    await login(a, CARE + '/admin', 'admin@demo.care'); await admin(''); await a.locator('.todo a', { hasText: '새 상담 신청' }).click()
+    await a.locator('.grid tr', { hasText: 'K-DEMO7' }).getByRole('button').click(); await has(sheet, '3억 동 정도', '상담 내용'); need(!(await sheet.getByRole('button', { name: '전달했음으로 기록' }).count()), '동의 전에 전달 버튼이 보임')
+    await field(sheet, /^제휴사/).selectOption({ label: 'Ngân hàng Demo (mẫu)' }); await sheet.getByRole('button', { name: '고객에게 동의 묻기' }).click(); await has(sheet, /답 기다리는 중/, '동의 대기'); await check(a, 'x7-consult-admin')
+    await c.reload(); await c.getByRole('button', { name: '확인하기' }).click(); await check(c, 'x8-partner'); await c.locator('dialog').getByRole('button', { name: '동의하고 전달하기' }).click(); await has(c, /전달하는 데 동의했습니다/, '동의 결과')
+    a.on('dialog', (d: any) => d.accept()); await a.reload(); await a.locator('.grid tr', { hasText: 'K-DEMO7' }).getByRole('button').click(); await sheet.getByRole('button', { name: '전달했음으로 기록' }).click(); await has(sheet, '제휴사 전달', '전달 상태')
+    c.on('dialog', (d: any) => d.accept()); await c.reload(); await c.getByRole('button', { name: '상담 취소' }).first().click(); await has(c, '취소', '취소 상태')
+    await admin(''); await a.locator('.todo a', { hasText: '제휴사에 취소 알리기' }).click(); await a.locator('.grid tr', { hasText: 'K-DEMO7' }).getByRole('button').click(); await sheet.getByRole('button', { name: '제휴사에 알렸음' }).click(); await sheet.locator('.next').waitFor({ state: 'detached' })
+  })
+  await step('전문가: 초안을 받아, 읽었다고 확인하고 발행한다', async () => {
+    const e = await open(360); e.on('dialog', (d: any) => d.accept()); await login(e, CHECK + '/pro', 'chuyengia3@demo.care'); await e.goto(`${CHECK}/pro/bookings/${id}`)
+    await e.getByRole('button', { name: '리포트 고치기' }).click(); await e.waitForURL(/inspect/); await e.locator('.job', { hasText: '종합 의견' }).click()
+    await e.getByRole('button', { name: '의견 초안 만들기' }).click(); await e.waitForFunction(() => document.querySelector('textarea')?.value.startsWith('Xe đã được')); await check(e, 'x9-draft'); await e.locator('.dock .btn').click()
+    await field(e, /이유|바꾼/).fill('Bổ sung nhận xét'); const pad = e.locator('.sign svg'); await pad.scrollIntoViewIfNeeded(); const b = (await pad.boundingBox())!; await e.mouse.move(b.x + 40, b.y + 60); await e.mouse.down(); for (let i = 0; i < 14; i++) await e.mouse.move(b.x + 40 + i * 14, b.y + 60 + (i % 2 ? 25 : -20)); await e.mouse.up()
+    await e.getByRole('checkbox').check(); await e.locator('form button[type=submit]').click(); const s = e.locator('dialog'); await s.locator('.btn').last().click()
+    await has(s, /바뀐 곳이 없습니다/, '그대로 발행 경고'); need(await s.locator('.btn').last().isDisabled(), '읽지 않아도 발행 버튼이 눌림'); await check(e, 'x10-unread'); await s.getByRole('checkbox').check(); await s.locator('.btn').last().click(); await e.waitForURL(/bookings/); await e.context().close()
+  })
+  await step('관리자: 통계와 번역, AI 사용을 본다', async () => {
+    await admin('/stats'); await a.getByLabel('시험용만 보기').check(); await a.locator('.stats tbody tr').first().waitFor(); await check(a, 'x11-stats')
+    for (const x of ['model', 'expert']) { await a.getByLabel('묶는 기준').selectOption(x); await a.locator('.stats thead th', { hasText: x === 'model' ? '차종' : '전문가' }).first().waitFor(); await check(a, 'x12-' + x) }
+    const [d] = await Promise.all([a.waitForEvent('download'), a.getByRole('link', { name: 'CSV' }).click()]); need(/check-stats-expert/.test(d.suggestedFilename()), 'CSV 이름 ' + d.suggestedFilename())
+    await admin('/bookings?q=K-DEMO7'); await a.locator('.grid tbody .link').first().click(); await sheet.getByRole('button', { name: '리포트 보기' }).click(); await a.locator('dialog .next.calm', { hasText: '자동 번역' }).waitFor(); await check(a, 'x13-translation')
+    await admin('/settings'); await a.locator('#ai p').first().waitFor(); await has(a, /이번 달 500회 중/, 'AI 사용량'); await check(a, 'x14-settings')
+  })
+  await step('화면 크기와 두 언어', async () => {
+    const [cs, as] = [await c.context().storageState(), await a.context().storageState()]
+    await Promise.all(([[320, 'vi'], [390, 'vi'], [768, 'ko'], [1280, 'vi']] as const).map(async ([w, lang]) => {
+      const p = await open(w, 800, lang, cs), d = await open(w, 800, lang, as)
+      await p.goto(`${CHECK}/bookings/${id}/report`); await p.locator('.tools .btn').last().click(); await p.locator('dialog .picks img').first().waitFor(); await check(p, `x-${w}-share`)
+      await p.goto(`${CHECK}/bookings/${id}`); await p.locator('.creview').first().waitFor(); await check(p, `x-${w}-booking`)
+      await d.goto(CARE + '/admin/check/stats'); await d.locator('.filters .chip input').check(); await d.locator('.stats').waitFor(); await check(d, `x-${w}-stats`)
+      await d.goto(CARE + '/admin/check/consults'); await d.locator('.grid tbody .link').first().click(); await d.locator('dialog .info').waitFor(); await check(d, `x-${w}-consult`)
+      await Promise.all([p.context().close(), d.context().close()])
+    }))
+  })
+} catch (x) { problems.push('중단: ' + (x as Error).message.slice(0, 600)); await Promise.all([a.screenshot({ path: OUT + '/x-stop-a.png' }), c.screenshot({ path: OUT + '/x-stop-c.png' }), ...browser.contexts().slice(2).map((x: any, i: number) => x.pages()[0]?.screenshot({ path: `${OUT}/x-stop-${i}.png` }))]) }
+await browser.close()
+console.log(problems.length ? '문제:\n- ' + problems.join('\n- ') : '문제 없음'); process.exit(problems.length ? 1 : 0)

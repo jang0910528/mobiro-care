@@ -11,6 +11,7 @@ import { Expert, Experts } from './Experts.tsx'
 import { Book } from './Book.tsx'
 import { Booking, Mine } from './Bookings.tsx'
 import { CustomerReport, ExampleReport } from './Report.tsx'
+import { Shared } from './Share.tsx'
 import { Legal, Me, Support } from '../customer/Me.tsx'
 
 const from = new URLSearchParams(location.search)
@@ -31,6 +32,7 @@ function Shell() {
       <Route path="/bookings" element={<Auth><Mine /></Auth>} />
       <Route path="/bookings/:id" element={<Auth><Booking /></Auth>} />
       <Route path="/bookings/:id/report" element={<Auth><CustomerReport /></Auth>} />
+      <Route path="/s/:token" element={<Shared />} />
       <Route path="/example" element={<ExampleReport />} />
       <Route path="/me" element={<Auth><Me /></Auth>} />
       <Route path="/support" element={<Auth><Support /></Auth>} />

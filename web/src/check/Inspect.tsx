@@ -134,7 +134,7 @@ function Publish({ f, v }: { f: Field; v: View }) {
   return <section><h2>{t(again ? 'ci.publish_again' : 'ci.publish')}</h2>{n > 0 && <p className="note warn">{t('ci.publish_wait', { n })}</p>}
     <Form submit={t(again ? 'ci.publish_again' : 'ci.publish')} init={{ name: me!.name }} fields={[...(again ? [{ k: 'reason', label: t('ci.revise_reason'), type: 'area' as const, req: true, hint: t('ci.revise_hint') }] : []), { k: 'name', label: t('ci.sign_name'), req: true }, { k: 'agree', type: 'check', req: true, label: t('ci.sign_agree') }]}
       onSubmit={async (x) => { if (!path) throw new ApiError('sign_required'); setAsk({ name: x.name, agree: true, reason: x.reason ?? '', signature: path }) }}>{() => <Sign onChange={setPath} />}</Form>
-    {ask && <Sheet title={t('ci.publish_ask')} onClose={() => setAsk(null)}><p>{t('ci.publish_note')}</p><Btn busy={busy} className="wide" onClick={() => run(async () => { try { await f.publish(ask as any) } catch (e) { setAsk(null); throw e } toast(t('ci.published')); nav(`/bookings/${j.id}`, { replace: true }) })}>{t('ci.publish')}</Btn></Sheet>}
+    {ask && <Sheet title={t('ci.publish_ask')} onClose={() => setAsk(null)}><p>{t('ci.publish_note')}</p>{ask.draft_read != null && <><p className="note warn">{t('ci.draft_same')}</p><p className="pre">{j.info.summary}</p><label className="check"><input type="checkbox" checked={ask.draft_read} onChange={(e) => setAsk({ ...ask, draft_read: e.target.checked })} /><span>{t('ci.draft_read')}</span></label></>}<Btn busy={busy} disabled={ask.draft_read === false} className="wide" onClick={() => run(async () => { try { await f.publish(ask as any) } catch (e) { if (e instanceof ApiError && e.code === 'draft_unread') return setAsk({ ...ask, draft_read: false }); setAsk(null); throw e } toast(t('ci.published')); nav(`/bookings/${j.id}`, { replace: true }) })}>{t('ci.publish')}</Btn></Sheet>}
   </section>
 }
 function Overview({ f, v }: { f: Field; v: View }) {
@@ -162,6 +162,13 @@ function Overview({ f, v }: { f: Field; v: View }) {
     {ask && <Sheet title={t('ci.finish')} onClose={() => setAsk(false)}><p>{t('ci.finish_note')}</p><Btn className="wide" onClick={() => { f.finish(); setAsk(false) }}>{t('ci.finish')}</Btn></Sheet>}
   </>
 }
+/** 의견 초안 받기. 받은 글은 의견 칸에 들어가고 전문가가 고친다 */
+function Draft({ f, j }: { f: Field; j: Job }) {
+  const { t, toast } = useApp()
+  const { busy, run } = useAction()
+  const l = lackOf(j), ready = !j.finish && (!!j.reportDue || j.revising) && l.all - (l.summary ? 1 : 0) === 0
+  return <div className="draft">{ready ? <><Btn kind="line" busy={busy} onClick={() => (!j.info.summary.trim() || confirm(t('ci.draft_over'))) && run(async () => { const summary = await f.draft(); f.info({ summary }); toast(t('ci.draft_done')) })}>{t(busy ? 'ci.draft_wait' : 'ci.draft')}</Btn><p className="note">{t('ci.draft_note')}</p></> : <p className="note">{t('ci.draft_later')}</p>}</div>
+}
 function Part({ f, j, part }: { f: Field; j: Job; part: string }) {
   const { t, L } = useApp()
   const nav = useNavigate()
@@ -177,7 +184,7 @@ function Part({ f, j, part }: { f: Field; j: Job; part: string }) {
   return <>
     {part === 'car' && <section><CarForm f={f} j={j} /></section>}
     {part === 'photos' && <section><p className="note">{t('ci.photos_note')}</p>{BASE_PHOTOS.map((b) => { const name = t(b === 'engine' && fuelOf(j) === 'ev' ? 'cr.p_frunk' : `cr.p_${b}`); return <div className="icard" key={b}><h3>{name}</h3><Shoot f={f} j={j} item={'base:' + b} label={name} /></div> })}</section>}
-    {part === 'opinion' && <section><p className="note">{t('ci.opinion_note')}</p><label className="field">{t('cr.opinion')}<Text area maxLength={4000} name="summary" value={j.info.summary} onSave={(summary) => f.info({ summary })} /></label><label className="field">{t('ci.opinion_lang')}<select value={j.info.lang} onChange={(e) => f.info({ lang: e.target.value as 'ko' })}><option value="vi">Tiếng Việt</option><option value="ko">한국어</option></select></label></section>}
+    {part === 'opinion' && <section><p className="note">{t('ci.opinion_note')}</p><label className="field">{t('cr.opinion')}<Text area maxLength={4000} name="summary" value={j.info.summary} onSave={(summary) => f.info({ summary })} /></label>{j.ai && <Draft f={f} j={j} />}<label className="field">{t('ci.opinion_lang')}<select value={j.info.lang} onChange={(e) => f.info({ lang: e.target.value as 'ko' })}><option value="vi">Tiếng Việt</option><option value="ko">한국어</option></select></label></section>}
     {s && <section>{items.map((i) => <Card key={i.code} f={f} j={j} item={i} lack={lack.byItem.get(i.code)} show={show} />)}{rest > 0 && <Btn kind="line" className="wide" onClick={() => f.restOk(items)}>{t('ci.rest_ok', { n: rest })}</Btn>}</section>}
     <div className="dock"><Btn onClick={go}>{next ? t('ci.next', { v: secs.find((x) => x.code === next) ? L(secs.find((x) => x.code === next), 'name') : t(`ci.${next}`) }) : t('ci.to_list')}</Btn></div>
   </>

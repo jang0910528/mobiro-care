@@ -8,21 +8,21 @@ import { splitBetween } from './payouts.ts'
 const A = ['admin', 'super_admin'], MONEY = ['paid', 'refunded', 'refund_due', 'expert_share', 'mobiro_share', 'working'] as const
 /** 이보다 적으면 비율을 내지 않는다. 적은 건수로 사람을 잘못 판단하지 않기 위해서다 */
 const ENOUGH = 10
-const query = z.object({ by: z.enum(['region', 'model', 'expert']), from: day.optional(), to: day.optional() }).refine((x) => !x.from || !x.to || x.from <= x.to)
+const query = z.object({ by: z.enum(['region', 'model', 'expert']), from: day.optional(), to: day.optional(), test: z.enum(['0', '1']).default('0') }).refine((x) => !x.from || !x.to || x.from <= x.to)
 const mean = (rows: Row[], k: string) => { const v = rows.map((r) => r[k]).filter((x) => x != null); return v.length ? Math.round((v.reduce((a, b) => a + Number(b), 0) / v.length) * 10) / 10 : null }
 
 /** 기간에 신청한 예약을 묶어, 그 예약이 지금까지 어떻게 되었는지 센다 */
 async function stats(x: z.infer<typeof query>) {
   const to = x.to ?? localDate(new Date(), CHECK_TZ), from = x.from ?? addDays(to, -89)
   const range = [localToUtc(from, '00:00', CHECK_TZ), localToUtc(addDays(to, 1), '00:00', CHECK_TZ)] as const
-  const money = await splitBetween(...range)
+  const money = await splitBetween(...range, x.test === '1')
   const rows = await q(`SELECT b.id,b.status,b.cancelled_by,b.confirmed_at,b.region_id::text AS region_id,g.name_ko,g.name_vi,b.vehicle->>'make' AS make,b.vehicle->>'model' AS model,b.expert_id,u.name AS expert,
       extract(epoch FROM b.accepted_at-b.created_at)/60 AS accept_minutes, extract(epoch FROM i.published_at-i.finished_at)/3600 AS report_hours, v.rating, d.booking_id IS NOT NULL AS disputed, coalesce(d.refund,0) AS dispute_refund, p.content->'result'->>'grade' AS grade, p.booking_id IS NOT NULL AS reported,
       CASE WHEN $3 THEN (SELECT json_agg(json_build_object('code',y->>'code','name_ko',y->>'name_ko','name_vi',y->>'name_vi')) FROM jsonb_array_elements(p.content->'sections') s, jsonb_array_elements(s->'items') y WHERE y->>'answer'='defect') END AS defects
     FROM check_bookings b JOIN regions g ON g.id=b.region_id JOIN check_experts e ON e.id=b.expert_id JOIN users u ON u.id=e.user_id LEFT JOIN check_inspections i ON i.booking_id=b.id
       LEFT JOIN check_reviews v ON v.booking_id=b.id AND v.status<>'hidden' LEFT JOIN check_disputes d ON d.booking_id=b.id
       LEFT JOIN LATERAL (SELECT booking_id,content FROM check_reports r WHERE r.booking_id=b.id ORDER BY edition DESC LIMIT 1) p ON true
-    WHERE NOT b.is_test AND b.created_at>=$1 AND b.created_at<$2`, [...range, x.by === 'model'])
+    WHERE b.is_test=$4 AND b.created_at>=$1 AND b.created_at<$2`, [...range, x.by === 'model', x.test === '1'])
   const groups = new Map<string, Row[]>()
   for (const r of rows) {
     const id = x.by === 'region' ? r.region_id : x.by === 'expert' ? r.expert_id : `${r.make} ${r.model}`
