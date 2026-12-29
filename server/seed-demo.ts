@@ -12,7 +12,7 @@ import { migrate } from './migrate.ts'
 
 if (cfg.prod) throw new Error('데모 데이터는 운영환경에 넣을 수 없습니다')
 await migrate()
-if (await one(`SELECT 1 FROM users WHERE email='khach@demo.care'`)) {
+if (await one(`SELECT 1 FROM users WHERE is_test AND source='demo'`)) {
   console.log('데모 데이터가 이미 있습니다')
   process.exit(0)
 }

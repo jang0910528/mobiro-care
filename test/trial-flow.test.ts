@@ -7,6 +7,7 @@ if (!/_test(\?|$)/.test(process.env.DATABASE_URL)) throw new Error('테스트 DB
 process.env.ACCESS_CODE = 'thu-nghiem-2026'; process.env.FILE_STORE = 'db'; process.env.UPLOAD_DIR = '/tmp/trial-uploads-' + process.pid
 const { build } = await import('../server/app.ts')
 const { pool, one } = await import('../server/core.ts')
+const { renameTrial } = await import('../server/trial-accounts.ts')
 const { saveImage, ensure, unlinkAll } = await import('../server/files.ts')
 await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public')
 await (await import('../server/migrate.ts')).migrate()
@@ -32,6 +33,23 @@ describe('시험용 사이트', () => {
     // 처음 열려던 화면으로 돌아가되 다른 사이트로는 보내지 않는다
     assert.equal((await enter('thu-nghiem-2026', '/pro/bookings')).headers.location, '/pro/bookings')
     for (const x of ['//evil.example', 'https://evil.example', '/\\evil.example']) assert.equal((await enter('thu-nghiem-2026', x)).headers.location, '/')
+  })
+  it('계속 틀리면 맞는 암호도 잠시 막는다', async () => {
+    for (let i = 0; i < 12; i++) await enter('0000')
+    const r = await enter('thu-nghiem-2026')
+    assert.deepEqual([r.statusCode, r.cookies.length], [429, 0])
+    await pool.query('DELETE FROM login_attempts')
+    assert.equal((await enter('thu-nghiem-2026')).statusCode, 303)
+  })
+  it('데모 계정만 새 주소와 비밀번호로 바꾸고, 다시 돌려도 같다', async () => {
+    const add = (email: string, test: boolean) => pool.query(`INSERT INTO users (email,name,role,is_test) VALUES ($1,'x','customer',$2)`, [email, test])
+    await add('khach2@demo.care', true); await add('admin@demo.care', false); await add('4@mobiro.care', false); await add('gara1@demo.care', true)
+    await renameTrial('1234'); await renameTrial('1234')
+    const rows = (await pool.query(`SELECT email, password_hash IS NOT NULL AS pw FROM users ORDER BY email`)).rows.map((r) => [r.email, r.pw])
+    assert.deepEqual(rows, [['1@mobiro.care', true], ['4@mobiro.care', false], ['admin@demo.care', false], ['gara1@demo.care', false]])
+    const c = (await enter('thu-nghiem-2026')).cookies.find((x) => x.name === 'care_trial')!
+    const r = await app.inject({ method: 'POST', url: '/api/auth/login', cookies: { care_trial: c.value }, payload: { email: '1@mobiro.care', password: '1234' } })
+    assert.equal(r.statusCode, 200, r.body)
   })
   it('올린 파일은 DB에서 다시 꺼내고, 지우면 DB에서도 사라진다', async () => {
     const f = await saveImage(await sharp({ create: { width: 20, height: 20, channels: 3, background: '#f00' } }).png().toBuffer())

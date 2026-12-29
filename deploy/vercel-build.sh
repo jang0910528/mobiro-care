@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 npx vite build
 NODE_ENV=development UPLOAD_DIR=/tmp/seed-uploads node server/migrate.ts
 NODE_ENV=development UPLOAD_DIR=/tmp/seed-uploads node server/seed-demo.ts | grep -v '비밀번호'
+NODE_ENV=development node server/trial-accounts.ts
 # Vercel은 CommonJS가 ES 모듈을 require하는 것을 지원하지 않아 그런 패키지만 미리 바꾼다
 npx rolldown node_modules/content-disposition/dist/index.js --format cjs --platform node --file /tmp/content-disposition.cjs
 npm prune --omit=dev --no-audit --no-fund

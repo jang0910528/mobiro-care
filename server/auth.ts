@@ -27,11 +27,11 @@ async function sendSms(phone: string, message: string) {
   const r = await fetch(cfg.smsUrl, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${cfg.smsToken}` }, body: JSON.stringify({ to: phone, message }), signal: AbortSignal.timeout(8000) }).catch(() => null)
   if (!r?.ok) fail(502, 'sms_failed')
 }
-async function throttle(key: string, max: number) {
+export async function throttle(key: string, max: number) {
   const r = await one(`SELECT count(*) n FROM login_attempts WHERE key=$1 AND at>now()-interval '15 minutes'`, [key])
   if (r!.n >= max) fail(429, 'too_many_requests')
 }
-const strike = (key: string) => q('INSERT INTO login_attempts (key) VALUES ($1)', [key])
+export const strike = (key: string) => q('INSERT INTO login_attempts (key) VALUES ($1)', [key])
 
 const profile = { name: text(60, 1), lang: z.enum(['vi', 'ko']) }
 const password = z.string().min(8).max(128)
