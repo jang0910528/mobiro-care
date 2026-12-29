@@ -1,5 +1,17 @@
 import { useEffect, useState } from 'react'
 
+/** 현장 준비로 저장해 둔 화면이 있으면 새 버전으로 바꾼다. 그대로 두면 느린 통신에서 다시 열 때 옛 화면이 또 나온다 */
+async function renewSaved(shell: string, html: string, files: string[]) {
+  if (!('caches' in window)) return
+  for (const k of await caches.keys()) {
+    const c = await caches.open(k)
+    if (!(await c.match(shell))) continue
+    // 파일을 모두 받은 뒤에 화면을 바꾼다. 반쯤 받은 새 버전이 열리지 않게
+    await Promise.all(files.map(async (f) => (await c.match(f)) || c.add(f)))
+    await c.put(shell, new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } }))
+  }
+}
+
 /** 열어 둔 앱에 새 버전이 올라왔는지 살핀다. 적던 것이 없으면 바로 다시 열고, 있으면 true를 돌려주어 물어보게 한다 */
 export function useUpdate(on: boolean) {
   const [ready, setReady] = useState(false)
@@ -14,8 +26,9 @@ export function useUpdate(on: boolean) {
       try {
         const r = await fetch(shell, { cache: 'no-store' })
         if (!r.ok) return
-        const files = [...(await r.text()).matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1])
+        const html = await r.text(), files = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1])
         if (!files.some((f) => !document.querySelector(`[src="${f}"],[href="${f}"]`))) return
+        await renewSaved(shell, html, files).catch(() => {})
         // 느린 통신에서 저장된 옛 화면이 또 열려도 되풀이하지 않게, 같은 버전으로는 한 번만 저절로 연다
         if (touched || location.pathname.includes('/inspect/') || sessionStorage.getItem('updated') === files[0]) return setReady(true)
         sessionStorage.setItem('updated', files[0])
@@ -24,12 +37,13 @@ export function useUpdate(on: boolean) {
     }
     const touch = (e: Event) => { if (e.type !== 'click' || (e.target as Element).closest?.('button')) touched = true }
     const kinds = ['input', 'change', 'click'], id = setInterval(check, 5 * 60_000)
-    const link = (e: Event) => { if ((e.target as Element).closest?.('a')) check() }
+    // 다른 화면으로 옮기면 적던 것이 없으므로, 전에 단추를 누른 적이 있어도 바로 새 버전으로 연다
+    const link = (e: Event) => { if (!(e.target as Element).closest?.('a')) return; const from = location.pathname; setTimeout(() => { if (location.pathname !== from) touched = false; check() }) }
     check()
     for (const k of kinds) document.addEventListener(k, touch, true)
-    document.addEventListener('click', link)
+    document.addEventListener('click', link, true)
     document.addEventListener('visibilitychange', check)
-    return () => { clearInterval(id); for (const k of kinds) document.removeEventListener(k, touch, true); document.removeEventListener('click', link); document.removeEventListener('visibilitychange', check) }
+    return () => { clearInterval(id); for (const k of kinds) document.removeEventListener(k, touch, true); document.removeEventListener('click', link, true); document.removeEventListener('visibilitychange', check) }
   }, [on])
   return ready
 }
