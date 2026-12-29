@@ -103,10 +103,25 @@ try {
     const home = async () => { const { p } = await at(10.7725, 106.698); await p.goto(CHECK); await p.locator('.finder .nearby small', { hasText: '1군' }).waitFor().catch(() => problems.push('홈에서 위치로 지역을 고르지 못함')); await check(p, 'k1-near'); await p.context().close() }
     await Promise.all([book(10.7725, 106.698, true, /1군/, true), book(21.0287, 105.8524, true, /가지 않는 지역/, false), book(37.5665, 126.978, true, /서비스 지역 밖/, false), book(10.7725, 106.698, false, /확인할 수 없습니다/, false), home()])
   })
-  await step('고객: 예약 탭은 로그인하지 않아도 열린다', async () => {
-    const p = await open(390); await p.goto(CHECK + '/bookings'); await p.getByText('예약하면 이 화면에 바로 나옵니다').waitFor(); need(!await p.locator('input').count(), '예약 탭이 인증을 요구함'); await check(p, 'k0-none-yet')
-    await p.getByRole('link', { name: /이미 예약했다면/ }).click(); await p.locator('input[type=tel]').waitFor(); await mailLogin(p, 'khach2@demo.care'); await p.locator('.mcard').first().waitFor()
-    await p.goto(CHECK + '/bookings'); await p.locator('.mcard').first().waitFor(); await p.context().close()
+  await step('고객: 로그아웃이면 로그인을 안내하고, 로그인하면 이름과 예약이 바로 나온다', async () => {
+    const p = await open(390); await p.goto(CHECK + '/'); await p.locator('.hiacct', { hasText: '로그인하지 않았습니다' }).waitFor()
+    await p.goto(CHECK + '/bookings'); await p.getByText('로그인하면 내 예약을 볼 수 있습니다').waitFor(); await check(p, 'k0-signed-out')
+    await p.getByRole('link', { name: '로그인', exact: true }).click(); await p.locator('input[type=tel]').waitFor(); await mailLogin(p, 'khach2@demo.care'); await p.locator('.mcard').first().waitFor()
+    await p.goto(CHECK + '/bookings'); await p.locator('.mcard').first().waitFor(); need(!await p.locator('input').count(), '로그인했는데 다시 인증을 요구함')
+    const name = await p.evaluate(async () => (await (await fetch('/api/me')).json()).user.name)
+    await p.goto(CHECK + '/'); await p.locator('.hiacct', { hasText: name }).getByText('로그인 중').waitFor(); await check(p, 'k0-home-in'); await p.context().close()
+  })
+  await step('고객: 모비로 앱의 코드로 자동 로그인하고, 회원이 아니면 앞사람의 로그인을 끝낸다', async () => {
+    const p = await open(390), sent: string[] = []
+    // 모비로 서버가 아직 없으므로 코드를 확인하는 부분만 실제 로그인으로 바꿔 끼운다
+    await p.route('**/api/auth/mobiro', async (r: any) => {
+      sent.push(r.request().postDataJSON().code)
+      if (sent.length > 1) return r.fulfill({ status: 409, json: { error: 'signup_required' } })
+      await p.evaluate((password: string) => fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'khach2@demo.care', password }) }).then((x) => x.text()), PW); return r.fulfill({ json: { ok: true } })
+    })
+    await p.goto(CHECK + '/bookings#mobiro_code=abcdefghijklmnop1234'); await p.locator('.mcard').first().waitFor(); need(!p.url().includes('mobiro_code'), '코드가 주소에 남음')
+    await p.goto(CHECK + '/legal'); await p.goto(CHECK + '/#mobiro_code=abcdefghijklmnop5678'); await p.locator('input[type=tel]').waitFor()
+    need(sent.join() === 'abcdefghijklmnop1234,abcdefghijklmnop5678', '코드를 한 번씩 보내지 않음: ' + sent); need(await p.evaluate(async () => (await (await fetch('/api/me')).json()).user === null), '앞사람의 로그인이 남음'); await p.context().close()
   })
   await step('고객: 비회원으로 4단계를 채우고 로그인해 신청한다', async () => {
     await c.locator('.dock .btn').click()

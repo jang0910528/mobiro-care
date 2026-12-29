@@ -1,6 +1,6 @@
 # 기존 MOBIRO 연동 안내
 
-현재 상태: Care 쪽 로그인 연동 API와 화면 처리가 준비되어 있고 **비활성**입니다. 기존 MOBIRO 코드는 수정하지 않았으며, 아래 "MOBIRO에서 만들 것"이 끝나야 켤 수 있습니다.
+현재 상태: Care와 MOBIRO CHECK 고객 앱 쪽 로그인 연동 API와 화면 처리가 준비되어 있고 **비활성**입니다. 기존 MOBIRO 코드는 수정하지 않았으며, 아래 "MOBIRO에서 만들 것"이 끝나야 켤 수 있습니다.
 
 ## 원칙
 
@@ -15,6 +15,14 @@
 2. WebView로 `https://<Care 도메인>/#mobiro_code=<코드>`를 엽니다. `#` 뒤의 값은 서버 로그와 리퍼러에 남지 않습니다.
 3. Care 화면이 주소에서 코드를 읽어 `POST /api/auth/mobiro {"code"}`를 호출합니다(화면 처리 포함, 실제 MOBIRO 서버와는 미시험).
 4. Care 서버가 MOBIRO 서버에 코드를 확인하고 Care 세션을 시작합니다.
+
+### MOBIRO CHECK 고객 앱
+
+같은 방식입니다. MOBIRO에 로그인한 회원이 CHECK을 누르면 `https://<CHECK 도메인>/#mobiro_code=<코드>`를 엽니다. `/bookings#mobiro_code=…`처럼 다른 화면을 바로 열어도 됩니다.
+
+- MOBIRO에 로그인하지 않았으면 코드 없이 엽니다. CHECK은 로그인 안내를 보여 줍니다.
+- MOBIRO에서 로그아웃하거나 계정을 바꾸면 MOBIRO 앱이 WebView의 CHECK 쿠키도 지워야 합니다. 그러지 않으면 앞사람의 CHECK 로그인이 남습니다.
+- 코드를 넘긴 계정이 CHECK 회원이 아니면 남아 있던 로그인을 끝내고 가입 화면을 엽니다. 첫 이용 때 약관 동의와 전화번호 인증을 한 번 합니다. 그 뒤에는 자동으로 로그인됩니다.
 
 ## MOBIRO에서 만들 것
 

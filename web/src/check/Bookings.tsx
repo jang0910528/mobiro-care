@@ -40,9 +40,9 @@ function MineCard({ b }: { b: Row }) {
     {NEXT[b.status] && <span className="mnext"><ArrowRight size={18} aria-hidden />{t('ck.next_step', { v: t(`cst.${NEXT[b.status]}`) })}</span>}
     <span className="mfoot"><span className="withface"><Face e={{ photo: b.expert_photo }} />{b.expert_name}</span><b>{money(b.total)}</b></span></Link>
 }
-export function NoneYet() {
+export function SignedOut() {
   const { t } = useApp()
-  return <Page title={t('ck.mine')} back={false}><div className="howto"><div className="state"><i className="mempty" aria-hidden><CalendarDays size={36} strokeWidth={1.8} /></i><p><b>{t('ck.none_yet')}</b></p><p>{t('ck.none_yet_d')}</p><Link className="btn" to="/experts">{t('ck.find')}</Link><p><Link className="link" to="/bookings?login">{t('ck.have_booking')}</Link></p></div></div></Page>
+  return <Page title={t('ck.mine')} back={false}><div className="howto"><div className="state"><i className="mempty" aria-hidden><CalendarDays size={36} strokeWidth={1.8} /></i><p><b>{t('ck.signed_out')}</b></p><p>{t('ck.signed_out_d')}</p><Link className="btn" to="/bookings?login">{t('login')}</Link><p><Link className="link" to="/experts">{t('ck.find')}</Link></p></div></div></Page>
 }
 export function Mine() {
   const { t } = useApp()

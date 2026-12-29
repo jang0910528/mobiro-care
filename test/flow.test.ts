@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
 import sharp from 'sharp'
-import { admin, app, car, Client, customer, elevate, key, oil, one, pool, q, shop, tomorrow } from './helpers.ts'
+import { admin, app, car, cfg, Client, customer, elevate, key, oil, one, pool, q, shop, tomorrow } from './helpers.ts'
 import { runJobs } from '../server/customer.ts'
 
 const err = (r: any, status: number, code: string) => assert.deepEqual([r.status, r.json?.error], [status, code])
@@ -64,6 +66,18 @@ describe('회원·인증', () => {
     assert.equal(await one('SELECT 1 FROM users WHERE phone=$1', ['+84' + c.phone.slice(1)]), undefined)
   })
   it('기존 MOBIRO 연동은 설정 전까지 비활성', async () => err(await new Client().post('/auth/mobiro', { code: 'x'.repeat(20) }), 503, 'integration_disabled'))
+  it('MOBIRO 코드로 로그인: 인증된 같은 번호만 연결하고 회원이 아니면 가입을 안내한다', async () => {
+    const c = await customer('Lê An'), who: any = { userId: 'm-1', name: 'Lê An', phone: c.phone, phoneVerified: false }
+    const srv = createServer((_q, r) => r.setHeader('content-type', 'application/json').end(JSON.stringify(who))).listen(0); await once(srv, 'listening')
+    Object.assign(cfg, { ssoUrl: `http://127.0.0.1:${(srv.address() as any).port}`, ssoSecret: 's' })
+    try {
+      const go = async () => { const x = new Client(); return { x, r: await x.post('/auth/mobiro', { code: 'x'.repeat(20) }) } }
+      err((await go()).r, 409, 'signup_required')
+      who.phoneVerified = true; const a = await go(); assert.equal(a.r.status, 200); assert.equal((await a.x.get('/me')).json.user.name, 'Lê An')
+      Object.assign(who, { phone: '', phoneVerified: false }); assert.equal((await go()).r.status, 200, '한 번 연결하면 번호 없이도 로그인')
+      Object.assign(who, { userId: 'm-2', phone: c.phone, phoneVerified: true }); err((await go()).r, 409, 'signup_required')
+    } finally { Object.assign(cfg, { ssoUrl: '', ssoSecret: '' }); srv.close() }
+  })
 })
 
 describe('차량·입점·검색', () => {

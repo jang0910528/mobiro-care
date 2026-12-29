@@ -126,6 +126,7 @@ export default function Home() {
   const quick = [['/example', 'ck.q_example'], ['/price', 'ck.q_price'], ['/guide', 'ck.q_guide'], ['/refund', 'ck.q_refund'], ['/support', 'ck.q_support']] as const
   return <main className="home">
     <header className="top"><b className="logo">MOBIRO <span>CHECK</span></b><Lang short />{me && <BellLink />}</header>
+    <Link to="/me" className="hiacct"><i aria-hidden><UserRound size={20} strokeWidth={1.9} /></i>{me ? <><b>{t('ck.hi', { name: me.name })}</b><span className="live">{t('ck.signed_in')}</span></> : <><span className="grow">{t('ck.not_in')}</span><b className="go">{t('login')}</b></>}<ChevronRight size={18} aria-hidden /></Link>
     {me && <Ongoing />}
     <div className="intro"><img src={hero} width={719} height={408} alt="" /><div><h1>{t('ck.hero')}</h1><p>{t('ck.hero_sub')}</p></div></div>
     <Finder title={t('ck.finder')} />

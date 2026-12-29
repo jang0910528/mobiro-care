@@ -1,8 +1,8 @@
 import { CalendarCheck, House, UserRound, UsersRound } from 'lucide-react'
-import { StrictMode, useEffect } from 'react'
+import { StrictMode, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router'
-import { AppProvider, useApp } from '../lib.tsx'
+import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { api, AppProvider, useApp } from '../lib.tsx'
 import { Alerts, Auth } from '../shell.tsx'
 import '../style.css'
 import '../app.css'
@@ -10,7 +10,7 @@ import './check.css'
 import Home, { Guide, PriceList, Refund } from './Home.tsx'
 import { Expert, Experts } from './Experts.tsx'
 import { Book } from './Book.tsx'
-import { Booking, Mine, NoneYet } from './Bookings.tsx'
+import { Booking, Mine, SignedOut } from './Bookings.tsx'
 import { CustomerReport, ExampleReport } from './Report.tsx'
 import { Shared } from './Share.tsx'
 import { Legal, Me, Support } from '../customer/Me.tsx'
@@ -20,19 +20,44 @@ import { tidyWorker } from './store.ts'
 const from = new URLSearchParams(location.search)
 if (from.get('utm_source') && !sessionStorage.getItem('source')) sessionStorage.setItem('source', from.get('utm_source')!.slice(0, 60))
 
-/** 예약 탭은 로그인하지 않아도 열린다. 예약하면서 로그인한 뒤에는 바로 목록이 나온다 */
+/** 모비로 앱이 넘긴 일회용 코드로 자동 로그인한다. 코드는 # 뒤에 있어 서버 기록에 남지 않는다. 끝날 때까지 true */
+function useMobiroLogin() {
+  const { refresh, toast, t } = useApp()
+  const nav = useNavigate()
+  const [code] = useState(() => /^#mobiro_code=(.+)$/.exec(location.hash)?.[1])
+  const [busy, setBusy] = useState(!!code), sent = useRef(false)
+  useEffect(() => {
+    if (!code || sent.current) return
+    sent.current = true
+    nav(location.pathname + location.search, { replace: true })
+    void (async () => {
+      try { await api('POST', '/auth/mobiro', { code }) } catch (e) {
+        const why = (e as { code: string }).code
+        toast(t('err.' + why), true)
+        // 모비로 계정이 이 앱의 회원이 아니면, 전에 쓰던 다른 사람의 로그인을 남겨 두지 않는다
+        if (['signup_required', 'account_blocked'].includes(why)) { await api('POST', '/auth/logout').catch(() => {}); nav('/me') }
+      }
+      await refresh().catch(() => {})
+      setBusy(false)
+    })()
+  }, [code, nav, refresh, t, toast])
+  return busy
+}
+/** 로그인했으면 바로 목록을, 로그아웃 상태면 로그인 안내를 보여 준다 */
 function MyBookings() {
   const { me } = useApp()
   const [p] = useSearchParams()
-  return me || p.has('login') ? <Auth><Mine /></Auth> : <NoneYet />
+  return me || p.has('login') ? <Auth><Mine /></Auth> : <SignedOut />
 }
 function Shell() {
   const { t } = useApp()
   const loc = useLocation()
+  const joining = useMobiroLogin()
   useEffect(() => { scrollTo(0, 0) }, [loc.pathname])
   const tabs = [['/', House, 'nav.home'], ['/experts', UsersRound, 'ck.nav_experts'], ['/bookings', CalendarCheck, 'ck.mine'], ['/me', UserRound, 'nav.me']] as const
   // 예약을 고르고 적는 동안에는 아래 메뉴 대신 진행 단추만 둔다
   const focus = /^\/(book|experts)\/./.test(loc.pathname)
+  if (joining) return <div className="fullpage" role="status"><div className="spinner" /><p>{t('ck.mobiro_login')}</p></div>
   return <div className={'app' + (focus ? ' focus' : '')}>
     <Routes>
       <Route path="/" element={<Home />} />
