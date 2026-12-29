@@ -133,3 +133,6 @@
 @media (max-width: 420px) { .srow:not(.gear) { grid-template-columns: 26px minmax(0, 1fr) } .srow:not(.gear) > :last-child { grid-column: 2; text-align: left; justify-content: flex-start; padding-left: 13px } }
 .profile .last { white-space: nowrap }
 .five { display: inline-flex; gap: 2px } .five svg { fill: #dfe4ee; color: #dfe4ee } .five .on { fill: #f59300; color: #f59300 } .fold summary { font-weight: 400 } .fold summary b { font-weight: 700 }
+
+/* 제조사 로고 */
+.maker { display: inline-block; width: auto; height: auto; max-width: 38px; max-height: 24px; object-fit: contain; flex: none } .srow:not(.gear) li { display: inline-flex; align-items: center; gap: 8px; min-height: 36px } .brands i:has(.maker) { display: inline-flex; align-items: center; gap: 5px } .brands .maker { max-width: 26px; max-height: 16px }

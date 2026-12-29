@@ -59,7 +59,7 @@ try {
     await c.locator('.finder button[type=submit]').click(); await c.locator('.expert').first().waitFor(); await check(c, 'k2-experts')
     await c.locator('.expert').first().click(); await c.locator('.dock').waitFor(); await c.waitForLoadState('networkidle')
     expertPath = new URL(c.url()).pathname
-    if ((await c.locator('.gear img').count()) !== 3 || (await c.locator('.facts > div').count()) !== 3) throw new Error('프로필의 장비나 숫자가 빠짐')
+    if ((await c.locator('.gear img').count()) !== 3 || (await c.locator('.facts > div').count()) !== 3 || (await c.locator('.srow .maker').count()) !== (await c.locator('.srow:not(.gear) li').count())) throw new Error('프로필의 장비나 숫자가 빠짐')
     await check(c, 'k3-expert', true); await c.locator('.fold summary').first().click(); await c.locator('.fold .tariff').waitFor()
     const heard = c.locator('.heard'); if (await heard.count()) { if ((await heard.locator('.creview').count()) !== 1) throw new Error('후기가 처음부터 다 보임'); const more = heard.locator('.link'); if (await more.count()) { await more.click(); if ((await heard.locator('.creview').count()) < 2) throw new Error('전체 보기를 눌러도 후기가 그대로임') } }
     await check(c, 'k3-expert-open', true)

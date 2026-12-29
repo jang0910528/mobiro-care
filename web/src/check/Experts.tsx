@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { fileUrl, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { Btn, Load, Sheet, Stars } from '../ui.tsx'
+import { Brand } from './Brand.tsx'
 import { Finder, useCatalog } from './Home.tsx'
 import paintGauge from './parts/paint_gauge.webp'
 import scanner from './parts/scanner.webp'
@@ -63,7 +64,7 @@ export function Expert() {
         <p className={'motto pre' + (lang === 'vi' ? ' said' : '')}>{e.intro}</p>{e.notice && <p className="note pre">{e.notice}</p>}</div>
       <section className="skill"><h2>{t('ck.skill')}</h2>
         <div className="srow"><GraduationCap size={26} aria-hidden /><h3>{t('ck.certs')}</h3><p className="pre">{[e.certificates, e.career].filter(Boolean).join(' · ')}</p></div>
-        {e.brands.length > 0 && <div className="srow"><Car size={26} aria-hidden /><h3>{t('ck.brands')}</h3><ul>{e.brands.map((b: string) => <li key={b}>{b}</li>)}</ul></div>}
+        {e.brands.length > 0 && <div className="srow"><Car size={26} aria-hidden /><h3>{t('ck.brands')}</h3><ul>{e.brands.map((b: string) => <li key={b}><Brand name={b} /></li>)}</ul></div>}
         {e.equipment.length > 0 && <div className="srow gear"><Layers size={26} aria-hidden /><h3>{t('ck.equipment')}</h3><ul>{e.equipment.map((x: string) => <Gear key={x} code={x} />)}</ul></div>}
         {cannot && <p className="cannot"><Info size={20} aria-hidden /> {t('ck.unsupported', { v: lang === 'vi' ? cannot[0].toLowerCase() + cannot.slice(1) : cannot })}</p>}
         <p className="small muted">{t('ck.reviewed_note')}</p></section>
