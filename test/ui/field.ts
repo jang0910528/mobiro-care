@@ -58,7 +58,7 @@ const [A, B, C, D, F, G, H] = await Promise.all(['Finish', 'Cancel', 'Reject', '
 await e.goto(CHECK + '/pro'); await login()
 
 await step('통신 없이 끝낸 검수는 화면을 바로 열어도 끝난다', async () => {
-  await e.goto(CHECK + '/pro/bookings?tab=work'); await e.locator('.job', { hasText: 'Finish' }).first().click(); await e.getByRole('button', { name: '현장 준비' }).click(); await e.getByText('준비했습니다. 통신이 없어도').waitFor({ timeout: 15000 })
+  await e.goto(CHECK + '/pro/working'); await e.locator('.wcard', { hasText: 'Finish' }).first().click(); await e.getByRole('button', { name: '현장 준비' }).click(); await e.getByText('준비했습니다. 통신이 없어도').waitFor({ timeout: 15000 })
   await ctx.setOffline(true); await go(A)
   await e.getByRole('button', { name: '검수 시작' }).click(); await e.locator('.when').first().waitFor()
   await e.locator('.job', { hasText: '차량 확인' }).click(); await e.locator('input[name=odometer]').fill('50000'); await e.locator('.dock .btn').click()
@@ -113,7 +113,7 @@ await step('보낼 수 없는 사진은 찍은 것으로 세지 않는다', asyn
 })
 await step('보내는 중에 로그아웃했다가 다시 들어와도 계속 저장된다', async () => {
   await begin(G)
-  await e.goto(CHECK + '/pro/bookings?tab=work'); await e.locator('.job', { hasText: 'Again' }).first().click(); await e.locator('.job, .when').first().waitFor()
+  await e.goto(CHECK + '/pro/working'); await e.locator('.wcard', { hasText: 'Again' }).first().click(); await e.locator('.job, .when').first().waitFor()
   if (!e.url().includes('/inspect/')) await e.locator(`a[href$="/inspect/${G}"]`).first().click()
   await e.locator('.job', { hasText: '차량 확인' }).click()
   await net({ hold: `PUT /api/check/pro/bookings/${G}/inspection` })

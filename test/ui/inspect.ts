@@ -54,7 +54,7 @@ const fill = async () => {
 try {
   await step('전문가: 현장 준비', async () => {
     await e.goto(CHECK + '/pro'); await login(e, 'chuyengia2@demo.care')
-    await e.locator('.pcount').waitFor(); await e.goto(CHECK + '/pro/bookings?tab=work'); await e.locator('.job', { hasText: 'Vios' }).first().click(); await e.getByRole('button', { name: '현장 준비' }).waitFor(); await check(e, 'i1-confirmed', true)
+    await e.locator('.pcount').waitFor(); await e.goto(CHECK + '/pro/working'); await e.locator('.wcard', { hasText: 'Vios' }).first().click(); await e.getByRole('button', { name: '현장 준비' }).waitFor(); await check(e, 'i1-confirmed', true)
     path = new URL(e.url()).pathname; id = path.split('/').pop()!
     await e.getByRole('button', { name: '현장 준비' }).click(); await e.getByText('준비했습니다. 통신이 없어도').waitFor({ timeout: 15000 })
   })

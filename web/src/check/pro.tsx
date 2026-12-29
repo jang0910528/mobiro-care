@@ -17,24 +17,18 @@ import { Face } from './Experts.tsx'
 import { Seg } from './parts.tsx'
 import { BANKS } from '../../../shared/banks.ts'
 import { BankPage, PayLine, Payouts } from './Payouts.tsx'
-import { ApplyForm, Banner, by, GROUPS, groupOf, JobList, openGroup, revising } from './pro-parts.tsx'
+import { ApplyForm, Banner, by, groupOf, JobList, revising } from './pro-parts.tsx'
 import { ProHome } from './ProHome.tsx'
 import { Safe } from './Safe.tsx'
 
-/** 모든 예약을 접수, 진행, 완료, 취소로 나누어 본다 */
+/** 접수된 예약만 본다: 답을 기다리는 신청과 입금 대기. 입금이 확인되면 진행 탭으로 넘어간다 */
 function Jobs() {
   const { t } = useApp()
   const list = useApi<Row[]>('/check/pro/bookings')
-  const [sp, setSp] = useSearchParams()
   usePolling(list.reload)
-  // 신청 전에도 단계는 그대로 보여 준다
   const none = list.error?.code === 'no_expert'
   return <Page title={t('cp.jobs')} back={false} action={<BellLink />}>{list.error && !none && <LocalJobs />}
-    <Load q={none ? { ...list, data: [], error: undefined } : list}>{(d: Row[]) => {
-      const on = openGroup(d, sp.get('tab'))
-      return <><Seg label={t('cp.jobs')} on={on} flip={(k) => setSp({ tab: k }, { replace: true })} list={GROUPS.map((k) => [k, t(`cp.b_${k}`), d.filter((b) => groupOf(b) === k).length])} />
-        <JobList d={d} on={on} empty={<p className="state">{t(d.length ? `cp.none_${on}` : 'cp.no_jobs')}</p>} /></>
-    }}</Load></Page>
+    <Load q={none ? { ...list, data: [], error: undefined } : list}>{(d: Row[]) => <JobList d={d} on="new" empty={<p className="state">{t('cp.none_new')}</p>} />}</Load></Page>
 }
 const STEPS = ['confirmed', 'inspecting', 'reporting', 'completed']
 /** 진행 중인 예약 한 건: 어디까지 왔고 지금 무엇을 해야 하는지 */
@@ -56,15 +50,19 @@ function History() {
   return <><div className="hfind"><input type="search" value={word} maxLength={60} placeholder={t('cp.h_ph')} aria-label={t('search')} onChange={(e) => setWord(e.target.value)} /><select value={month} aria-label={t('f.month')} onChange={(e) => setMonth(e.target.value)}><option value="">{t('cp.h_all')}</option>{months.map((m) => <option key={m} value={m}>{m.slice(5)}/{m.slice(0, 4)}</option>)}</select></div>
     <Load q={q}>{(d) => d.rows.length ? <div className="hist">{d.rows.map((b: Row) => <details key={b.id}><summary><span><b>{carName(b)}</b><small className="muted">{date(b.slot_start, { time: true })}, {L(b, 'region')}</small><small className="muted">{b.code}, {b.user_name}</small></span><Status s={b.status} ns="cst" /></summary><Timeline events={b.events} ns="cst" /><Link className="link" to={`/bookings/${b.id}`}>{t('open_detail')}</Link></details>)}{d.more && <p className="note">{t('cp.h_more')}</p>}</div> : <p className="state">{t('cp.h_none')}</p>}</Load></>
 }
+const VIEWS = ['work', 'done', 'off', 'history'] as const
+/** 접수가 끝난 예약: 진행, 완료, 취소와 전체 이력 */
 function Working() {
   const { t } = useApp()
   const list = useApi<Row[]>('/check/pro/bookings')
-  const [sp, setSp] = useSearchParams(), on = sp.get('tab') === 'history' ? 'history' : 'now'
+  const [sp, setSp] = useSearchParams(), on = VIEWS.find((k) => k === sp.get('tab')) ?? 'work'
   usePolling(list.reload)
-  const none = list.error?.code === 'no_expert'
-  const work = (none ? [] : list.data)?.filter((b) => groupOf(b) === 'work').sort(by('slot_start'))
-  return <Page title={t('cp.work_title')} back={false}><Seg label={t('cp.work_title')} on={on} flip={(k) => setSp(k === 'now' ? {} : { tab: k }, { replace: true })} list={[['now', t('cp.w_now'), work?.length], ['history', t('cp.w_history')]]} />
-    {on === 'history' ? none ? <p className="state">{t('cp.h_none')}</p> : <History /> : <>{list.error && !none && <LocalJobs />}<Load q={{ ...list, data: work, error: none ? undefined : list.error }}>{(d: Row[]) => d.length ? <div className="wlist">{d.map((b) => <WorkCard key={b.id} b={b} />)}</div> : <p className="state">{t('cp.none_work')}</p>}</Load></>}</Page>
+  const none = list.error?.code === 'no_expert', all: Row[] | undefined = none ? [] : list.data
+  const of = (k: string) => all?.filter((b) => groupOf(b) === k)
+  const empty = (k: string) => <p className="state">{t(k)}</p>
+  return <Page title={t('cp.work_title')} back={false}><Seg label={t('cp.work_title')} on={on} flip={(k) => setSp(k === 'work' ? {} : { tab: k }, { replace: true })} list={VIEWS.map((k) => k === 'history' ? [k, t('cp.w_history')] as const : [k, t(`cp.b_${k}`), of(k)?.length] as const)} />
+    {on === 'history' ? none ? empty('cp.h_none') : <History /> : <>{list.error && !none && <LocalJobs />}<Load q={{ ...list, data: all, error: none ? undefined : list.error }}>{(d: Row[]) => on !== 'work' ? <JobList d={d} on={on} empty={empty(`cp.none_${on}`)} />
+      : of('work')?.length ? <div className="wlist">{of('work')!.sort(by('slot_start')).map((b) => <WorkCard key={b.id} b={b} />)}</div> : empty('cp.none_work')}</Load></>}</Page>
 }
 function Booking() {
   const { id } = useParams()

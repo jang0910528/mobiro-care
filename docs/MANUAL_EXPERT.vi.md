@@ -17,7 +17,7 @@ Truy cập địa chỉ CHECK, thêm `/pro` ở cuối.
 
 Khi được duyệt, màn hình đầu tiên chuyển thành **Trang chủ**: bấm **Mới**, **Đang làm**, **Xong** hoặc **Hủy** để xem lịch của bước đó ngay bên dưới. Yêu cầu mới có thể sắp xếp theo hạn trả lời, ngày hẹn hoặc giá. Trước khi được duyệt, nơi này hiện mẫu đăng ký hoặc trạng thái xét duyệt.
 
-Mục **Lịch hẹn** chia thành **Mới**, **Đang làm**, **Xong**, **Hủy**. Mục **Tiến độ** cho biết từng lịch đang ở bước nào và việc cần làm. Trong **Lịch sử**, bạn tìm lịch cũ theo tháng, xe, mã lịch hoặc tên khách và xem các thay đổi theo thời gian.
+Mục **Lịch hẹn** chỉ có yêu cầu mới và lịch đang chờ khách thanh toán. Khi MOBIRO xác nhận đã nhận tiền, lịch chuyển sang mục **Tiến độ**. **Tiến độ** chia thành **Đang làm**, **Xong**, **Hủy** và **Lịch sử**, và cho biết từng lịch đang ở bước nào, cần làm gì. Trong **Lịch sử**, bạn tìm lịch theo tháng, xe, mã lịch hoặc tên khách và xem các thay đổi theo thời gian.
 
 ## Kiểm tra tại chỗ
 
