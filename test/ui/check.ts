@@ -136,6 +136,7 @@ try {
     await e.getByText('확정되면 주소와 연락처가 보입니다').waitFor(); await check(e, 'e4-request', true)
     if ((await e.locator('body').innerText()).includes('99 Nguyễn')) problems.push('확정 전에 주소가 보임')
     await e.getByRole('button', { name: '수락하기' }).click(); await e.getByText('입금 대기').first().waitFor(); await check(e, 'e5-accepted')
+    const sw = (u: string) => e.evaluate((x: string) => fetch(x).then((r) => r.text()), u + '/sw.js'); need((await sw(CHECK)).includes('check-v'), '전에 설치된 앱이 새 버전을 받지 못함')
     // 열어 둔 창에 새 버전이 올라오면 저절로 다시 열고, 적던 것이 있으면 묻는다
     let opened = 0; const count = (r: any) => { if (r.isNavigationRequest()) opened++ }
     await e.route('**/pro', async (r: any) => r.request().isNavigationRequest() ? r.continue() : r.fulfill({ contentType: 'text/html', body: '<script src="/assets/new.js"></script>' }))

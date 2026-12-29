@@ -88,6 +88,8 @@ export async function build(opts: { logger?: boolean; stream?: { write: (line: s
       return reply.sendFile(`${name}.html`)
     }
     app.get('/', page)
+    // 전에 설치된 CHECK 앱은 sw.js를 찾는다. 그 앱도 새 버전을 받게 CHECK 주소에서는 CHECK 것을 준다
+    app.get('/sw.js', (req, reply) => reply.sendFile(isCheck(req) ? 'check-sw.js' : 'sw.js'))
     app.setNotFoundHandler(page)
   }
   return app
