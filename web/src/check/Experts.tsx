@@ -1,41 +1,50 @@
-import { ArrowUpFromLine, BadgeCheck, BatteryCharging, CalendarDays, Camera, Car, ChevronRight, Clock, Droplet, GraduationCap, Info, Layers, MapPin, ShieldCheck, Snowflake, Star, Stethoscope, Thermometer, Wrench, type LucideIcon } from 'lucide-react'
+import { ArrowUpFromLine, BadgeCheck, BatteryCharging, CalendarDays, Camera, Car, ChevronRight, Clock, Droplet, GraduationCap, Info, Layers, MapPin, ShieldCheck, Snowflake, Star, Stethoscope, Thermometer, Wrench, X, Zap, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { fileUrl, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
-import { Btn, Load, Sheet, Stars } from '../ui.tsx'
+import { Btn, Load, Stars } from '../ui.tsx'
 import { Brand } from './Brand.tsx'
-import { Finder, useCatalog } from './Home.tsx'
+import { RegionSelect, useCatalog } from './Home.tsx'
 import paintGauge from './parts/paint_gauge.webp'
 import scanner from './parts/scanner.webp'
 import treadGauge from './parts/tread_gauge.webp'
 
 export const Face = ({ e, big }: { e: Row; big?: boolean }) => e.photo ? <img className={'face' + (big ? ' big' : '')} src={fileUrl(e.photo)} alt="" loading="lazy" /> : <span className={'face' + (big ? ' big' : '')} aria-hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="7.6" r="4.4" /><path d="M3.4 21.4c0-5 3.6-7.7 8.6-7.7s8.6 2.7 8.6 7.7c0 .4-.3.6-.7.6H4.1c-.4 0-.7-.2-.7-.6Z" /></svg></span>
+/** 'Hà Nội - Ba Đình', 'Quận 7 (Phú Mỹ Hưng)'처럼 긴 지역 이름을 도시 이름 뒤에 붙일 만큼 줄인다 */
+const district = (name: string) => name.replace(/^(Hà Nội - |하노이 )/, '').replace(/ ?\(.*\)$/, '')
 export function ExpertRow({ e, to }: { e: Row; to: string }) {
   const { t, L, money } = useApp()
-  return <Link className="expert" to={to}><Face e={e} /><span className="grow"><b>{e.name}</b><span className="small">{t('ck.career_years', { n: e.career_years })}{e.ev && `, ${t('ck.sees_ev')}`}</span>
-    <span className="small">{e.stats.reviews ? <Stars value={e.stats.rating} count={e.stats.reviews} /> : <span className="fresh">{t('cv.new')}</span>}{e.stats.completed > 0 && ` ${t('cv.completed', { n: e.stats.completed })}`}</span>
-    {e.brands.length > 0 && <span className="small muted">{t('ck.good_at', { v: e.brands.join(', ') })}</span>}<span className="small muted">{(e.regions ?? []).slice(0, 4).map((r: Row) => L(r, 'name')).join(', ')}</span></span>
-    {e.price != null && <span className="cost"><b>{money(e.price)}</b><small className="muted">{t('ck.travel_included')}</small></span>}</Link>
+  const s = e.stats, years = t('ck.career_years', { n: e.career_years }).split(/(\d+ ?(?:năm|년))/)
+  return <Link className="expert" to={to}>
+    <span className="person"><Face e={e} /><span className="grow"><b className="name">{e.name.split(' ').slice(0, -1).join(' ')} <span className="last">{e.name.split(' ').at(-1)} <BadgeCheck size={22} aria-label={t('ck.passed')} /></span></b>
+      <span>{years.map((x, i) => i % 2 ? <b key={i}>{x}</b> : x)}</span>
+      {s.reviews > 0 && <span className="score"><Star size={19} aria-hidden /> <b>{Number(s.rating).toFixed(1)}</b> ({t('ck.reviews_n', { n: s.reviews })}){s.completed > 0 && <> · {t('ck.seen_n', { n: s.completed })}</>}</span>}
+      {(!s.reviews || e.ev) && <span className="kinds">{!s.reviews && <i>{t('cv.new')}</i>}{e.ev && <i className="ev"><Zap size={15} aria-hidden /> {t('ck.sees_ev')}</i>}</span>}</span><ChevronRight size={22} aria-hidden /></span>
+    {e.brands.length > 0 && <span className="brands">{e.brands.map((b: string) => <i key={b}><Brand name={b} /></i>)}</span>}
+    {['HCM', 'HN'].map((c) => { const rs = (e.regions ?? []).filter((r: Row) => r.city === c); return rs.length > 0 && <span className="area" key={c}><MapPin size={20} aria-hidden /><span><b>{t(`ck.city_${c.toLowerCase()}`)}</b> · {rs.slice(0, 4).map((r: Row) => district(L(r, 'name'))).join(', ')}{rs.length > 4 && ` ${t('ck.more_n', { n: rs.length - 4 })}`}</span></span> })}
+    {e.price != null && <span className="cost"><small className="muted">{t('ck.travel_included')}</small><b>{money(e.price)}</b></span>}</Link>
 }
 export function Experts() {
-  const { t, L, boot, date } = useApp()
+  const { t, date } = useApp()
   const [sp, setSp] = useSearchParams()
-  const [edit, setEdit] = useState(false)
   const cat = useCatalog()
   const p = Object.fromEntries(sp) as Record<string, string>
   const q = useApi('/check/experts?' + sp)
-  const put = (k: string, v: string) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); setSp(n, { replace: true }) }
+  // 연달아 눌러도 앞의 변경이 되돌아오지 않게 지금 주소를 기준으로 바꾼다
+  const put = (o: Record<string, string>) => { const n = new URLSearchParams(location.search); for (const [k, v] of Object.entries(o)) if (v) n.set(k, v); else n.delete(k); setSp(n, { replace: true }) }
   const m = cat.data?.models.find((x: Row) => String(x.id) === p.model)
-  const r = boot.regions.find((x: Row) => String(x.id) === p.region)
-  const chosen = [m && `${m.make} ${m.model}`, r && L(r, 'name'), p.date && date(p.date)].filter(Boolean).join(', ')
+  const makes = [...new Set((cat.data?.models ?? []).map((x: Row) => x.make as string))] as string[]
   const keep = new URLSearchParams(Object.entries(p).filter(([k]) => ['model', 'region', 'date'].includes(k)))
-  return <Page title={t('ck.experts')} back={false}>
-    <div className="query"><span>{chosen || t('ck.no_filter')}</span><Btn kind="line small" onClick={() => setEdit(true)}>{t('ck.change')}</Btn></div>
-    <div className="filters"><select aria-label={t('ck.sort')} value={p.sort ?? 'recommended'} onChange={(e) => put('sort', e.target.value)}>{['recommended', 'career', 'new'].map((s) => <option key={s} value={s}>{t(`ck.sort_${s}`)}</option>)}</select><button type="button" className="chip" aria-pressed={p.ev === '1'} onClick={() => put('ev', p.ev === '1' ? '' : '1')}>{t('ck.sees_ev')}</button></div>
-    <section><Load q={q}>{(d) => d.experts.length ? d.experts.map((e: Row) => <ExpertRow key={e.id} e={e} to={`/experts/${e.id}?${keep}`} />) : <div className="state"><p>{t('ck.no_match')}</p>{p.date && <Btn kind="line" onClick={() => put('date', '')}>{t('ck.any_date')}</Btn>}</div>}</Load></section>
-    {edit && <Sheet title={t('ck.finder')} onClose={() => setEdit(false)}><Finder init={p} done={() => setEdit(false)} /></Sheet>}
-  </Page>
+  // 홈에서 고르고 온 차와 날짜는 단추로 보여 주고, 눌러서 뺀다
+  const picked = [m && ['model', `${m.make} ${m.model}`], p.date && ['date', date(p.date)]].filter(Boolean) as [string, string][]
+  return <Page title={t('ck.experts')} back={false} action={<b className="barlogo">MOBIRO CHECK</b>}><div className="finds">
+    <div className="picks"><label><MapPin size={22} aria-hidden /><RegionSelect aria-label={t('f.region')} blank={t('f.region')} value={p.region ?? ''} onChange={(region) => put({ region })} /></label>
+      <label><Car size={24} aria-hidden /><select name="make" aria-label={t('f.make')} value={p.make ?? ''} onChange={(e) => put({ make: e.target.value, model: '' })}><option value="">{t('f.make')}</option>{makes.map((x) => <option key={x}>{x}</option>)}</select></label></div>
+    {picked.length > 0 && <div className="chosen">{picked.map(([k, v]) => <button type="button" key={k} aria-label={t('ck.drop', { v })} onClick={() => put({ [k]: '' })}>{v} <X size={16} aria-hidden /></button>)}</div>}
+    <div className="sorts"><h2 aria-live="polite">{q.data ? t('ck.found', { n: q.data.experts.length }) : ' '}</h2><select aria-label={t('ck.sort')} value={p.sort ?? 'recommended'} onChange={(e) => put({ sort: e.target.value })}>{['recommended', 'career', 'new'].map((s) => <option key={s} value={s}>{t(`ck.sort_${s}`)}</option>)}</select><button type="button" aria-pressed={p.ev === '1'} onClick={() => put({ ev: p.ev === '1' ? '' : '1' })}><Zap size={17} aria-hidden /> {t('ck.ev_cars')}</button></div>
+    <Load q={q}>{(d) => d.experts.length ? <div className="elist">{d.experts.map((e: Row) => <ExpertRow key={e.id} e={e} to={`/experts/${e.id}?${keep}`} />)}</div> : <div className="state"><p>{t('ck.no_match')}</p><Btn kind="line" onClick={() => setSp({}, { replace: true })}>{t('ck.reset')}</Btn></div>}</Load>
+  </div></Page>
 }
 const GEAR_IMAGE: Record<string, string> = { paint_gauge: paintGauge, scanner, tread_gauge: treadGauge }
 const GEAR_ICON: Record<string, LucideIcon> = { battery_tester: BatteryCharging, endoscope: Camera, thermal_camera: Thermometer, brake_fluid_tester: Droplet, coolant_tester: Snowflake, portable_lift: ArrowUpFromLine, stethoscope: Stethoscope }

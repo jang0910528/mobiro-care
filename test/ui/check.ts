@@ -56,7 +56,17 @@ try {
     await c.locator('.finder select[name=model]').selectOption({ label: 'Vios' })
     await c.locator('.finder select[name=region]').selectOption('5')
     await c.locator('.finder input[name=date]').fill(new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10))
-    await c.locator('.finder button[type=submit]').click(); await c.locator('.expert').first().waitFor(); await check(c, 'k2-experts')
+    await c.locator('.finder button[type=submit]').click(); await c.locator('.expert').first().waitFor(); await check(c, 'k2-experts', true)
+    const shows = async (want: number, why: string) => { await c.waitForFunction((n: number) => document.querySelectorAll('.expert').length === n, want, { timeout: 5000 }).catch(() => { throw new Error(why) }) }
+    const searched = c.url(); if ((await c.locator('.chosen button').count()) !== 2) throw new Error('고른 차와 날짜가 보이지 않음')
+    await c.locator('.chosen button').first().click(); await c.locator('.chosen button').nth(1).waitFor({ state: 'detached' }); await c.locator('.chosen button').click()
+    await c.locator('.picks select[name=region]').selectOption(''); await shows(3, '조건을 빼도 전문가가 모두 나오지 않음'); if (await c.locator('.chosen button').count()) throw new Error('뺀 조건이 되살아남'); await check(c, 'k2-all', true)
+    await c.locator('.picks select[name=make]').selectOption('Ford'); await shows(1, '제조사로 걸러지지 않음')
+    await c.locator('.picks select[name=make]').selectOption('Kia'); await c.locator('.state .btn').click(); await shows(3, '조건 지우기가 안 됨')
+    await c.locator('.sorts button').click(); await shows(1, '전기차로 걸러지지 않음')
+    await c.goto(CHECK); await c.locator('.xcard').first().waitFor()
+    for (const [city, n] of [['하노이', 1], ['호찌민', 2]] as const) { await c.locator('.pills button', { hasText: city }).click(); if ((await c.locator('.xcard').count()) !== n) throw new Error('홈의 도시 단추: ' + city) }
+    await c.goto(searched); await c.locator('.expert').first().waitFor()
     await c.locator('.expert').first().click(); await c.locator('.dock').waitFor(); await c.waitForLoadState('networkidle')
     expertPath = new URL(c.url()).pathname
     if ((await c.locator('.gear img').count()) !== 3 || (await c.locator('.facts > div').count()) !== 3 || (await c.locator('.srow .maker').count()) !== (await c.locator('.srow:not(.gear) li').count())) throw new Error('프로필의 장비나 숫자가 빠짐')

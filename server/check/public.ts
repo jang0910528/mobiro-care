@@ -11,7 +11,7 @@ const CARD = `e.id,u.name,e.intro,e.notice,e.career_years,e.career,e.certificate
 const STATS = `(SELECT json_build_object('rating',round(avg(r.rating),1),'reviews',count(*),'completed',(SELECT count(*) FROM check_bookings b WHERE b.expert_id=e.id AND b.status='completed')) FROM check_reviews r WHERE r.expert_id=e.id AND r.status<>'hidden') AS stats`
 const RATING = `(SELECT avg(r.rating) FROM check_reviews r WHERE r.expert_id=e.id AND r.status<>'hidden') DESC NULLS LAST`
 const RECENT = `(SELECT count(*) FROM check_bookings b JOIN check_inspections i ON i.booking_id=b.id WHERE b.expert_id=e.id AND b.status='completed' AND i.published_at>now()-interval '90 days') DESC`
-const REGIONS = `(SELECT json_agg(json_build_object('region_id',r.region_id,'travel_fee',r.travel_fee,'name_ko',g.name_ko,'name_vi',g.name_vi) ORDER BY g.sort) FROM check_expert_regions r JOIN regions g ON g.id=r.region_id WHERE r.expert_id=e.id AND g.active) AS regions`
+const REGIONS = `(SELECT json_agg(json_build_object('region_id',r.region_id,'travel_fee',r.travel_fee,'name_ko',g.name_ko,'name_vi',g.name_vi,'city',g.city) ORDER BY g.sort) FROM check_expert_regions r JOIN regions g ON g.id=r.region_id WHERE r.expert_id=e.id AND g.active) AS regions`
 
 export default async function (app: FastifyInstance) {
   app.get('/api/check/catalog', async () => {
@@ -22,13 +22,14 @@ export default async function (app: FastifyInstance) {
     }
   })
   app.get('/api/check/experts', async (req) => {
-    const f = z.object({ model: z.coerce.number().int().optional(), region: z.coerce.number().int().optional(), date: day.optional(), ev: z.string().optional(), sort: z.enum(['recommended', 'career', 'new']).default('recommended') }).parse(req.query)
+    const f = z.object({ model: z.coerce.number().int().optional(), make: z.string().trim().max(40).optional(), region: z.coerce.number().int().optional(), date: day.optional(), ev: z.string().optional(), sort: z.enum(['recommended', 'career', 'new']).default('recommended') }).parse(req.query)
     const m = f.model ? must(await one('SELECT m.*, c.price FROM check_models m JOIN check_classes c ON c.code=m.class WHERE m.id=$1 AND m.active', [f.model]), 'model_not_found') : null
     const rows = await q(`SELECT ${CARD},${STATS},${REGIONS},x.travel_fee,e.hours,e.closed_dates FROM check_experts e JOIN users u ON u.id=e.user_id LEFT JOIN check_expert_regions x ON x.expert_id=e.id AND x.region_id=$1
       WHERE ${LIVE_EXPERT} AND ($1::int IS NULL OR x.region_id IS NOT NULL) AND EXISTS (SELECT 1 FROM check_expert_regions r WHERE r.expert_id=e.id)
         AND ($2::text IS NULL OR NOT $2=ANY(e.excluded_classes)) AND (NOT $3::bool OR e.ev)
+        AND ($5::text IS NULL OR EXISTS (SELECT 1 FROM unnest(e.brands) b WHERE regexp_replace(lower(b),'[^a-z0-9]','','g')=regexp_replace(lower($5),'[^a-z0-9]','','g')))
       ORDER BY ${{ recommended: `EXISTS (SELECT 1 FROM unnest(e.brands) b WHERE lower(b)=lower($4)) DESC, ${RATING}, ${RECENT}, e.career_years DESC, e.approved_at`, career: '($4::text IS NULL), e.career_years DESC, e.approved_at', new: '($4::text IS NULL), e.approved_at DESC' }[f.sort]} LIMIT 100`,
-      [f.region ?? null, m?.class ?? null, f.ev === '1' || !!m?.ev, m?.make ?? null])
+      [f.region ?? null, m?.class ?? null, f.ev === '1' || !!m?.ev, m?.make ?? null, f.make || null])
     const experts = []
     for (const { hours, closed_dates, ...e } of rows) {
       if (f.date && !(await checkSlots(pool, { id: e.id, hours, closed_dates }, f.date)).some((s) => s.free)) continue

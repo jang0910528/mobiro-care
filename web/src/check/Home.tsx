@@ -19,10 +19,10 @@ import tire from './parts/tire.webp'
 export const useCatalog = () => useApi('/check/catalog')
 
 /** 지역을 도시별로 묶은 선택 상자. ids를 주면 그 지역만 보여 준다 */
-export function RegionSelect({ value, onChange, ids, ...p }: { value: string; onChange: (v: string) => void; ids?: number[] } & Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'onChange' | 'value'>) {
+export function RegionSelect({ value, onChange, ids, blank, ...p }: { value: string; onChange: (v: string) => void; ids?: number[]; blank?: string } & Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'onChange' | 'value'>) {
   const { t, L, boot } = useApp()
   const list = boot.regions.filter((r: Row) => !ids || ids.includes(r.id))
-  return <select name="region" {...p} value={value} onChange={(e) => onChange(e.target.value)}><option value="">{t('ck.pick_region')}</option>{['HCM', 'HN'].map((c) => { const rs = list.filter((r: Row) => r.city === c); return rs.length > 0 && <optgroup key={c} label={t(`ck.city_${c.toLowerCase()}`)}>{rs.map((r: Row) => <option key={r.id} value={r.id}>{L(r, 'name')}</option>)}</optgroup> })}</select>
+  return <select name="region" {...p} value={value} onChange={(e) => onChange(e.target.value)}><option value="">{blank ?? t('ck.pick_region')}</option>{['HCM', 'HN'].map((c) => { const rs = list.filter((r: Row) => r.city === c); return rs.length > 0 && <optgroup key={c} label={t(`ck.city_${c.toLowerCase()}`)}>{rs.map((r: Row) => <option key={r.id} value={r.id}>{L(r, 'name')}</option>)}</optgroup> })}</select>
 }
 /** 제조사를 고르면 모델이 열린다 */
 export function ModelSelect({ models, value, onChange, required }: { models: Row[]; value: string; onChange: (id: string) => void; required?: boolean }) {

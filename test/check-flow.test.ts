@@ -147,6 +147,12 @@ describe('가격과 전문가 찾기', () => {
     assert.ok(near.indexOf(toyota.expertId) >= 0 && near.indexOf(toyota.expertId) < near.indexOf(honda.expertId))
     for (const x of [picky, north, paused]) assert.ok(!near.includes(x.expertId))
     assert.deepEqual(await find(`region=${hn}`), [north.expertId])
+    // 제조사는 그 차를 주로 본다고 적은 전문가만 남긴다. 띄어쓰기와 기호는 따지지 않는다
+    const benz = await expert(adm, { brands: ['mercedes benz'] })
+    assert.deepEqual(await find('make=Mercedes-Benz'), [benz.expertId])
+    const hondas = await find('make=Honda&region=5')
+    assert.ok(hondas.includes(honda.expertId) && !hondas.includes(toyota.expertId))
+    assert.deepEqual((await new Client().get(`/check/experts?region=${hn}`)).json.experts[0].regions.map((x: any) => x.city), ['HN'])
     const ev = await find(`model=${vf8}&region=5`)
     assert.ok(ev.includes(toyota.expertId) && !ev.includes(honda.expertId))
     const d = tomorrow(3)
