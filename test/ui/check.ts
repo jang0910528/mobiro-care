@@ -51,7 +51,7 @@ try {
       seen.add(byTab.split('|')[3]!); await c.locator('.cards').screenshot({ path: `${OUT}/part-${i + 1}.png` })
     }
     if (seen.size !== 5) throw new Error('부품 사진이 항목마다 다르지 않음')
-    await c.locator('.quick a[href="/refund"]').click(); await c.locator('table.tariff tr').nth(3).waitFor(); await check(c, 'k1-refund'); await c.goBack(); await c.locator('.finder').waitFor()
+    await c.locator('.quick a[href="/refund"]').click(); await c.locator('.rrules').waitFor(); const rf = await c.locator('.rrules dd').allInnerTexts(); if (rf.join('|').replace(/\s/g, ' ') !== '전액 환불|200.000 ₫ 빼고 환불|환불 없음') problems.push('환불 금액 안내가 다름: ' + rf); await check(c, 'k1-refund'); await c.goBack(); await c.locator('.finder').waitFor()
     await c.locator('.finder select[name=make]').selectOption('Toyota')
     await c.locator('.finder select[name=model]').selectOption({ label: 'Vios' })
     if (!(await c.locator('.finder .carprice').innerText()).includes('790.000')) throw new Error('모델을 골라도 검수비가 나오지 않음')
