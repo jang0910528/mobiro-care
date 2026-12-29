@@ -1,12 +1,12 @@
-import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, ApiError, isoDay, newKey, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { Btn, Load, Login } from '../ui.tsx'
 import { Face } from './Experts.tsx'
-import { ModelSelect, RefundRules, RegionSelect, useCatalog } from './Home.tsx'
+import { ModelSelect, RefundRules, useCatalog } from './Home.tsx'
+import { RegionField } from './Where.tsx'
 import { carTitle } from '../../../shared/check.ts'
-const MapView = lazy(() => import('../Map.tsx'))
 
 export function Breakdown({ inspection, contract, travel, total }: { inspection: number; contract: number; travel: number; total: number }) {
   const { t, money } = useApp()
@@ -32,11 +32,11 @@ export function Book() {
   const { busy, run } = useAction()
   const store = 'check-book:' + id
   // 뒤로 가거나 로그인하고 돌아와도 입력이 남는다
-  const [v, setV] = useState<Row>(() => ({ year: '', fuel: 'gasoline', mileage: '', listing_url: '', address: '', lat: null, lng: null, seller_name: '', seller_phone: '', seller_agreed: false, mode: 'accompany', contract: false, time: '', notes: '', key: newKey(), ...JSON.parse(sessionStorage.getItem(store) ?? '{}'), ...Object.fromEntries((['model', 'region', 'date'] as const).map((k) => [k, sp.get(k)]).filter(([, x]) => x)) }))
+  const [v, setV] = useState<Row>(() => ({ year: '', fuel: 'gasoline', mileage: '', listing_url: '', address: '', seller_name: '', seller_phone: '', seller_agreed: false, mode: 'accompany', contract: false, time: '', notes: '', key: newKey(), ...JSON.parse(sessionStorage.getItem(store) ?? '{}'), ...Object.fromEntries((['model', 'region', 'date'] as const).map((k) => [k, sp.get(k)]).filter(([, x]) => x)) }))
   const set = (x: Row) => { setV((o) => { const n = { ...o, ...x }; sessionStorage.setItem(store, JSON.stringify(n)); return n }) }
   const q = useApi(`/check/experts/${id}`), cat = useCatalog()
   const [bad, setBad] = useState('')
-  const ready = v.model && v.region && v.year && v.address && v.lat != null && v.seller_agreed
+  const ready = v.model && v.region && v.year && v.address && v.seller_agreed
   const want = Math.min(3, Math.max(0, Number(sp.get('step') ?? 1) - 1))
   const step = want >= 2 && !ready ? (v.model && v.year ? 1 : 0) : want === 3 && !v.time ? 2 : want
   const go = (n: number) => { const s = new URLSearchParams(sp); for (const k of ['model', 'region', 'date']) s.delete(k); s.set('step', String(n + 1)); setSp(s); scrollTo(0, 0) }
@@ -45,13 +45,12 @@ export function Book() {
     const m = c.models.find((x: Row) => String(x.id) === String(v.model))
     const cls = c.classes.find((x: Row) => x.code === m?.class)
     const area = e.regions?.find((x: Row) => String(x.region_id) === String(v.region))
-    const center = boot.regions.find((x: Row) => x.id === area?.region_id)
     const contract = v.contract && c.contractPrice != null ? c.contractPrice : 0
     const total = cls?.price != null && area ? cls.price + contract + area.travel_fee : null
     const refused = m && (e.excluded_classes.includes(m.class) || (m.ev && !e.ev)) ? 'ck.not_this_car' : m && cls.price == null ? 'ck.contact_only' : ''
     const day = v.date || isoDay(1)
     const submit = () => run(async () => {
-      const r = await api('POST', '/check/bookings', { key: v.key, expert_id: id, model_id: m.id, year: Number(v.year), fuel: m.ev ? 'ev' : v.fuel, mileage: v.mileage === '' ? null : Number(v.mileage), listing_url: v.listing_url, region_id: area.region_id, address: v.address, lat: v.lat, lng: v.lng, seller_name: v.seller_name, seller_phone: v.seller_phone, seller_agreed: v.seller_agreed, mode: v.mode, contract: contract > 0, date: day, time: v.time, notes: v.notes, expected_total: total })
+      const r = await api('POST', '/check/bookings', { key: v.key, expert_id: id, model_id: m.id, year: Number(v.year), fuel: m.ev ? 'ev' : v.fuel, mileage: v.mileage === '' ? null : Number(v.mileage), listing_url: v.listing_url, region_id: area.region_id, address: v.address, seller_name: v.seller_name, seller_phone: v.seller_phone, seller_agreed: v.seller_agreed, mode: v.mode, contract: contract > 0, date: day, time: v.time, notes: v.notes, expected_total: total })
         .catch((err) => {
           if (err instanceof ApiError && err.code === 'slot_unavailable') { set({ time: '' }); go(2) }
           if (err instanceof ApiError && err.code === 'price_changed') { cat.reload(); q.reload() }
@@ -64,7 +63,6 @@ export function Book() {
       ev.preventDefault()
       setBad('')
       if (step === 0 && refused) return
-      if (step === 1 && v.lat == null) return setBad(t('ck.pin_needed'))
       if (step === 2 && !v.time) return setBad(t('ck.time_needed'))
       if (step < 3) { if (step === 2) set({ date: day }); go(step + 1) } else submit()
     }
@@ -79,9 +77,8 @@ export function Book() {
           <label className="field">{t('ck.listing')}<input name="listing_url" type="url" placeholder="https://" value={v.listing_url} onChange={on('listing_url')} /><small>{t('ck.listing_hint')}</small></label>
         </div>{refused && <p className="error" role="alert">{t(refused)}</p>}</section>}
         {step === 1 && <><section><h2>{t('ck.where_car')}</h2><div className="form">
-          <label className="field">{t('f.region')}<RegionSelect required value={area ? String(v.region) : ''} ids={(e.regions ?? []).map((r: Row) => r.region_id)} onChange={(region) => set({ region, lat: null, lng: null })} /></label>
-          <label className="field">{t('f.address')}<input name="address" required minLength={5} maxLength={300} value={v.address} onChange={on('address')} /></label>
-          {center && <div className="field"><span className="label">{t('ck.pin')}</span><Suspense fallback={<div className="map" />}><MapView center={v.lat != null ? { lat: v.lat, lng: v.lng } : center} pins={v.lat != null ? [{ id: 'x', lat: v.lat, lng: v.lng, name: t('ck.car_here') }] : []} onSet={(lat, lng) => { setBad(''); set({ lat, lng }) }} /></Suspense></div>}
+          <RegionField label={t('f.region')} required ask value={area ? String(v.region) : ''} ids={(e.regions ?? []).map((r: Row) => r.region_id)} onChange={(region) => set({ region })} />
+          <label className="field">{t('f.address')}<input name="address" required minLength={5} maxLength={300} value={v.address} onChange={on('address')} /><small>{t('ck.address_hint')}</small></label>
           <label className="field half">{t('ck.seller_name')}<input name="seller_name" maxLength={60} value={v.seller_name} onChange={on('seller_name')} /></label>
           <label className="field half">{t('ck.seller_phone')}<input name="seller_phone" type="tel" maxLength={20} value={v.seller_phone} onChange={on('seller_phone')} /></label>
           <label className="check"><input name="seller_agreed" type="checkbox" required checked={v.seller_agreed} onChange={on('seller_agreed')} /><span>{t('ck.seller_agreed')}<small>{t('ck.private_note')}</small></span></label>

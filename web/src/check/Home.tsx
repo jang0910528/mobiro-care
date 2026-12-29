@@ -17,6 +17,7 @@ import under from './parts/under.webp'
 import accompany from './parts/mode_accompany.webp'
 import proxy from './parts/mode_proxy.webp'
 import tire from './parts/tire.webp'
+import { RegionField } from './Where.tsx'
 import { CLASS_MARK } from '../../../shared/check.ts'
 
 export const useCatalog = () => useApi('/check/catalog')
@@ -57,7 +58,7 @@ export function Finder({ init = {}, title, done }: { init?: Row; title?: string;
   }
   return <form className="finder" onSubmit={go}>{title && <h2>{title}</h2>}
     <ModelSelect classes={cat.data?.classes} models={cat.data?.models ?? []} value={v.model} onChange={(model) => setV({ ...v, model })} />
-    <label className="field">{t('ck.where')}<RegionSelect value={v.region} onChange={(region) => setV({ ...v, region })} /></label>
+    <RegionField label={t('ck.where')} value={v.region} onChange={(region) => setV((o) => ({ ...o, region }))} />
     <label className="field">{t('ck.when')}<span className={'datebox' + (v.date ? '' : ' empty')}><input type="date" name="date" min={isoDay()} max={isoDay(60)} value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} />{!v.date && <span className="ph" aria-hidden>{t('ck.pick_date')}</span>}<Calendar size={20} strokeWidth={1.8} aria-hidden /></span></label>
     <Btn type="submit">{t('ck.find')}</Btn>
   </form>

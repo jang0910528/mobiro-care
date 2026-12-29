@@ -85,10 +85,28 @@ try {
     const heard = c.locator('.heard'); if (await heard.count()) { if ((await heard.locator('.creview').count()) !== 1) throw new Error('후기가 처음부터 다 보임'); const more = heard.locator('.link'); if (await more.count()) { await more.click(); if ((await heard.locator('.creview').count()) < 2) throw new Error('전체 보기를 눌러도 후기가 그대로임') } }
     await check(c, 'k3-expert-open', true)
   })
+  await step('고객: 위치로 지역을 저절로 고른다', async () => {
+    const cat = await c.evaluate(async () => (await fetch('/api/check/catalog')).json()), exp = expertPath.split('/').pop()!.split('?')[0]
+    const at = async (lat: number, lng: number, allow = true) => {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ko-KR', serviceWorkers: 'block', geolocation: { latitude: lat, longitude: lng }, permissions: allow ? ['geolocation'] : [] }), p = await ctx.newPage()
+      p.setDefaultTimeout(8000); p.on('pageerror', (e: Error) => problems.push('JS 오류: ' + e.message))
+      const sent: string[] = []; p.on('request', (r: any) => sent.push(r.url() + (r.postData() ?? '')))
+      await ctx.addInitScript(([k, m]: string[]) => { localStorage.setItem('lang', 'ko'); if (!sessionStorage.getItem(k)) sessionStorage.setItem(k, JSON.stringify({ year: '2020', model: m })) }, ['check-book:' + exp, String(cat.models[0].id)])
+      return { p, sent }
+    }
+    const book = async (lat: number, lng: number, allow: boolean, say: RegExp, picked: boolean) => {
+      const { p, sent } = await at(lat, lng, allow); await p.goto(`${CHECK}/book/${exp}?step=2`); await p.locator('.nearby small', { hasText: say }).waitFor().catch(() => problems.push('위치 안내가 다름: ' + say))
+      need(!!(await p.locator('select[name=region]').inputValue()) === picked, `위치로 고른 지역이 다름: ${say}`); need(!sent.some((x) => x.includes(String(lat))), '위치 좌표를 서버로 보냄')
+      if (picked) { await check(p, 'k5-near'); for (const v of await p.locator('select[name=region] option').evaluateAll((l: any[]) => l.map((o) => o.value).filter(Boolean))) await p.locator('select[name=region]').selectOption(v); await p.locator('select[name=region]').waitFor() }
+      await p.context().close()
+    }
+    const home = async () => { const { p } = await at(10.7725, 106.698); await p.goto(CHECK); await p.locator('.finder .nearby small', { hasText: '1군' }).waitFor().catch(() => problems.push('홈에서 위치로 지역을 고르지 못함')); await check(p, 'k1-near'); await p.context().close() }
+    await Promise.all([book(10.7725, 106.698, true, /1군/, true), book(21.0287, 105.8524, true, /가지 않는 지역/, false), book(37.5665, 126.978, true, /서비스 지역 밖/, false), book(10.7725, 106.698, false, /확인할 수 없습니다/, false), home()])
+  })
   await step('고객: 비회원으로 4단계를 채우고 로그인해 신청한다', async () => {
     await c.locator('.dock .btn').click()
     await c.locator('input[name=year]').fill('2021'); await c.locator('input[name=mileage]').fill('46000'); await check(c, 'k4-vehicle'); await c.locator('.dock .btn').click()
-    await c.locator('input[name=address]').fill('99 Nguyễn Thị Thập'); await c.locator('.leaflet-container').click(); await c.locator('input[name=seller_agreed]').check(); await c.locator('input[name=contract]').check(); await check(c, 'k5-place', true); await c.locator('.dock .btn').click()
+    await c.locator('input[name=address]').fill('99 Nguyễn Thị Thập'); need(!await c.locator('.map').count(), '예약 화면에 지도가 있음'); await c.locator('input[name=seller_agreed]').check(); await c.locator('input[name=contract]').check(); await check(c, 'k5-place', true); await c.locator('.dock .btn').click()
     await c.locator('.slots button:not(:disabled)').first().click(); await check(c, 'k6-time')
     await c.goBack(); if (await c.locator('input[name=address]').inputValue() !== '99 Nguyễn Thị Thập') problems.push('뒤로 가면 입력이 사라짐')
     await c.locator('.dock .btn').click(); await c.locator('.slots [aria-pressed=true]').waitFor(); await c.locator('.dock .btn').click()

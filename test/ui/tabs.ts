@@ -5,7 +5,7 @@ const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', PW = proce
 const TABS = { ko: '홈 예약 진행 정산 내 정보', vi: 'Trang chủ Lịch hẹn Tiến độ Thanh toán Hồ sơ' }, WORK = '진행 완료 취소 전체 이력', HOME = '접수 진행 완료 취소'
 const browser = await chromium.launch(), problems: string[] = []
 const need = (ok: unknown, msg: string) => { if (!ok) problems.push(msg) }
-const words = async (l: any) => (await l.allInnerTexts()).join(' ').replace(/\d+/g, '').replace(/\s+/g, ' ').trim()
+const words = async (l: any) => (await l.allInnerTexts()).join(' ').replace(/[\d-]+/g, '').replace(/\s+/g, ' ').trim()
 const login = (p: any, email: string) => p.evaluate(async ([email, password]: string[]) => (await fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'mobiro' }, body: JSON.stringify({ email, password }) })).ok, [email, PW])
 const open = async (width: number, lang = 'ko', workers = 'block') => {
   const ctx = await browser.newContext({ viewport: { width, height: 780 }, locale: 'vi-VN', serviceWorkers: workers })

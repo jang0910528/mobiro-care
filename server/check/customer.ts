@@ -10,7 +10,7 @@ import { LIVE_EXPERT } from './public.ts'
 
 const order = z.object({
   key: z.string().min(8).max(64), expert_id: uuid, model_id: z.number().int(), year: z.number().int().min(1980).max(2100), fuel: z.enum(['gasoline', 'diesel', 'hybrid', 'ev', 'lpg']), mileage: z.number().int().min(0).max(3_000_000).nullish(),
-  listing_url: z.union([z.url({ protocol: /^https?$/ }).max(500), z.literal('')]).nullish(), region_id: z.number().int(), address: text(300, 5), lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180),
+  listing_url: z.union([z.url({ protocol: /^https?$/ }).max(500), z.literal('')]).nullish(), region_id: z.number().int(), address: text(300, 5), lat: z.number().min(-90).max(90).nullish(), lng: z.number().min(-180).max(180).nullish(),
   seller_name: text(60).default(''), seller_phone: text(20).default(''), seller_agreed: z.literal(true), mode: z.enum(['accompany', 'proxy']), contract: z.boolean(),
   date: day, time: z.string().regex(/^\d\d:\d\d$/), notes: text(1000).default(''), expected_total: money,
 })
@@ -37,7 +37,7 @@ export default async function (app: FastifyInstance) {
       if (!slot?.free) return fail(409, 'slot_unavailable')
       const vehicle = { model_id: m.id, make: m.make, model: m.model, class: m.class, ev: m.ev, year: b.year, fuel: b.fuel, mileage: b.mileage ?? null }
       const row = {
-        code: code('K'), user_id: u.id, expert_id: e.id, vehicle, listing_url: b.listing_url || null, region_id: b.region_id, address: b.address, lat: b.lat, lng: b.lng, seller_name: b.seller_name, seller_phone: b.seller_phone,
+        code: code('K'), user_id: u.id, expert_id: e.id, vehicle, listing_url: b.listing_url || null, region_id: b.region_id, address: b.address, lat: b.lat ?? null, lng: b.lng ?? null, seller_name: b.seller_name, seller_phone: b.seller_phone,
         mode: b.mode, contract: b.contract, notes: b.notes, slot_start: slot.start, slot_end: slot.end, price_inspection: p.inspection, price_contract: p.contract, travel_fee: p.travel, total: p.total,
         commission_rate: s.check_commission_rate, cancel_fee: s.check_cancel_fee, accept_by: acceptBy(new Date(), slot.start), idempotency_key: b.key, is_test: u.is_test || e.is_test,
       }
