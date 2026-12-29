@@ -14,7 +14,7 @@
 | 운영 | `reviews`, `banners`, `notices`, `inquiries`, `notifications`, `events`, `audit_logs` | 관리자 작업과 개인정보 열람을 `audit_logs`에 기록 |
 | CHECK 기준 | `check_classes`, `check_models` | 차급별 검수비와 차종. 하노이 지역은 `regions.services`로 CHECK에만 표시 |
 | CHECK 전문가 | `check_experts`, `check_expert_regions` | 회원 한 명당 전문가 정보 하나, 지역별 출장비 |
-| CHECK 예약 | `check_bookings`, `check_booking_events` | 신청 당시 금액과 수수료율을 고정 |
+| CHECK 예약 | `check_bookings`, `check_booking_events` | 신청 당시 금액과 모비로 이용료율을 고정 |
 | CHECK 검수 | `check_checklists`, `check_inspections`, `check_answers`, `check_photos` | 체크리스트는 판 단위로 보관. 답은 기기가 매긴 순번이 더 큰 것만 받아 재전송해도 결과가 같음 |
 | CHECK 리포트 | `check_reports`, `check_disputes`, `check_reviews` | 발행한 판은 수정·삭제 불가. 회원이 탈퇴하면 번호판과 차대번호(`private`)만 비움 |
 | CHECK 장부 | `check_ledger`, `check_bank_refs` | 입금·환불·지급 기록은 추가만 가능. 정정은 반대 금액으로 |

@@ -44,7 +44,8 @@ const pay = async (e: Pro, over: any = {}, pick?: (j: any) => boolean) => adm.ok
 const mine = (e: Pro) => e.ok('GET', '/check/pro/payouts')
 const told = async (e: Pro, type: string) => Number((await one('SELECT count(*) n FROM notifications n JOIN check_experts e ON e.user_id=n.user_id WHERE e.id=$1 AND n.type=$2', [e.expertId, type]))!.n)
 
-before(async () => { adm = await admin(); await elevate(adm); await openCheck(); await q(`UPDATE settings SET value='100000' WHERE key='check_cancel_fee'`) })
+before(async () => { adm = await admin(); await elevate(adm); await openCheck(); await q(`UPDATE settings SET value='100000' WHERE key='check_cancel_fee'`)
+  await q(`UPDATE settings SET value='25' WHERE key='check_commission_rate'`) }) // 아래 금액은 이용료 25%로 계산한 것이다
 
 describe('계좌', () => {
   it('전문가가 넣고 관리자가 확인한다. 바꾸면 다시 확인하고 전문가에게 알린다', async () => {

@@ -138,7 +138,7 @@ for (const [i, [status, make, name, days, who]] of ([['requested', 'Hyundai', 'A
   const vehicle = { model_id: m.id, make, model: name, class: m.class, ev: false, year: 2020, fuel: 'gasoline', mileage: 60_000 }
   const id = await tx(async (db) => {
     const b = (await one(`INSERT INTO check_bookings (code,user_id,expert_id,vehicle,region_id,address,lat,lng,mode,contract,slot_start,slot_end,status,price_inspection,price_contract,travel_fee,total,commission_rate,accept_by,pay_by,accepted_at,confirmed_at,transfer_reported_at,cancelled_by,cancel_reason,refund_due,refund_account,idempotency_key,cancel_fee,is_test)
-      SELECT $1,$2,$3,$4,g.id,'Địa chỉ mẫu',g.lat,g.lng,'accompany',false,$6::timestamptz,$6::timestamptz+interval '2 hours',$7,$8,0,0,$8,25,now()+interval '2 hours',CASE WHEN $9 THEN now()+interval '2 hours' END,CASE WHEN $9 THEN now() END,CASE WHEN $10 THEN now() END,CASE WHEN $7='accepted' THEN now() END,$11,$12,$13,$14,$1,200000,true FROM regions g WHERE g.id=$5 RETURNING id`,
+      SELECT $1,$2,$3,$4,g.id,'Địa chỉ mẫu',g.lat,g.lng,'accompany',false,$6::timestamptz,$6::timestamptz+interval '2 hours',$7,$8,0,0,$8,40,now()+interval '2 hours',CASE WHEN $9 THEN now()+interval '2 hours' END,CASE WHEN $9 THEN now() END,CASE WHEN $10 THEN now() END,CASE WHEN $7='accepted' THEN now() END,$11,$12,$13,$14,$1,200000,true FROM regions g WHERE g.id=$5 RETURNING id`,
       [`K-DEMO${i + 1}`, k2.id, checkers[who].id, vehicle, checkers[who].region, start, status, price, status !== 'requested', paid, status === 'cancelled' ? 'expert' : null, over ? 'Dữ liệu mẫu' : null, over ? price : 0, over ? 'Demo Bank 0000000000 DEMO' : ''], db))!
     for (const [n, to] of steps.entries()) await db.query('INSERT INTO check_booking_events (booking_id,from_status,to_status,actor_role) VALUES ($1,$2,$3,$4)', [b.id, steps[n - 1] ?? null, to, BY[to]])
     if (paid) await addLedger(db, { id: b.id }, 'payment', { amount: price, bank_ref: `DEMO-${i + 1}`, note: 'Dữ liệu mẫu' }, boss.id)
@@ -159,7 +159,7 @@ await q(`INSERT INTO check_consults (booking_id,user_id,kind,call_time,note,cons
 await q(`UPDATE check_experts SET bank_bin='970436', bank_account='0000000003', bank_holder='CHUYEN GIA DEMO 3', bank_confirmed_at=now() WHERE id=$1`, [checkers[2].id])
 await q(`UPDATE check_experts SET bank_bin='970407', bank_account='0000000002', bank_holder='CHUYEN GIA DEMO 2' WHERE id=$1`, [checkers[1].id])
 await tx(async (db) => {
-  const ref = 'DEMO-PAY-1', pay = 967_500
+  const ref = 'DEMO-PAY-1', pay = 774_000
   const p = (await one(`INSERT INTO check_payouts (expert_id,gross,offset_amount,deduction,bank,bank_ref,note,is_test,created_by,at) VALUES ($1,$2,0,0,$3,$4,'Dữ liệu mẫu',true,$5,now()-interval '5 days') RETURNING id`, [checkers[2].id, pay, { bin: '970436', bank: 'Vietcombank', account: '0000000003', holder: 'CHUYEN GIA DEMO 3' }, ref, boss.id], db))!
   const l = (await one(`INSERT INTO check_ledger (booking_id,kind,amount,bank_ref,created_by,at) VALUES ($1,'payout',$2,$3,$4,now()-interval '5 days') RETURNING id`, [old[1], pay, ref, boss.id], db))!
   await db.query('INSERT INTO check_payout_items (payout_id,booking_id,amount,kept,ledger_id) VALUES ($1,$2,$3,1290000,$4)', [p.id, old[1], pay, l.id])

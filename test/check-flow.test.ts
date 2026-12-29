@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { after, describe, it } from 'node:test'
 import { existsSync } from 'node:fs'
 import { admin, app, car, cfg, checkBooking, checkOrder, Client, customer, elevate, expert, expertProfile, key, model, oil, one, openCheck, png, pool, q, shop, tomorrow } from './helpers.ts'
@@ -267,15 +268,24 @@ describe('예약 신청과 수락', () => {
     await q(`UPDATE check_bookings SET accept_by=now()-interval '1 second' WHERE id=$1`, [second.id])
     err(await e.post(`/check/pro/bookings/${second.id}/accept`), 409, 'invalid_transition')
   })
-  it('신청 뒤에 가격과 수수료율이 바뀌어도 예약은 그대로다', async () => {
+  it('신청 뒤에 가격과 모비로 이용료율이 바뀌어도 예약은 그대로다', async () => {
     const e = await expert(await admin())
     const { id } = await checkBooking(e, 'requested')
-    await q('UPDATE check_classes SET price=5000000'); await q(`UPDATE settings SET value='40' WHERE key='check_commission_rate'`)
+    await q('UPDATE check_classes SET price=5000000'); await q(`UPDATE settings SET value='25' WHERE key='check_commission_rate'`)
     await e.ok('POST', `/check/pro/bookings/${id}/accept`)
     const b = await one('SELECT total,commission_rate,status FROM check_bookings WHERE id=$1', [id])
-    assert.deepEqual(b, { total: 1_200_000, commission_rate: 25, status: 'accepted' })
-    assert.equal((await e.get(`/check/pro/bookings/${id}`)).json.booking.share, 925_000)
-    await openCheck(); await q(`UPDATE settings SET value='25' WHERE key='check_commission_rate'`)
+    assert.deepEqual(b, { total: 1_200_000, commission_rate: 40, status: 'accepted' })
+    assert.equal((await e.get(`/check/pro/bookings/${id}`)).json.booking.share, 760_000) // 1.100.000의 60%와 출장비 100.000
+    await openCheck(); await q(`UPDATE settings SET value='40' WHERE key='check_commission_rate'`)
+  })
+  it('이용료 40% 변경은 실제 예약과 관리자가 정한 요율을 건드리지 않는다', async () => {
+    const e = await expert(await admin()), sql = readFileSync(new URL('../db/migrations/012_mobiro_fee.sql', import.meta.url), 'utf8')
+    const real = (await checkBooking(e, 'requested')).id, demo = (await checkBooking(e, 'requested', { date: tomorrow(4) })).id
+    const rate = async (id: string) => (await one('SELECT commission_rate r FROM check_bookings WHERE id=$1', [id]))!.r, set = async () => (await one(`SELECT value FROM settings WHERE key='check_commission_rate'`))!.value
+    await q('UPDATE check_bookings SET commission_rate=25, is_test=(id=$2) WHERE id=ANY($1)', [[real, demo], demo])
+    await q(`UPDATE settings SET value='30' WHERE key='check_commission_rate'`); await pool.query(sql); assert.equal(await set(), 30)
+    await q(`UPDATE settings SET value='25' WHERE key='check_commission_rate'`); await pool.query(sql); assert.equal(await set(), 40)
+    assert.deepEqual([await rate(real), await rate(demo)], [25, 40])
   })
   it('정지된 전문가는 새 예약을 받지 못하지만 진행 중인 예약은 열린다', async () => {
     const adm = await admin()

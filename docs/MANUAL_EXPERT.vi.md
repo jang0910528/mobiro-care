@@ -44,7 +44,7 @@ Trong 3 ngày sau khi phát hành, khách có thể gọi hỏi bạn. Nếu kh�
 
 ## Tiền bạn nhận
 
-Phí kiểm tra và phí hỗ trợ hợp đồng trừ hoa hồng, cộng phí đi lại. Phí đi lại không tính hoa hồng. Không nhận tiền trực tiếp từ khách.
+Phí kiểm tra và phí hỗ trợ hợp đồng trừ phí sử dụng MOBIRO (40%), cộng phí đi lại. Phí đi lại không bị tính phí này. Tỷ lệ được giữ theo lúc khách đặt lịch và hiển thị trong chi tiết lịch hẹn. Không nhận tiền trực tiếp từ khách.
 
 1. Trong **Hồ sơ > Tài khoản nhận tiền**, đăng ký ngân hàng, số tài khoản và tên chủ tài khoản. Mobiro gọi điện xác nhận rồi mới trả tiền. Mỗi lần đổi tài khoản sẽ xác nhận lại. Nếu nhận được thông báo mà bạn không đổi, hãy liên hệ ngay.
 2. Sau khi phát hành báo cáo và hết thời hạn khiếu nại (thường 7 ngày), tiền được trả vào ngày thanh toán kế tiếp (thường là thứ Ba). Nếu có khiếu nại hoặc yêu cầu bổ sung, tiền được trả sau khi giải quyết xong.
