@@ -241,7 +241,7 @@ export default async function (app: FastifyInstance) {
       if (n > 1) {
         await db.query(`UPDATE check_inspections SET revising_at=NULL, revise_requested_at=NULL, revise_note='' WHERE booking_id=$1`, [b.id])
         await track(db, 'check_report_revised', u, b.id)
-        return notify(db, b.user_id, 'check_report_revised', { code: b.code }, `/bookings/${b.id}/report`)
+        return notify(db, b.user_id, 'check_report_revised', { code: b.code }, b.status === 'disputed' ? `/bookings/${b.id}` : `/bookings/${b.id}/report`)
       }
       const set = await settings(db)
       await db.query(`UPDATE check_inspections SET published_at=now(), dispute_until=now()+$2*interval '1 day', call_until=now()+$3*interval '1 day' WHERE booking_id=$1`, [b.id, set.check_dispute_days, set.check_call_days])

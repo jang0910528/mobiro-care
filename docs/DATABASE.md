@@ -49,7 +49,7 @@ requested(전문가 응답 대기) → accepted(입금 대기) → confirmed(확
                                                                                                       ↕ disputed(문제 제기)
 ```
 
-리포트를 고쳐 새 판을 낼 때는 상태가 바뀌지 않고 `check_inspections.revising_at`에 표시합니다. 문제 제기에서 전액 환불로 결정하면 `cancelled`, 그 밖에는 `completed`가 됩니다.
+리포트를 고쳐 새 판을 낼 때는 상태가 바뀌지 않고 `check_inspections.revising_at`에 표시합니다. 문제 제기에서 전액 환불로 결정하면 `cancelled`, 그 밖에는 `completed`가 됩니다. 전문가가 답한 뒤 고객이 해결됐다고 확인해도 `completed`가 됩니다(`outcome='solved'`). 해결되지 않았다고 하면 `unsolved_at`을 적고 관리자가 정합니다.
 
 취소는 `cancelled`, 전문가 불참은 `no_show`입니다. 규칙은 `shared/check.ts`에 있습니다. 돌려줄 돈은 `check_bookings.refund_due`에 남고, 환불을 등록하면 줄어듭니다.
 

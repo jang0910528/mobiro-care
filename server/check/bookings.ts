@@ -1,4 +1,4 @@
-import { canBookToday, canMoveCheck, CHECK_GAP_HOURS, CHECK_HOURS, CHECK_LEAD_HOURS, CHECK_OCCUPYING, CHECK_OPEN_CONTACT, CHECK_TZ, expertShare, payBy, refundAmount, total, type CheckActor, type CheckStatus } from '../../shared/check.ts'
+import { CONFIRM_DAYS, canBookToday, canMoveCheck, CHECK_GAP_HOURS, CHECK_HOURS, CHECK_LEAD_HOURS, CHECK_OCCUPYING, CHECK_OPEN_CONTACT, CHECK_TZ, expertShare, payBy, refundAmount, total, type CheckActor, type CheckStatus } from '../../shared/check.ts'
 import type { User } from '../bookings.ts'
 import { addDays, fail, localDate, localToUtc, must, notify, one, q, settings, track, type Db, type Row } from '../core.ts'
 
@@ -80,9 +80,14 @@ export function viewFor(b: Row, role: 'customer' | 'expert' | 'admin'): Row {
   const { address, lat, lng, seller_name, seller_phone, listing_url, notes, ...hidden } = job
   return { ...hidden, share, user_phone: null }
 }
+/** 문제 제기에 전문가가 답한 때: 답변을 남겼거나 새 판을 냈을 때. d는 check_disputes */
+export const ANSWERED = `greatest(d.replied_at, (SELECT max(r.at) FROM check_reports r WHERE r.booking_id=d.booking_id AND r.edition>1 AND r.at>d.created_at))`
+/** 문제 제기가 지금 누구를 기다리는지. 고객이 해결되지 않았다고 했거나 오래 멈춰 있으면 관리자 차례다 */
+export const DISPUTE_STEP = `CASE WHEN d.unsolved_at IS NOT NULL OR coalesce(${ANSWERED},d.created_at)<now()-interval '${CONFIRM_DAYS} days' THEN 'admin' WHEN ${ANSWERED} IS NOT NULL THEN 'customer' ELSE 'expert' END`
 export const CHECK_ROW = `SELECT b.*, cu.name AS user_name, cu.phone AS user_phone, eu.name AS expert_name, (SELECT f.id FROM files f WHERE f.kind='expert_photo' AND f.ref_id=b.expert_id ORDER BY f.created_at DESC LIMIT 1) AS expert_photo, eu.phone AS expert_phone, e.status AS expert_status, g.name_ko AS region_ko, g.name_vi AS region_vi,
-    i.started_at, i.finished_at, i.report_due, i.published_at, i.dispute_until, i.call_until, i.revising_at, i.revise_requested_at, i.revise_note, CASE WHEN i.published_at IS NOT NULL THEN (i.vehicle->>'year')::int END AS seen_year
-  FROM check_bookings b JOIN users cu ON cu.id=b.user_id JOIN check_experts e ON e.id=b.expert_id JOIN users eu ON eu.id=e.user_id JOIN regions g ON g.id=b.region_id LEFT JOIN check_inspections i ON i.booking_id=b.id`
+    i.started_at, i.finished_at, i.report_due, i.published_at, i.dispute_until, i.call_until, i.revising_at, i.revise_requested_at, i.revise_note, CASE WHEN i.published_at IS NOT NULL THEN (i.vehicle->>'year')::int END AS seen_year,
+    CASE WHEN b.status='disputed' THEN ${DISPUTE_STEP} END AS dispute_step, b.status='disputed' AND ${ANSWERED} IS NOT NULL AS dispute_answered
+  FROM check_bookings b JOIN users cu ON cu.id=b.user_id JOIN check_experts e ON e.id=b.expert_id JOIN users eu ON eu.id=e.user_id JOIN regions g ON g.id=b.region_id LEFT JOIN check_inspections i ON i.booking_id=b.id LEFT JOIN check_disputes d ON d.booking_id=b.id`
 export const checkEvents = (id: string) => q('SELECT from_status,to_status,actor_role,note,at FROM check_booking_events WHERE booking_id=$1 ORDER BY id', [id])
 
 /* ── 장부 ── */

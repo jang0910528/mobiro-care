@@ -4,7 +4,7 @@ import { REVIEW_KEYWORDS } from '../../shared/inspection.ts'
 import { audit, fail, must, notify, one, pool, q, track, tx } from '../core.ts'
 import { attach, fileIds } from '../files.ts'
 import { idOf, money, need, needElevated, text } from '../http.ts'
-import { expertUser, lockCheck, moveCheck, netPaid } from './bookings.ts'
+import { ANSWERED, expertUser, lockCheck, moveCheck, netPaid } from './bookings.ts'
 import { expertOf } from './expert.ts'
 import { requestRevision } from './inspection.ts'
 import { setPay } from './payouts.ts'
@@ -12,7 +12,7 @@ import { setPay } from './payouts.ts'
 const A = ['admin', 'super_admin']
 /** 예약 상세에 함께 보여 주는 문제 제기와 후기 */
 export async function afterOf(id: string) {
-  const dispute = await one(`SELECT reason,created_at,reply,replied_at,outcome,refund,note,resolved_at,(SELECT coalesce(json_agg(f.id ORDER BY f.created_at),'[]') FROM files f WHERE f.kind='check_dispute' AND f.ref_id=d.booking_id) AS photos FROM check_disputes d WHERE booking_id=$1`, [id])
+  const dispute = await one(`SELECT reason,created_at,reply,replied_at,outcome,refund,note,resolved_at,unsolved_at,unsolved_note,(SELECT coalesce(json_agg(f.id ORDER BY f.created_at),'[]') FROM files f WHERE f.kind='check_dispute' AND f.ref_id=d.booking_id) AS photos FROM check_disputes d WHERE booking_id=$1`, [id])
   const review = await one('SELECT id,rating,keywords,body,share_result,reply,status,hide_reason,created_at FROM check_reviews WHERE booking_id=$1', [id])
   return { dispute: dispute ?? null, review: review ?? null }
 }
@@ -43,6 +43,27 @@ export default async function (app: FastifyInstance) {
       if (b.status !== 'disputed') fail(409, 'invalid_transition')
       await db.query('UPDATE check_disputes SET reply=$2, replied_at=now() WHERE booking_id=$1', [b.id, reply])
       await notify(db, b.user_id, 'check_dispute_replied', { code: b.code }, `/bookings/${b.id}`)
+    })
+    return { ok: true }
+  })
+  // 고객의 확인. 해결됐으면 바로 끝나고, 아니면 관리자가 정한다. 환불은 관리자만 정한다
+  app.post('/api/check/bookings/:id/dispute-result', async (req) => {
+    const u = need(req)
+    const x = z.object({ solved: z.boolean(), note: text(1000).default('') }).parse(req.body)
+    await tx(async (db) => {
+      const b = await lockCheck(db, idOf(req))
+      if (b.user_id !== u.id) fail(404, 'not_found')
+      if (b.status !== 'disputed') fail(409, 'invalid_transition')
+      const d = must(await one(`SELECT d.unsolved_at, ${ANSWERED} IS NOT NULL AS answered FROM check_disputes d WHERE booking_id=$1`, [b.id], db))
+      const link = `/pro/bookings/${b.id}`
+      if (x.solved) {
+        await moveCheck(db, b, 'completed', 'customer', u, {}, '', true)
+        await db.query(`UPDATE check_disputes SET outcome='solved',resolved_by=$2,resolved_at=now() WHERE booking_id=$1`, [b.id, u.id])
+        return notify(db, await expertUser(db, b.expert_id), 'check_dispute_solved', { code: b.code }, link)
+      }
+      if (!d.answered || d.unsolved_at) fail(409, 'invalid_transition')
+      await db.query('UPDATE check_disputes SET unsolved_at=now(),unsolved_note=$2 WHERE booking_id=$1', [b.id, x.note])
+      await notify(db, await expertUser(db, b.expert_id), 'check_dispute_unsolved', { code: b.code }, link)
     })
     return { ok: true }
   })

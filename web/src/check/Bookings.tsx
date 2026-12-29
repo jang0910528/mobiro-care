@@ -11,7 +11,7 @@ import { REVIEW_KEYWORDS } from '../../../shared/inspection.ts'
 import { Breakdown } from './Book.tsx'
 import { Consults } from './Consult.tsx'
 import { DisputeView } from './Report.tsx'
-import { carTitle } from '../../../shared/check.ts'
+import { carTitle, CONFIRM_DAYS } from '../../../shared/check.ts'
 import { dropTrip, saveTrip, tripQuery } from './trip.ts'
 
 export const carName = (b: Row) => [carTitle(b.vehicle), b.seen_year ?? b.vehicle.year].filter(Boolean).join(' ')
@@ -29,6 +29,7 @@ const NEXT: Record<string, string> = { requested: 'accepted', accepted: 'confirm
 export function BookingCard({ b }: { b: Row }) {
   const { t, date } = useApp()
   return <Link to={`/bookings/${b.id}`} className="job card"><CarTile /><span className="grow"><b className="name">{carName(b)}</b><Status s={b.status} ns="cst" />{NEXT[b.status] && <span className="then"><ArrowRight size={18} aria-hidden /><span>{t('ck.next_step', { v: t(`cst.${NEXT[b.status]}`) })}</span></span>}
+    {b.dispute_step === 'customer' && <span className="then"><ArrowRight size={18} aria-hidden /><span>{t('ck.now_disputed_customer')}</span></span>}
     <span className="small muted withicon"><CalendarDays size={17} aria-hidden />{date(b.slot_start, { time: true })}</span></span><ChevronRight size={22} className="muted" aria-hidden /></Link>
 }
 const OVER = ['completed', 'cancelled', 'no_show']
@@ -39,6 +40,7 @@ function MineCard({ b }: { b: Row }) {
     <span className="rcar"><CarPic make={b.vehicle.make} name={carTitle(b.vehicle)} /><b>{carName(b)}</b><ChevronRight size={22} aria-hidden /></span>
     <span className="mrow"><CalendarDays size={20} aria-hidden />{date(b.slot_start, { time: true })}</span><span className="mrow"><MapPin size={20} aria-hidden />{L(b, 'region')}</span>
     {NEXT[b.status] && <span className="mnext"><ArrowRight size={18} aria-hidden />{t('ck.next_step', { v: t(`cst.${NEXT[b.status]}`) })}</span>}
+    {b.dispute_step === 'customer' && <span className="mnext"><ArrowRight size={18} aria-hidden /><span>{t('ck.now_disputed_customer')}</span></span>}
     <span className="mfoot"><span className="withface"><Face e={{ photo: b.expert_photo }} />{b.expert_name}</span><b>{money(b.total)}</b></span></Link>
 }
 export function SignedOut() {
@@ -80,10 +82,15 @@ function After({ b, dispute, review, reload }: { b: Row; dispute: Row | null; re
   const { t, date, toast } = useApp()
   const [sheet, setSheet] = useState('')
   const [stars, setStars] = useState(0)
+  const { busy, run } = useAction()
   const canDispute = b.status === 'completed' && !dispute && Date.now() < Date.parse(b.dispute_until), send = async (path: string, v: Row, ok: string) => { await api('POST', `/check/bookings/${b.id}/${path}`, v); setSheet(''); toast(ok); reload() }
   return <>
     {b.expert_phone && <section><Head icon={Phone}>{t('ck.consult')}</Head><p>{t('ck.consult_d', { at: date(b.call_until, { time: true }) })}</p><a className="btn line" href={`tel:${b.expert_phone}`}>{t('ck.call_expert')}</a></section>}
-    {dispute && <section><Head icon={MessageSquareText}>{t('cd.title')}</Head><DisputeView d={dispute} /></section>}
+    {dispute && <section><Head icon={MessageSquareText}>{t('cd.title')}</Head><DisputeView d={dispute} />
+      {b.status === 'disputed' && <>{b.dispute_answered && !dispute.unsolved_at && <p className="note"><b>{t('cd.solved_q')}</b> {t('cd.solved_how', { n: CONFIRM_DAYS })}</p>}
+        <div className="two">{b.dispute_answered && !dispute.unsolved_at && <Btn kind="line" onClick={() => setSheet('unsolved')}>{t('cd.unsolved')}</Btn>}<Btn kind={b.dispute_answered && !dispute.unsolved_at ? '' : 'line'} onClick={() => setSheet('solved')}>{t('cd.solved')}</Btn></div></>}</section>}
+    {sheet === 'solved' && <Sheet title={t('cd.solved')} onClose={() => setSheet('')}><p>{t('cd.solved_ask')}</p><Btn className="wide" busy={busy} onClick={() => run(() => send('dispute-result', { solved: true }, t('cd.solved_ok')))}>{t('cd.solved_do')}</Btn></Sheet>}
+    {sheet === 'unsolved' && <Sheet title={t('cd.unsolved')} onClose={() => setSheet('')}><p>{t('cd.unsolved_how')}</p><Form submit={t('send')} fields={[{ k: 'note', label: t('cd.unsolved_note'), type: 'area' }]} onSubmit={(v) => send('dispute-result', { solved: false, note: v.note ?? '' }, t('cd.unsolved_ok'))} /></Sheet>}
     {review ? <section><Head icon={Star}>{t('cv.mine')}</Head><Stars value={review.rating} /><p className="pre">{review.body}</p>{review.reply && <p className="note pre"><b>{t('cv.expert_said')}</b> {review.reply}</p>}{review.status === 'hidden' && <p className="note">{t('cv.is_hidden')} {review.hide_reason}</p>}</section>
       : b.status === 'completed' && <section><Head icon={Star}>{t('cv.ask')}</Head><Btn kind="line" onClick={() => setSheet('review')}>{t('cv.write')}</Btn></section>}
     {canDispute && <section><p className="small muted">{t('cd.until', { at: date(b.dispute_until, { time: true }) })}</p><button type="button" className="link" onClick={() => setSheet('dispute')}>{t('cd.open')}</button></section>}
@@ -101,7 +108,7 @@ export function Booking() {
   usePolling(q.reload)
   return <Page title={t('ck.booking')}><Load q={q}>{({ booking: b, events, payment, money: m, retry, dispute, review, consult_open, consults, last_account }) => <>
     <section className="btop"><p className="mhead"><Status s={b.status} ns="cst" /><span className="small muted">{b.code}</span></p><div className="rcar"><CarPic make={b.vehicle.make} name={carTitle(b.vehicle)} /><h2>{carName(b)}</h2></div><p className="mrow when"><CalendarDays size={22} aria-hidden />{date(b.slot_start, { time: true, long: true })}</p></section>
-    {!payment && <div className={'next' + (['requested', 'confirmed'].includes(b.status) ? '' : ' calm')}><b>{t(`ck.now_${b.status}`)}</b>{b.status === 'requested' && <span><Left until={b.accept_by} /></span>}{b.started_at && b.status === 'inspecting' && <span>{t('ck.started', { at: date(b.started_at, { time: true }) })}</span>}{b.status === 'reporting' && <span>{t('ck.report_by', { at: date(b.report_due, { time: true }) })}</span>}{b.published_at && <Link className="btn" to={`/bookings/${b.id}/report`}>{t('cr.open')}</Link>}{retry && <Link className="btn" to={`/experts?${tripQuery(retry)}`} onClick={() => { dropTrip(); saveTrip(tripOf(b, retry)) }}>{t('ck.find_other')}</Link>}</div>}
+    {!payment && <div className={'next' + (['requested', 'confirmed'].includes(b.status) ? '' : ' calm')}><b>{t(b.dispute_step ? `ck.now_disputed_${b.dispute_step}` : `ck.now_${b.status}`)}</b>{b.status === 'requested' && <span><Left until={b.accept_by} /></span>}{b.started_at && b.status === 'inspecting' && <span>{t('ck.started', { at: date(b.started_at, { time: true }) })}</span>}{b.status === 'reporting' && <span>{t('ck.report_by', { at: date(b.report_due, { time: true }) })}</span>}{b.published_at && <Link className="btn" to={`/bookings/${b.id}/report`}>{t('cr.open')}</Link>}{retry && <Link className="btn" to={`/experts?${tripQuery(retry)}`} onClick={() => { dropTrip(); saveTrip(tripOf(b, retry)) }}>{t('ck.find_other')}</Link>}</div>}
     {payment && <Pay b={b} p={payment} paid={m.paid - m.refunded} reload={q.reload} />}
     {b.refund_due === 0 && m.refunded > 0 && <div className="next calm"><b>{t('ck.refund_done')}</b><span>{money(m.refunded)}</span></div>}
     {(b.refund_due > 0 || (b.status === 'cancelled' && b.transfer_reported_at)) && <div className="next"><b>{b.refund_due > 0 ? t('ck.refund_waiting', { v: money(b.refund_due) }) : t('ck.refund_checking')}</b>{b.refund_account ? <span>{t('ck.refund_to', { v: b.refund_account })}</span> : <><span>{t('ck.refund_need_account')}</span><Form submit={t('save')} init={{ refund_account: last_account }} fields={[{ k: 'refund_account', label: t('ck.refund_account'), req: true, hint: t('ck.refund_account_hint') }]} onSubmit={async (x) => { await api('POST', `/check/bookings/${b.id}/refund-account`, x); toast(t('ok.saved')); q.reload() }} /></>}</div>}

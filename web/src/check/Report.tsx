@@ -85,5 +85,5 @@ export const ExampleReport = () => { const { t } = useApp(); return <Page title=
 export function DisputeView({ d }: { d: Row }) {
   const { t, date, money } = useApp()
   return <div className="dispute"><p className="small muted">{date(d.created_at, { time: true })}</p><p className="pre">{d.reason}</p>{d.photos.length > 0 && <div className="files">{d.photos.map((x: string) => <a key={x} className="thumb" href={`/api/files/${x}`} target="_blank" rel="noopener"><img src={`/api/files/${x}`} alt="" loading="lazy" /></a>)}</div>}
-    {d.reply && <><h3>{t('cd.expert_reply')}</h3><p className="pre">{d.reply}</p></>}{d.outcome && <><h3>{t(`cd.out_${d.outcome}`)}{d.refund > 0 && ` ${money(d.refund)}`}</h3><p className="pre">{d.note}</p></>}</div>
+    {d.reply && <><h3>{t('cd.expert_reply')}</h3><p className="pre">{d.reply}</p></>}{d.unsolved_at && <><h3>{t('cd.out_unsolved')}</h3><p className="small muted">{date(d.unsolved_at, { time: true })}</p>{d.unsolved_note && <p className="pre">{d.unsolved_note}</p>}</>}{d.outcome && <><h3>{t(`cd.out_${d.outcome}`)}{d.refund > 0 && ` ${money(d.refund)}`}</h3><p className="pre">{d.note}</p></>}</div>
 }

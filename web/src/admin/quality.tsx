@@ -1,6 +1,6 @@
 // CHECK 품질 관리: 리포트와 문제 제기, 후기, 체크리스트 판, 사진 용량
 import { useState } from 'react'
-import { payFor } from '../../../shared/check.ts'
+import { CONFIRM_DAYS, payFor } from '../../../shared/check.ts'
 import { BASE_PHOTOS, WEIGHTS, type Checklist, type Section } from '../../../shared/inspection.ts'
 import { DisputeView, ReportView } from '../check/Report.tsx'
 import { api, ApiError, useAction, useApi, useApp, type Row } from '../lib.tsx'
@@ -17,7 +17,7 @@ export function Quality({ b, dispute, review, net, done }: { b: Row; dispute: Ro
     {b.started_at && <><h3>{t('cr.title')}</h3><ul className="plain"><li>{t('ck.started', { at: date(b.started_at, { time: true }) })}</li>{b.published_at ? <li>{t('ckq.published', { at: date(b.published_at, { time: true }) })}</li> : b.report_due && <li>{t('ci.due', { at: date(b.report_due, { time: true }) })}</li>}{b.revise_requested_at && <li className="warn-text">{t('ckq.asked')} {b.revise_note}</li>}{b.revising_at && <li>{t('ckq.revising')}</li>}</ul></>}
     {b.published_at && <div className="actions"><button type="button" className="link" onClick={() => setOpen(true)}>{t('cr.open')}</button>{b.status === 'completed' && !b.revise_requested_at && <button type="button" className="link" onClick={() => setAsk(!ask)}>{t('ckq.ask')}</button>}</div>}
     {ask && <Form submit={t('ckq.ask')} fields={[{ k: 'note', label: t('ckq.ask_note'), type: 'area', req: true, hint: t('ckq.ask_hint') }]} onSubmit={async (v) => { await done(api('POST', `${at}/request-revision`, v)); setAsk(false) }} />}
-    {dispute && <><h3>{t('cd.title')}</h3><DisputeView d={dispute} />{!dispute.reply && b.status === 'disputed' && <p className="note">{t('ckq.no_reply')}</p>}</>}
+    {dispute && <><h3>{t('cd.title')}</h3><DisputeView d={dispute} />{b.status === 'disputed' && <p className="note">{t(!b.dispute_answered ? 'ckq.no_reply' : dispute.unsolved_at ? 'ckq.unsolved' : 'ckq.wait_customer', { n: CONFIRM_DAYS })}</p>}</>}
     {b.status === 'disputed' && <div className="next calm"><h3>{t('ckq.decide')}</h3><Form submit={t('ckq.decide_do')} init={{ custom: b.pay_override != null, pay: b.pay_override }} fields={[
       { k: 'outcome', label: t('ckq.outcome'), type: 'select', req: true, opts: ['keep', 'revise', 'refund'].map((x) => [x, t(`ckq.o_${x}`)]) },
       { k: 'refund', label: t('cka.will_refund'), type: 'money', req: true, hint: t('ckq.refund_hint', { v: money(held) }), show: (v) => v.outcome === 'refund' }, { k: 'custom', label: t('cpo.edit'), type: 'check', hint: t('cpo.edit_hint') }, { k: 'pay', label: t('cpo.amount'), type: 'money', req: true, show: (v) => v.custom }, { k: 'note', label: t('ckq.note'), type: 'area', req: true, hint: t('ckq.note_hint') }]}

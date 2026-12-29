@@ -13,7 +13,9 @@ export const Banner = ({ e }: { e: Row }) => {
   return e.status === 'approved' ? null : <div className={'next' + (['applied', 'reviewing'].includes(e.status) ? ' calm' : '')}><b>{t(`cp.is_${e.status}`)}</b>{e.review_note && <span>{e.review_note}</span>}</div>
 }
 /** 이 예약에서 지금 할 일. 기다리기만 하면 되거나 끝난 예약은 빈 문자열 */
-export const todoOf = (b: Row) => revising(b) ? 'revise' : ['requested', 'confirmed', 'inspecting', 'reporting', 'disputed'].includes(b.status) ? b.status as string : ''
+export const todoOf = (b: Row) => revising(b) ? 'revise' : answered(b) ? `wait_${b.dispute_step}` : ['requested', 'confirmed', 'inspecting', 'reporting', 'disputed'].includes(b.status) ? b.status as string : ''
+/** 문제 제기에 답을 남겨 고객이나 모비로의 확인을 기다리는 예약 */
+const answered = (b: Row) => b.status === 'disputed' && b.dispute_answered
 export const urgent = (todo: string) => ['disputed', 'revise'].includes(todo)
 export const Todo = ({ todo }: { todo: string }) => { const { t } = useApp(); return <span className={'wdo' + (urgent(todo) ? ' hot' : '')}>{t(`cp.act_${todo}`)}<ChevronRight size={20} aria-hidden /></span> }
 export function Job({ b }: { b: Row }) {
@@ -33,6 +35,7 @@ export function Renew({ go, label, line }: { go: () => void; label: string; line
   return <button type="button" className={line ? 'prenew' : 'link'} onClick={() => { setN(n + 1); go() }}><RotateCw key={n} className={n ? 'turn' : ''} size={line ? 19 : 17} aria-hidden />{label}</button>
 }
 export const revising = (b: Row) => !!(b.revise_requested_at || b.revising_at)
+const waits = (b: Row) => todoOf(b).startsWith('wait_')
 export const GROUPS = ['new', 'work', 'done', 'off'] as const
 export const groupOf = (b: Row): (typeof GROUPS)[number] => (['requested', 'accepted'].includes(b.status) ? 'new' : ['cancelled', 'no_show'].includes(b.status) ? 'off' : b.status === 'completed' && !revising(b) ? 'done' : 'work')
 export const by = (k: string) => (x: Row, y: Row) => (x[k] ?? '').localeCompare(y[k] ?? '')
@@ -43,7 +46,7 @@ export function JobList({ d, on, empty, sort = by('accept_by') }: { d: Row[]; on
   const { t } = useApp()
   const g = d.filter((b) => groupOf(b) === on)
   const parts: [string, Row[]][] = on === 'new' ? [['cp.g_requested', g.filter((b) => b.status === 'requested').sort(sort)], ['cp.g_accepted', g.filter((b) => b.status === 'accepted').sort(by('pay_by'))]]
-    : on === 'work' ? [['cp.g_working', g.filter((b) => b.status !== 'confirmed')], ['cp.g_confirmed', g.filter((b) => b.status === 'confirmed').sort(by('slot_start'))]] : [['', g]]
+    : on === 'work' ? [['cp.g_working', g.filter((b) => b.status !== 'confirmed' && !waits(b))], ['cp.g_confirmed', g.filter((b) => b.status === 'confirmed').sort(by('slot_start'))], ['cp.g_waiting', g.filter(waits)]] : [['', g]]
   if (!g.length) return empty
   return <>{parts.filter(([, x]) => x.length).map(([k, x]) => <section key={k}>{k && <h2>{t(k)}</h2>}<div className="prows">{x.map((b) => <Job key={b.id} b={b} />)}</div></section>)}
     {['done', 'off'].includes(on) && <p className="center"><Link className="link" to="/working?tab=history">{t('cp.h_find')}</Link></p>}</>

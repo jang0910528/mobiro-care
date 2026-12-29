@@ -9,7 +9,7 @@ const T: Record<CheckStatus, Partial<Record<CheckStatus, CheckActor[]>>> = {
   inspecting: { reporting: ['expert'], cancelled: ['admin'] },
   reporting: { completed: ['expert'], cancelled: ['admin'] },
   completed: { disputed: ['customer'] },
-  disputed: { completed: ['admin'], cancelled: ['admin'] },
+  disputed: { completed: ['customer', 'admin'], cancelled: ['admin'] },
   cancelled: {},
   no_show: {},
 }
@@ -17,6 +17,8 @@ export const canMoveCheck = (from: CheckStatus, to: CheckStatus, actor: CheckAct
 export const CHECK_ACTIVE: CheckStatus[] = ['requested', 'accepted', 'confirmed', 'inspecting', 'reporting', 'disputed']
 /** 전문가의 시간을 차지하는 상태 */
 export const CHECK_OCCUPYING: CheckStatus[] = ['requested', 'accepted', 'confirmed', 'inspecting']
+/** 문제 제기에서 고객의 확인이나 전문가의 답을 기다리는 날수. 지나면 관리자의 할 일에 올린다 */
+export const CONFIRM_DAYS = 3
 /** 연락처와 정확한 주소를 상대에게 보여 주는 상태 */
 export const CHECK_OPEN_CONTACT: CheckStatus[] = ['confirmed', 'inspecting', 'reporting', 'completed', 'disputed']
 

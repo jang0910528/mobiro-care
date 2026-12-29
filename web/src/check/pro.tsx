@@ -45,7 +45,7 @@ const STEPS = ['confirmed', 'inspecting', 'reporting', 'completed']
 function WorkCard({ b }: { b: Row }) {
   const { t, L, date } = useApp()
   // done: 마친 단계 수. 확정은 이미 된 일이고, 문제 제기와 보완은 네 단계를 모두 지난 뒤에 온다
-  const todo = todoOf(b), done = urgent(todo) ? 4 : b.status === 'confirmed' ? 1 : STEPS.indexOf(b.status), now = done === 4 ? 3 : Math.max(STEPS.indexOf(b.status), 0)
+  const todo = todoOf(b), done = urgent(todo) || b.status === 'disputed' ? 4 : b.status === 'confirmed' ? 1 : STEPS.indexOf(b.status), now = done === 4 ? 3 : Math.max(STEPS.indexOf(b.status), 0)
   return <Link className="wcard" to={`/bookings/${b.id}`}><span className="split"><Status s={b.status} ns="cst" /><span className="small muted">{b.code}</span></span>
     <b>{carName(b)}</b><span className="small muted">{date(b.slot_start, { time: true })} · {L(b, 'region')}</span>
     <span className="prog">{STEPS.map((s, i) => <i key={s} className={(i < done ? 'past' : '') + (i === now ? ' now' : '')} aria-current={i === now ? 'step' : undefined}><em aria-hidden>{i < done && <Check size={14} strokeWidth={3.500} />}</em>{t(`cp.p_${s}`)}</i>)}</span>

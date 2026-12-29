@@ -234,6 +234,7 @@
 |---|---|---|---|
 | `POST /api/check/bookings/:id/dispute` | 로그인 | 문제 제기. 리포트 발행 뒤 정해진 기간 안에 한 번 | `{ reason: text(2000, 5), photos: fileIds }` |
 | `POST /api/check/pro/bookings/:id/dispute-reply` | 로그인 | 문제 제기에 답변 | `{ reply: text(2000, 2) }` |
+| `POST /api/check/bookings/:id/dispute-result` | 로그인 | 문제 제기에 대한 고객의 확인. 해결됐으면 완료되고, 아니면 관리자의 할 일에 올라간다 | `{ solved: z.boolean(), note: text(1000).default('') }` |
 | `POST /api/admin/check/bookings/:id/resolve` | 운영 관리자. 돈을 바꾸면 비밀번호 재확인 | 문제 제기 결정. 환불하거나 pay로 전문가 지급액을 정하면 비밀번호 재확인 | `{ outcome: z.enum(['keep', 'revise', 'refund']), refund: money, pay: money.nullish(), note: text(1000, 2) }` |
 | `POST /api/check/bookings/:id/review` | 로그인 | 후기 쓰기 | `{ rating: z.number().int().min(1).max(5), keywords: z.array(z.enum(REVIEW_KEYWORDS)).max(3), body: text(2000), share_result: z.boolean() }` |
 | `POST /api/check/pro/reviews/:id/reply` | 로그인 | 후기에 답글(한 번) | `{ reply: text(1000, 2) }` |

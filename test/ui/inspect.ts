@@ -133,8 +133,12 @@ try {
   })
   await step('전문가 답변, 관리자 결정, 새 판', async () => {
     await e.goto(CHECK + '/pro' + new URL(link).pathname); await e.getByRole('button', { name: '답변 남기기' }).click(); await e.locator('dialog textarea').fill('다시 확인하겠습니다'); await e.locator('dialog button[type=submit]').click(); await toast(e); await check(e, 'i12-dispute', true)
+    // 답한 뒤에는 빨간 할 일이 사라지고 고객의 확인을 기다린다
+    await e.goto(CHECK + '/pro/?tab=work'); await e.getByText('답변을 마친 문의').waitFor(); need(await e.locator('.wdo:not(.hot)', { hasText: '고객 확인 중' }).count() === 1, '답한 문의가 확인 중으로 보이지 않음'); await check(e, 'i13-waiting', true); await e.goto(CHECK + '/pro/working'); await e.locator('.wcard', { hasText: '고객 확인 중' }).waitFor(); await check(e, 'i14-waiting', true); await e.goto(CHECK + '/pro' + new URL(link).pathname)
+    await c.goto(CHECK + '/bookings'); await c.locator('.mcard', { hasText: '해결됐는지 알려 주세요' }).waitFor(); await c.goto(link); await c.getByRole('button', { name: '해결됐어요' }).waitFor(); await check(c, 'r7-answer', true)
+    await c.getByRole('button', { name: '아직 해결 안 됐어요' }).click(); await c.locator('dialog textarea').fill('타이어 사진이 없습니다'); await check(c, 'r8-unsolved'); await c.locator('dialog button[type=submit]').click(); await toast(c); await c.getByText('모비로가 내용을 확인하고').waitFor()
     const a = await open(1280, 860, 'ko', 'block'); await a.goto(CARE + '/admin/'); await login(a, 'admin@demo.care'); await a.goto(CARE + '/admin/check'); await a.locator('.todo').waitFor(); await check(a, 'm1-todo')
-    await a.locator('.todo a', { hasText: '문제 제기' }).click(); await a.locator('tr', { hasText: 'K-DEMO6' }).getByRole('button', { name: '상세' }).click(); await a.getByText('타이어가 리포트와').waitFor(); await check(a, 'm2-dispute', true)
+    await a.locator('.todo a', { hasText: '문제 제기' }).click(); await a.locator('tr', { hasText: 'K-DEMO6' }).getByRole('button', { name: '상세' }).click(); await a.getByText('타이어가 리포트와').waitFor(); await a.getByText('타이어 사진이 없습니다').waitFor(); await check(a, 'm2-dispute', true)
     await a.getByLabel(/결정/).first().selectOption('revise'); await a.getByLabel(/설명/).fill('타이어 항목을 고쳐 주세요'); await a.getByRole('button', { name: '결정 저장' }).click(); await toast(a)
     await a.goto(CARE + '/admin/check/reviews'); await a.getByText('꼼꼼하게 봐').waitFor(); await check(a, 'm3-reviews')
     await a.goto(CARE + '/admin/check/checklist'); await a.getByText('정비사 검토 전').first().waitFor(); await check(a, 'm4-checklist')
@@ -147,6 +151,11 @@ try {
     await e.locator('.form textarea').fill('타이어 상태를 다시 확인했습니다'); await e.locator('.form input[type=checkbox]').check(); await e.locator('form button[type=submit]').click(); await e.locator('dialog .btn').click(); await e.waitForURL(/bookings/)
     await c.goto(link + '/report'); await c.getByText('2판으로 고쳤습니다').waitFor(); await c.getByText('바뀜').first().waitFor(); await check(c, 'r6-edition', true); await c.locator('.signed select').selectOption('1'); await c.getByText('2판으로 고쳤습니다').waitFor({ state: 'detached' })
     await a.context().close()
+    // 고객이 해결됐다고 하면 바로 끝난다. 문제 제기는 한 번뿐이라 같은 예약을 답한 때로 되돌려 본다
+    const bid = new URL(link).pathname.split('/').pop()
+    await q(`UPDATE check_disputes SET outcome=NULL,resolved_at=NULL,unsolved_at=NULL,replied_at=now() WHERE booking_id=$1`, [bid]); await q(`UPDATE check_bookings SET status='disputed' WHERE id=$1`, [bid])
+    await c.goto(link); await c.getByRole('button', { name: '해결됐어요' }).click(); await check(c, 'r9-solved'); await c.getByRole('button', { name: '해결로 끝내기' }).click(); await toast(c); await c.getByText('고객이 해결됐다고 확인함').waitFor(); await check(c, 'r10-solved', true)
+    await e.goto(CHECK + '/pro/working?tab=done'); await e.locator('.pjob', { hasText: 'Vios' }).first().waitFor()
   })
   await step('두 언어와 화면 크기', async () => {
     const [cs, es] = [await c.context().storageState(), await e.context().storageState()], B = new URL(link).pathname

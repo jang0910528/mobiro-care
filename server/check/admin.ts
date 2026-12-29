@@ -5,7 +5,7 @@ import { audit, must, fail, notify, one, pool, q, settings, tx, type Db, type Ro
 import { CHECK_CLASSES, CHECK_OPEN_CONTACT, payBy } from '../../shared/check.ts'
 import { filesOf } from '../files.ts'
 import { idOf, money, need, needElevated, text } from '../http.ts'
-import { addLedger, CHECK_ROW, checkEvents, lockCheck, moneyOf, moveCheck, netPaid, viewFor } from './bookings.ts'
+import { addLedger, CHECK_ROW, checkEvents, DISPUTE_STEP, lockCheck, moneyOf, moveCheck, netPaid, viewFor } from './bookings.ts'
 import { afterOf } from './after.ts'
 import { aiTodo } from './ai.ts'
 import { consultTodo } from './consult.ts'
@@ -22,7 +22,7 @@ const TODO = {
   refunds: 'b.refund_due>0',
   overdue: `b.status='confirmed' AND b.slot_start<now()-interval '30 minutes'`,
   report_late: `(b.status='reporting' AND EXISTS (SELECT 1 FROM check_inspections i WHERE i.booking_id=b.id AND i.report_due<now())) OR (b.status='inspecting' AND b.slot_end<now()-interval '24 hours')`,
-  disputes: `b.status='disputed'`,
+  disputes: `b.status='disputed' AND EXISTS (SELECT 1 FROM check_disputes d WHERE d.booking_id=b.id AND ${DISPUTE_STEP}='admin')`,
   suspended_with_bookings: `b.status IN ('requested','accepted','confirmed') AND b.expert_id IN (SELECT id FROM check_experts WHERE status='suspended')`,
 }
 

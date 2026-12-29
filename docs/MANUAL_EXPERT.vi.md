@@ -40,7 +40,7 @@ Khách có thể tải báo cáo dạng PDF hoặc gửi liên kết cho gia đ�
 
 Khách xem được ngay sau khi phát hành và nội dung được khóa. Nếu có sai sót, trong 7 ngày hãy bấm **Sửa báo cáo**, ghi lý do và phát hành bản mới. Khách vẫn xem được bản cũ.
 
-Trong 3 ngày sau khi phát hành, khách có thể gọi hỏi bạn. Nếu khách khiếu nại, hãy trả lời trong lịch hẹn. Mobiro là bên quyết định. Bạn được trả lời mỗi đánh giá một lần.
+Trong 3 ngày sau khi phát hành, khách có thể gọi hỏi bạn. Nếu khách khiếu nại, hãy trả lời trong lịch hẹn. Nếu khách xác nhận đã giải quyết thì lịch hẹn hoàn tất. Nếu khách cho biết chưa giải quyết hoặc không phản hồi trong 3 ngày, Mobiro sẽ quyết định. Bạn được trả lời mỗi đánh giá một lần.
 
 ## Tiền bạn nhận
 

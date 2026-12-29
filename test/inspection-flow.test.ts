@@ -266,7 +266,7 @@ describe('문제 제기', () => {
     err(await dispute(x), 409, 'invalid_transition')
     assert.equal((await e.get(`/files/${photo}`)).status, 200)
     assert.equal((await other.get(`/files/${photo}`)).status, 404)
-    assert.ok((await adm.ok('GET', '/admin/check/bookings?todo=disputes')).some((b: any) => b.id === x.id))
+    assert.ok((await adm.ok('GET', '/admin/check/bookings?status=disputed')).some((b: any) => b.id === x.id))
     assert.equal((await x.c.get(`/check/bookings/${x.id}`)).json.booking.expert_phone, null)
     err(await x.c.post(`/check/bookings/${x.id}/review`, { rating: 1, keywords: [], body: '', share_result: false }), 409, 'invalid_transition')
     await e.ok('POST', `/check/pro/bookings/${x.id}/dispute-reply`, { reply: 'Lúc kiểm tra không có tiếng kêu.' })
@@ -275,6 +275,46 @@ describe('문제 제기', () => {
     assert.deepEqual([(await row(x.id)).status, d.outcome, d.note, d.reply], ['completed', 'keep', 'Đã xem xét', 'Lúc kiểm tra không có tiếng kêu.'])
     assert.equal((await q('SELECT 1 FROM notifications WHERE type=$1 AND (link=$2 OR link=$3)', ['check_dispute_keep', `/bookings/${x.id}`, `/pro/bookings/${x.id}`])).length, 2)
     err(await dispute(x), 409, 'invalid_transition')
+  })
+  const say = (x: { c: Client; id: string }, solved: boolean, note = '') => x.c.post(`/check/bookings/${x.id}/dispute-result`, { solved, note })
+  const reply = (id: string) => e.ok('POST', `/check/pro/bookings/${id}/dispute-reply`, { reply: 'Đã kiểm tra lại.' })
+  const todo = async (id: string) => (await adm.ok('GET', '/admin/check/bookings?todo=disputes')).some((b: any) => b.id === id)
+  const step = async (id: string) => { const b = (await e.get(`/check/pro/bookings/${id}`)).json.booking; return [b.dispute_step, b.dispute_answered] }
+  it('고객이 해결됐다고 하면 관리자 없이 완료되고 정산이 풀린다', async () => {
+    const x = await published(), other = await customer()
+    err(await say(x, true), 409, 'invalid_transition')
+    await dispute(x); assert.deepEqual(await step(x.id), ['expert', false])
+    err(await say(x, false), 409, 'invalid_transition') // 전문가가 답하기 전에는 관리자에게 넘기지 않는다
+    await reply(x.id); assert.deepEqual([await step(x.id), await todo(x.id)], [['customer', true], false])
+    err(await other.post(`/check/bookings/${x.id}/dispute-result`, { solved: true }), 404, 'not_found')
+    err(await e.post(`/check/bookings/${x.id}/dispute-result`, { solved: true }), 404, 'not_found')
+    const rs = await Promise.all([say(x, true), say(x, true)])
+    assert.deepEqual(rs.map((r) => r.status).sort(), [200, 409])
+    const got = (await x.c.get(`/check/bookings/${x.id}`)).json
+    assert.deepEqual([got.booking.status, got.booking.refund_due, got.booking.dispute_step, got.dispute.outcome, !!got.dispute.resolved_at], ['completed', 0, null, 'solved', true])
+    assert.equal((await e.get(`/check/pro/bookings/${x.id}`)).json.pay.state, 'ready')
+    assert.equal((await q(`SELECT 1 FROM notifications WHERE type='check_dispute_solved' AND link=$1`, [`/pro/bookings/${x.id}`])).length, 1)
+    err(await dispute(x), 409, 'invalid_transition'); err(await resolve(x.id, { outcome: 'keep' }), 409, 'invalid_transition')
+  })
+  it('해결되지 않았다고 하거나 3일 동안 멈춰 있으면 관리자의 할 일에 올라간다', async () => {
+    const x = await published(); await dispute(x); await reply(x.id)
+    assert.equal((await say(x, false, 'Phanh vẫn kêu')).status, 200); err(await say(x, false), 409, 'invalid_transition')
+    assert.deepEqual([await step(x.id), await todo(x.id)], [['admin', true], true])
+    const d = (await adm.ok('GET', `/admin/check/bookings/${x.id}`)).dispute; assert.deepEqual([!!d.unsolved_at, d.unsolved_note, d.outcome], [true, 'Phanh vẫn kêu', null])
+    assert.equal((await resolve(x.id, { outcome: 'keep' })).status, 200); assert.equal(await todo(x.id), false)
+    // 고객이 답하지 않을 때
+    const y = await published(); await dispute(y); await reply(y.id)
+    await q(`UPDATE check_disputes SET created_at=now()-interval '5 days', replied_at=now()-interval '71 hours' WHERE booking_id=$1`, [y.id]); assert.equal(await todo(y.id), false)
+    await q(`UPDATE check_disputes SET replied_at=now()-interval '73 hours' WHERE booking_id=$1`, [y.id]); assert.equal(await todo(y.id), true)
+    assert.equal((await say(y, true)).status, 200) // 늦게라도 고객이 끝낼 수 있다
+    // 전문가가 답하지 않을 때
+    const z = await published(); await dispute(z); assert.equal(await todo(z.id), false)
+    await q(`UPDATE check_disputes SET created_at=now()-interval '73 hours' WHERE booking_id=$1`, [z.id]); assert.deepEqual([await step(z.id), await todo(z.id)], [['admin', false], true])
+  })
+  it('새 판을 내도 답한 것으로 본다', async () => {
+    const x = await published(); await dispute(x)
+    await e.ok('POST', at(x.id, '/revise'), { device: D }); await e.ok('POST', at(x.id, '/publish'), { ...SIGN, reason: 'Bổ sung' })
+    assert.deepEqual(await step(x.id), ['customer', true]); assert.equal((await say(x, true)).status, 200)
   })
   it('분쟁 중에도 새 판을 낼 수 있고, 수정 요청으로 끝낼 수 있다', async () => {
     const x = await published(); await dispute(x)
