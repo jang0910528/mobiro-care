@@ -14,6 +14,8 @@ import { Booking, Mine } from './Bookings.tsx'
 import { CustomerReport, ExampleReport } from './Report.tsx'
 import { Shared } from './Share.tsx'
 import { Legal, Me, Support } from '../customer/Me.tsx'
+import { Safe } from './Safe.tsx'
+import { tidyWorker } from './store.ts'
 
 const from = new URLSearchParams(location.search)
 if (from.get('utm_source') && !sessionStorage.getItem('source')) sessionStorage.setItem('source', from.get('utm_source')!.slice(0, 60))
@@ -48,5 +50,5 @@ function Shell() {
     {!focus && <nav className="tabs" aria-label="Menu">{tabs.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={23} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav>}
   </div>
 }
-createRoot(document.getElementById('root')!).render(<StrictMode><AppProvider service="check"><BrowserRouter><Shell /></BrowserRouter></AppProvider></StrictMode>)
-if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/check-sw.js').catch(() => {})
+createRoot(document.getElementById('root')!).render(<StrictMode><Safe><AppProvider service="check"><BrowserRouter><Shell /></BrowserRouter></AppProvider></Safe></StrictMode>)
+tidyWorker()

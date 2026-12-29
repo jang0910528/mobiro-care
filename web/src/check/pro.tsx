@@ -11,9 +11,10 @@ import './check.css'
 import { ApplyHow, ProfileForm, ScheduleForm } from './Apply.tsx'
 import { readDraft, saveDraft } from './draft.ts'
 import { Inspect, LocalJobs, FieldPanel, ProReport, useSync } from './Inspect.tsx'
-import { leaveSafely } from './store.ts'
+import { leaveSafely, tidyWorker } from './store.ts'
 import { carName, Left, usePolling } from './Bookings.tsx'
 import { PayLine, Payouts } from './Payouts.tsx'
+import { Safe } from './Safe.tsx'
 
 const Banner = ({ e }: { e: Row }) => {
   const { t } = useApp()
@@ -112,5 +113,5 @@ function Shell() {
     <Route path="*" element={<Navigate to="/" replace />} />
   </Routes></Auth>{me && !loc.pathname.startsWith('/inspect/') && <nav className="tabs" aria-label="Menu">{tabs.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={23} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav>}</div>
 }
-createRoot(document.getElementById('root')!).render(<StrictMode><AppProvider service="check" offline><BrowserRouter basename="/pro"><Shell /></BrowserRouter></AppProvider></StrictMode>)
-if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/check-sw.js').catch(() => {})
+createRoot(document.getElementById('root')!).render(<StrictMode><Safe><AppProvider service="check" offline><BrowserRouter basename="/pro"><Shell /></BrowserRouter></AppProvider></Safe></StrictMode>)
+tidyWorker()

@@ -330,12 +330,25 @@ export async function wipe() {
   await Promise.all([...fields.values()].map((f) => f.forget()))
   await run(['jobs', 'shots'], 'readwrite', (tx) => { tx.objectStore('jobs').clear(); tx.objectStore('shots').clear() }).catch(() => {})
   localStorage.removeItem('check-boot')
+  localStorage.removeItem(READY)
+}
+const READY = 'field-ready'
+/** 화면을 저장해 두는 일꾼(서비스 워커)은 현장 준비를 한 전문가에게만 둔다. 다른 사람에게 있으면 옛 화면이 열리거나 화면이 멈출 수 있어 지운다 */
+export async function tidyWorker() {
+  if (!('serviceWorker' in navigator) || !import.meta.env.PROD) return
+  try {
+    if (localStorage.getItem(READY) || (await allJobs().catch(() => [])).length) return void await navigator.serviceWorker.register('/check-sw.js')
+    await Promise.all((await navigator.serviceWorker.getRegistrations()).map((r) => r.unregister()))
+    await Promise.all((await caches.keys()).map((k) => caches.delete(k)))
+  } catch { /* 저장 공간을 못 쓰는 브라우저는 그대로 쓴다 */ }
 }
 /** 통신이 없어도 열리도록 앱 화면을 저장하고, 브라우저가 함부로 지우지 않게 요청한다 */
 export async function keepApp(): Promise<boolean> {
   navigator.storage?.persist?.().catch(() => {})
   if (!('serviceWorker' in navigator)) return false
   try {
+    localStorage.setItem(READY, '1')
+    if (import.meta.env.PROD) await navigator.serviceWorker.register('/check-sw.js')
     const reg = await Promise.race([navigator.serviceWorker.ready, new Promise<never>((_, no) => setTimeout(() => no(new Error('no worker')), 8000))])
     return await new Promise<boolean>((ok) => {
       const ch = new MessageChannel()
