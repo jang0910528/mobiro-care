@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 
 /** 열어 둔 앱에 새 버전이 올라왔는지 살핀다. 적던 것이 없으면 바로 다시 열고, 있으면 true를 돌려주어 물어보게 한다 */
-export function useUpdate() {
+export function useUpdate(on: boolean) {
   const [ready, setReady] = useState(false)
   useEffect(() => {
-    if (!import.meta.env.PROD) return
-    const shell = /^\/(pro|admin|partner)(?=\/|$)/.exec(location.pathname)?.[0] ?? '/'
+    if (!on || !import.meta.env.PROD) return
+    const shell = /^\/pro(?=\/|$)/.exec(location.pathname)?.[0] ?? '/'
     let touched = false, last = 0
     const check = async () => {
       // 현장 검수 중에는 화면을 바꾸지 않는다
@@ -30,6 +30,6 @@ export function useUpdate() {
     document.addEventListener('click', link)
     document.addEventListener('visibilitychange', check)
     return () => { clearInterval(id); for (const k of kinds) document.removeEventListener(k, touch, true); document.removeEventListener('click', link); document.removeEventListener('visibilitychange', check) }
-  }, [])
+  }, [on])
   return ready
 }

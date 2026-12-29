@@ -49,4 +49,4 @@ function Shell() {
   </div>
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><AppProvider service="check"><BrowserRouter><Shell /></BrowserRouter></AppProvider></StrictMode>)
-if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch(() => {})
+if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/check-sw.js').catch(() => {})

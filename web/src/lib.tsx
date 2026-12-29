@@ -73,7 +73,7 @@ export function AppProvider({ children, service, offline }: { children: ReactNod
   const [failed, setFailed] = useState(false)
   const [msg, setMsg] = useState<{ text: string; bad?: boolean; id: number } | null>(null)
   const chosen = useRef(!!localStorage.getItem('lang'))
-  const renew = useUpdate()
+  const renew = useUpdate(service === 'check')
 
   const refresh = useCallback(async () => {
     const s = await api('GET', '/me')
