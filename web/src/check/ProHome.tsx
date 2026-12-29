@@ -1,14 +1,14 @@
 // 전문가 앱의 첫 화면. 신청 전에는 가입 양식, 심사 중에는 진행 상태, 승인되면 홈이 나온다
 import { BadgeCheck, Bell, BriefcaseBusiness, CalendarClock, ChevronRight, Landmark, MapPin, RotateCw } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useApi, useApp, type Row } from '../lib.tsx'
 import { BellLink } from '../shell.tsx'
 import { CarArt, Lang, Load } from '../ui.tsx'
 import { usePolling } from './Bookings.tsx'
 import { Face } from './Experts.tsx'
 import { LocalJobs } from './Inspect.tsx'
-import { ApplyForm, Banner, groupOf, Job } from './pro-parts.tsx'
+import { ApplyForm, Banner, GROUPS, groupOf, JobList, openGroup } from './pro-parts.tsx'
 
 const SORTS = { due: (a: Row, b: Row) => a.accept_by.localeCompare(b.accept_by), date: (a: Row, b: Row) => a.slot_start.localeCompare(b.slot_start), price: (a: Row, b: Row) => b.share - a.share }
 type Sort = keyof typeof SORTS
@@ -36,19 +36,18 @@ function Dash({ e, regions, photo }: { e: Row; regions: Row[]; photo?: string })
   const list = useApi<Row[]>('/check/pro/bookings')
   const [sort, setSort] = useState<Sort>('due')
   usePolling(list.reload)
-  const count = (k: string) => list.data?.filter((b) => groupOf(b) === k).length ?? '-'
+  const [sp, setSp] = useSearchParams(), on = openGroup(list.data ?? [], sp.get('tab'))
   return <><section className="phero"><div className="pid"><Face e={{ photo }} /><div><h1>{me!.name}</h1><p><BriefcaseBusiness size={17} aria-hidden />{t('cp.h_job', { n: e.career_years })}</p><p><MapPin size={17} aria-hidden />{t('cp.h_regions', { n: regions.length })}</p>
       {e.status === 'approved' && <a className="pbadge" href={`/experts/${e.id}`} aria-label={t('cp.h_public')}><BadgeCheck size={19} aria-hidden />{t('verified')}<ChevronRight size={16} aria-hidden /></a>}</div></div>
-    <nav className="pcount" aria-label={t('cp.jobs')}>{(['new', 'work', 'done'] as const).map((k) => <Link key={k} to={k === 'work' ? '/working' : `/bookings?tab=${k}`}><span>{t(`cp.b_${k}`)}</span><b>{count(k)}</b></Link>)}</nav></section>
+    <div className="pcount" role="tablist" aria-label={t('cp.h_steps')}>{GROUPS.map((k) => <button key={k} type="button" role="tab" aria-selected={on === k} onClick={() => setSp({ tab: k }, { replace: true })}><span>{t(`cp.b_${k}`)}</span><b>{list.data?.filter((b) => groupOf(b) === k).length ?? '-'}</b></button>)}</div></section>
     <Banner e={e} />
     {['needs_info', 'rejected'].includes(e.status) && <div className="apply"><Link className="btn wide" to="/profile/edit">{t('cp.fix')}</Link></div>}
     {e.status !== 'suspended' && !ready(e, regions) && <div className="next"><b>{t('cp.need_schedule')}</b><Link className="btn" to="/profile/schedule">{t('cp.schedule')}</Link></div>}
     <LocalJobs />
-    <section className="pnew"><div className="between"><h2>{t('cp.h_new')}</h2><button type="button" className="link" onClick={list.reload}><RotateCw size={17} aria-hidden />{t('renew_do')}</button></div>
-      <div className="psort" role="group" aria-label={t('cp.h_sort')}>{(Object.keys(SORTS) as Sort[]).map((k) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{t(`cp.s_${k}`)}</button>)}</div>
-      <Load q={list}>{(d: Row[]) => { const fresh = d.filter((b) => b.status === 'requested').sort(SORTS[sort])
-        return fresh.length ? <div className="rows">{fresh.map((b) => <Job key={b.id} b={b} />)}</div>
-          : <div className="pempty"><EmptyArt /><b>{t('cp.h_empty')}</b><p>{t('cp.h_empty_d')}</p><p className="ptip"><Bell size={19} aria-hidden />{t('cp.h_tip')}</p></div> }}</Load></section></>
+    <section className="pnew"><div className="between"><h2>{t(`cp.h_${on}`)}</h2><button type="button" className="link" onClick={list.reload}><RotateCw size={17} aria-hidden />{t('renew_do')}</button></div>
+      {on === 'new' && <div className="psort" role="group" aria-label={t('cp.h_sort')}>{(Object.keys(SORTS) as Sort[]).map((k) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{t(`cp.s_${k}`)}</button>)}</div>}</section>
+    <Load q={list}>{(d: Row[]) => <JobList d={d} on={on} sort={SORTS[sort]} empty={on !== 'new' ? <p className="state">{t(`cp.none_${on}`)}</p>
+      : <section className="pempty"><EmptyArt /><b>{t('cp.h_empty')}</b><p>{t('cp.h_empty_d')}</p><p className="ptip"><Bell size={19} aria-hidden />{t('cp.h_tip')}</p></section>} />}</Load></>
 }
 const ready = (e: Row, regions: Row[]) => regions.length > 0 && Object.keys(e.hours).length > 0
 

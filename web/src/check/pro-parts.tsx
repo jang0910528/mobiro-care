@@ -1,4 +1,5 @@
 // 전문가 앱의 여러 화면이 함께 쓰는 조각
+import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useApp, type Row } from '../lib.tsx'
 import { CarTile, Load, Status } from '../ui.tsx'
@@ -16,6 +17,19 @@ export function Job({ b }: { b: Row }) {
 export const revising = (b: Row) => !!(b.revise_requested_at || b.revising_at)
 export const GROUPS = ['new', 'work', 'done', 'off'] as const
 export const groupOf = (b: Row): (typeof GROUPS)[number] => (['requested', 'accepted'].includes(b.status) ? 'new' : ['cancelled', 'no_show'].includes(b.status) ? 'off' : b.status === 'completed' && !revising(b) ? 'done' : 'work')
+export const by = (k: string) => (x: Row, y: Row) => (x[k] ?? '').localeCompare(y[k] ?? '')
+/** 고른 칸. 고르지 않았으면 비어 있지 않은 첫 칸 */
+export const openGroup = (d: Row[], tab: string | null) => GROUPS.find((k) => k === tab) ?? GROUPS.find((k) => d.some((b) => groupOf(b) === k)) ?? 'new'
+/** 한 단계(접수, 진행, 완료, 취소)의 예약 목록 */
+export function JobList({ d, on, empty, sort = by('accept_by') }: { d: Row[]; on: (typeof GROUPS)[number]; empty: ReactNode; sort?: (a: Row, b: Row) => number }) {
+  const { t } = useApp()
+  const g = d.filter((b) => groupOf(b) === on)
+  const parts: [string, Row[]][] = on === 'new' ? [['cp.g_requested', g.filter((b) => b.status === 'requested').sort(sort)], ['cp.g_accepted', g.filter((b) => b.status === 'accepted').sort(by('pay_by'))]]
+    : on === 'work' ? [['cp.g_working', g.filter((b) => b.status !== 'confirmed')], ['cp.g_confirmed', g.filter((b) => b.status === 'confirmed').sort(by('slot_start'))]] : [['', g]]
+  if (!g.length) return empty
+  return <>{parts.filter(([, x]) => x.length).map(([k, x]) => <section key={k}>{k && <h2>{t(k)}</h2>}<div className="rows">{x.map((b) => <Job key={b.id} b={b} />)}</div></section>)}
+    {['done', 'off'].includes(on) && <p className="center"><Link className="link" to="/working?tab=history">{t('cp.h_find')}</Link></p>}</>
+}
 /** 가입 양식. 처음 신청할 때와 보완해서 다시 낼 때 쓴다 */
 export function ApplyForm({ q }: { q: Row }) {
   const { t, refresh, toast } = useApp()
