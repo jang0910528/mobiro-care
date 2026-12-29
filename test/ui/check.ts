@@ -35,7 +35,7 @@ const mailLogin = async (p: any, email: string) => {
   await p.locator('input[type=password]').waitFor({ state: 'detached' })
 }
 const step = async (n: string, f: () => Promise<void>) => { const t = Date.now(); await f(); console.log('✔', n, Date.now() - t + 'ms') }
-let bookingPath = ''
+let bookingPath = '', expertPath = ''
 const c = await open(390)
 await c.route(/\/Map-.*\.js/, async (r: any) => { await new Promise((ok) => setTimeout(ok, 1200)); await r.continue() }) // 지도가 늦게 떠도 자리표시를 누르지 않아야 한다
 try {
@@ -57,7 +57,12 @@ try {
     await c.locator('.finder select[name=region]').selectOption('5')
     await c.locator('.finder input[name=date]').fill(new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10))
     await c.locator('.finder button[type=submit]').click(); await c.locator('.expert').first().waitFor(); await check(c, 'k2-experts')
-    await c.locator('.expert').first().click(); await c.locator('.dock').waitFor(); await check(c, 'k3-expert', true)
+    await c.locator('.expert').first().click(); await c.locator('.dock').waitFor(); await c.waitForLoadState('networkidle')
+    expertPath = new URL(c.url()).pathname
+    if ((await c.locator('.gear img').count()) !== 3 || (await c.locator('.facts > div').count()) !== 3) throw new Error('프로필의 장비나 숫자가 빠짐')
+    await check(c, 'k3-expert', true); await c.locator('.fold summary').first().click(); await c.locator('.fold .tariff').waitFor()
+    const heard = c.locator('.heard'); if (await heard.count()) { if ((await heard.locator('.creview').count()) !== 1) throw new Error('후기가 처음부터 다 보임'); const more = heard.locator('.link'); if (await more.count()) { await more.click(); if ((await heard.locator('.creview').count()) < 2) throw new Error('전체 보기를 눌러도 후기가 그대로임') } }
+    await check(c, 'k3-expert-open', true)
   })
   await step('고객: 비회원으로 4단계를 채우고 로그인해 신청한다', async () => {
     await c.locator('.dock .btn').click()
@@ -72,14 +77,14 @@ try {
     bookingPath = new URL(c.url()).pathname
   })
   await step('화면 크기와 두 언어', async () => {
-    const urls = ['/', '/guide', '/refund', '/price', '/experts', '/bookings', '/me', '/support', '/notifications', '/legal', bookingPath]
+    const urls = ['/', '/guide', '/refund', '/price', '/experts', expertPath, '/bookings', '/me', '/support', '/notifications', '/legal', bookingPath]
     const state = await c.context().storageState()
     await Promise.all(([[320, 'vi'], [390, 'vi'], [768, 'ko'], [1280, 'ko']] as const).map(async ([w, lang]) => {
       const ctx = await browser.newContext({ viewport: { width: w, height: 800 }, storageState: state, serviceWorkers: 'block' })
       await ctx.addInitScript((l: string) => localStorage.setItem('lang', l), lang)
       const p = await ctx.newPage()
       p.on('pageerror', (e: Error) => problems.push('JS 오류: ' + e.message))
-      for (const u of urls) { await p.goto(CHECK + u); await p.locator('.tabs').waitFor(); await check(p, `k-${w}-${u.replace(/\W+/g, '_').slice(0, 12)}`, u === '/') }
+      for (const u of urls) { await p.goto(CHECK + u); await p.locator('.tabs, .profile .dock').first().waitFor(); await check(p, `k-${w}-${u.replace(/\W+/g, '_').slice(0, 12)}`, u === '/') }
       await ctx.close()
     }))
   })

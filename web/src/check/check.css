@@ -9,7 +9,7 @@
 .faq details { border-bottom: 1px solid var(--line) } .faq summary { padding: 14px 0; font-weight: 600; cursor: pointer; min-height: 48px } .faq p { padding: 0 0 16px; color: var(--muted); max-width: 66ch }
 .cfoot { margin-top: 48px; padding: 24px 20px; background: var(--wash); display: flex; flex-wrap: wrap; gap: 6px 22px; justify-content: center; font-size: .9375rem } .cfoot a { padding: 8px 0; text-decoration: underline; text-underline-offset: 3px }
 .query { display: flex; gap: 10px; align-items: center; background: var(--wash); padding: 12px 20px } .query span { flex: 1; min-width: 0; font-weight: 600; font-size: .9375rem } .query .btn { background: #fff }
-.xhead { display: flex; gap: 16px; align-items: center } .xhead h2 { font-size: 1.5rem }
+
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; list-style: none } .tags li { background: var(--wash); border-radius: 4px; padding: 4px 9px; font-size: .875rem }
 .stepper { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; padding: 14px 20px 0; list-style: none; font-size: .8125rem; color: var(--muted) } .stepper li { border-top: 4px solid var(--line); padding-top: 6px } .stepper .on { border-color: var(--navy); color: var(--ink) } .stepper [aria-current] { font-weight: 700 }
 .choice { display: grid; gap: 10px } .choice label { display: flex; gap: 12px; padding: 14px; border: 1.5px solid var(--line); border-radius: 8px; cursor: pointer } .choice label:has(:checked) { border-color: var(--teal); background: var(--wash) } .choice b { display: block } .choice small { color: var(--muted) } .choice input { flex: none; margin-top: 2px } .choice .cost { margin-left: auto; white-space: nowrap }
