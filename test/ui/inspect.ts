@@ -3,6 +3,7 @@
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 import sharp from 'sharp'
+import { pool, q } from '../../server/core.ts'
 const { chromium } = createRequire(import.meta.url)('playwright')
 const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', CARE = CHECK.replace('check.', '')
 const PW = process.env.DEMO_PASSWORD!
@@ -53,6 +54,8 @@ const fill = async () => {
 }
 try {
   await step('전문가: 현장 준비', async () => {
+    // 지금은 신청할 때 연식, 연료, 주행거리를 묻지 않는다
+    await q(`UPDATE check_bookings b SET vehicle=vehicle||'{"year":null,"fuel":null,"mileage":null}' FROM check_experts x JOIN users u ON u.id=x.user_id WHERE x.id=b.expert_id AND u.email='chuyengia2@demo.care' AND b.status='confirmed'`)
     await e.goto(CHECK + '/pro'); await login(e, 'chuyengia2@demo.care')
     await e.locator('.pcount').waitFor(); await e.goto(CHECK + '/pro/working'); await e.locator('.wcard', { hasText: 'Vios' }).first().click(); await e.getByRole('button', { name: '현장 준비' }).waitFor(); await check(e, 'i1-confirmed', true)
     path = new URL(e.url()).pathname; id = path.split('/').pop()!
@@ -65,7 +68,7 @@ try {
     const saved = await e.evaluate(() => new Promise<string>((ok) => { const r = indexedDB.open('check-field'); r.onsuccess = () => { const g = r.result.transaction('jobs').objectStore('jobs').getAll(); g.onsuccess = () => ok(JSON.stringify(g.result.map((j: any) => j.booking)) + JSON.stringify({ ...localStorage })) } }))
     const leak = /.{40}(?:\+84\d|데모 고객|khach).{20}/.exec(saved); need(!leak, '휴대전화에 고객 연락처가 저장됨: ' + leak?.[0])
     await e.getByRole('button', { name: '검수 시작' }).click(); await e.getByText('120개 중 0개 확인').waitFor(); await check(e, 'i4-list', true)
-    await e.locator('.job', { hasText: '차량 확인' }).click(); await e.locator('input[name=odometer]').fill('61500'); await e.locator('input[name=plate]').fill('51K-123.45'); await e.locator('.dock .btn').click()
+    await e.locator('.job', { hasText: '차량 확인' }).click(); await check(e, 'i4-car', true); await e.locator('input[name=year]').fill('2021'); await e.locator('select[name=fuel]').selectOption('gasoline'); await e.locator('input[name=odometer]').fill('61500'); await e.locator('input[name=plate]').fill('51K-123.45'); await e.locator('.dock .btn').click()
     const files = e.locator('input[type=file]')
     for (let i = 0; i < 10; i++) { await files.nth(i).setInputFiles([await jpg(i)]); await e.locator('.icard').nth(i).locator('.thumb img').waitFor() }
     await check(e, 'i5-photos', true); await e.locator('.dock .btn').click()
@@ -81,7 +84,7 @@ try {
     const p = await pack()
     need(p.answers.length === n, `서버의 답 ${p.answers.length}, 휴대전화 ${n}`)
     need(p.photos.length === 10 && new Set(p.photos.map((x: any) => x.item)).size === 10, `서버의 사진 ${p.photos.length}`)
-    need(p.inspection.odometer === 61500 && p.booking.status === 'inspecting', '시작이나 주행거리가 전송되지 않음')
+    need(p.inspection.vehicle.year === 2021 && p.inspection.vehicle.fuel === 'gasoline', '연식이나 연료가 전송되지 않음'); need(p.inspection.odometer === 61500 && p.booking.status === 'inspecting', '시작이나 주행거리가 전송되지 않음')
   })
   await step('응답을 잃어도 두 번 저장되지 않는다', async () => {
     await e.goto(`${CHECK}/pro/inspect/${id}/photos`); await e.locator('.icard').first().waitFor()

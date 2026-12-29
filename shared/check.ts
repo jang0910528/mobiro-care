@@ -70,6 +70,10 @@ export const CHECK_CLASSES = ['small', 'mid', 'large', 'premium', 'sport'] as co
 export const CLASS_MARK: Record<string, string> = { small: 'A', mid: 'B', large: 'C', premium: 'D', sport: 'E' }
 /** 'Mazda Mazda3', 'MG MG5'처럼 제조사가 두 번 나오지 않게 한다 */
 export const carTitle = (v: Record<string, any>): string => v.model.toLowerCase().startsWith(v.make.toLowerCase()) ? v.model : `${v.make} ${v.model}`
+/** 신청할 때 적은 정보가 실제 차와 다르면 그 정보를, 같거나 적지 않았으면 빈 글을 준다 */
+export const bookedCar = (booked: Record<string, any>, seen: Record<string, any>, fuel: (f: string) => string): string =>
+  booked.model !== seen.model || (booked.year != null && booked.year !== seen.year) || (booked.fuel && booked.fuel !== seen.fuel)
+    ? [[carTitle(booked), booked.year].filter(Boolean).join(' '), booked.fuel && fuel(booked.fuel)].filter(Boolean).join(', ') : ''
 export const CHECK_TZ = 'Asia/Ho_Chi_Minh'
 /** 검수 1건의 길이, 예약 사이 이동 여유, 예약 가능한 최소 시간(시간 단위) */
 export const CHECK_HOURS = 2, CHECK_GAP_HOURS = 1, CHECK_LEAD_HOURS = 3

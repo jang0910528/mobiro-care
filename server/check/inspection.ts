@@ -120,7 +120,7 @@ export default async function (app: FastifyInstance) {
     return { ok: true }
   })
   app.put(P, async (req) => {
-    const x = z.object({ device, rev, model_id: z.number().int().nullish(), year: z.number().int().min(1980).max(2100), fuel: z.enum(['gasoline', 'diesel', 'hybrid', 'ev', 'lpg']), odometer: z.number().int().min(0).max(3_000_000).nullable(), plate: text(20), vin: text(30), summary: text(4000), lang }).parse(req.body)
+    const x = z.object({ device, rev, model_id: z.number().int().nullish(), year: z.number().int().min(1980).max(2100).nullable(), fuel: z.enum(['gasoline', 'diesel', 'hybrid', 'ev', 'lpg']).nullable(), odometer: z.number().int().min(0).max(3_000_000).nullable(), plate: text(20), vin: text(30), summary: text(4000), lang }).parse(req.body)
     await edit(req, x.device, async ({ db, b, i }) => {
       if (x.rev <= i.rev) return
       const same = x.model_id == null || x.model_id === i.vehicle.model_id
@@ -189,7 +189,7 @@ export default async function (app: FastifyInstance) {
     const list = await checklistOf(i.checklist_version, db), photos = await photosOf(i.booking_id, db)
     const answers = new Map((await answersOf(i.booking_id, db)).map((a) => [a.item, a as unknown as AnswerRow]))
     const lack = itemsFor(list, i.vehicle.fuel).flatMap((x) => problems(x, answers.get(x.code), photos.filter((p) => p.item === x.code).length))
-    const base = PHOTO_ITEMS.every((p) => photos.some((x) => x.item === p)) && i.odometer != null
+    const base = PHOTO_ITEMS.every((p) => photos.some((x) => x.item === p)) && i.odometer != null && i.vehicle.year != null && !!i.vehicle.fuel
     return { list, photos, answers, lack, base }
   }
   const contentOf = async (db: Db, b: Row, i: Row, s: Awaited<ReturnType<typeof state>>) => {

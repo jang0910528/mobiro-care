@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { bookedCar } from '../shared/check.ts'
 import { after, before, describe, it } from 'node:test'
 import { admin, app, cfg, checkBooking, Client, customer, elevate, expert, key, model, one, openCheck, png, pool, q } from './helpers.ts'
 import { BASE_PHOTOS, itemsFor, type Checklist } from '../shared/inspection.ts'
@@ -66,6 +67,20 @@ describe('현장 검수', () => {
     assert.equal((await row(x.id)).status, 'inspecting')
     assert.equal((await one('SELECT count(*) n FROM check_booking_events WHERE booking_id=$1 AND to_status=$2', [x.id, 'inspecting']))!.n, 1)
     assert.ok((await x.c.get(`/check/bookings/${x.id}`)).json.booking.started_at)
+  })
+  it('신청 때 묻지 않은 연식, 연료, 주행거리는 전문가가 적어야 끝나고 리포트에 나온다', async () => {
+    const x = await ready({ year: undefined, fuel: undefined, mileage: undefined })
+    await start(x.id); await fill(x.id)
+    for (const lack of [{ year: null }, { fuel: null }, { odometer: null }]) { assert.equal((await info(x.id, { rev: Date.now(), ...lack })).status, 200); err(await e.post(at(x.id, '/finish'), { device: D }), 409, 'inspection_incomplete'); await new Promise((r) => setTimeout(r, 5)) }
+    assert.equal((await x.c.get(`/check/bookings/${x.id}`)).json.booking.seen_year, null)
+    assert.equal((await info(x.id, { rev: Date.now(), year: 2019, fuel: 'diesel' })).status, 200)
+    await e.ok('POST', at(x.id, '/finish'), { device: D }); await e.ok('POST', at(x.id, '/publish'), SIGN)
+    const r = (await x.c.get(`/check/bookings/${x.id}/report`)).json, c = r.report.content
+    assert.deepEqual([c.inspected_vehicle.year, c.inspected_vehicle.fuel, c.odometer, c.vehicle.year], [2019, 'diesel', 61_000, null])
+    assert.equal((await x.c.get(`/check/bookings/${x.id}`)).json.booking.seen_year, 2019)
+    assert.equal(bookedCar(c.vehicle, c.inspected_vehicle, String), '')
+    assert.equal(bookedCar({ ...c.vehicle, year: 2020, fuel: 'gasoline' }, c.inspected_vehicle, String), 'Toyota Vios 2020, gasoline')
+    const pdf = await x.c.get(`/check/bookings/${x.id}/report.pdf?lang=ko`); assert.equal(pdf.status, 200)
   })
   it('같은 답을 다시 보내거나 늦게 도착해도 마지막 답이 남는다', async () => {
     const x = await ready(); await start(x.id)

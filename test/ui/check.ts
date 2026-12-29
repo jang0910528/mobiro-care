@@ -91,7 +91,7 @@ try {
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ko-KR', serviceWorkers: 'block', geolocation: { latitude: lat, longitude: lng }, permissions: allow ? ['geolocation'] : [] }), p = await ctx.newPage()
       p.setDefaultTimeout(8000); p.on('pageerror', (e: Error) => problems.push('JS 오류: ' + e.message))
       const sent: string[] = []; p.on('request', (r: any) => sent.push(r.url() + (r.postData() ?? '')))
-      await ctx.addInitScript(([k, m]: string[]) => { localStorage.setItem('lang', 'ko'); if (!sessionStorage.getItem(k)) sessionStorage.setItem(k, JSON.stringify({ year: '2020', model: m })) }, ['check-trip', String(cat.models[0].id)])
+      await ctx.addInitScript(([k, m]: string[]) => { localStorage.setItem('lang', 'ko'); if (!sessionStorage.getItem(k)) sessionStorage.setItem(k, JSON.stringify({ model: m })) }, ['check-trip', String(cat.models[0].id)])
       return { p, sent }
     }
     const book = async (lat: number, lng: number, allow: boolean, say: RegExp, picked: boolean) => {
@@ -113,17 +113,17 @@ try {
     })
     await p.goto(CHECK); await p.locator('.finder select[name=make]').selectOption('Toyota'); await p.locator('.finder select[name=model]').selectOption({ label: 'Vios' }); await p.locator('.finder select[name=region]').selectOption('5'); await p.locator('.finder input[name=date]').fill(today)
     await p.locator('.finder button[type=submit]').click(); await p.locator('.expert .firstday').first().waitFor(); need((await p.locator('.elist .note').innerText()).includes('예약할 수 있는 전문가가 없습니다'), '다른 날을 보여 주는 이유가 없음'); await check(p, 'k2-eased', true)
-    await p.locator('.tabs a').first().click(); await p.locator('.finder').waitFor(); need(await p.locator('.finder input[name=date]').inputValue() === today && !!await p.locator('.finder select[name=model]').inputValue(), '홈으로 돌아오면 넣은 것이 사라짐')
+    await p.locator('.tabs a').first().click(); await p.locator('.finder').waitFor(); need(await p.locator('.finder input[name=date]').inputValue() === today && await p.waitForFunction(() => !!(document.querySelector('.finder select[name=model]') as any)?.value).then(() => true, () => false), '홈으로 돌아오면 넣은 것이 사라짐')
     await p.locator('.tabs a').nth(1).click(); await p.locator('.chosen button').nth(1).waitFor()
     const first = await p.locator('.expert').first().getAttribute('href'); await p.locator('.expert').first().click(); await p.locator('.dock .btn').click(); await p.locator('.kept', { hasText: 'Vios' }).waitFor(); need(!await p.locator('select[name=model]').count(), '고른 차를 다시 물음')
-    await p.locator('input[name=year]').fill('2021'); await check(p, 'k4-kept'); await p.locator('.dock .btn').click(); await p.locator('.kept').waitFor(); need(!await p.locator('select[name=region]').count(), '고른 지역을 다시 물음')
+    need(!await p.locator('input[name=year], input[name=mileage], select[name=fuel]').count(), '예약할 때 연식이나 주행거리를 물음'); await p.locator('input[name=listing_url]').fill('https://chotot.com/1'); await check(p, 'k4-kept'); await p.locator('.dock .btn').click(); await p.locator('.kept').waitFor(); need(!await p.locator('select[name=region]').count(), '고른 지역을 다시 물음')
     await p.locator('input[name=address]').fill('12 Lê Lợi, Quận 7'); await p.locator('input[name=seller_agreed]').check(); await check(p, 'k5-kept', true)
     // 다른 전문가를 골라도 차와 장소가 남는다
     await p.goto(CHECK + '/experts'); await p.locator('.expert').nth(1).waitFor(); need(await p.locator('.expert').nth(1).getAttribute('href') !== first, '전문가가 하나뿐임'); await p.locator('.expert').nth(1).click(); await p.locator('.dock .btn').click()
-    need(await p.locator('input[name=year]').inputValue() === '2021', '전문가를 바꾸면 연식을 다시 물음'); await p.locator('.dock .btn').click(); need(await p.locator('input[name=address]').inputValue() === '12 Lê Lợi, Quận 7', '전문가를 바꾸면 주소를 다시 물음')
+    need(await p.locator('input[name=listing_url]').inputValue() === 'https://chotot.com/1', '전문가를 바꾸면 판매 글을 다시 물음'); await p.locator('.dock .btn').click(); need(await p.locator('input[name=address]').inputValue() === '12 Lê Lợi, Quận 7', '전문가를 바꾸면 주소를 다시 물음')
     await p.locator('.kept .link').click(); await p.locator('select[name=region]').waitFor()
     // 다른 차를 고르면 앞차의 정보는 남기지 않는다
-    await p.goto(CHECK); await p.locator('.finder select[name=model]').selectOption({ index: 1 }); need(await p.evaluate(() => { const v = JSON.parse(sessionStorage.getItem('check-trip')!); return !v.year && !v.address && !v.seller_agreed }), '앞차의 정보가 다른 차에 남음'); await p.context().close()
+    await p.goto(CHECK); await p.locator('.finder select[name=model]').selectOption({ index: 1 }); need(await p.evaluate(() => { const v = JSON.parse(sessionStorage.getItem('check-trip')!); return !v.listing_url && !v.address && !v.seller_agreed }), '앞차의 정보가 다른 차에 남음'); await p.context().close()
   })
   await step('고객: 로그아웃이면 로그인을 안내하고, 로그인하면 이름과 예약이 바로 나온다', async () => {
     const p = await open(390); await p.goto(CHECK + '/'); await p.locator('.hiacct', { hasText: '로그인하지 않았습니다' }).waitFor()
@@ -147,7 +147,7 @@ try {
   })
   await step('고객: 비회원으로 4단계를 채우고 로그인해 신청한다', async () => {
     await c.locator('.dock .btn').click()
-    await c.locator('input[name=year]').fill('2021'); await c.locator('input[name=mileage]').fill('46000'); await check(c, 'k4-vehicle'); await c.locator('.dock .btn').click()
+    await check(c, 'k4-vehicle'); await c.locator('.dock .btn').click()
     await c.locator('input[name=address]').fill('99 Nguyễn Thị Thập'); need(!await c.locator('.map').count(), '예약 화면에 지도가 있음'); await c.locator('input[name=seller_agreed]').check(); await c.locator('input[name=contract]').check(); await check(c, 'k5-place', true); await c.locator('.dock .btn').click()
     await c.locator('.bcal .dates button').first().waitFor(); const free = c.locator('.bcal .dates button:not(:disabled)'); await c.getByRole('button', { name: '다음 달' }).click(); await free.nth(2).click(); await c.locator('.slots button:not(:disabled)').first().waitFor(); need(!await c.locator('.chosen-time').count(), '날짜를 바꿨는데 시간이 남음')
     const picked = await c.locator('.bcal .dates [aria-pressed=true]').getAttribute('aria-label'); await c.locator('.slots button:not(:disabled)').nth(1).click(); need((await c.locator('.chosen-time').innerText()).includes(picked!), '고른 날과 요약이 다름'); await check(c, 'k6-time', true)
@@ -161,7 +161,7 @@ try {
   })
   await step('화면 크기와 두 언어', async () => {
     await c.goto(CHECK + '/guide'); await c.locator('.gprep').waitFor(); if (await c.locator('.glooks > div').count() !== 5 || await c.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('.gmodes img')].some((i) => !i.naturalWidth))) problems.push('이용 안내의 그림이나 검수 항목이 빠짐')
-    await c.goto(CHECK + '/bookings'); await c.locator('.mcard').first().waitFor(); const mc = await c.locator('.mgroup').first().innerText(); if (!mc.includes('진행 중인 검수') || !mc.includes('Toyota Vios 2021') || !mc.includes('1.090.000')) problems.push('내 예약 카드 내용이 다름: ' + mc); await check(c, 'k8-mine', true)
+    await c.goto(CHECK + '/bookings'); await c.locator('.mcard').first().waitFor(); const mc = await c.locator('.mgroup').first().innerText(); if (!mc.includes('진행 중인 검수') || !mc.includes('Toyota Vios') || !mc.includes('1.090.000')) problems.push('내 예약 카드 내용이 다름: ' + mc); await check(c, 'k8-mine', true)
     const urls = ['/', '/guide', '/refund', '/price', '/experts', expertPath, '/bookings', '/me', '/support', '/notifications', '/legal', bookingPath]
     const state = await c.context().storageState()
     await Promise.all(([[320, 'vi'], [390, 'vi'], [768, 'ko'], [1280, 'ko']] as const).map(async ([w, lang]) => {
@@ -234,7 +234,6 @@ try {
     await c.reload(); await c.getByText('환불 완료').first().waitFor(); await check(c, 'k11-refunded', true)
     // 전문가가 취소한 예약은 차와 장소를 다시 적지 않고 다른 전문가에게 신청한다
     await c.getByRole('link', { name: '다른 전문가 찾기' }).click(); await c.locator('.expert').first().click(); await c.locator('.dock .btn').click(); await c.locator('.kept', { hasText: 'Vios' }).waitFor()
-    need(await c.locator('input[name=year]').inputValue() === '2021' && await c.locator('input[name=mileage]').inputValue() === '46000', '다시 찾을 때 차 정보를 다시 물음')
     await c.locator('.dock .btn').click(); need(await c.locator('input[name=address]').inputValue() === '99 Nguyễn Thị Thập', '다시 찾을 때 주소를 다시 물음')
     for (const [n, u] of [['a3-experts', 'experts'], ['a4-bookings', 'bookings'], ['a5-prices', 'prices'], ['a6-settings', 'settings']]) { await a.goto(`${CARE}/admin/check/${u}`); await a.locator('h1').waitFor(); await check(a, n) }
     await a.goto(CARE + '/admin/check/experts'); await a.getByRole('button', { name: '상세' }).first().click(); await a.locator('.info').first().waitFor(); await check(a, 'a7-expert', true)

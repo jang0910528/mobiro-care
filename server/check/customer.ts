@@ -9,7 +9,9 @@ import { afterOf } from './after.ts'
 import { LIVE_EXPERT } from './public.ts'
 
 const order = z.object({
-  key: z.string().min(8).max(64), expert_id: uuid, model_id: z.number().int(), year: z.number().int().min(1980).max(2100), fuel: z.enum(['gasoline', 'diesel', 'hybrid', 'ev', 'lpg']), mileage: z.number().int().min(0).max(3_000_000).nullish(),
+  key: z.string().min(8).max(64), expert_id: uuid, model_id: z.number().int(), 
+  // 연식, 연료, 주행거리는 사려는 사람이 모르는 때가 많아 묻지 않는다. 전문가가 현장에서 적는다
+  year: z.number().int().min(1980).max(2100).nullish(), fuel: z.enum(['gasoline', 'diesel', 'hybrid', 'ev', 'lpg']).nullish(), mileage: z.number().int().min(0).max(3_000_000).nullish(),
   listing_url: z.union([z.url({ protocol: /^https?$/ }).max(500), z.literal('')]).nullish(), region_id: z.number().int(), address: text(300, 5), lat: z.number().min(-90).max(90).nullish(), lng: z.number().min(-180).max(180).nullish(),
   seller_name: text(60).default(''), seller_phone: text(20).default(''), seller_agreed: z.literal(true), mode: z.enum(['accompany', 'proxy']), contract: z.boolean(),
   date: day, time: z.string().regex(/^\d\d:\d\d$/), notes: text(1000).default(''), expected_total: money,
@@ -38,7 +40,7 @@ export default async function (app: FastifyInstance) {
       if (p.total !== b.expected_total) fail(409, 'price_changed')
       const slot = (await checkSlots(db, e, b.date)).find((x) => x.time === b.time)
       if (!slot?.free) return fail(409, 'slot_unavailable')
-      const vehicle = { model_id: m.id, make: m.make, model: m.model, class: m.class, ev: m.ev, year: b.year, fuel: b.fuel, mileage: b.mileage ?? null }
+      const vehicle = { model_id: m.id, make: m.make, model: m.model, class: m.class, ev: m.ev, year: b.year ?? null, fuel: m.ev ? 'ev' : b.fuel ?? null, mileage: b.mileage ?? null }
       const row = {
         code: code('K'), user_id: u.id, expert_id: e.id, vehicle, listing_url: b.listing_url || null, region_id: b.region_id, address: b.address, lat: b.lat ?? null, lng: b.lng ?? null, seller_name: b.seller_name, seller_phone: b.seller_phone,
         mode: b.mode, contract: b.contract, notes: b.notes, slot_start: slot.start, slot_end: slot.end, price_inspection: p.inspection, price_contract: p.contract, travel_fee: p.travel, total: p.total,

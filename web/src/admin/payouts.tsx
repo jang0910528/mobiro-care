@@ -6,7 +6,7 @@ import { ApiError, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Form, Load, Sheet, type F } from '../ui.tsx'
 import { H, secure } from './ui.tsx'
 
-const carOf = (v: Row) => `${carTitle(v)} ${v.year}`
+const carOf = (v: Row) => [carTitle(v), v.year].filter(Boolean).join(' ')
 export function Payouts() {
   const { t, money, date } = useApp()
   const [tab, setTab] = useState<'due' | 'history' | 'money'>('due'), [id, setId] = useState('')

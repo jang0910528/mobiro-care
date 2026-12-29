@@ -29,9 +29,10 @@ export type Section = Checklist['sections'][number]
 export type Item = Section['items'][number] & { section: string }
 export type AnswerRow = { answer: Answer | null; phrases: string[]; note: string; cost_min: number | null; cost_max: number | null }
 
-export const sectionsFor = (c: Checklist, fuel: string): Section[] =>
+/** 연료를 아직 모르면(null) 엔진 차의 항목을 보인다 */
+export const sectionsFor = (c: Checklist, fuel: string | null): Section[] =>
   c.sections.filter((x) => x.power === 'all' || (x.power === 'combustion' ? fuel !== 'ev' : x.power === fuel))
-export const itemsFor = (c: Checklist, fuel: string): Item[] => sectionsFor(c, fuel).flatMap((x) => x.items.map((i) => ({ ...i, section: x.code })))
+export const itemsFor = (c: Checklist, fuel: string | null): Item[] => sectionsFor(c, fuel).flatMap((x) => x.items.map((i) => ({ ...i, section: x.code })))
 
 /** 문구와 수리비는 주의·이상에만 붙는다. 다른 답으로 고치면 남아 있어도 쓰지 않는다 */
 export const hasDefect = (a: { answer: Answer | null }): boolean => a.answer === 'caution' || a.answer === 'defect'

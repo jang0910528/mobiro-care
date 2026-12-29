@@ -6,7 +6,7 @@ import { api, ApiError, newKey, type Row } from '../lib.tsx'
 
 export type Entry = AnswerRow & { rev: number }
 export type Shot = { id: string; item: string; file?: string; sent: boolean; gone?: boolean; bad?: boolean }
-export type Info = { model_id: number | null; year: number; fuel: string; odometer: number | null; plate: string; vin: string; summary: string; lang: 'ko' | 'vi'; rev: number }
+export type Info = { model_id: number | null; year: number | null; fuel: string | null; odometer: number | null; plate: string; vin: string; summary: string; lang: 'ko' | 'vi'; rev: number }
 export type Job = {
   id: string; user: string; version: number; content: Checklist; booking: Row; models: Row[]; edition: number; readyAt: string; ai?: boolean
   started: string | null; startSent: boolean; finish: boolean; reportDue: string | null; revising: boolean
@@ -52,7 +52,7 @@ const dirty = (j: Job) => Object.entries(j.answers).filter(([k, a]) => a.rev > (
 /** 아직 서버에 없는 변경의 수 */
 export const pendingOf = (j: Job): number => !j.started ? 0 : (j.startSent ? 0 : 1) + (j.info.rev > j.infoSent ? 1 : 0) + dirty(j).length + j.shots.filter((s) => waiting(s)).length + (j.finish ? 1 : 0)
 const newest = (j: Job) => Math.max(j.info.rev, ...Object.values(j.answers).map((a) => a.rev), 0)
-export const fuelOf = (j: Job): string => j.models.find((m) => m.id === j.info.model_id)?.ev ? 'ev' : j.info.fuel
+export const fuelOf = (j: Job): string | null => j.models.find((m) => m.id === j.info.model_id)?.ev ? 'ev' : j.info.fuel
 export const shotsOf = (j: Job, item: string) => j.shots.filter((s) => s.item === item && !s.gone)
 /** 서버가 받지 않은 사진. 다시 찍어야 하므로 찍은 것으로 세지 않는다 */
 export const badOf = (j: Job): number => j.shots.filter((s) => s.bad && !s.gone).length
@@ -64,7 +64,9 @@ export function lackOf(j: Job) {
   for (const i of items) { const p = problems(i, j.answers[i.code], good(j, i.code).length); if (p.length) byItem.set(i.code, p) }
   const base = BASE_PHOTOS.filter((b) => !good(j, 'base:' + b).length)
   const unanswered = [...byItem.values()].filter((p) => p.includes('unanswered')).length
-  return { items, byItem, base, unanswered, odometer: j.info.odometer == null, summary: j.info.summary.trim().length < 10, onsite: unanswered + base.length + (j.info.odometer == null ? 1 : 0), all: byItem.size + base.length + (j.info.odometer == null ? 1 : 0) + (j.info.summary.trim().length < 10 ? 1 : 0) }
+  // 차량 확인에서 꼭 적어야 하는 것: 연식, 연료, 주행거리
+  const car = [j.info.year, fuelOf(j), j.info.odometer].filter((x) => x == null).length
+  return { items, byItem, base, unanswered, car, summary: j.info.summary.trim().length < 10, onsite: unanswered + base.length + car, all: byItem.size + base.length + car + (j.info.summary.trim().length < 10 ? 1 : 0) }
 }
 
 async function shrink(file: Blob): Promise<Blob> {

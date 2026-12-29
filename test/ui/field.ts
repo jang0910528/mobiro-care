@@ -17,7 +17,7 @@ let n = 0
 const booking = async (model: string): Promise<string> => {
   const src = await one(`SELECT b.*, (SELECT expert_id FROM check_bookings WHERE code='K-DEMO7') AS other FROM check_bookings b WHERE code='K-DEMO6'`)
   const { other, id, ...b } = src, now = Date.now()
-  Object.assign(b, { code: `K-F${n++}${now % 1e6}`, expert_id: other, status: 'confirmed', idempotency_key: randomUUID(), vehicle: { ...src.vehicle, model_id: null, model }, slot_start: new Date(now + 18e5), slot_end: new Date(now + 9e6), transfer_reported_at: null })
+  Object.assign(b, { code: `K-F${n++}${now % 1e6}`, expert_id: other, status: 'confirmed', idempotency_key: randomUUID(), vehicle: { ...src.vehicle, model_id: null, model, year: null, fuel: null, mileage: null }, slot_start: new Date(now + 18e5), slot_end: new Date(now + 9e6), transfer_reported_at: null })
   const k = Object.keys(b)
   return (await one(`INSERT INTO check_bookings (${k.join(',')}) VALUES (${k.map((_, i) => '$' + (i + 1)).join(',')}) RETURNING id`, k.map((x) => b[x]))).id
 }
@@ -61,7 +61,7 @@ await step('통신 없이 끝낸 검수는 화면을 바로 열어도 끝난다'
   await e.goto(CHECK + '/pro/working'); await e.locator('.wcard', { hasText: 'Finish' }).first().click(); await e.getByRole('button', { name: '현장 준비' }).click(); await e.getByText('준비했습니다. 통신이 없어도').waitFor({ timeout: 15000 })
   await ctx.setOffline(true); await go(A)
   await e.getByRole('button', { name: '검수 시작' }).click(); await e.locator('.when').first().waitFor()
-  await e.locator('.job', { hasText: '차량 확인' }).click(); await e.locator('input[name=odometer]').fill('50000'); await e.locator('.dock .btn').click()
+  await e.locator('.job', { hasText: '차량 확인' }).click(); await e.locator('input[name=year]').fill('2021'); await e.locator('select[name=fuel]').selectOption('gasoline'); await e.locator('input[name=odometer]').fill('50000'); await e.locator('.dock .btn').click()
   const files = e.locator('input[type=file]'); await files.nth(8).waitFor({ state: 'attached' })
   for (let i = 0; i < 10; i++) { await files.nth(i).setInputFiles([pic]); await e.locator('.icard').nth(i).locator('.thumb img').waitFor() }
   await e.goBack(); const left = e.locator('.rows .job:has(.left)').filter({ hasNotText: '종합 의견' }); await e.locator('.when').first().waitFor()

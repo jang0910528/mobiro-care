@@ -34,7 +34,7 @@ function useField(id: string): { f: Field; v: View; tried: boolean; error: strin
   }, [f])
   return { f, v, ...s }
 }
-const car = (j: Job) => { const m = j.models.find((x) => x.id === j.info.model_id) ?? j.booking.vehicle; return `${carTitle(m)} ${j.info.year}` }
+const car = (j: Job) => { const m = j.models.find((x) => x.id === j.info.model_id) ?? j.booking.vehicle; return [carTitle(m), j.info.year].filter(Boolean).join(' ') }
 
 /** 저장과 전송 상태. 검수 화면 위에 항상 보인다 */
 function SyncLine({ f, v }: { f: Field; v: View }) {
@@ -108,9 +108,9 @@ function CarForm({ f, j }: { f: Field; j: Job }) {
   return <div className="form"><p className="note">{t('ci.car_check')}</p>
     <div className="two"><label className="field">{t('f.make')}<select value={picked?.make ?? ''} onChange={(e) => f.info({ model_id: j.models.find((m) => m.make === e.target.value)!.id })}>{!picked && <option value="">{booked.make}</option>}{makes.map((m) => <option key={m}>{m}</option>)}</select></label>
       <label className="field">{t('f.model')}<select value={j.info.model_id ?? ''} onChange={(e) => f.info({ model_id: Number(e.target.value) })}>{!picked && <option value={j.info.model_id ?? ''}>{booked.model}</option>}{j.models.filter((m) => m.make === (picked?.make ?? booked.make)).map((m) => <option key={m.id} value={m.id}>{m.model}</option>)}</select></label></div>
-    <div className="two"><label className="field">{t('f.year')}<input type="number" inputMode="numeric" min={1980} max={2100} defaultValue={j.info.year} onBlur={(e) => { const y = Number(e.target.value); if (y >= 1980 && y <= 2100) f.info({ year: y }); else e.target.value = String(j.info.year) }} /></label>
-      <label className="field">{t('f.fuel')}<select disabled={ev} value={ev ? 'ev' : j.info.fuel} onChange={(e) => f.info({ fuel: e.target.value })}>{['gasoline', 'diesel', 'hybrid', 'ev', 'lpg'].map((x) => <option key={x} value={x}>{t('fuel.' + x)}</option>)}</select></label></div>
-    <label className="field">{t('ci.odometer')}<input name="odometer" inputMode="numeric" value={j.info.odometer == null ? '' : j.info.odometer.toLocaleString('vi-VN')} onChange={(e) => { const d = e.target.value.replace(/\D/g, '').slice(0, 7); f.info({ odometer: d ? Math.min(3_000_000, Number(d)) : null }) }} /><small>{t('ci.odometer_was', { v: booked.mileage?.toLocaleString('vi-VN') ?? '-' })}</small></label>
+    <div className="two"><label className="field">{t('f.year')}<input name="year" type="number" inputMode="numeric" min={1980} max={2100} required placeholder={t('ci.year_hint')} defaultValue={j.info.year ?? ''} onBlur={(e) => { const y = Number(e.target.value); if (y >= 1980 && y <= 2100) f.info({ year: y }); else e.target.value = String(j.info.year ?? '') }} /></label>
+      <label className="field">{t('f.fuel')}<select name="fuel" required disabled={ev} value={ev ? 'ev' : j.info.fuel ?? ''} onChange={(e) => f.info({ fuel: e.target.value })}>{!ev && !j.info.fuel && <option value="">{t('ci.pick_fuel')}</option>}{['gasoline', 'diesel', 'hybrid', 'ev', 'lpg'].map((x) => <option key={x} value={x}>{t('fuel.' + x)}</option>)}</select></label></div>
+    <label className="field">{t('ci.odometer')}<input name="odometer" inputMode="numeric" value={j.info.odometer == null ? '' : j.info.odometer.toLocaleString('vi-VN')} onChange={(e) => { const d = e.target.value.replace(/\D/g, '').slice(0, 7); f.info({ odometer: d ? Math.min(3_000_000, Number(d)) : null }) }} />{booked.mileage != null && <small>{t('ci.odometer_was', { v: booked.mileage.toLocaleString('vi-VN') })}</small>}</label>
     <div className="two"><label className="field">{t('ci.plate')}<Text maxLength={20} name="plate" autoCapitalize="characters" value={j.info.plate} onSave={(plate) => f.info({ plate })} /></label><label className="field">{t('ci.vin')}<Text maxLength={30} name="vin" autoCapitalize="characters" value={j.info.vin} onSave={(vin) => f.info({ vin })} /></label></div>
   </div>
 }
@@ -152,7 +152,7 @@ function Overview({ f, v }: { f: Field; v: View }) {
     {j.reportDue && !j.revising && <div className="next"><b>{t('ci.due', { at: date(j.reportDue, { time: true }) })}</b></div>}
     <section><p className="when">{t('ci.progress', { n: lack.items.length - lack.unanswered, all: lack.items.length })}</p><progress max={lack.items.length} value={lack.items.length - lack.unanswered} aria-label={t('ci.items')} /></section>
     <div className="rows">
-      {row('car', t('ci.car'), lack.odometer ? 0 : 1, 1, lack.odometer ? 1 : 0)}
+      {row('car', t('ci.car'), 3 - lack.car, 3, lack.car)}
       {row('photos', t('ci.photos'), BASE_PHOTOS.length - lack.base.length, BASE_PHOTOS.length, lack.base.length)}
       {sectionsFor(j.content, fuelOf(j)).map((s) => row(s.code, L(s, 'name'), s.items.filter((i) => j.answers[i.code]?.answer).length, s.items.length, s.items.filter((i) => lack.byItem.has(i.code)).length))}
       {row('opinion', t('cr.opinion'), lack.summary ? 0 : 1, 1, lack.summary ? 1 : 0)}

@@ -65,9 +65,9 @@ export function Book() {
   const [ask, setAsk] = useState({ car: !v.model, place: !v.region })
   const q = useApi(`/check/experts/${id}`), cat = useCatalog()
   const [bad, setBad] = useState('')
-  const ready = v.model && v.region && (!q.data || q.data.expert.regions?.some((r: Row) => String(r.region_id) === String(v.region))) && v.year && v.address && v.seller_agreed
+  const ready = v.model && v.region && (!q.data || q.data.expert.regions?.some((r: Row) => String(r.region_id) === String(v.region))) && v.address && v.seller_agreed
   const want = Math.min(3, Math.max(0, Number(sp.get('step') ?? 1) - 1))
-  const step = want >= 2 && !ready ? (v.model && v.year ? 1 : 0) : want === 3 && !v.time ? 2 : want
+  const step = want >= 2 && !ready ? (v.model ? 1 : 0) : want === 3 && !v.time ? 2 : want
   const go = (n: number) => { const s = new URLSearchParams(sp); for (const k of ['model', 'region', 'date']) s.delete(k); s.set('step', String(n + 1)); setSp(s); scrollTo(0, 0) }
   const on = (k: string) => (e: React.ChangeEvent<any>) => set({ [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
   return <Page title={t('ck.book')}><Load q={q}>{({ expert: e }) => <Load q={cat}>{(c) => {
@@ -79,7 +79,7 @@ export function Book() {
     const refused = m && (e.excluded_classes.includes(m.class) || (m.ev && !e.ev)) ? 'ck.not_this_car' : m && cls.price == null ? 'ck.contact_only' : ''
     const day = v.date || isoDay(1)
     const submit = () => run(async () => {
-      const r = await api('POST', '/check/bookings', { key: v.key, expert_id: id, model_id: m.id, year: Number(v.year), fuel: m.ev ? 'ev' : v.fuel, mileage: v.mileage === '' ? null : Number(v.mileage), listing_url: v.listing_url, region_id: area.region_id, address: v.address, seller_name: v.seller_name, seller_phone: v.seller_phone, seller_agreed: v.seller_agreed, mode: v.mode, contract: contract > 0, date: day, time: v.time, notes: v.notes, expected_total: total })
+      const r = await api('POST', '/check/bookings', { key: v.key, expert_id: id, model_id: m.id, listing_url: v.listing_url, region_id: area.region_id, address: v.address, seller_name: v.seller_name, seller_phone: v.seller_phone, seller_agreed: v.seller_agreed, mode: v.mode, contract: contract > 0, date: day, time: v.time, notes: v.notes, expected_total: total })
         .catch((err) => {
           if (err instanceof ApiError && err.code === 'slot_unavailable') { set({ time: '' }); go(2) }
           if (err instanceof ApiError && err.code === 'price_changed') { cat.reload(); q.reload() }
@@ -101,10 +101,8 @@ export function Book() {
         {step === 0 && <section><h2>{t('ck.which_car')}</h2><div className="form">
           {m && !ask.car ? <><div className="kept"><CarFront size={22} aria-hidden /><b>{carTitle(m)}</b><button type="button" className="link" onClick={() => setAsk({ ...ask, car: true })}>{t('ck.change')}</button></div><ClassPrice m={m} c={cls} /></>
             : <ModelSelect classes={c.classes} models={c.models} value={String(v.model ?? '')} onChange={(model) => { setAsk({ ...ask, car: true }); set({ model }) }} required />}
-          <label className="field half">{t('f.year')}<input name="year" type="number" inputMode="numeric" min={1980} max={new Date().getFullYear() + 1} required value={v.year} onChange={on('year')} /></label>
-          <label className="field half">{t('f.mileage')}<input name="mileage" type="number" inputMode="numeric" min={0} max={3000000} value={v.mileage} onChange={on('mileage')} /></label>
-          {!m?.ev && <label className="field">{t('f.fuel')}<select name="fuel" value={v.fuel} onChange={on('fuel')}>{['gasoline', 'diesel', 'hybrid', 'lpg'].map((f) => <option key={f} value={f}>{t('fuel.' + f)}</option>)}</select></label>}
           <label className="field">{t('ck.listing')}<input name="listing_url" type="url" placeholder="https://" value={v.listing_url} onChange={on('listing_url')} /><small>{t('ck.listing_hint')}</small></label>
+          <p className="note">{t('ck.car_later')}</p>
         </div>{refused && <p className="error" role="alert">{t(refused)}</p>}</section>}
         {step === 1 && <><section><h2>{t('ck.where_car')}</h2><div className="form">
           {area && !ask.place ? <div className="kept"><MapPin size={22} aria-hidden /><b>{L(area, 'name')}</b><button type="button" className="link" onClick={() => setAsk({ ...ask, place: true })}>{t('ck.change')}</button></div>
@@ -120,7 +118,7 @@ export function Book() {
         {step === 2 && <section><h2>{t('ck.pick_time')}</h2><p className="muted">{t('ck.time_note')}</p><Slots id={id!} date={v.date ?? ''} time={v.time} onChange={(d, time) => { setBad(''); set({ date: d, time }) }} />
           <label className="field">{t('ck.ask')}<textarea name="notes" rows={3} maxLength={1000} placeholder={t('ck.ask_hint')} value={v.notes} onChange={on('notes')} /></label></section>}
         {step === 3 && m && area && <><section><h2>{t('ck.check_once')}</h2><dl className="info">
-          {([['ck.expert', <span className="withface"><Face e={e} />{e.name}</span>], ['ck.s_vehicle', `${carTitle(m)}, ${v.year}`], ['ck.s_time', `${date(day, { long: true })} ${v.time}`], ['ck.s_place', `${v.address}, ${L(area, 'name')}`], ['ck.modes', t(`ck.mode_${v.mode}`)]] as const).map(([k, x]) => <div className="pair" key={k}><dt>{t(k)}</dt><dd>{x}</dd></div>)}</dl>
+          {([['ck.expert', <span className="withface"><Face e={e} />{e.name}</span>], ['ck.s_vehicle', carTitle(m)], ['ck.s_time', `${date(day, { long: true })} ${v.time}`], ['ck.s_place', `${v.address}, ${L(area, 'name')}`], ['ck.modes', t(`ck.mode_${v.mode}`)]] as const).map(([k, x]) => <div className="pair" key={k}><dt>{t(k)}</dt><dd>{x}</dd></div>)}</dl>
           {total != null && <Breakdown inspection={cls.price} contract={contract} travel={area.travel_fee} total={total} />}<p className="note">{t('ck.pay_later')}</p></section>
           <section><h2>{t('ck.refund_rules')}</h2><RefundRules /></section></>}
         {bad && <p className="error pad" role="alert">{bad}</p>}

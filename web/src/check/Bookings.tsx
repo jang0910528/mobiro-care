@@ -14,7 +14,7 @@ import { DisputeView } from './Report.tsx'
 import { carTitle } from '../../../shared/check.ts'
 import { dropTrip, saveTrip, tripQuery } from './trip.ts'
 
-export const carName = (b: Row) => `${carTitle(b.vehicle)} ${b.vehicle.year}`
+export const carName = (b: Row) => [carTitle(b.vehicle), b.seen_year ?? b.vehicle.year].filter(Boolean).join(' ')
 /** 화면을 열어 둔 동안 상대의 응답이나 입금 확인을 반영한다 */
 export function usePolling(reload: () => void) {
   useEffect(() => { const id = setInterval(() => document.visibilityState === 'visible' && reload(), 30_000); return () => clearInterval(id) }, [reload])
@@ -92,7 +92,7 @@ function After({ b, dispute, review, reload }: { b: Row; dispute: Row | null; re
   </>
 }
 /** 전문가 사정으로 끝난 예약의 차와 판매자 정보. 다른 전문가를 찾을 때 다시 넣지 않게 한다 */
-const tripOf = (b: Row, r: Row) => ({ model: String(r.model), region: String(r.region), date: r.date, year: String(b.vehicle.year ?? ''), fuel: b.vehicle.ev ? 'gasoline' : b.vehicle.fuel, mileage: String(b.vehicle.mileage ?? ''), listing_url: b.listing_url ?? '', address: b.address, seller_name: b.seller_name ?? '', seller_phone: b.seller_phone ?? '', seller_agreed: true, mode: b.mode, contract: b.contract, notes: b.notes ?? '' })
+const tripOf = (b: Row, r: Row) => ({ model: String(r.model), region: String(r.region), date: r.date, listing_url: b.listing_url ?? '', address: b.address, seller_name: b.seller_name ?? '', seller_phone: b.seller_phone ?? '', seller_agreed: true, mode: b.mode, contract: b.contract, notes: b.notes ?? '' })
 export function Booking() {
   const { id } = useParams()
   const { t, L, date, money, toast } = useApp()
