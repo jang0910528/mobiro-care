@@ -72,7 +72,7 @@ const bankOf = (e: Row) => ({ bin: e.bank_bin, account: e.bank_account, holder: 
 const DEBIT = `((SELECT coalesce(sum(amount),0) FROM check_debits WHERE expert_id=e.id)-(SELECT coalesce(sum(offset_amount),0) FROM check_payouts WHERE expert_id=e.id AND reversed_at IS NULL))::bigint`
 const debitOf = async (db: Db, id: string): Promise<number> => must(await one(`SELECT ${DEBIT} AS n FROM check_experts e WHERE id=$1`, [id], db)).n
 const historyOf = (where: string, args: unknown[]) => q(`SELECT p.id,p.expert_id,p.gross,p.offset_amount,p.deduction,p.deduction_reason,p.net,p.bank,p.bank_ref,p.note,p.is_test,p.at,p.reversed_at,p.reverse_reason,p.unreturned,u.name AS expert,
-    (SELECT json_agg(json_build_object('id',b.id,'code',b.code,'vehicle',b.vehicle,'amount',i.amount) ORDER BY b.slot_start) FROM check_payout_items i JOIN check_bookings b ON b.id=i.booking_id WHERE i.payout_id=p.id) AS items
+    (SELECT json_agg(json_build_object('id',b.id,'code',b.code,'vehicle',b.vehicle,'slot_start',b.slot_start,'amount',i.amount) ORDER BY b.slot_start) FROM check_payout_items i JOIN check_bookings b ON b.id=i.booking_id WHERE i.payout_id=p.id) AS items
   FROM check_payouts p JOIN check_experts e ON e.id=p.expert_id JOIN users u ON u.id=e.user_id WHERE ${where} ORDER BY p.at DESC LIMIT 200`, args)
 const lockExpert = async (db: Db, id: string) => must(await one('SELECT * FROM check_experts WHERE id=$1 FOR UPDATE', [id], db))
 const isDue = (j: Row, weekday: number) => j.state === 'ready' && payday(j.ready_at, weekday) <= localDate(new Date(), CHECK_TZ)
@@ -89,7 +89,7 @@ export async function saveBank(db: Db, userId: string, expertId: string, b: z.in
   const e = await lockExpert(db, expertId)
   if (sameBank(e, b) && !e.bank_note) return
   await db.query(`UPDATE check_experts SET bank_bin=$2, bank_account=$3, bank_holder=$4, bank_confirmed_at=NULL, bank_note='' WHERE id=$1`, [e.id, b.bin, b.account, b.holder])
-  if (e.approved_at) await notify(db, userId, 'check_bank_changed', { bank: BANKS[b.bin], last: b.account.slice(-4) }, '/pro/payouts')
+  if (e.approved_at) await notify(db, userId, 'check_bank_changed', { bank: BANKS[b.bin], last: b.account.slice(-4) }, '/pro/profile/bank')
   await audit(db, userId, 'check_expert.bank_changed', e.id, { before: e.bank_account?.slice(-4) ?? '', bank: b.bin, last: b.account.slice(-4) }, ip)
 }
 const reason = text(300, 2)
@@ -212,7 +212,7 @@ export default async function (app: FastifyInstance) {
       const e = await lockExpert(db, idOf(req))
       if (!sameBank(e, b)) fail(409, 'payout_changed') // 보고 있는 사이에 전문가가 바꿨다
       await db.query('UPDATE check_experts SET bank_confirmed_at=CASE WHEN $2 THEN now() END, bank_note=$3 WHERE id=$1', [e.id, ok, ok ? '' : note])
-      await notify(db, e.user_id, ok ? 'check_bank_ok' : 'check_bank_rejected', { note }, '/pro/payouts')
+      await notify(db, e.user_id, ok ? 'check_bank_ok' : 'check_bank_rejected', { note }, '/pro/profile/bank')
       await audit(db, u.id, 'check_expert.bank_check', e.id, { ok, note, last: b.account.slice(-4) }, req.ip)
     })
     return { ok: true }

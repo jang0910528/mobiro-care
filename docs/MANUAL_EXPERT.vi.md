@@ -4,9 +4,9 @@ Truy cập địa chỉ CHECK, thêm `/pro` ở cuối.
 
 ## Bắt đầu
 
-1. Đăng ký bằng số điện thoại, vào **Hồ sơ** để điền phần giới thiệu, kinh nghiệm sửa chữa (từ 3 năm), chứng chỉ sửa chữa ô tô (bắt buộc), bằng cấp hoặc xác nhận công tác (nếu có), thiết bị rồi gửi. Khu vực, giờ làm việc và tài khoản nhận tiền đã lưu trước khi gửi sẽ được gửi cùng hồ sơ. Bạn cũng có thể thêm sau khi được duyệt. Người đang buôn xe cũ không thể đăng ký.
+1. Đăng ký bằng số điện thoại, vào **Hồ sơ > Điền hồ sơ** để điền phần giới thiệu, kinh nghiệm sửa chữa (từ 3 năm), chứng chỉ sửa chữa ô tô (bắt buộc), bằng cấp hoặc xác nhận công tác (nếu có), thiết bị rồi gửi. Khu vực, giờ làm việc và tài khoản nhận tiền đã lưu trước khi gửi sẽ được gửi cùng hồ sơ. Bạn cũng có thể thêm sau khi được duyệt. Người đang buôn xe cũ không thể đăng ký.
 2. Kết quả được gửi qua thông báo. Nếu cần **bổ sung**, hãy sửa và gửi lại.
-3. Trong **Khu vực, lịch**, lưu khu vực, phí đi lại, giờ làm việc và ngày nghỉ. Khách chỉ thấy bạn sau khi bạn lưu.
+3. Trong **Hồ sơ > Khu vực và giờ làm việc**, lưu khu vực, phí đi lại, giờ làm việc và ngày nghỉ. Khách chỉ thấy bạn sau khi bạn lưu.
 
 ## Xử lý lịch hẹn
 
@@ -14,6 +14,8 @@ Truy cập địa chỉ CHECK, thêm `/pro` ở cuối.
 2. Sau khi bạn nhận, khách chuyển tiền cho MOBIRO. Lịch chưa được xác nhận nên bạn chưa cần đi.
 3. Khi đã nhận tiền, bạn có thông báo **đã xác nhận**. Lúc này bạn thấy địa chỉ, số điện thoại của khách và người bán.
 4. Nếu không đi được, hãy bấm **Hủy lịch** ngay. Khách được hoàn toàn bộ tiền. Hủy nhiều lần có thể bị tạm dừng hoạt động.
+
+Mục **Lịch hẹn** chia thành **Mới**, **Đang làm**, **Xong**, **Hủy**. Mục **Tiến độ** cho biết từng lịch đang ở bước nào và việc cần làm. Trong **Lịch sử**, bạn tìm lịch cũ theo tháng, xe, mã lịch hoặc tên khách và xem các thay đổi theo thời gian.
 
 ## Kiểm tra tại chỗ
 
@@ -42,9 +44,9 @@ Trong 3 ngày sau khi phát hành, khách có thể gọi hỏi bạn. Nếu kh�
 
 Phí kiểm tra và phí hỗ trợ hợp đồng trừ hoa hồng, cộng phí đi lại. Phí đi lại không tính hoa hồng. Không nhận tiền trực tiếp từ khách.
 
-1. Trong mục **Thanh toán**, đăng ký ngân hàng, số tài khoản và tên chủ tài khoản. Mobiro gọi điện xác nhận rồi mới trả tiền. Mỗi lần đổi tài khoản sẽ xác nhận lại. Nếu nhận được thông báo mà bạn không đổi, hãy liên hệ ngay.
+1. Trong **Hồ sơ > Tài khoản nhận tiền**, đăng ký ngân hàng, số tài khoản và tên chủ tài khoản. Mobiro gọi điện xác nhận rồi mới trả tiền. Mỗi lần đổi tài khoản sẽ xác nhận lại. Nếu nhận được thông báo mà bạn không đổi, hãy liên hệ ngay.
 2. Sau khi phát hành báo cáo và hết thời hạn khiếu nại (thường 7 ngày), tiền được trả vào ngày thanh toán kế tiếp (thường là thứ Ba). Nếu có khiếu nại hoặc yêu cầu bổ sung, tiền được trả sau khi giải quyết xong.
-3. Mục **Thanh toán** cho biết số tiền sắp nhận, các lịch đang chờ và lý do, các khoản đã nhận kèm mã giao dịch, và tệp CSV theo tháng.
+3. Mục **Thanh toán** cho biết số tiền sắp nhận, từng lịch theo trạng thái **Chưa trả**, **Đang xử lý** (khiếu nại hoặc cần bổ sung), **Đã trả**, các lần chuyển khoản kèm mã giao dịch, và tệp CSV theo tháng.
 
 Với lịch bị hoàn tiền, bạn nhận theo tỷ lệ số tiền còn giữ. Nếu Mobiro đổi số tiền, giữ lại hoặc khấu trừ, lý do sẽ hiện cùng khoản đó.
 

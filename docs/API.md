@@ -136,7 +136,7 @@
 | 메서드·경로 | 권한 | 설명 | 입력 |
 |---|---|---|---|
 | `GET /api/check/catalog` | 공개 | 차급별 가격, 차종, 부가 서비스 가격, 취소 수수료 |  |
-| `GET /api/check/experts` | 공개 | 조건(차종, 지역, 날짜)에 맞는 승인된 전문가와 예상 금액 | `{ model: z.coerce.number().int().optional(), region: z.coerce.number().int().optional(), date: day.optional(), ev: z.string().optional(), sort: z.enum(['recommended', 'career', 'new']).default('recommended') }` |
+| `GET /api/check/experts` | 공개 | 조건(차종, 지역, 날짜)에 맞는 승인된 전문가와 예상 금액 | `{ model: z.coerce.number().int().optional(), make: z.string().trim().max(40).optional(), region: z.coerce.number().int().optional(), date: day.optional(), ev: z.string().optional(), sort: z.enum(['recommended', 'career', 'new']).default('recommended') }` |
 | `GET /api/check/experts/:id` | 공개 | 전문가 소개 |  |
 | `GET /api/check/experts/:id/slots` | 공개 | 날짜별 예약 가능 시간 | `{ date: day }` |
 
@@ -159,8 +159,9 @@
 | `POST /api/check/pro/apply` | 로그인 | 전문가 심사 신청 |  |
 | `GET /api/check/pro/profile` | 로그인 | 내 전문가 정보 |  |
 | `PUT /api/check/pro/profile` | 로그인 | 내 정보 수정. 경력·자격이 바뀌면 다시 심사 |  |
-| `PUT /api/check/pro/schedule` | 로그인 | 요일별 시간, 쉬는 날, 지역별 출장비 | `{ hours: z.record(z.string().regex(/^[0-6]$/), z.tuple([time, time]).refine(([a, c]) => a < c)), closed_dates: z.array(day).max(120), regions: z.array(z.object({ region_id: z.number().int(), travel_fee: money })).min(1).max(60).refine((r) => new Set(r.map((x) => x.region_id)).size === r.length), }` |
+| `PUT /api/check/pro/schedule` | 로그인 | 요일별 시간, 쉬는 날, 지역별 출장비 |  |
 | `GET /api/check/pro/bookings` | 로그인 | 받은 예약 |  |
+| `GET /api/check/pro/history` | 로그인 | 진행 이력. 달과 검색어로 찾고 예약마다 상태가 바뀐 기록을 함께 준다(최근 100건) | `{ month: z.union([z.literal(''), z.string().regex(/^20\d{2}-(0[1-9]\|1[0-2])$/)]).default(''), q: text(60).default('') }` |
 | `GET /api/check/pro/bookings/:id` | 로그인 | 예약 상세. 확정 전에는 주소와 연락처가 없음 |  |
 | `POST /api/check/pro/bookings/:id/accept` | 로그인 | 수락 |  |
 | `POST /api/check/pro/bookings/:id/decline` | 로그인 | 거절 | `{ reason: text(300, 2) }` |

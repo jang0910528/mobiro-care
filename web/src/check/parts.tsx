@@ -31,3 +31,7 @@ export function PartImage({ item, group }: { item: string; group: string }) {
   const src = ITEM[item] ?? GROUP[group]
   return <span className="ptile">{src ? <img src={src} alt="" loading="lazy" /> : <GroupIcon code={group} size={32} />}</span>
 }
+/** 한 화면 안의 작은 탭. 건수를 함께 보여 준다 */
+export function Seg<K extends string>({ label, on, flip, list }: { label: string; on: K; flip: (k: K) => void; list: (readonly [K, string, number?])[] }) {
+  return <div className="seg pseg" role="tablist" aria-label={label}>{list.map(([k, name, n]) => <button key={k} type="button" role="tab" aria-selected={on === k} onClick={() => flip(k)}><span>{name}</span>{n != null && <small>{n}</small>}</button>)}</div>
+}

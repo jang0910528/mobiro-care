@@ -31,3 +31,16 @@
 .next .two .btn { min-width: 0 }
 .pro .hour input[type=time] { padding-inline: 6px; min-width: 0 } .pro .hour input::-webkit-calendar-picker-indicator { margin-left: 0 }
 .lang button { white-space: nowrap }
+
+/* 전문가: 예약 단계, 진행 관리, 정산 상태, 내 정보 */
+.app .pseg { display: flex; margin: 4px 16px 14px } .app section > .pseg { margin-inline: 0 } .app .pseg button { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 4px 6px; font-size: .9375rem; line-height: 1.2; min-width: 0 } .pseg small { font-size: .8125rem; font-weight: 700; color: var(--teal) } .pseg button > * { white-space: nowrap }
+@media (max-width: 420px) { .app .pseg button { flex-direction: column; gap: 1px; padding-inline: 4px; font-size: .875rem } .app .pseg button:not(:has(small)) { justify-content: center } }
+@media (max-width: 340px) { .app .pseg button { font-size: .8125rem } }
+.app.pro .center { text-align: center; margin: 12px 16px }
+.wlist, .hist { display: grid; gap: 12px; padding: 0 16px } .wcard { display: grid; gap: 6px; padding: 16px; border: 1px solid #dfe4f1; border-radius: 16px; background: #fff; color: var(--ink); text-decoration: none } .wcard > b { font-size: 1.125rem }
+.prog { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 8px 0 4px } .prog i { font-style: normal; font-size: .8125rem; text-align: center; color: #5b6475; border-top: 4px solid #dfe4f1; padding-top: 6px } .prog .past { border-color: #a9bff8 } .prog .now { border-color: var(--teal); color: var(--teal); font-weight: 700 }
+.wdo { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #edf2ff; border-radius: 12px; padding: 10px 12px; font-size: .9375rem }
+.hfind { display: flex; gap: 8px; padding: 0 16px 14px } .app .hfind :is(input, select) { min-height: 48px; border: 1px solid #c9d1e3; border-radius: 14px; background-color: #fff; padding-inline: 14px; font: inherit; color: var(--ink) } .app .hfind input { flex: 1; min-width: 0 } .app .hfind select { flex: none; width: auto; max-width: 42% }
+.hist details { border: 1px solid #dfe4f1; border-radius: 16px; background: #fff; padding: 0 16px } .hist summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 0; cursor: pointer; list-style: none; color: var(--ink); font-weight: 400 } .hist .link { display: inline-block; margin-top: 10px } .hist summary::-webkit-details-marker { display: none } .hist summary > span:first-child { flex: 1 1 170px; display: grid; gap: 3px; min-width: 0 } .hist details[open] { padding-bottom: 14px } .hist details[open] summary { border-bottom: 1px solid #dfe4f1; margin-bottom: 12px }
+.paytag { font-style: normal; font-size: .8125rem; font-weight: 700; border-radius: 8px; padding: 3px 9px; white-space: nowrap; background: #e4ecff; color: var(--navy2) } .paytag.paid { background: #dff5e8; color: #14613a } .paytag.hold { background: #fff0d9; color: #7a4a00 }
+.psum { margin: 0 0 8px } .pme { display: flex; align-items: center; gap: 14px; margin-bottom: 14px } .pme > span { display: grid; gap: 2px } .pme b { font-size: 1.25rem } .app .pme .face { width: 64px; height: 64px }

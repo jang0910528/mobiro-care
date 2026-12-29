@@ -103,6 +103,7 @@ GET /api/check/pro/profile|내 전문가 정보
 PUT /api/check/pro/profile|내 정보 수정. 경력·자격이 바뀌면 다시 심사
 PUT /api/check/pro/schedule|요일별 시간, 쉬는 날, 지역별 출장비
 GET /api/check/pro/bookings|받은 예약
+GET /api/check/pro/history|진행 이력. 달과 검색어로 찾고 예약마다 상태가 바뀐 기록을 함께 준다(최근 100건)
 GET /api/check/pro/bookings/:id|예약 상세. 확정 전에는 주소와 연락처가 없음
 POST /api/check/pro/bookings/:id/accept|수락
 POST /api/check/pro/bookings/:id/decline|거절

@@ -601,3 +601,22 @@ describe('최종 검토에서 나온 문제', () => {
     assert.deepEqual((await c.get(`/check/bookings/${id}/cancel-preview`)).json, { refund: 1_000_000, fee: 200_000 })
   })
 })
+
+describe('전문가 진행 이력', () => {
+  it('자기 예약만 달과 검색어로 찾고 상태가 바뀐 기록을 함께 받는다', async () => {
+    const adm = await admin(); await openCheck()
+    const e = await expert(adm), other = await expert(adm), a = await checkBooking(e, 'accepted')
+    const find = async (x: string, who = e) => (await who.ok('GET', '/check/pro/history?' + x)).rows as any[]
+    const [r] = await find('')
+    assert.equal(r.id, a.id)
+    assert.deepEqual(r.events.map((v: any) => v.to_status), ['requested', 'accepted'])
+    // 확정 전에는 이력에서도 주소와 연락처가 보이지 않는다
+    assert.deepEqual([r.address, r.user_phone, r.seller_phone], [undefined, null, undefined])
+    assert.equal((await find('')).length, 1); assert.equal((await find('', other)).length, 0)
+    const month = new Date(Date.parse(r.slot_start) + 7 * 3600e3).toISOString().slice(0, 7)
+    assert.equal((await find('month=' + month)).length, 1); assert.equal((await find('month=2020-01')).length, 0)
+    assert.equal((await find('q=' + r.code.toLowerCase())).length, 1); assert.equal((await find('q=%25')).length, 0)
+    err(await e.get('/check/pro/history?month=2026-13'), 400, 'invalid_input')
+    err(await (await customer()).get('/check/pro/history'), 404, 'no_expert')
+  })
+})
