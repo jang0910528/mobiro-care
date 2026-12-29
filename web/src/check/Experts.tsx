@@ -1,14 +1,16 @@
-import { ArrowUpFromLine, BadgeCheck, BatteryCharging, CalendarDays, Camera, Car, ChevronRight, Clock, Droplet, GraduationCap, Info, Layers, MapPin, ShieldCheck, Snowflake, Star, Stethoscope, Thermometer, Wrench, X, Zap, type LucideIcon } from 'lucide-react'
+import { ArrowUpFromLine, BadgeCheck, BatteryCharging, CalendarDays, Camera, Car, ChevronDown, ChevronRight, Clock, Droplet, GraduationCap, Info, Layers, MapPin, ShieldCheck, Snowflake, Star, Stethoscope, Thermometer, Wrench, X, Zap, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { fileUrl, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { Btn, Load, Stars } from '../ui.tsx'
-import { Brand } from './Brand.tsx'
+import { Brand, logoOf } from './Brand.tsx'
 import { RegionSelect, useCatalog } from './Home.tsx'
 import paintGauge from './parts/paint_gauge.webp'
 import scanner from './parts/scanner.webp'
 import treadGauge from './parts/tread_gauge.webp'
+import tucson from './parts/tucson.webp'
+import vios from './parts/vios.webp'
 import { carTitle } from '../../../shared/check.ts'
 
 export const Face = ({ e, big }: { e: Row; big?: boolean }) => e.photo ? <img className={'face' + (big ? ' big' : '')} src={fileUrl(e.photo)} alt="" loading="lazy" /> : <span className={'face' + (big ? ' big' : '')} aria-hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="7.6" r="4.4" /><path d="M3.4 21.4c0-5 3.6-7.7 8.6-7.7s8.6 2.7 8.6 7.7c0 .4-.3.6-.7.6H4.1c-.4 0-.7-.2-.7-.6Z" /></svg></span>
@@ -55,9 +57,25 @@ function Gear({ code }: { code: string }) {
   const I = GEAR_ICON[code] ?? Wrench
   return <li>{GEAR_IMAGE[code] ? <img src={GEAR_IMAGE[code]} width={300} height={240} alt="" /> : <span><I size={40} strokeWidth={1.5} aria-hidden /></span>}{t('eq.' + code)}</li>
 }
+/** 그 차종의 실제 사진이 있을 때만 사진을 쓰고, 없으면 제조사 로고를 쓴다 */
+const PHOTOS: Record<string, string> = { 'Hyundai Tucson': tucson, 'Toyota Vios': vios }
 function Review({ r }: { r: Row }) {
   const { t, date } = useApp()
-  return <article className="creview"><div className="rline"><span className="five" role="img" aria-label={`${r.rating}/5`}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={20} className={n <= r.rating ? 'on' : ''} aria-hidden />)}</span><span className="muted">{r.model} · {date(r.created_at)}</span></div><p className="pre">{r.body}</p>{r.keywords.length > 0 && <ul className="tags">{r.keywords.map((k: string) => <li key={k}>{t(`cv.k_${k}`)}</li>)}</ul>}<p className="small muted">{r.author}{r.grade && `, ${t('cv.result', { g: r.grade, n: r.defects })}`}</p>{r.reply && <p className="note pre"><b>{t('cv.expert_said')}</b> {r.reply}</p>}</article>
+  const photo = PHOTOS[r.model], logo = logoOf(r.make ?? '')
+  return <article className="creview"><div className="rline"><span className="five" role="img" aria-label={`${r.rating}/5`}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={24} className={n <= r.rating ? 'on' : ''} aria-hidden />)}</span><time className="muted">{date(r.created_at)}</time></div>
+    <p className="rcar">{photo ? <img src={photo} alt="" /> : logo && <img className="rlogo" src={logo} alt="" />}<b>{r.model}</b></p>
+    <p className="pre">{r.body}</p>{r.keywords.length > 0 && <ul className="tags">{r.keywords.map((k: string) => <li key={k}>{t(`cv.k_${k}`)}</li>)}</ul>}<p className="small muted">{[r.author, r.grade && t('cv.result', { g: r.grade, n: r.defects })].filter(Boolean).join(' • ')}</p>{r.reply && <p className="note pre"><b>{t('cv.expert_said')}</b> {r.reply}</p>}</article>
+}
+/** 시간이 같은 요일끼리 묶는다. 월요일부터 시작한다 */
+function WorkHours({ hours }: { hours: Row }) {
+  const { t } = useApp()
+  const rows: { from: number; to: number; time: string }[] = []
+  for (const d of [1, 2, 3, 4, 5, 6, 0]) {
+    const time = hours[d]?.join(' – ') ?? t('closed_day'), last = rows.at(-1)
+    if (last && last.time === time) last.to = d
+    else rows.push({ from: d, to: d, time })
+  }
+  return <dl className="worktime">{rows.map((r) => <div key={r.from}><dt className={r.from === 0 ? 'sun' : ''}>{r.from === r.to ? t('ck.day_full', { d: t('day.' + r.from) }) : r.from === 1 && r.to === 0 ? t('ck.every_day') : t('ck.day_range', { a: t('day.' + r.from), b: t('day.' + r.to) })}</dt><dd>{r.time}</dd></div>)}</dl>
 }
 export function Expert() {
   const { id } = useParams()
@@ -79,9 +97,9 @@ export function Expert() {
         {e.equipment.length > 0 && <div className="srow gear"><Layers size={26} aria-hidden /><h3>{t('ck.equipment')}</h3><ul>{e.equipment.map((x: string) => <Gear key={x} code={x} />)}</ul></div>}
         {cannot && <p className="cannot"><Info size={20} aria-hidden /> {t('ck.unsupported', { v: lang === 'vi' ? cannot[0].toLowerCase() + cannot.slice(1) : cannot })}</p>}
         <p className="small muted">{t('ck.reviewed_note')}</p></section>
-      <details className="fold"><summary><MapPin size={24} aria-hidden /><b>{t('ck.travel')}</b><ChevronRight className="go" size={22} aria-hidden /></summary><table className="tariff"><tbody>{(e.regions ?? []).map((r: Row) => <tr key={r.region_id}><th scope="row">{L(r, 'name')}</th><td>{r.travel_fee ? money(r.travel_fee) : t('ck.free')}</td></tr>)}</tbody></table></details>
-      <details className="fold"><summary><Clock size={24} aria-hidden /><b>{t('ck.hours')}</b><ChevronRight className="go" size={22} aria-hidden /></summary><table className="hours"><tbody>{[1, 2, 3, 4, 5, 6, 0].map((d) => <tr key={d}><th scope="row">{t('day.' + d)}</th><td>{e.hours[d]?.join('–') ?? t('closed_day')}</td></tr>)}</tbody></table></details>
-      {reviews.length > 0 && <section className="heard"><div className="between"><h2>{t('cv.list')} ({reviews.length})</h2>{reviews.length > 1 && <button type="button" className="link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t('ck.fold') : t('ck.see_all')} <ChevronRight size={18} aria-hidden /></button>}</div>{(all ? reviews : reviews.slice(0, 1)).map((r: Row) => <Review key={r.id} r={r} />)}</section>}
+      <details className="fold"><summary><MapPin size={24} aria-hidden /><b>{t('ck.travel')}</b><ChevronDown className="go" size={24} aria-hidden /></summary><table className="tariff"><tbody>{(e.regions ?? []).map((r: Row) => <tr key={r.region_id}><th scope="row">{L(r, 'name')}</th><td>{r.travel_fee ? money(r.travel_fee) : t('ck.free')}</td></tr>)}</tbody></table></details>
+      <details className="fold" open><summary><Clock size={24} aria-hidden /><b>{t('ck.hours')}</b><ChevronDown className="go" size={24} aria-hidden /></summary><WorkHours hours={e.hours} /></details>
+      {reviews.length > 0 && <section className="heard"><div className="between"><h2><svg width={28} height={28} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3.5c5.2 0 9.3 3.3 9.3 7.6s-4.1 7.6-9.3 7.6c-1.3 0-2.5-.2-3.6-.6L3.6 20.5l1.2-4.2c-1.3-1.4-2.1-3.2-2.1-5.2 0-4.3 4.1-7.6 9.3-7.6zM12 7.7l1.1 2.2 2.4.3-1.7 1.7.4 2.4-2.2-1.1-2.2 1.1.4-2.4-1.7-1.7 2.4-.3z" /></svg>{t('cv.list')} <span>({reviews.length})</span></h2>{reviews.length > 1 && <button type="button" className="link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t('ck.fold') : t('ck.see_all')} <ChevronRight size={18} aria-hidden /></button>}</div>{(all ? reviews : reviews.slice(0, 1)).map((r: Row) => <Review key={r.id} r={r} />)}</section>}
       <div className="dock">{boot.check.open ? <Link className="btn" to={`/book/${e.id}?${sp}`}><CalendarDays size={22} aria-hidden /> {t('ck.book')}</Link> : <Btn disabled>{t('ck.opening')}</Btn>}</div>
     </div> }}</Load></Page>
 }

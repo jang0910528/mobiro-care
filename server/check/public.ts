@@ -40,7 +40,7 @@ export default async function (app: FastifyInstance) {
   app.get('/api/check/experts/:id', async (req) => ({
     expert: must(await one(`SELECT ${CARD},${STATS},${REGIONS},e.hours FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1 AND ${LIVE_EXPERT}`, [idOf(req)])),
     // 이름은 첫 글자만, 등급은 고객이 동의했을 때만 보인다
-    reviews: await q(`SELECT r.id,r.rating,r.keywords,r.body,r.reply,r.created_at,left(cu.name,1)||'**' AS author,CASE WHEN starts_with(lower(b.vehicle->>'model'),lower(b.vehicle->>'make')) THEN '' ELSE (b.vehicle->>'make')||' ' END||(b.vehicle->>'model') AS model,
+    reviews: await q(`SELECT r.id,r.rating,r.keywords,r.body,r.reply,r.created_at,left(cu.name,1)||'**' AS author,b.vehicle->>'make' AS make,CASE WHEN starts_with(lower(b.vehicle->>'model'),lower(b.vehicle->>'make')) THEN '' ELSE (b.vehicle->>'make')||' ' END||(b.vehicle->>'model') AS model,
         CASE WHEN r.share_result THEN p.content->'result'->>'grade' END AS grade, CASE WHEN r.share_result THEN (p.content->'result'->'counts'->>'defect')::int END AS defects
       FROM check_reviews r JOIN check_bookings b ON b.id=r.booking_id JOIN users cu ON cu.id=r.user_id LEFT JOIN LATERAL (SELECT content FROM check_reports WHERE booking_id=b.id ORDER BY edition DESC LIMIT 1) p ON true
       WHERE r.expert_id=$1 AND r.status<>'hidden' ORDER BY r.created_at DESC LIMIT 50`, [idOf(req)]),
