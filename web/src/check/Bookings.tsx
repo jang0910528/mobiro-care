@@ -92,7 +92,7 @@ function After({ b, dispute, review, reload }: { b: Row; dispute: Row | null; re
   </>
 }
 /** 전문가 사정으로 끝난 예약의 차와 판매자 정보. 다른 전문가를 찾을 때 다시 넣지 않게 한다 */
-const tripOf = (b: Row, r: Row) => ({ model: String(r.model), region: String(r.region), date: r.date, listing_url: b.listing_url ?? '', address: b.address, seller_name: b.seller_name ?? '', seller_phone: b.seller_phone ?? '', seller_agreed: true, mode: b.mode, contract: b.contract, notes: b.notes ?? '' })
+const tripOf = (b: Row, r: Row) => ({ model: String(r.model), region: String(r.region), date: r.date, listing_url: b.listing_url ?? '', address: b.address, seller_agreed: true, mode: b.mode, contract: b.contract, notes: b.notes ?? '' })
 export function Booking() {
   const { id } = useParams()
   const { t, L, date, money, toast } = useApp()

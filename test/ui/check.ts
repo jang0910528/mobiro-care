@@ -148,7 +148,7 @@ try {
   await step('고객: 비회원으로 4단계를 채우고 로그인해 신청한다', async () => {
     await c.locator('.dock .btn').click()
     await check(c, 'k4-vehicle'); await c.locator('.dock .btn').click()
-    await c.locator('input[name=address]').fill('99 Nguyễn Thị Thập'); need(!await c.locator('.map').count(), '예약 화면에 지도가 있음'); await c.locator('input[name=seller_agreed]').check(); await c.locator('input[name=contract]').check(); await check(c, 'k5-place', true); await c.locator('.dock .btn').click()
+    await c.locator('input[name=address]').fill('99 Nguyễn Thị Thập'); need(!await c.locator('input[name=seller_name], input[name=seller_phone]').count(), '예약할 때 판매자 정보를 물음'); need(!await c.locator('.map').count(), '예약 화면에 지도가 있음'); await c.locator('input[name=seller_agreed]').check(); await c.locator('input[name=contract]').check(); await check(c, 'k5-place', true); await c.locator('.dock .btn').click()
     await c.locator('.bcal .dates button').first().waitFor(); const free = c.locator('.bcal .dates button:not(:disabled)'); await c.getByRole('button', { name: '다음 달' }).click(); await free.nth(2).click(); await c.locator('.slots button:not(:disabled)').first().waitFor(); need(!await c.locator('.chosen-time').count(), '날짜를 바꿨는데 시간이 남음')
     const picked = await c.locator('.bcal .dates [aria-pressed=true]').getAttribute('aria-label'); await c.locator('.slots button:not(:disabled)').nth(1).click(); need((await c.locator('.chosen-time').innerText()).includes(picked!), '고른 날과 요약이 다름'); await check(c, 'k6-time', true)
     await c.setViewportSize({ width: 320, height: 700 }); await check(c, 'k6-time-320', true); await c.setViewportSize({ width: 768, height: 900 }); await check(c, 'k6-time-768', true); await c.setViewportSize({ width: 390, height: 844 })

@@ -79,7 +79,7 @@ export function Book() {
     const refused = m && (e.excluded_classes.includes(m.class) || (m.ev && !e.ev)) ? 'ck.not_this_car' : m && cls.price == null ? 'ck.contact_only' : ''
     const day = v.date || isoDay(1)
     const submit = () => run(async () => {
-      const r = await api('POST', '/check/bookings', { key: v.key, expert_id: id, model_id: m.id, listing_url: v.listing_url, region_id: area.region_id, address: v.address, seller_name: v.seller_name, seller_phone: v.seller_phone, seller_agreed: v.seller_agreed, mode: v.mode, contract: contract > 0, date: day, time: v.time, notes: v.notes, expected_total: total })
+      const r = await api('POST', '/check/bookings', { key: v.key, expert_id: id, model_id: m.id, listing_url: v.listing_url, region_id: area.region_id, address: v.address, seller_agreed: v.seller_agreed, mode: v.mode, contract: contract > 0, date: day, time: v.time, notes: v.notes, expected_total: total })
         .catch((err) => {
           if (err instanceof ApiError && err.code === 'slot_unavailable') { set({ time: '' }); go(2) }
           if (err instanceof ApiError && err.code === 'price_changed') { cat.reload(); q.reload() }
@@ -108,8 +108,6 @@ export function Book() {
           {area && !ask.place ? <div className="kept"><MapPin size={22} aria-hidden /><b>{L(area, 'name')}</b><button type="button" className="link" onClick={() => setAsk({ ...ask, place: true })}>{t('ck.change')}</button></div>
             : <RegionField label={t('f.region')} required ask value={area ? String(v.region) : ''} ids={(e.regions ?? []).map((r: Row) => r.region_id)} onChange={(region) => { setAsk((o) => ({ ...o, place: true })); set({ region }) }} />}
           <label className="field">{t('f.address')}<input name="address" required minLength={5} maxLength={300} value={v.address} onChange={on('address')} /><small>{t('ck.address_hint')}</small></label>
-          <label className="field half">{t('ck.seller_name')}<input name="seller_name" maxLength={60} value={v.seller_name} onChange={on('seller_name')} /></label>
-          <label className="field half">{t('ck.seller_phone')}<input name="seller_phone" type="tel" maxLength={20} value={v.seller_phone} onChange={on('seller_phone')} /></label>
           <label className="check"><input name="seller_agreed" type="checkbox" required checked={v.seller_agreed} onChange={on('seller_agreed')} /><span>{t('ck.seller_agreed')}<small>{t('ck.private_note')}</small></span></label>
         </div></section><section><h2>{t('ck.modes')}</h2><div className="choice">
           {(['accompany', 'proxy'] as const).map((k) => <label key={k}><input type="radio" name="mode" value={k} checked={v.mode === k} onChange={on('mode')} /><span><b>{t(`ck.mode_${k}`)}</b><small>{t(`ck.mode_${k}_d`)}</small></span></label>)}

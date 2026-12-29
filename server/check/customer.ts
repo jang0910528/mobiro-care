@@ -13,6 +13,7 @@ const order = z.object({
   // 연식, 연료, 주행거리는 사려는 사람이 모르는 때가 많아 묻지 않는다. 전문가가 현장에서 적는다
   year: z.number().int().min(1980).max(2100).nullish(), fuel: z.enum(['gasoline', 'diesel', 'hybrid', 'ev', 'lpg']).nullish(), mileage: z.number().int().min(0).max(3_000_000).nullish(),
   listing_url: z.union([z.url({ protocol: /^https?$/ }).max(500), z.literal('')]).nullish(), region_id: z.number().int(), address: text(300, 5), lat: z.number().min(-90).max(90).nullish(), lng: z.number().min(-180).max(180).nullish(),
+  // 판매자 이름과 연락처는 이제 묻지 않는다. 화면을 새로 고치지 않은 앱이 보내는 값만 받는다
   seller_name: text(60).default(''), seller_phone: text(20).default(''), seller_agreed: z.literal(true), mode: z.enum(['accompany', 'proxy']), contract: z.boolean(),
   date: day, time: z.string().regex(/^\d\d:\d\d$/), notes: text(1000).default(''), expected_total: money,
 })

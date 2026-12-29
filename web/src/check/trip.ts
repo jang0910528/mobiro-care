@@ -3,7 +3,7 @@
 import { isoDay, type Row } from '../lib.tsx'
 
 const KEY = 'check-trip'
-const CAR = { listing_url: '', address: '', seller_name: '', seller_phone: '', seller_agreed: false, notes: '', time: '' }
+const CAR = { listing_url: '', address: '', seller_agreed: false, notes: '', time: '' }
 const BLANK = { model: '', region: '', date: '', mode: 'accompany', contract: false, expert: '', key: '', carOf: '', ...CAR }
 export function readTrip(): Row {
   let v: Row = {}

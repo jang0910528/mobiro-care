@@ -12,7 +12,7 @@ Truy cập địa chỉ CHECK, thêm `/pro` ở cuối.
 
 1. Khi có yêu cầu mới, hãy nhận hoặc từ chối **trong 2 giờ** (lịch gần giờ hẹn có hạn ngắn hơn). Quá hạn, yêu cầu tự động hủy.
 2. Sau khi bạn nhận, khách chuyển tiền cho MOBIRO. Lịch chưa được xác nhận nên bạn chưa cần đi.
-3. Khi đã nhận tiền, bạn có thông báo **đã xác nhận**. Lúc này bạn thấy địa chỉ, số điện thoại của khách và người bán.
+3. Khi đã nhận tiền, bạn có thông báo **đã xác nhận**. Lúc này bạn thấy địa chỉ và số điện thoại của khách. Nếu cần hỏi người bán, hãy liên hệ khách.
 4. Nếu không đi được, hãy bấm **Hủy lịch** ngay. Khách được hoàn toàn bộ tiền. Hủy nhiều lần có thể bị tạm dừng hoạt động.
 
 Khi được duyệt, màn hình đầu tiên chuyển thành **Trang chủ**: bấm **Mới**, **Đang làm**, **Xong** hoặc **Hủy** để xem lịch của bước đó ngay bên dưới. Yêu cầu mới có thể sắp xếp theo hạn trả lời, ngày hẹn hoặc giá. Trước khi được duyệt, nơi này hiện mẫu đăng ký hoặc trạng thái xét duyệt.
