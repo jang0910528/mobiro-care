@@ -66,7 +66,7 @@ describe('공유 링크', () => {
   it('로그인 없이 열리고 개인정보가 응답 어디에도 없다', async () => {
     const x = await make(), r = await see(x.token)
     assert.equal(r.status, 200)
-    for (const s of ['51K-123.45', '51K', 'RLA1234567', '0907', 'Tuấn', 'Phạm Hoa', 'Nguyễn Thị Thập', 'chotot', x.code, x.id, 'Lê Minh', 'M1 1L20 20', x.files['base:front'][0], x.files['base:rear'][0], x.files['base:vin'][0]]) assert.ok(!r.text.includes(s), s)
+    for (const s of ['51K-123.45', '51K', 'RLA1234567', '0907', 'Tuấn', 'Phạm Hoa', 'Nguyễn Thị Thập', 'chotot', x.code, x.id, 'Lê Minh', 'M1 1L20 20', x.files['base:cover'][0], x.files['base:front'][0], x.files['base:rear'][0], x.files['base:vin'][0]]) assert.ok(!r.text.includes(s), s)
     for (const s of ['3.500.000', 'Trầy nhẹ', x.files['base:left'][0], x.files.engine9[0]]) assert.ok(r.text.includes(s), s)
     assert.ok(r.json.expert.startsWith('Chuyên gia'))
     assert.match(r.headers['x-robots-tag'] as string, /noindex/)

@@ -65,7 +65,7 @@ it('답마다 필요한 근거를 확인한다', async () => {
   assert.deepEqual(problems(i, a('na'), 0), ['unanswered'])
   assert.deepEqual(problems(roof, a('na'), 0), [])
   assert.deepEqual(problems(i, a('caution', { note: 'x', cost_min: 5, cost_max: 3 }), 0), ['cost'])
-  assert.equal(BASE_PHOTOS.length, 9)
+  assert.equal(BASE_PHOTOS.length, 10)
 })
 it('발행한 판은 고칠 수 없고 개인정보만 비울 수 있다', async () => {
   const u = (await one(`INSERT INTO users (name,phone) VALUES ('R','+84900000009') RETURNING id`))!.id

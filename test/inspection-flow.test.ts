@@ -129,7 +129,7 @@ describe('현장 검수', () => {
     const bad = r.report.content.sections.flatMap((s: any) => s.items).find((i: any) => i.code === 'brake6')
     assert.deepEqual([bad.answer, bad.note, bad.cost_max, bad.photos], ['defect', 'Mòn', 1_800_000, [file]])
     assert.deepEqual(r.report.private, { plate: '51K-123.45', vin: 'RLA1234567' })
-    assert.equal(r.report.content.base_photos.length, 9)
+    assert.equal(r.report.content.base_photos.length, 10)
     assert.equal((await x.c.get(`/files/${file}`)).status, 200)
     const other = await customer()
     err(await other.get(`/check/bookings/${x.id}/report`), 404, 'not_found')
@@ -221,7 +221,7 @@ describe('새 판과 기한', () => {
     assert.equal((await x.c.del('/me')).status, 200)
     const r = (await one('SELECT content, private FROM check_reports WHERE booking_id=$1', [x.id]))!
     assert.deepEqual([r.private, r.content.result.grade], [{}, 'A'])
-    assert.deepEqual([await n('base:vin'), await n('base:front'), await n('base:rear'), await n('base:dash')], [0, 0, 0, 1])
+    assert.deepEqual([await n('base:vin'), await n('base:cover'), await n('base:front'), await n('base:rear'), await n('base:dash')], [0, 0, 0, 0, 1])
     assert.deepEqual([(await ins(x.id)).plate, (await ins(x.id)).vin], ['', ''])
   })
 })

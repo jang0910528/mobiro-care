@@ -11,7 +11,7 @@ import { reportPdf } from './pdf.ts'
 
 const LIVE = 'revoked_at IS NULL AND expires_at>now()', MAX = 5
 /** 번호가 찍히는 자리의 사진은 고를 수 없다 */
-const CLOSED = ['front', 'rear', 'vin']
+const CLOSED = ['cover', 'front', 'rear', 'vin']
 const signOf = (id: string) => hmac('check-share:' + id).slice(0, 40)
 const tokenOf = (id: string) => id.replaceAll('-', '') + signOf(id)
 /** 주소의 서명이 맞는 링크 id */
@@ -31,7 +31,7 @@ async function sharedView(bookingId: string, photos?: string[]) {
   const { make, model, year, fuel, mileage } = c.vehicle, v = c.inspected_vehicle, tr = d.translation
   const content = { checklist: c.checklist, vehicle: { make, model, year, fuel, mileage }, inspected_vehicle: { make: v.make, model: v.model, year: v.year, fuel: v.fuel }, odometer: c.odometer, inspected_at: c.inspected_at, summary: hide(c.summary), lang: c.lang, sections, base_photos: base, result: c.result }
   return {
-    report: { edition: r.edition, at: r.at, reason: hide(r.reason), content }, changed: d.changed, expert: b.expert as string,
+    report: { edition: r.edition, at: r.at, reason: hide(r.reason), content }, changed: d.changed, drawn: d.drawn, expert: b.expert as string,
     translation: tr && { lang: tr.lang, texts: { summary: hide(tr.texts.summary ?? ''), reason: hide(tr.texts.reason ?? ''), notes: Object.fromEntries(Object.entries(tr.texts.notes ?? {}).map(([k, x]) => [k, hide(x as string)])) } },
     photos: [...base.map((p: Row) => p.file), ...digest(sections).all.flatMap((i) => i.photos)] as string[],
   }

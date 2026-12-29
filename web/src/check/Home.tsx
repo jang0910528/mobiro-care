@@ -1,11 +1,11 @@
-import { Calendar, CalendarCheck, CalendarX2, CarFront, Check, ChevronDown, ChevronRight, ClipboardCheck, Clock, Engine, ShieldCheck, UserX, UsersRound, Zap } from 'lucide-react'
+import { Calendar, CalendarDays, CarFront, Check, ChevronDown, ChevronRight, ClipboardCheck, Engine, UserRound, UsersRound, Wallet, Zap } from 'lucide-react'
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { isoDay, useApi, useApp, type Row } from '../lib.tsx'
 import { Page, BellLink } from '../shell.tsx'
 import { Btn, Lang, Load, Stars } from '../ui.tsx'
 import { Face } from './Experts.tsx'
-import { BookingCard } from './Bookings.tsx'
+import { BookingCard, Head } from './Bookings.tsx'
 import hero from './hero.webp'
 import icons from './quick.webp'
 import { Brand } from './Brand.tsx'
@@ -139,16 +139,12 @@ export default function Home() {
     <footer className="cfoot"><Link to="/guide">{t('ck.guide')}</Link><Link to="/support">{t('support')}</Link><Link to="/legal">{t('legal')}</Link><a href="/pro">{t('ck.for_experts')}</a></footer>
   </main>
 }
-const REFUNDS = [['full', CalendarCheck], ['fee', Clock], ['none', CalendarX2], ['expert', UserX]] as const
-/** 취소 시점마다 돌려받는 금액. 환불 안내 화면은 전문가 취소를 카드로 따로 보여 준다 */
-export function RefundRules({ mine }: { mine?: boolean }) {
+/** 취소 시점별 환불. 입금 전 확인 화면과 환불 규정 화면이 함께 쓴다 */
+export function RefundRules({ who = 'me' }: { who?: 'me' | 'expert' }) {
   const { t, money } = useApp()
   const q = useCatalog()
-  // 수수료를 모르는 채로 '전액 환불'이라고 보이면 안 된다
-  return <Load q={q}>{({ cancelFee: fee }) => <dl className="rrules">{REFUNDS.filter(([k]) => !mine || k !== 'expert').map(([k, I]) => {
-    const kind = k === 'none' ? 'zero' : k === 'fee' && fee ? 'minus' : 'all'
-    return <div key={k}><dt><I strokeWidth={1.7} aria-hidden />{t(`ck.rf_${k}`)}</dt><dd className={kind}>{t(`ck.rf_${kind}`, { fee: money(fee ?? 0) })}</dd></div>
-  })}</dl>}</Load>
+  // 수수료를 모르는 채로 '100% 환불'이라고 보이면 안 된다
+  return <Load q={q}>{({ cancelFee: fee }) => <dl className="rrules">{(who === 'me' ? ['full', 'fee', 'none'] : ['expert']).map((k) => <div key={k}><dt>{t(`ck.rf_${k}`)}</dt><dd>{t(`ck.rf_${k === 'none' ? 'zero' : k === 'fee' && fee ? 'minus' : 'all'}`, { fee: money(fee ?? 0) })}</dd></div>)}</dl>}</Load>
 }
 export function PriceList() {
   const { t } = useApp()
@@ -160,13 +156,10 @@ export function PriceList() {
 }
 export function Refund() {
   const { t } = useApp()
-  return <Page title={t('ck.refund_rules')}><div className="howto">
-    <h2>{t('ck.rf_who')}</h2>
-    <div className="gmodes">{([['me', CalendarX2, ''], ['pro', ShieldCheck, 'proxy']] as const).map(([k, I, c]) => <div key={k} className={c}><i aria-hidden><I size={36} strokeWidth={1.8} /></i><b>{t(`ck.rf_${k}`)}</b><p>{t(`ck.rf_${k}_d`)}</p></div>)}</div>
-    <h2>{t('ck.rf_when')}</h2>
-    <RefundRules mine />
-    <div className="gprep"><h2>{t('ck.rf_know')}</h2><ul>{[1, 2, 3].map((n) => <li key={n}><Check size={22} strokeWidth={3} aria-hidden />{t(`ck.rf_know${n}`)}</li>)}</ul></div>
-    <Link className="btn wide" to="/bookings">{t('ck.rf_go')}</Link>
+  return <Page title={t('ck.refund_rules')}><div className="refunds">
+    <article><Head icon={CalendarDays}>{t('ck.rf_me')}</Head><RefundRules /></article>
+    <article><Head icon={UserRound}>{t('ck.rf_pro')}</Head><RefundRules who="expert" /></article>
+    <article><Head icon={Wallet}>{t('ck.rf_pay')}</Head><p>{t('ck.rf_pay_d')}</p><p>{t('ck.rf_know1')} {t('ck.rf_know2')}</p></article>
   </div></Page>
 }
 /** 아이콘 묶음에 없는 검수 항목의 선 그림. 24칸 기준 */

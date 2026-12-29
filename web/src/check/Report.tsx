@@ -11,15 +11,18 @@ import { ReportTools } from './Share.tsx'
 import './report.css'
 import { carTitle } from '../../../shared/check.ts'
 
-/** 등급과 점수, 항목 수, 비율 막대. 등급을 낮춘 이유를 항상 함께 적는다 */
+/** 등급과 점수, 항목 수, 정상 항목 비율. 등급을 낮춘 이유를 항상 함께 적는다 */
 export function GradeMark({ r }: { r: Result }) {
   const { t, lang } = useApp()
-  const g = r.grade, sum = SHARES.reduce((n, k) => n + r.counts[k], 0) || 1
-  const num = (n: number) => n.toLocaleString(lang === 'ko' ? 'ko-KR' : 'vi-VN', { maximumFractionDigits: 1 }), pct = (k: (typeof SHARES)[number]) => num((r.counts[k] / sum) * 100) + '%'
-  return <div className={'grade g-' + (g ?? 'none').toLowerCase()}><svg viewBox="0 0 120 120" aria-hidden><circle className="rail" cx="60" cy="60" r="52" />{g && <circle className="arc" cx="60" cy="60" r="52" pathLength={100} strokeDasharray={`${r.score} 100`} transform="rotate(-90 60 60)" />}<text x="60" y="81">{g ?? '?'}</text></svg>
-    <div className="said"><b className="verdict">{t(g ? `cr.g_${g.toLowerCase()}` : 'cr.g_hold')}</b>{g ? <p className="points"><strong>{num(r.score)}</strong> {t('cr.of100')}</p> : <p>{t('cr.hold_why', { n: r.counts.unknown })}</p>}{r.caps.map((c) => <p key={c}>{t(`cr.cap_${c}`, { g: g ?? '' })}</p>)}</div>
-    <dl>{(['defect', 'caution', 'unknown', 'ok', 'na'] as const).map((k) => <div key={k} className={k}><dt>{t(`cr.a_${k}`)}</dt><dd>{r.counts[k]}</dd></div>)}</dl>
-    <div className="shares" role="group" aria-label={t('cr.share_bar')}><div className="ratio" aria-hidden>{SHARES.map((k) => r.counts[k] > 0 && <i key={k} className={k} style={{ flexGrow: r.counts[k] }}>{k === 'ok' && r.counts.ok / sum > 0.2 && pct(k)}</i>)}</div><ul>{SHARES.map((k) => <li key={k} className={k}>{t(`cr.a_${k}`)} {pct(k)}</li>)}</ul></div></div>
+  const g = r.grade, sum = SHARES.reduce((n, k) => n + r.counts[k], 0), fine = (r.counts.ok / (sum || 1)) * 100
+  const num = (n: number) => n.toLocaleString(lang === 'ko' ? 'ko-KR' : 'vi-VN', { maximumFractionDigits: 1 })
+  const why = [...(g ? [] : [t('cr.hold_why', { n: r.counts.unknown })]), ...r.caps.map((c) => t(`cr.cap_${c}`, { g: g ?? '' }))]
+  return <div className={'grade g-' + (g ?? 'none').toLowerCase()}>
+    <div className="gtop"><svg viewBox="0 0 120 120" aria-hidden><circle className="rail" cx="60" cy="60" r="52" />{g && <circle className="arc" cx="60" cy="60" r="52" pathLength={100} strokeDasharray={`${r.score} 100`} transform="rotate(-90 60 60)" />}<text x="60" y="80">{g ?? '?'}</text></svg><b className="verdict">{t(g ? `cr.g_${g.toLowerCase()}` : 'cr.g_hold')}</b>{g && <p className="points"><strong>{num(r.score)}</strong> {t('cr.of100')}</p>}</div>
+    {why.length > 0 && <div className="gwhy">{why.map((x) => <p key={x}>{x}</p>)}</div>}
+    <h3>{t('cr.result')} <small>{t('cr.total_n', { n: sum })}</small></h3>
+    <dl>{(['defect', 'caution', 'unknown', 'ok', 'na'] as const).map((k) => <div key={k} className={k !== 'ok' && k !== 'na' && r.counts[k] ? 'some' : ''}><dt>{t(`cr.a_${k}`)}</dt><dd>{r.counts[k]}</dd></div>)}</dl>
+    <p className="rate"><b>{t('cr.ok_rate')}</b><strong>{num(fine)}%</strong></p><div className="rail" aria-hidden><i style={{ width: `${fine}%` }} /></div></div>
 }
 const Pics = ({ ids, src }: { ids: string[]; src: (id: string) => string }) => ids.length > 0 && <div className="files">{ids.map((x) => <a key={x} className="thumb" href={src(x)} target="_blank" rel="noopener"><img src={src(x)} alt="" loading="lazy" /></a>)}</div>
 
@@ -47,15 +50,16 @@ function Report({ d, onEdition, src = fileUrl }: View) {
   const trace = (code: 'frame' | 'flood') => { const s = x.traces[code]; if (!s) return null
     const I = s.found ? TriangleAlert : s.miss ? CircleQuestionMark : CircleCheck
     return <div key={code} className={s.found ? 'caution' : s.miss ? 'unknown' : 'ok'}><dt>{t(`cr.trace_${code}`)}</dt><dd><I size={20} aria-hidden /><span>{[s.found ? t('cr.trace_found', { n: s.found }) : t('cr.trace_none'), s.miss > 0 && t('cr.trace_miss', { n: s.miss })].filter(Boolean).join(', ')}</span></dd></div> }
-  const hero = ['front', 'left', 'right', 'rear'].map((k) => c.base_photos.find((p: Row) => p.item === k)?.file).find(Boolean)
+  // 전문가가 현장에서 찍은 대표 사진. 이 칸이 생기기 전 리포트와 번호판을 뺀 공유본은 다른 겉모습 사진을 쓴다
+  const hero = ['cover', 'front', 'left', 'right', 'rear'].map((k) => c.base_photos.find((p: Row) => p.item === k)?.file).find(Boolean)
   const km = (n: number) => n.toLocaleString(lang === 'ko' ? 'ko-KR' : 'vi-VN')
   const swapped = c.vehicle.model !== v.model || c.vehicle.year !== v.year || c.vehicle.fuel !== v.fuel
   return <article className="report">
-    <section className="hero-car">{(hero || d.example) && <div className="shot">{hero ? <a href={src(hero)} target="_blank" rel="noopener"><img src={src(hero)} alt={t('cr.photos')} /></a> : <><img src={vios} alt="" /><span>{t('cr.car_example')}</span></>}</div>}
+    <div className="hero-car">{(hero || d.example) && <div className="shot">{hero ? <a href={src(hero)} target="_blank" rel="noopener"><img src={src(hero)} alt={t('cr.p_cover')} /></a> : <img className="fit" src={vios} alt="" />}<span>{t(hero && !d.drawn ? 'cr.on_site' : 'cr.car_example')}</span></div>}
       <h2 className="carname">{carTitle(v)} {v.year}</h2><p>{[c.odometer != null && `${km(c.odometer)} km`, t('fuel.' + v.fuel), t('cr.inspected', { at: date(c.inspected_at) })].filter(Boolean).join(' · ')}</p>
-      {(r.private?.plate || r.private?.vin) && <p className="small muted">{[r.private.plate, r.private.vin].filter(Boolean).join(', ')}</p>}
-      {c.vehicle.mileage != null && c.odometer != null && c.vehicle.mileage !== c.odometer && <p className="note warn">{t('cr.km_differs', { a: km(c.vehicle.mileage), b: km(c.odometer) })}</p>}
-      {swapped && <p className="note warn">{t('cr.car_differs', { v: `${carTitle(c.vehicle)} ${c.vehicle.year}, ${t('fuel.' + c.vehicle.fuel)}` })}</p>}</section>
+      {(r.private?.plate || r.private?.vin) && <p className="muted">{[r.private.plate, r.private.vin].filter(Boolean).join(' · ')}</p>}</div>
+    {c.vehicle.mileage != null && c.odometer != null && c.vehicle.mileage !== c.odometer && <div className="differs"><Info size={30} aria-hidden /><div><b>{t('cr.km_gap', { n: km(Math.abs(c.odometer - c.vehicle.mileage)) })}</b><p><span>{t('cr.km_said', { n: km(c.vehicle.mileage) })}</span> <span>{t('cr.km_seen', { n: km(c.odometer) })}</span></p></div></div>}
+    {swapped && <div className="differs"><Info size={30} aria-hidden /><div><p>{t('cr.car_differs', { v: `${carTitle(c.vehicle)} ${c.vehicle.year}, ${t('fuel.' + c.vehicle.fuel)}` })}</p></div></div>}
     <section><GradeMark r={c.result} /></section>
     {r.reason && <div className="next"><b>{t('cr.edition_why', { n: r.edition })}</b><Said text={r.reason} tr={tr?.reason} from={c.lang} />{d.changed.length > 0 && <span>{t('cr.changed_n', { n: d.changed.length })}</span>}</div>}
     <section className="fact"><i><Wrench size={26} aria-hidden /></i><div><h2>{t('cr.cost')}</h2><p className="sum">{x.cost ? range(x.cost) : t('cr.cost_none')}</p><p className="small muted">{x.unpriced > 0 && <>{t('cr.cost_missing', { n: x.unpriced })} · </>}{t('cr.cost_note')}</p></div></section>

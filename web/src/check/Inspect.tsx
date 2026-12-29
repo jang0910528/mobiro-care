@@ -153,7 +153,7 @@ function Overview({ f, v }: { f: Field; v: View }) {
     <section><p className="when">{t('ci.progress', { n: lack.items.length - lack.unanswered, all: lack.items.length })}</p><progress max={lack.items.length} value={lack.items.length - lack.unanswered} aria-label={t('ci.items')} /></section>
     <div className="rows">
       {row('car', t('ci.car'), lack.odometer ? 0 : 1, 1, lack.odometer ? 1 : 0)}
-      {row('photos', t('ci.photos'), 9 - lack.base.length, 9, lack.base.length)}
+      {row('photos', t('ci.photos'), BASE_PHOTOS.length - lack.base.length, BASE_PHOTOS.length, lack.base.length)}
       {sectionsFor(j.content, fuelOf(j)).map((s) => row(s.code, L(s, 'name'), s.items.filter((i) => j.answers[i.code]?.answer).length, s.items.length, s.items.filter((i) => lack.byItem.has(i.code)).length))}
       {row('opinion', t('cr.opinion'), lack.summary ? 0 : 1, 1, lack.summary ? 1 : 0)}
     </div>
@@ -184,7 +184,7 @@ function Part({ f, j, part }: { f: Field; j: Job; part: string }) {
   }
   return <>
     {part === 'car' && <section><CarForm f={f} j={j} /></section>}
-    {part === 'photos' && <section><p className="note">{t('ci.photos_note')}</p>{BASE_PHOTOS.map((b) => { const name = t(b === 'engine' && fuelOf(j) === 'ev' ? 'cr.p_frunk' : `cr.p_${b}`); return <div className="icard" key={b}><h3>{name}</h3><Shoot f={f} j={j} item={'base:' + b} label={name} /></div> })}</section>}
+    {part === 'photos' && <section><p className="note">{t('ci.photos_note')}</p>{BASE_PHOTOS.map((b) => { const name = t(b === 'engine' && fuelOf(j) === 'ev' ? 'cr.p_frunk' : `cr.p_${b}`); return <div className="icard" key={b}><h3>{name}</h3>{b === 'cover' && <p className="small muted">{t('ci.cover_how')}</p>}<Shoot f={f} j={j} item={'base:' + b} label={name} /></div> })}</section>}
     {part === 'opinion' && <section><p className="note">{t('ci.opinion_note')}</p><label className="field">{t('cr.opinion')}<Text area maxLength={4000} name="summary" readOnly={drafting} value={j.info.summary} onSave={(summary) => f.info({ summary })} /></label>{j.ai && <Draft f={f} j={j} lock={setDrafting} />}<label className="field">{t('ci.opinion_lang')}<select value={j.info.lang} onChange={(e) => f.info({ lang: e.target.value as 'ko' })}><option value="vi">Tiếng Việt</option><option value="ko">한국어</option></select></label></section>}
     {s && <section>{items.map((i) => <Card key={i.code} f={f} j={j} item={i} lack={lack.byItem.get(i.code)} show={show} />)}{rest > 0 && <Btn kind="line" className="wide" onClick={() => f.restOk(items)}>{t('ci.rest_ok', { n: rest })}</Btn>}</section>}
     <div className="dock"><Btn onClick={go}>{next ? t('ci.next', { v: secs.find((x) => x.code === next) ? L(secs.find((x) => x.code === next), 'name') : t(`ci.${next}`) }) : t('ci.to_list')}</Btn></div>

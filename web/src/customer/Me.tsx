@@ -1,4 +1,4 @@
-import { ChevronRight } from 'lucide-react'
+import { Bell, ChevronRight, Download, FileText, Headset, LockKeyhole, Megaphone, UserRound, UserRoundCog, Wrench, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, useAction, useApi, useApp, type Row } from '../lib.tsx'
@@ -13,10 +13,16 @@ export function Me() {
   const { busy, run } = useAction()
   const nav = useNavigate()
   const save = async (v: Row) => { await api('PATCH', '/me', v); await refresh(); setSheet(''); toast(t('ok.saved')) }
-  const item = (label: string, go: string | (() => void)) => typeof go === 'string' ? <Link to={go}>{label}<ChevronRight size={18} aria-hidden /></Link> : <button type="button" onClick={go}>{label}<ChevronRight size={18} aria-hidden /></button>
-  return <Page title={t('nav.me')} back={false}>
-    <section className="jobhead"><h2>{me!.name}</h2><p className="muted">{me!.phone ?? me!.email}</p><Lang /></section>
-    <div className="menu">{item(t('me.profile'), () => setSheet('name'))}{item(t(me!.hasPassword ? 'me.password' : 'me.email_login'), () => setSheet('email'))}{item(t('notifications'), '/notifications')}{item(t('support'), '/support')}{care && item(t('notices'), '/notices')}{item(t('legal'), '/legal')}<a href={care ? '/partner' : '/pro'}>{t(care ? 'me.partner' : 'ck.for_experts')}<ChevronRight size={18} aria-hidden /></a><a href="/api/me/export" download>{t('me.export')}<ChevronRight size={18} aria-hidden /></a></div>
+  const item = (I: LucideIcon, label: string, go: string | (() => void), out?: 'page' | 'file') => {
+    const inside = <><i aria-hidden><I size={22} strokeWidth={1.9} /></i><span>{label}</span><ChevronRight size={20} aria-hidden /></>
+    return typeof go !== 'string' ? <button type="button" onClick={go}>{inside}</button> : out ? <a href={go} download={out === 'file' || undefined}>{inside}</a> : <Link to={go}>{inside}</Link>
+  }
+  return <Page title={t('nav.me')} back={false}><div className="mine">
+    <section className="mecard"><i aria-hidden><UserRound size={34} strokeWidth={1.8} /></i><div><h2>{me!.name}</h2><p className="muted">{me!.phone ?? me!.email}</p></div><Lang /></section>
+    <h2>{t('me.g_account')}</h2>
+    <div className="menu icons">{item(UserRoundCog, t('me.profile'), () => setSheet('name'))}{item(LockKeyhole, t(me!.hasPassword ? 'me.password' : 'me.email_login'), () => setSheet('email'))}{item(Bell, t('notifications'), '/notifications')}{item(Download, t('me.export'), '/api/me/export', 'file')}</div>
+    <h2>{t('me.g_help')}</h2>
+    <div className="menu icons">{item(Headset, t('support'), '/support')}{care && item(Megaphone, t('notices'), '/notices')}{item(FileText, t('legal'), '/legal')}{item(Wrench, t(care ? 'me.partner' : 'ck.for_experts'), care ? '/partner' : '/pro', 'page')}</div></div>
     <section className="foot"><Btn kind="line" busy={busy} onClick={async () => { if (care || await leaveSafely(t)) run(async () => { await api('POST', '/auth/logout'); await refresh(); nav('/') }) }}>{t('logout')}</Btn><button type="button" className="link" onClick={() => setSheet('leave')}>{t('me.leave')}</button></section>
     {sheet === 'name' && <Sheet title={t('me.profile')} onClose={() => setSheet('')}><Form submit={t('save')} init={me!} fields={[{ k: 'name', label: t('f.name'), req: true }, { k: 'marketing', label: t('consent.marketing'), type: 'check' }]} onSubmit={save} /></Sheet>}
     {sheet === 'email' && <Sheet title={t(me!.hasPassword ? 'me.password' : 'me.email_login')} onClose={() => setSheet('')}><Form submit={t('save')} init={{ email: me!.email }} fields={[{ k: 'email', label: t('f.email'), type: 'email', req: true, auto: 'username' }, ...(me!.hasPassword ? [{ k: 'currentPassword', label: t('f.current_password'), type: 'password' as const, req: true, auto: 'current-password' }] : []), { k: 'password', label: t('f.new_password'), type: 'password', req: true, auto: 'new-password', hint: t('password_hint') }]} onSubmit={save} /></Sheet>}

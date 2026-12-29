@@ -51,7 +51,9 @@ export async function reportFor(bookingId: string, edition?: number) {
   c.base_photos = c.base_photos.filter((x) => live.has(x.file))
   for (const s of c.sections) for (const i of s.items) i.photos = i.photos.filter((f) => live.has(f))
   const tr = await one(`SELECT lang,texts FROM check_translations WHERE booking_id=$1 AND edition=$2 AND status='done' AND NOT hidden`, [bookingId, n])
-  return { report, editions, changed, translation: (tr ?? null) as { lang: 'ko' | 'vi'; texts: { summary?: string; reason?: string; notes?: Record<string, string> } } | null }
+  // 데모 자료의 현장 사진은 '예시'라고 적힌 그림이다. 화면에서 현장 촬영이라고 적지 않는다
+  const drawn = !!(await one(`SELECT 1 FROM check_inspections WHERE booking_id=$1 AND device='demo-device'`, [bookingId]))
+  return { report, editions, changed, drawn, translation: (tr ?? null) as { lang: 'ko' | 'vi'; texts: { summary?: string; reason?: string; notes?: Record<string, string> } } | null }
 }
 export const editionOf = (req: FastifyRequest) => z.object({ edition: z.coerce.number().int().min(1).optional() }).parse(req.query).edition
 
@@ -61,7 +63,7 @@ export async function forgetCustomer(db: Db, userId: string): Promise<string[]> 
   await db.query(`UPDATE check_reports SET private='{}' WHERE ${mine}`, [userId])
   await db.query(`UPDATE check_inspections SET plate='',vin='' WHERE ${mine}`, [userId])
   await db.query(`UPDATE check_translations SET status='failed',hidden=true WHERE status='waiting' AND ${mine}`, [userId])
-  return dropFiles(db, (await q(`SELECT file_id AS id FROM check_photos WHERE ${mine} AND item IN ('base:vin','base:front','base:rear') UNION ALL SELECT id FROM files WHERE kind='check_dispute' AND owner_id=$1`, [userId], db)).map((p) => p.id))
+  return dropFiles(db, (await q(`SELECT file_id AS id FROM check_photos WHERE ${mine} AND item IN ('base:vin','base:cover','base:front','base:rear') UNION ALL SELECT id FROM files WHERE kind='check_dispute' AND owner_id=$1`, [userId], db)).map((p) => p.id))
 }
 
 export default async function (app: FastifyInstance) {
