@@ -72,7 +72,7 @@ export function viewFor(b: Row, role: 'customer' | 'expert' | 'admin'): Row {
   const { address, lat, lng, seller_name, seller_phone, listing_url, notes, ...hidden } = job
   return { ...hidden, share, user_phone: null }
 }
-export const CHECK_ROW = `SELECT b.*, cu.name AS user_name, cu.phone AS user_phone, eu.name AS expert_name, eu.phone AS expert_phone, e.status AS expert_status, g.name_ko AS region_ko, g.name_vi AS region_vi,
+export const CHECK_ROW = `SELECT b.*, cu.name AS user_name, cu.phone AS user_phone, eu.name AS expert_name, (SELECT f.id FROM files f WHERE f.kind='expert_photo' AND f.ref_id=b.expert_id ORDER BY f.created_at DESC LIMIT 1) AS expert_photo, eu.phone AS expert_phone, e.status AS expert_status, g.name_ko AS region_ko, g.name_vi AS region_vi,
     i.started_at, i.finished_at, i.report_due, i.published_at, i.dispute_until, i.call_until, i.revising_at, i.revise_requested_at, i.revise_note
   FROM check_bookings b JOIN users cu ON cu.id=b.user_id JOIN check_experts e ON e.id=b.expert_id JOIN users eu ON eu.id=e.user_id JOIN regions g ON g.id=b.region_id LEFT JOIN check_inspections i ON i.booking_id=b.id`
 export const checkEvents = (id: string) => q('SELECT from_status,to_status,actor_role,note,at FROM check_booking_events WHERE booking_id=$1 ORDER BY id', [id])

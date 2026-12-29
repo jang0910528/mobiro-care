@@ -63,6 +63,7 @@ try {
     await c.locator('.picks select[name=region]').selectOption(''); await shows(3, '조건을 빼도 전문가가 모두 나오지 않음'); if (await c.locator('.chosen button').count()) throw new Error('뺀 조건이 되살아남'); await check(c, 'k2-all', true)
     await c.locator('.picks select[name=make]').selectOption('Ford'); await shows(1, '제조사로 걸러지지 않음')
     await c.locator('.picks select[name=make]').selectOption('Kia'); await c.locator('.state .btn').click(); await shows(3, '조건 지우기가 안 됨')
+    if (!(await c.evaluate(() => [...document.querySelectorAll('.expert')].every((x) => x.querySelector('img.face'))))) throw new Error('사진이 없는 데모 전문가가 있음')
     await c.locator('.sorts button').click(); await shows(1, '전기차로 걸러지지 않음')
     await c.goto(CHECK); await c.locator('.xcard').first().waitFor()
     for (const [city, n] of [['하노이', 1], ['호찌민', 2]] as const) { await c.locator('.pills button', { hasText: city }).click(); if ((await c.locator('.xcard').count()) !== n) throw new Error('홈의 도시 단추: ' + city) }

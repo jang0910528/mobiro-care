@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, ApiError, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
+import { Face } from './Experts.tsx'
 import { Btn, CarTile, Form, Load, Sheet, Stars, Status, Timeline } from '../ui.tsx'
 import { REVIEW_KEYWORDS } from '../../../shared/inspection.ts'
 import { Breakdown } from './Book.tsx'
@@ -25,7 +26,7 @@ const NEXT: Record<string, string> = { requested: 'accepted', accepted: 'confirm
 export function BookingCard({ b, next }: { b: Row; next?: boolean }) {
   const { t, date, money } = useApp()
   return <Link to={`/bookings/${b.id}`} className="job card"><CarTile /><span className="grow"><b className="name">{carName(b)}</b><Status s={b.status} ns="cst" />{next && NEXT[b.status] && <span className="then"><ArrowRight size={18} aria-hidden /><span>{t('ck.next_step', { v: t(`cst.${NEXT[b.status]}`) })}</span></span>}
-    <span className="small muted withicon"><CalendarDays size={17} aria-hidden />{date(b.slot_start, { time: true })}</span>{!next && <span className="small muted between"><span>{b.expert_name}</span><b>{money(b.total)}</b></span>}</span><ChevronRight size={22} className="muted" aria-hidden /></Link>
+    <span className="small muted withicon"><CalendarDays size={17} aria-hidden />{date(b.slot_start, { time: true })}</span>{!next && <span className="small muted between"><span className="withface"><Face e={{ photo: b.expert_photo }} />{b.expert_name}</span><b>{money(b.total)}</b></span>}</span><ChevronRight size={22} className="muted" aria-hidden /></Link>
 }
 export function Mine() {
   const { t } = useApp()
@@ -86,7 +87,7 @@ export function Booking() {
     {(b.refund_due > 0 || (b.status === 'cancelled' && b.transfer_reported_at)) && <div className="next"><b>{b.refund_due > 0 ? t('ck.refund_waiting', { v: money(b.refund_due) }) : t('ck.refund_checking')}</b>{b.refund_account ? <span>{t('ck.refund_to', { v: b.refund_account })}</span> : <><span>{t('ck.refund_need_account')}</span><Form submit={t('save')} fields={[{ k: 'refund_account', label: t('ck.refund_account'), req: true, hint: t('ck.refund_account_hint') }]} onSubmit={async (x) => { await api('POST', `/check/bookings/${b.id}/refund-account`, x); toast(t('ok.saved')); q.reload() }} /></>}</div>}
     {b.published_at && <After b={b} dispute={dispute} review={review} reload={q.reload} />}
     {b.published_at && <Consults id={b.id} open={consult_open} list={consults} reload={q.reload} />}
-    <section><h2>{t('ck.details')}</h2><dl className="info">{([['ck.expert', <Link className="link" to={`/experts/${b.expert_id}`}>{b.expert_name}</Link>], ['f.phone', b.expert_phone ? <a className="link" href={`tel:${b.expert_phone}`}>{b.expert_phone}</a> : ['requested', 'accepted'].includes(b.status) ? t('ck.phone_later') : b.published_at && t('ck.phone_closed')], ['ck.s_place', `${b.address}, ${L(b, 'region')}`], ['ck.modes', t(`ck.mode_${b.mode}`)], ['ck.seller', [b.seller_name, b.seller_phone].filter(Boolean).join(', ')], ['ck.ask', b.notes]] as [string, ReactNode][]).filter(([, x]) => x).map(([k, x]) => <div className="pair" key={k}><dt>{t(k)}</dt><dd>{x}</dd></div>)}</dl></section>
+    <section><h2>{t('ck.details')}</h2><dl className="info">{([['ck.expert', <Link className="link withface" to={`/experts/${b.expert_id}`}><Face e={{ photo: b.expert_photo }} />{b.expert_name}</Link>], ['f.phone', b.expert_phone ? <a className="link" href={`tel:${b.expert_phone}`}>{b.expert_phone}</a> : ['requested', 'accepted'].includes(b.status) ? t('ck.phone_later') : b.published_at && t('ck.phone_closed')], ['ck.s_place', `${b.address}, ${L(b, 'region')}`], ['ck.modes', t(`ck.mode_${b.mode}`)], ['ck.seller', [b.seller_name, b.seller_phone].filter(Boolean).join(', ')], ['ck.ask', b.notes]] as [string, ReactNode][]).filter(([, x]) => x).map(([k, x]) => <div className="pair" key={k}><dt>{t(k)}</dt><dd>{x}</dd></div>)}</dl></section>
     <section><h2>{t('ck.amounts')}</h2><Breakdown inspection={b.price_inspection} contract={b.price_contract} travel={b.travel_fee} total={b.total} />{m.paid > 0 && <p className="note">{t('ck.paid_sum', { v: money(m.paid) })}{m.refunded > 0 && ` ${t('ck.refunded_sum', { v: money(m.refunded) })}`}</p>}</section>
     <section><h2>{t('history')}</h2><Timeline events={events} ns="cst" /></section>
     <section className="foot"><Link className="btn line" to={`/support?ref=${b.code}`}>{t('ask_support')}</Link>{['requested', 'accepted', 'confirmed'].includes(b.status) && <button type="button" className="link" onClick={() => setCancel(true)}>{t('ck.cancel')}</button>}</section>

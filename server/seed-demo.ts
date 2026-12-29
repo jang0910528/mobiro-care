@@ -7,6 +7,7 @@ import { CONSULT_TERMS } from '../shared/check.ts'
 import { BASE_PHOTOS, checklist, itemsFor, type AnswerRow } from '../shared/inspection.ts'
 import { addLedger } from './check/bookings.ts'
 import { buildContent } from './check/inspection.ts'
+import { addDemoPhotos } from './demo-photos.ts'
 import { saveImage } from './files.ts'
 import { migrate } from './migrate.ts'
 
@@ -99,6 +100,7 @@ for (const [i, [years, brands, ev, regions]] of ([[12, ['Toyota', 'Honda'], fals
   for (const [n, r] of regions.entries()) await q('INSERT INTO check_expert_regions VALUES ($1,$2,$3)', [e.id, r, n * 50_000])
   checkers.push({ id: e.id, region: regions[0] })
 }
+await addDemoPhotos()
 // 상태별 예약. 실제 진행 순서대로 기록과 장부를 남긴다
 const done = ['requested', 'accepted', 'confirmed', 'inspecting', 'reporting', 'completed']
 const PATHS = { requested: ['requested'], accepted: ['requested', 'accepted'], confirmed: ['requested', 'accepted', 'confirmed'], cancelled: ['requested', 'accepted', 'confirmed', 'cancelled'], no_show: ['requested', 'accepted', 'confirmed', 'no_show'], completed: done, disputed: [...done, 'disputed'] }

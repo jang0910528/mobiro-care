@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, ApiError, isoDay, newKey, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { Btn, Load, Login } from '../ui.tsx'
+import { Face } from './Experts.tsx'
 import { ModelSelect, RefundRules, RegionSelect, useCatalog } from './Home.tsx'
 const MapView = lazy(() => import('../Map.tsx'))
 
@@ -90,7 +91,7 @@ export function Book() {
         {step === 2 && <section><h2>{t('ck.pick_time')}</h2><p className="muted">{t('ck.time_note')}</p><Slots id={id!} date={day} time={v.time} onChange={(d, time) => { setBad(''); set({ date: d, time }) }} />
           <label className="field">{t('ck.ask')}<textarea name="notes" rows={3} maxLength={1000} placeholder={t('ck.ask_hint')} value={v.notes} onChange={on('notes')} /></label></section>}
         {step === 3 && m && area && <><section><h2>{t('ck.check_once')}</h2><dl className="info">
-          {([['ck.expert', e.name], ['ck.s_vehicle', `${m.make} ${m.model}, ${v.year}`], ['ck.s_time', `${date(day, { long: true })} ${v.time}`], ['ck.s_place', `${v.address}, ${L(area, 'name')}`], ['ck.modes', t(`ck.mode_${v.mode}`)]] as const).map(([k, x]) => <div className="pair" key={k}><dt>{t(k)}</dt><dd>{x}</dd></div>)}</dl>
+          {([['ck.expert', <span className="withface"><Face e={e} />{e.name}</span>], ['ck.s_vehicle', `${m.make} ${m.model}, ${v.year}`], ['ck.s_time', `${date(day, { long: true })} ${v.time}`], ['ck.s_place', `${v.address}, ${L(area, 'name')}`], ['ck.modes', t(`ck.mode_${v.mode}`)]] as const).map(([k, x]) => <div className="pair" key={k}><dt>{t(k)}</dt><dd>{x}</dd></div>)}</dl>
           {total != null && <Breakdown inspection={cls.price} contract={contract} travel={area.travel_fee} total={total} />}<p className="note">{t('ck.pay_later')}</p></section>
           <section><h2>{t('ck.refund_rules')}</h2><RefundRules /></section></>}
         {bad && <p className="error pad" role="alert">{bad}</p>}
