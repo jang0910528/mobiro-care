@@ -37,7 +37,11 @@ await Promise.all([
     if (lang === 'ko' && mail.startsWith('chuyengia3')) {
       await p.locator('.tabs a').nth(2).click(); await p.locator('.pseg').waitFor(); let got = await words(p.locator('.pseg button')); need(got === WORK, '진행 탭 안의 구성이 다름: ' + got)
       await p.locator('.tabs a').nth(0).click(); await p.locator('.pcount').waitFor(); got = await words(p.locator('.pcount button')); need(got === HOME, '홈의 단계가 다름: ' + got)
-      await p.locator('.tabs a').nth(1).click(); await p.waitForURL(/bookings/); need(!(await p.locator('.pseg').count()), '예약 탭에 접수 말고 다른 단계가 있음')
+      await p.locator('.tabs a').nth(1).click(); await p.waitForURL(/bookings/); need(!(await p.locator('.pseg').count()), '예약 탭에 접수 말고 다른 단계가 있음'); await p.locator('.pfresh', { hasText: '신규 예약' }).waitFor()
+      await p.locator('.tabs a').nth(4).click(); await p.locator('.pset').waitFor(); got = await words(p.locator('.pset > *')); need(got === '언어 Tiếng Việt 한국어 고객 화면으로 로그아웃', '내 정보 아래 구성이 다름: ' + got)
+    }
+    if (w === 320) { // 좁은 화면에서 언어 이름과 단추가 겹치지 않는다
+      await p.goto(CHECK + '/pro/profile'); await p.locator('.pset').waitFor(); need(await p.locator('.pset > div').evaluate((d: Element) => { const b = d.querySelector('b')!.getBoundingClientRect(), l = d.querySelector('.lang')!.getBoundingClientRect(); return b.right <= l.left || b.bottom <= l.top }), '언어 이름과 단추가 겹침')
     }
     await p.context().close()
   })),

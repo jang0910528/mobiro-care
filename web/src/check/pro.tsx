@@ -1,4 +1,4 @@
-import { Banknote, CalendarClock, ChevronRight, ClipboardList, House, IdCard, Landmark, ListChecks, MapPin, Phone, type LucideIcon } from 'lucide-react'
+import { Banknote, Bell, CalendarClock, Check, ChevronRight, CircleAlert, ClipboardList, Globe, House, IdCard, Landmark, ListChecks, LogOut, MapPin, Monitor, Phone, type LucideIcon } from 'lucide-react'
 import { StrictMode, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -18,7 +18,7 @@ import { Seg } from './parts.tsx'
 import { Welcome } from './Welcome.tsx'
 import { BANKS } from '../../../shared/banks.ts'
 import { BankPage, PayLine, Payouts } from './Payouts.tsx'
-import { ApplyForm, Banner, by, groupOf, JobList, revising } from './pro-parts.tsx'
+import { ApplyForm, Banner, by, groupOf, JobList, Renew, Todo, todoOf, urgent, Who } from './pro-parts.tsx'
 import { ProHome } from './ProHome.tsx'
 import { Safe } from './Safe.tsx'
 
@@ -28,19 +28,29 @@ function Jobs() {
   const list = useApi<Row[]>('/check/pro/bookings')
   usePolling(list.reload)
   const none = list.error?.code === 'no_expert'
-  return <Page title={t('cp.jobs')} back={false} action={<BellLink />}>{list.error && !none && <LocalJobs />}
-    <Load q={none ? { ...list, data: [], error: undefined } : list}>{(d: Row[]) => <JobList d={d} on="new" empty={<p className="state">{t('cp.none_new')}</p>} />}</Load></Page>
+  return <Page title={t('cp.jobs_title')} back={false} action={<BellLink />}>{list.error && !none && <LocalJobs />}
+    <Load q={none ? { ...list, data: [], error: undefined } : list}>{(d: Row[]) => <><p className="pfresh"><Bell size={20} aria-hidden /><span>{t('cp.new_count')}</span><b>{d.filter((b) => b.status === 'requested').length}</b></p>
+      <JobList d={d} on="new" empty={<section className="pempty pcal"><CalendarArt /><b>{t('cp.none_new')}</b><p>{t('cp.none_new_d')}</p><Renew line go={list.reload} label={t('cp.renew_jobs')} /></section>} /></>}</Load></Page>
 }
+/** 새 예약이 없을 때의 달력 그림. 장식이라 읽지 않는다 */
+const CalendarArt = () => <svg className="calart" viewBox="0 0 200 160" aria-hidden>
+  <rect x="42" y="30" width="110" height="108" rx="14" fill="#f5f8ff" stroke="#3f63c9" strokeWidth="4" /><path d="M44 58V44a12 12 0 0 1 12-12h82a12 12 0 0 1 12 12v14z" fill="#c9d9ff" /><path d="M42 59h110" stroke="#3f63c9" strokeWidth="3" />
+  {[68, 126].map((x) => <rect key={x} x={x - 5} y="19" width="10" height="24" rx="5" fill="#e8efff" stroke="#3f63c9" strokeWidth="3.500" />)}
+  {[72, 92, 112].map((y) => [58, 78, 98, 118].map((x) => <rect key={x + '-' + y} x={x} y={y} width="13" height="12" rx="3" fill="#dbe5ff" />))}
+  <circle cx="128" cy="112" r="19" fill="#5f86f5" stroke="#fff" strokeWidth="4" /><path d="m119 112 6.500 6.500 12-13" fill="none" stroke="#fff" strokeWidth="4.500" strokeLinecap="round" strokeLinejoin="round" />
+  <path d="m166 42 5-12M172 52l12-7M174 64h12" stroke="#3f63c9" strokeWidth="3.500" strokeLinecap="round" />
+</svg>
 const STEPS = ['confirmed', 'inspecting', 'reporting', 'completed']
 /** 진행 중인 예약 한 건: 어디까지 왔고 지금 무엇을 해야 하는지 */
 function WorkCard({ b }: { b: Row }) {
   const { t, L, date } = useApp()
-  const todo = revising(b) ? 'revise' : b.status, at = b.status === 'confirmed' ? b.slot_start : b.report_due
-  const now = b.status === 'disputed' || revising(b) ? 3 : STEPS.indexOf(b.status)
+  // done: 마친 단계 수. 확정은 이미 된 일이고, 문제 제기와 보완은 네 단계를 모두 지난 뒤에 온다
+  const todo = todoOf(b), done = urgent(todo) ? 4 : b.status === 'confirmed' ? 1 : STEPS.indexOf(b.status), now = done === 4 ? 3 : Math.max(STEPS.indexOf(b.status), 0)
   return <Link className="wcard" to={`/bookings/${b.id}`}><span className="split"><Status s={b.status} ns="cst" /><span className="small muted">{b.code}</span></span>
-    <b>{carName(b)}</b><span className="small muted">{date(b.slot_start, { time: true })}, {L(b, 'region')}</span>
-    <span className="prog">{STEPS.map((s, i) => <i key={s} className={i < now ? 'past' : i === now ? 'now' : ''} aria-current={i === now ? 'step' : undefined}>{t(`cp.p_${s}`)}</i>)}</span>
-    <span className="wdo">{t(`cp.do_${todo}`, { at: at ? date(at, { time: true }) : '' })}<ChevronRight size={20} aria-hidden /></span></Link>
+    <b>{carName(b)}</b><span className="small muted">{date(b.slot_start, { time: true })} · {L(b, 'region')}</span>
+    <span className="prog">{STEPS.map((s, i) => <i key={s} className={(i < done ? 'past' : '') + (i === now ? ' now' : '')} aria-current={i === now ? 'step' : undefined}><em aria-hidden>{i < done && <Check size={14} strokeWidth={3.500} />}</em>{t(`cp.p_${s}`)}</i>)}</span>
+    {(urgent(todo) || todo === 'reporting') && <span className={'wnote' + (urgent(todo) ? ' hot' : '')}><CircleAlert size={19} aria-hidden />{t(`cp.do_${todo}`, { at: b.report_due ? date(b.report_due, { time: true }) : '' })}</span>}
+    {todo && <Todo todo={todo} />}</Link>
 }
 function History() {
   const { t, L, date } = useApp()
@@ -61,7 +71,7 @@ function Working() {
   const none = list.error?.code === 'no_expert', all: Row[] | undefined = none ? [] : list.data
   const of = (k: string) => all?.filter((b) => groupOf(b) === k)
   const empty = (k: string) => <p className="state">{t(k)}</p>
-  return <Page title={t('cp.work_title')} back={false}><Seg label={t('cp.work_title')} on={on} flip={(k) => setSp(k === 'work' ? {} : { tab: k }, { replace: true })} list={VIEWS.map((k) => k === 'history' ? [k, t('cp.w_history')] as const : [k, t(`cp.b_${k}`), of(k)?.length] as const)} />
+  return <Page title={t('cp.work_title')} back={false} action={<BellLink />}><Seg label={t('cp.work_title')} on={on} flip={(k) => setSp(k === 'work' ? {} : { tab: k }, { replace: true })} list={VIEWS.map((k) => k === 'history' ? [k, t('cp.w_history')] as const : [k, t(`cp.b_${k}`), of(k)?.length] as const)} />
     {on === 'history' ? none ? empty('cp.h_none') : <History /> : <>{list.error && !none && <LocalJobs />}<Load q={{ ...list, data: all, error: none ? undefined : list.error }}>{(d: Row[]) => on !== 'work' ? <JobList d={d} on={on} empty={empty(`cp.none_${on}`)} />
       : of('work')?.length ? <div className="wlist">{of('work')!.sort(by('slot_start')).map((b) => <WorkCard key={b.id} b={b} />)}</div> : empty('cp.none_work')}</Load></>}</Page>
 }
@@ -106,9 +116,10 @@ function Profile() {
   return <><header className="bar"><h1>{t('cp.profile')}</h1><BellLink /></header><main><div className="apply">
     {none ? <>{menu([['/profile/edit', IdCard, 'cp.st_form', t('cp.st_form_d'), false], ['/profile/schedule', CalendarClock, 'cp.st_schedule', kept(d.schedule, 'cp.st_schedule_d'), !!d.schedule], ['/profile/bank', Landmark, 'cp.st_bank', kept(d.bank, 'cp.st_bank_d'), !!d.bank]])}</>
       : <Load q={q}>{({ expert: e, regions, photos }) => { const days = Object.keys(e.hours).length, bank = !e.bank_account ? 'none' : e.bank_confirmed_at ? 'ok' : e.bank_note ? 'rejected' : 'waiting'
-        return <><div className="pme"><Face e={{ photo: photos.at(-1)?.id }} /><span><b>{me!.name}</b><small className="muted">{t('cp.years')} {e.career_years}{t('cp.year_unit')}</small></span></div><Banner e={e} />
-          {menu([['/profile/edit', IdCard, 'cp.m_form', t(['needs_info', 'rejected'].includes(e.status) ? 'cp.fix' : 'cp.st_form_d'), false], ['/profile/schedule', CalendarClock, 'cp.st_schedule', regions.length && days ? t('cp.m_regions', { a: regions.length, b: days }) : t('cp.m_unset'), false], ['/profile/bank', Landmark, 'cp.st_bank', bank === 'none' ? t('cp.m_unset') : `${BANKS[e.bank_bin]} ****${e.bank_account.slice(-4)}, ${t(`cpo.b_${bank}`)}`, bank === 'ok']])}</> }}</Load>}</div>
-    <section className="foot"><Lang /><a className="btn line" href="/">{t('cp.to_customer')}</a><Btn kind="line" busy={busy} onClick={() => leaveSafely(t).then((ok) => ok && run(async () => { await api('POST', '/auth/logout'); await refresh() }))}>{t('logout')}</Btn></section></main></>
+        return <><Who e={e} photo={photos.at(-1)?.id} /><Banner e={e} />
+          {menu([['/profile/edit', IdCard, 'cp.m_form', t(['needs_info', 'rejected'].includes(e.status) ? 'cp.fix' : 'cp.st_form_d'), false], ['/profile/schedule', CalendarClock, 'cp.st_schedule', regions.length && days ? t('cp.m_regions', { a: regions.length, b: days }) : t('cp.m_unset'), false], ['/profile/bank', Landmark, 'cp.st_bank', bank === 'none' ? t('cp.m_unset') : `${BANKS[e.bank_bin]} ****${e.bank_account.slice(-4)} · ${t(`cpo.b_${bank}`)}`, bank === 'ok']])}</> }}</Load>}</div>
+    <div className="apply"><div className="menu icons pset"><div><Globe size={22} aria-hidden /><span><b>{t('cp.lang')}</b></span><Lang /></div><a href="/"><Monitor size={22} aria-hidden /><span><b>{t('cp.to_customer')}</b></span><ChevronRight size={20} aria-hidden /></a>
+      <button type="button" className="out" disabled={busy} onClick={() => leaveSafely(t).then((ok) => ok && run(async () => { await api('POST', '/auth/logout'); await refresh() }))}><LogOut size={22} aria-hidden /><span><b>{t('logout')}</b></span><ChevronRight size={20} aria-hidden /></button></div></div></main></>
 }
 /** 신청서와 프로필 고치기 */
 function EditProfile() {

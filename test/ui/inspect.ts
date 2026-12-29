@@ -60,7 +60,7 @@ try {
   })
   await step('통신 없이: 앱을 다시 열어 시작하고 답과 사진을 남긴다', async () => {
     await e.context().setOffline(true)
-    await e.goto(CHECK + '/pro'); await e.getByText('이 휴대전화에 있는 검수').waitFor(); await check(e, 'i2-offline-home')
+    await e.goto(CHECK + '/pro'); await e.getByText('기기에 저장된 검수').waitFor(); await check(e, 'i2-offline-home')
     await e.locator('.job', { hasText: 'Vios' }).first().click(); await e.getByRole('button', { name: '검수 시작' }).waitFor(); await check(e, 'i3-start', true)
     const saved = await e.evaluate(() => new Promise<string>((ok) => { const r = indexedDB.open('check-field'); r.onsuccess = () => { const g = r.result.transaction('jobs').objectStore('jobs').getAll(); g.onsuccess = () => ok(JSON.stringify(g.result.map((j: any) => j.booking)) + JSON.stringify({ ...localStorage })) } }))
     const leak = /.{40}(?:\+84\d|데모 고객|khach).{20}/.exec(saved); need(!leak, '휴대전화에 고객 연락처가 저장됨: ' + leak?.[0])

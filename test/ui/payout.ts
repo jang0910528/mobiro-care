@@ -105,7 +105,7 @@ try {
     const [es, as] = [await e.context().storageState(), await a.context().storageState()]
     await Promise.all(([[320, 'vi'], [390, 'vi'], [768, 'ko'], [1280, 'vi']] as const).map(async ([w, lang]) => {
       const p = await open(w, 800, lang, es), d = await open(w, 800, lang, as)
-      await p.goto(CHECK + '/pro/payouts'); await p.locator('.payday').waitFor(); await check(p, `p-${w}-pro`); for (const [x, s] of [['', '.pcount'], ['/bookings', '.bar'], ['/working?tab=done', '.pseg'], ['/working', '.pseg'], ['/working?tab=history', '.hist'], ['/profile', '.pme'], ['/profile/bank', '.aform'], ['/payouts?tab=hold', '.pseg']]) { await p.goto(CHECK + '/pro' + x); await p.locator(s).first().waitFor(); await check(p, `p-${w}-pro${x.replace(/\W+/g, '_')}`) }
+      await p.goto(CHECK + '/pro/payouts'); await p.locator('.payday').waitFor(); await check(p, `p-${w}-pro`); for (const [x, s] of [['', '.pcount'], ['/bookings', '.bar'], ['/working?tab=done', '.pseg'], ['/working', '.pseg'], ['/working?tab=history', '.hist'], ['/profile', '.apply .pid'], ['/profile/bank', '.aform'], ['/payouts?tab=hold', '.pseg']]) { await p.goto(CHECK + '/pro' + x); await p.locator(s).first().waitFor(); await check(p, `p-${w}-pro${x.replace(/\W+/g, '_')}`) }
       await d.goto(CARE + '/admin/check/payouts'); await d.locator('.grid').waitFor(); await check(d, `p-${w}-admin`)
       await d.locator('.grid tr', { hasText: 'Demo 3' }).getByRole('button').click(); await d.locator('[role=dialog] .entries, dialog .entries').first().waitFor(); await check(d, `p-${w}-sheet`)
       await d.goto(CARE + '/admin/check/payouts'); await d.locator('.chips .chip').nth(2).click(); await d.locator('.moneys').waitFor(); await check(d, `p-${w}-money`)
