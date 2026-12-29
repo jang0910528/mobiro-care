@@ -44,7 +44,7 @@ export default async function (app: FastifyInstance) {
     const e = must(await one('SELECT e.*, u.name, u.phone FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1', [idOf(req)]))
     await audit(pool, u.id, 'pii.read_expert', e.id, {}, req.ip)
     return {
-      expert: e, regions: await expertRegions(e.id), docs: await filesOf('expert_doc', e.id), photos: await filesOf('expert_photo', e.id),
+      expert: e, regions: await expertRegions(e.id), certs: await filesOf('expert_cert', e.id), docs: await filesOf('expert_doc', e.id), photos: await filesOf('expert_photo', e.id),
       history: await q(`SELECT a.action,a.detail,a.at,u.name AS actor FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id WHERE target=$1 AND action LIKE 'check_expert.%' ORDER BY a.id DESC LIMIT 50`, [e.id]),
     }
   })

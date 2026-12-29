@@ -90,9 +90,9 @@ function Profile() {
   const none = q.error?.code === 'no_expert', again = ['needs_info', 'rejected'].includes(q.data?.expert.status)
   const sent = () => { toast(t('cp.sent')); refresh(); go('/') }
   return <><header className="bar"><h1>{t(none || again ? 'cp.apply_title' : 'cp.profile')}</h1><BellLink /></header><main>
-    {none ? <div className="apply"><ApplyHow /><ProfileForm apply done={sent} /></div> : <Load q={q}>{({ expert: e, docs, photos }) => <><Banner e={e} /><div className="apply">{again
-      ? <><p className="note">{t('cp.again')}</p><ProfileForm key={e.id} apply had={docs} prev={{ ...e, photo: photos.at(-1)?.id ?? '' }} done={sent} /></>
-      : <><p className="note">{t('cp.review_note')}</p><ProfileForm key={e.id} apply={false} had={docs} prev={{ ...e, photo: photos.at(-1)?.id ?? '' }} done={() => { toast(t('ok.saved')); q.reload(); refresh() }} /></>}</div></>}</Load>}
+    {none ? <div className="apply"><ApplyHow /><ProfileForm apply done={sent} /></div> : <Load q={q}>{({ expert: e, certs, docs, photos }) => <><Banner e={e} /><div className="apply">{again
+      ? <><p className="note">{t('cp.again')}</p><ProfileForm key={e.id} apply had={docs} hadCerts={certs} prev={{ ...e, photo: photos.at(-1)?.id ?? '' }} done={sent} /></>
+      : <><p className="note">{t('cp.review_note')}</p><ProfileForm key={e.id} apply={false} had={docs} hadCerts={certs} prev={{ ...e, photo: photos.at(-1)?.id ?? '' }} done={() => { toast(t('ok.saved')); q.reload(); refresh() }} /></>}</div></>}</Load>}
     <section className="foot"><Lang /><a className="btn line" href="/">{t('cp.to_customer')}</a><Btn kind="line" busy={busy} onClick={() => leaveSafely(t).then((ok) => ok && run(async () => { await api('POST', '/auth/logout'); await refresh() }))}>{t('logout')}</Btn></section></main></>
 }
 function Shell() {

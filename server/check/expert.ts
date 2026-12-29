@@ -40,7 +40,7 @@ export const expertRegions = (id: string) => q('SELECT r.region_id, r.travel_fee
 export default async function (app: FastifyInstance) {
   app.post('/api/check/pro/apply', async (req) => {
     const u = need(req)
-    const { docs, photo, schedule: plan, bank: account, ...b } = profile.extend({ docs: fileIds, photo: uuid.nullish(), schedule: schedule.nullish(), bank: bank.nullish() }).parse(req.body)
+    const { certs, docs, photo, schedule: plan, bank: account, ...b } = profile.extend({ certificates: text(1000, 2), certs: fileIds, docs: fileIds, photo: uuid.nullish(), schedule: schedule.nullish(), bank: bank.nullish() }).parse(req.body)
     const cols = Object.keys(b) as (keyof typeof b)[]
     return tx(async (db) => {
       await db.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE', [u.id])
@@ -49,8 +49,10 @@ export default async function (app: FastifyInstance) {
       const id: string = mine
         ? (await db.query(`UPDATE check_experts SET status='applied', ${cols.map((c, i) => `${c}=$${i + 2}`).join(',')} WHERE id=$1`, [mine.id, ...cols.map((c) => b[c])]), mine.id)
         : must(await one(`INSERT INTO check_experts (user_id,is_test,${cols.join(',')}) VALUES ($1,$2,${cols.map((_, i) => `$${i + 3}`).join(',')}) RETURNING id`, [u.id, u.is_test, ...cols.map((c) => b[c])], db)).id
+      await attach(db, certs, u.id, 'expert_cert', id)
       await attach(db, docs, u.id, 'expert_doc', id)
-      if (!(await one(`SELECT 1 FROM files WHERE kind='expert_doc' AND ref_id=$1`, [id], db))) fail(400, 'docs_required')
+      // 정비 자격증은 꼭 있어야 한다. 졸업·근무 증명은 선택
+      if (!(await one(`SELECT 1 FROM files WHERE kind='expert_cert' AND ref_id=$1`, [id], db))) fail(400, 'cert_required')
       if (photo) await attach(db, [photo], u.id, 'expert_photo', id)
       if (plan) await saveSchedule(db, id, plan)
       if (account) await saveBank(db, u.id, id, account, req.ip)
@@ -60,15 +62,16 @@ export default async function (app: FastifyInstance) {
   })
   app.get('/api/check/pro/profile', async (req) => {
     const { expert } = await expertOf(req)
-    return { expert, regions: await expertRegions(expert.id), docs: await filesOf('expert_doc', expert.id), photos: await filesOf('expert_photo', expert.id) }
+    return { expert, regions: await expertRegions(expert.id), certs: await filesOf('expert_cert', expert.id), docs: await filesOf('expert_doc', expert.id), photos: await filesOf('expert_photo', expert.id) }
   })
   app.put('/api/check/pro/profile', async (req) => {
     const { u, expert } = await expertOf(req)
-    const { docs, photo, ...b } = profile.extend({ docs: fileIds, photo: uuid.nullish() }).parse(req.body)
+    const { certs, docs, photo, ...b } = profile.extend({ certs: fileIds, docs: fileIds, photo: uuid.nullish() }).parse(req.body)
     const cols = Object.keys(b) as (keyof typeof b)[]
     const changed = REVIEWED.filter((k) => b[k] !== expert[k])
     await tx(async (db) => {
       await db.query(`UPDATE check_experts SET ${cols.map((c, i) => `${c}=$${i + 2}`).join(',')}${changed.length ? `, status=CASE WHEN status='approved' THEN 'reviewing' ELSE status END` : ''} WHERE id=$1`, [expert.id, ...cols.map((c) => b[c])])
+      await attach(db, certs, u.id, 'expert_cert', expert.id)
       await attach(db, docs, u.id, 'expert_doc', expert.id)
       if (photo && !(await one('SELECT 1 FROM files WHERE id=$1 AND ref_id=$2', [photo, expert.id], db))) await attach(db, [photo], u.id, 'expert_photo', expert.id)
       if (changed.length) await audit(db, u.id, 'check_expert.profile_changed', expert.id, Object.fromEntries(changed.map((k) => [k, [expert[k], b[k]]])), req.ip)

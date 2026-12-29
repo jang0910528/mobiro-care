@@ -75,8 +75,8 @@ export const expertProfile = { intro: 'Kỹ sư ô tô, kiểm tra kỹ từng c
 /** 승인된 전문가. 매일 08~18시, 지역 5, 출장비 100,000 */
 export async function expert(adm: Client, over: any = {}, schedule: any = {}) {
   const c = await customer('Chuyên gia ' + n)
-  const doc = (await c.upload('expert_doc', await png())).json.id
-  const { id } = await c.ok('POST', '/check/pro/apply', { ...expertProfile, docs: [doc], ...over })
+  const doc = (await c.upload('expert_cert', await png())).json.id
+  const { id } = await c.ok('POST', '/check/pro/apply', { ...expertProfile, certs: [doc], ...over })
   await adm.ok('POST', `/admin/check/experts/${id}`, { status: 'approved' })
   await c.ok('PUT', '/check/pro/schedule', { hours: everyday, closed_dates: [], regions: [{ region_id: 5, travel_fee: 100_000 }], ...schedule })
   return Object.assign(c, { expertId: id as string, doc })

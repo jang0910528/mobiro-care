@@ -13,14 +13,14 @@ type Choice = { label: ReactNode; on: boolean; flip: () => void }
 const Chip = ({ label, on, flip }: Choice) => <button type="button" className="chip" aria-pressed={on} onClick={flip}>{on && <Check size={17} strokeWidth={2.6} aria-hidden />}{label}</button>
 
 /** 전문가 신청서. 승인된 뒤 '내 정보'를 고칠 때도 같은 양식을 쓴다 */
-export function ProfileForm({ prev = {}, had = [], apply, done }: { prev?: Row; had?: Row[]; apply: boolean; done: () => void }) {
+export function ProfileForm({ prev = {}, had = [], hadCerts = [], apply, done }: { prev?: Row; had?: Row[]; hadCerts?: Row[]; apply: boolean; done: () => void }) {
   const cat = useCatalog()
-  return <Load q={cat}>{(c) => <Fields c={c} prev={prev} had={had} apply={apply} done={done} />}</Load>
+  return <Load q={cat}>{(c) => <Fields c={c} prev={prev} had={had} hadCerts={hadCerts} apply={apply} done={done} />}</Load>
 }
-function Fields({ c, prev, had, apply, done }: { c: Row; prev: Row; had: Row[]; apply: boolean; done: () => void }) {
+function Fields({ c, prev, had, hadCerts, apply, done }: { c: Row; prev: Row; had: Row[]; hadCerts: Row[]; apply: boolean; done: () => void }) {
   const { t, L, me } = useApp()
   const id = useId(), first = apply && !prev.id
-  const [v, setV] = useState<Row>(() => ({ intro: '', career_years: '', career: '', certificates: '', notice: '', photo: '', ev: false, not_dealer: false, ...prev, brands: prev.brands ?? [], equipment: prev.equipment ?? [], excluded_classes: prev.excluded_classes ?? [], docs: [], ...(first ? readDraft(me!.id).form : {}) }))
+  const [v, setV] = useState<Row>(() => ({ intro: '', career_years: '', career: '', certificates: '', notice: '', photo: '', ev: false, not_dealer: false, ...prev, brands: prev.brands ?? [], equipment: prev.equipment ?? [], excluded_classes: prev.excluded_classes ?? [], certs: [], docs: [], ...(first ? readDraft(me!.id).form : {}) }))
   const [bad, setBad] = useState<{ msg: string; fields: string[] }>({ msg: '', fields: [] })
   const [up, setUp] = useState('')
   const [more, setMore] = useState(false)
@@ -36,36 +36,43 @@ function Fields({ c, prev, had, apply, done }: { c: Row; prev: Row; had: Row[]; 
   const lead = ['Toyota', 'Hyundai', 'VinFast'].filter((m) => makes.includes(m))
   const brand = (m: string) => <Chip key={m} label={<Brand name={m} />} on={has(m)} flip={() => set('brands', has(m) ? v.brands.filter((b: string) => !same(b, m)) : [...v.brands, m])} />
 
-  const pick = async (k: 'docs' | 'photo', files: FileList | null) => {
+  const pick = async (k: 'certs' | 'docs' | 'photo', files: FileList | null) => {
     if (!files?.length) return
     setUp(k); setBad({ msg: '', fields: [] })
     try {
       for (const file of Array.from(files)) {
-        const r = await upload(k === 'docs' ? 'expert_doc' : 'expert_photo', file)
-        setV((o) => ({ ...o, [k]: k === 'photo' ? r.id : [...o.docs, r].slice(0, 8) }))
+        const r = await upload({ certs: 'expert_cert', docs: 'expert_doc', photo: 'expert_photo' }[k], file)
+        setV((o) => ({ ...o, [k]: k === 'photo' ? r.id : [...o[k], r].slice(0, 8) }))
       }
     } catch (e) { setBad({ msg: t('err.' + (e as ApiError).code), fields: [k] }) } finally { setUp('') }
   }
   const send = (e: React.FormEvent) => {
     e.preventDefault()
     setBad({ msg: '', fields: [] })
-    if (apply && !v.docs.length && !had.length) return setBad({ msg: t('err.docs_required'), fields: ['docs'] })
+    if (apply && !v.certs.length && !hadCerts.length) return setBad({ msg: t('err.cert_required'), fields: ['certs'] })
     run(async () => {
       try {
-        const body = { ...v, career_years: Number(v.career_years), photo: v.photo || null, docs: v.docs.map((x: Row) => x.id) }
+        const body = { ...v, career_years: Number(v.career_years), photo: v.photo || null, certs: v.certs.map((x: Row) => x.id), docs: v.docs.map((x: Row) => x.id) }
         const { schedule, bank } = first ? readDraft(me!.id) : {}
         await (apply ? api('POST', '/check/pro/apply', { ...body, schedule, bank }) : api('PUT', '/check/pro/profile', body))
         if (first) dropDraft(me!.id)
         done()
       } catch (err) {
         if (!(err instanceof ApiError)) throw err
-        setBad({ msg: err.code === 'cancelled' ? '' : t('err.' + err.code), fields: err.code === 'docs_required' ? ['docs'] : err.fields })
+        setBad({ msg: err.code === 'cancelled' ? '' : t('err.' + err.code), fields: err.code === 'cert_required' ? ['certs'] : err.fields })
       }
     })
   }
   const at = (k: string) => ({ id: id + k, value: v[k], 'aria-invalid': bad.fields.includes(k) || undefined, onChange: (e: React.ChangeEvent<any>) => set(k, e.target.value) })
   const field = (k: string, label: string, input: ReactNode, o: { req?: boolean; hint?: string; row?: boolean } = {}) => <div className={'field' + (o.row ? ' arow' : '') + (bad.fields.includes(k) ? ' bad' : '')}><label htmlFor={id + k}>{label}{o.req && <span className="req" aria-hidden> *</span>}</label>{input}{o.hint && <small id={id + k + 'h'}>{o.hint}</small>}</div>
   const choices = (k: string, label: ReactNode, hint: string, list: ReactNode) => <div className="field"><span className="label" id={id + k}>{label}</span>{hint && <small>{hint}</small>}<div className="chips" role="group" aria-labelledby={id + k}>{list}</div></div>
+  const files = (k: 'certs' | 'docs', label: ReactNode, hint: string, add: string, old: Row[], req: boolean) => <div className={'field' + (bad.fields.includes(k) ? ' bad' : '')}>
+    <span className="label"><span>{label}{req && <span className="req" aria-hidden> *</span>}</span><span className="abadge grey"><Lock size={15} aria-hidden />{t('cp.docs_only')}</span></span>
+    <small>{hint}</small>
+    <Files list={old} />
+    {v[k].length > 0 && <div className="files">{v[k].map((x: Row) => <span key={x.id} className="thumb">{x.mime.startsWith('image/') ? <img src={fileUrl(x.id)} alt="" /> : <FileText aria-label="PDF" />}<button type="button" aria-label={t('remove')} onClick={() => set(k, v[k].filter((y: Row) => y !== x))}><X size={14} /></button></span>)}</div>}
+    <label className="adrop">{up === k ? <span className="spinner small" aria-hidden /> : <Upload size={26} aria-hidden />}{add}<input className="sr" type="file" multiple accept="image/*,application/pdf" onChange={(e) => { pick(k, e.target.files); e.target.value = '' }} /></label>
+  </div>
   const many = <span className="amany">({t('cp.many')})</span>
 
   return <>
@@ -79,14 +86,9 @@ function Fields({ c, prev, had, apply, done }: { c: Row; prev: Row; had: Row[]; 
         <h2>{t('cp.g_career')}</h2>
         {field('career_years', t('cp.years'), <span className="ayears"><input {...at('career_years')} type="number" inputMode="numeric" step="1" min={EXPERT_MIN_YEARS} max={70} required /><span aria-hidden>{t('cp.year_unit')}</span></span>, { req: true, row: true })}
         {field('career', t('cp.career'), <textarea {...at('career')} className="one" rows={1} required minLength={2} maxLength={2000} placeholder={t('cp.career_hint')} />, { req: true, row: true })}
-        {field('certificates', t('cp.certs'), <textarea {...at('certificates')} className="one" rows={1} maxLength={1000} />, { row: true })}
-        <div className={'field' + (bad.fields.includes('docs') ? ' bad' : '')}>
-          <span className="label">{t('cp.docs')}{apply && <span className="req" aria-hidden> *</span>}<span className="abadge grey"><Lock size={15} aria-hidden />{t('cp.docs_only')}</span></span>
-          <small>{t('cp.docs_hint')}</small>
-          <Files list={had} />
-          {v.docs.length > 0 && <div className="files">{v.docs.map((x: Row) => <span key={x.id} className="thumb">{x.mime.startsWith('image/') ? <img src={fileUrl(x.id)} alt="" /> : <FileText aria-label="PDF" />}<button type="button" aria-label={t('remove')} onClick={() => set('docs', v.docs.filter((y: Row) => y !== x))}><X size={14} /></button></span>)}</div>}
-          <label className="adrop">{up === 'docs' ? <span className="spinner small" aria-hidden /> : <Upload size={26} aria-hidden />}{t('cp.docs_add')}<input className="sr" type="file" multiple accept="image/*,application/pdf" onChange={(e) => { pick('docs', e.target.files); e.target.value = '' }} /></label>
-        </div>
+        {field('certificates', t('cp.certs'), <textarea {...at('certificates')} className="one" rows={1} required={apply} minLength={apply ? 2 : undefined} maxLength={1000} placeholder={t('cp.certs_ph')} />, { req: apply, row: true })}
+        {files('certs', t('cp.cert_file'), t('cp.cert_hint'), t('cp.cert_add'), hadCerts, apply)}
+        {files('docs', <>{t('cp.docs')} <span className="amany">({t('cp.optional')})</span></>, t('cp.docs_hint'), t('cp.docs_add'), had, false)}
       </article>
       <article>
         <h2>{t('cp.g_tools')}</h2>

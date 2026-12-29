@@ -67,17 +67,21 @@ describe('전문가 가입과 심사', () => {
     const adm = await admin()
     const c = await customer('Lê Minh')
     err(await c.get('/check/pro/profile'), 404, 'no_expert')
-    const doc = (await c.upload('expert_doc', await png())).json.id
-    err(await c.post('/check/pro/apply', { ...expertProfile, docs: [] }), 400, 'docs_required')
-    err(await c.post('/check/pro/apply', { ...expertProfile, docs: [doc], career_years: 2 }), 400, 'invalid_input')
-    err(await c.post('/check/pro/apply', { ...expertProfile, docs: [doc], not_dealer: false }), 400, 'invalid_input')
+    const doc = (await c.upload('expert_cert', await png())).json.id
+    // 정비 자격증이 없으면 다른 서류가 있어도 신청할 수 없고, 다른 서류를 자격증으로 낼 수도 없다
+    const other = (await c.upload('expert_doc', await png())).json.id
+    err(await c.post('/check/pro/apply', { ...expertProfile, docs: [other] }), 400, 'cert_required')
+    err(await c.post('/check/pro/apply', { ...expertProfile, certs: [other] }), 400, 'invalid_file')
+    err(await c.post('/check/pro/apply', { ...expertProfile, certs: [doc], certificates: '' }), 400, 'invalid_input')
+    err(await c.post('/check/pro/apply', { ...expertProfile, certs: [doc], career_years: 2 }), 400, 'invalid_input')
+    err(await c.post('/check/pro/apply', { ...expertProfile, certs: [doc], not_dealer: false }), 400, 'invalid_input')
     // 지역·시간·계좌를 함께 내고, 하나라도 틀리면 신청 전체가 저장되지 않는다
     const plan = { hours: { 2: ['09:00', '17:00'] }, closed_dates: [], regions: [{ region_id: 5, travel_fee: 50_000 }] }, bank = { bin: '970436', account: '00112233', holder: 'LE MINH' }
-    err(await c.post('/check/pro/apply', { ...expertProfile, docs: [doc], schedule: { ...plan, regions: [{ region_id: 99999, travel_fee: 0 }] }, bank }), 400, 'invalid_input')
-    err(await c.post('/check/pro/apply', { ...expertProfile, docs: [doc], schedule: plan, bank: { ...bank, bin: '1' } }), 400, 'invalid_input')
+    err(await c.post('/check/pro/apply', { ...expertProfile, certs: [doc], schedule: { ...plan, regions: [{ region_id: 99999, travel_fee: 0 }] }, bank }), 400, 'invalid_input')
+    err(await c.post('/check/pro/apply', { ...expertProfile, certs: [doc], schedule: plan, bank: { ...bank, bin: '1' } }), 400, 'invalid_input')
     err(await c.get('/check/pro/profile'), 404, 'no_expert')
     const accounts = (await adm.ok('GET', '/admin/check/todo')).accounts
-    const { id } = await c.ok('POST', '/check/pro/apply', { ...expertProfile, career_years: 3, docs: [doc], schedule: plan, bank })
+    const { id } = await c.ok('POST', '/check/pro/apply', { ...expertProfile, career_years: 3, certs: [doc], schedule: plan, bank })
     const mine = await c.ok('GET', '/check/pro/profile')
     assert.deepEqual([mine.expert.hours, mine.regions.map((r: any) => [r.region_id, r.travel_fee]), mine.expert.bank_account, mine.expert.bank_confirmed_at], [plan.hours, [[5, 50_000]], '00112233', null])
     assert.equal((await adm.ok('GET', '/admin/check/todo')).accounts, accounts) // 승인하기 전에는 계좌 확인 일감이 아니다
@@ -114,7 +118,10 @@ describe('전문가 가입과 심사', () => {
     err(await (await customer()).get('/admin/check/experts'), 403, 'forbidden')
     const row = (await adm.get('/admin/check/experts?status=reviewing')).json.find((r: any) => r.id === e.expertId)
     assert.equal(row.name.startsWith('Chuyên gia'), true)
-    assert.equal((await adm.get(`/admin/check/experts/${e.expertId}`)).json.docs.length, 1)
+    const seen = (await adm.get(`/admin/check/experts/${e.expertId}`)).json
+    assert.deepEqual([seen.certs.length, seen.docs.length], [1, 0])
+    // 자격증은 본인과 관리자만 연다
+    assert.deepEqual([(await e.get('/files/' + e.doc)).status, (await adm.get('/files/' + e.doc)).status, (await (await customer()).get('/files/' + e.doc)).status], [200, 200, 404])
   })
 })
 
@@ -455,8 +462,8 @@ describe('관리자 할 일과 출시 전환', () => {
     await adm.ok('POST', `/admin/check/bookings/${b.id}/payment`, { amount: 1_200_000, bank_ref: 'TODO-1' })
     await q(`UPDATE check_bookings SET slot_start=now()-interval '5 hours', slot_end=now()-interval '3 hours', refund_due=1 WHERE id=$1`, [b.id])
     await adm.ok('POST', `/admin/check/experts/${e.expertId}`, { status: 'suspended', note: 'Kiểm tra' })
-    const c = await customer(); const doc = (await c.upload('expert_doc', await png())).json.id
-    await c.ok('POST', '/check/pro/apply', { ...expertProfile, docs: [doc] })
+    const c = await customer(); const doc = (await c.upload('expert_cert', await png())).json.id
+    await c.ok('POST', '/check/pro/apply', { ...expertProfile, certs: [doc] })
     const after: Record<string, number> = await adm.ok('GET', '/admin/check/todo')
     assert.deepEqual(after, { ...before, experts: before.experts + 1, payments: before.payments + 1, refunds: before.refunds + 1, overdue: before.overdue + 1, suspended_with_bookings: before.suspended_with_bookings + 2, report_late: before.report_late, disputes: before.disputes, reviews: before.reviews, payouts: before.payouts, accounts: before.accounts })
     for (const [k, v] of Object.entries(listed)) { assert.equal(await n(k), (after as any)[k], k); assert.equal(before[k], v, k) }
