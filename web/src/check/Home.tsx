@@ -1,4 +1,4 @@
-import { Calendar, ChevronDown, ChevronRight, ClipboardCheck, UsersRound, Zap } from 'lucide-react'
+import { CarFront, Engine, Check, Calendar, ChevronDown, ChevronRight, ClipboardCheck, UsersRound, Zap } from 'lucide-react'
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { isoDay, useApi, useApp, type Row } from '../lib.tsx'
@@ -14,6 +14,8 @@ import engine from './parts/engine.webp'
 import paint from './parts/paint.webp'
 import cabin from './parts/cabin.webp'
 import under from './parts/under.webp'
+import accompany from './parts/mode_accompany.webp'
+import proxy from './parts/mode_proxy.webp'
 import tire from './parts/tire.webp'
 import { CLASS_MARK } from '../../../shared/check.ts'
 
@@ -154,12 +156,20 @@ export function Refund() {
   const { t } = useApp()
   return <Page title={t('ck.refund_rules')}><section><RefundRules /><p className="note">{t('ck.a4')}</p></section></Page>
 }
+/** 아이콘 묶음에 없는 검수 항목의 선 그림. 24칸 기준 */
+const LINES: Record<string, string> = {
+  cabin: 'M15 3h2a1.5 1.5 0 0 1 1.5 1.7l-.2 1.3h-3.6l-.3-1.5A1.3 1.3 0 0 1 15 3zM14.7 6 12.5 15H6a2.5 2.5 0 0 0-2.5 2.5V20h13a2 2 0 0 0 2-1.7L20 8a2 2 0 0 0-2-2z',
+  under: 'M3.5 6h2A1.5 1.5 0 0 1 7 7.5v9A1.5 1.5 0 0 1 5.5 18h-2A1.5 1.5 0 0 1 2 16.5v-9A1.5 1.5 0 0 1 3.5 6zM18.5 6h2A1.5 1.5 0 0 1 22 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-2a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 18.5 6zM7 12h3M14 12h3M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0z',
+  tire: 'M2.5 12a9.5 9.5 0 1 0 19 0 9.5 9.5 0 1 0-19 0zM6 12a6 6 0 1 0 12 0 6 6 0 1 0-12 0zM10.5 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0zM12 10.5V6M13.43 11.54l4.28-1.39M12.88 13.21l2.65 3.64M11.12 13.21l-2.65 3.64M10.57 11.54 6.29 10.15',
+}
 export function Guide() {
   const { t } = useApp()
-  return <Page title={t('ck.guide')}>
-    <section><h2>{t('ck.modes')}</h2><div className="compare">{(['accompany', 'proxy'] as const).map((m) => <div key={m}><b>{t(`ck.mode_${m}`)}</b><p className="muted">{t(`ck.mode_${m}_d`)}</p></div>)}</div></section>
-    <section><h2>{t('ck.looks')}</h2><dl className="info">{POINTS.map(([k]) => <div className="pair" key={k}><dt>{t(`ck.pt_${k}`)}</dt><dd>{t(`ck.pt_${k}_d`)}</dd></div>)}</dl></section>
-    <section><h2>{t('ck.prepare')}</h2><ul className="plain">{[1, 2, 3].map((n) => <li key={n}>{t(`ck.prep${n}`)}</li>)}</ul></section>
-    <section><Link className="btn wide" to="/experts">{t('ck.find')}</Link></section>
-  </Page>
+  return <Page title={t('ck.guide')}><div className="howto">
+    <h2>{t('ck.modes')}</h2>
+    <div className="gmodes">{([['accompany', accompany, 345, 204], ['proxy', proxy, 220, 220]] as const).map(([m, src, w, h]) => <div key={m} className={m}><img src={src} width={w} height={h} alt="" /><b>{t(`ck.mode_${m}`)}</b><p>{t(`ck.gm_${m}`)}</p></div>)}</div>
+    <h2>{t('ck.looks')}</h2>
+    <dl className="glooks">{POINTS.map(([k]) => <div key={k}><dt>{k === 'engine' ? <Engine strokeWidth={1.7} aria-hidden /> : k === 'paint' ? <CarFront strokeWidth={1.7} aria-hidden /> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={LINES[k]} /></svg>}{t(`ck.pt_${k}`)}</dt><dd>{t(`ck.gd_${k}`)}</dd></div>)}</dl>
+    <div className="gprep"><h2>{t('ck.prepare')}</h2><ul>{[1, 2, 3].map((n) => <li key={n}><Check size={22} strokeWidth={3} aria-hidden />{t(`ck.prep${n}`)}</li>)}</ul></div>
+    <Link className="btn wide" to="/experts">{t('ck.find')}</Link>
+  </div></Page>
 }

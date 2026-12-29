@@ -96,6 +96,7 @@ try {
     bookingPath = new URL(c.url()).pathname
   })
   await step('화면 크기와 두 언어', async () => {
+    await c.goto(CHECK + '/guide'); await c.locator('.gprep').waitFor(); if (await c.locator('.glooks > div').count() !== 5 || await c.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('.gmodes img')].some((i) => !i.naturalWidth))) problems.push('이용 안내의 그림이나 검수 항목이 빠짐')
     const urls = ['/', '/guide', '/refund', '/price', '/experts', expertPath, '/bookings', '/me', '/support', '/notifications', '/legal', bookingPath]
     const state = await c.context().storageState()
     await Promise.all(([[320, 'vi'], [390, 'vi'], [768, 'ko'], [1280, 'ko']] as const).map(async ([w, lang]) => {

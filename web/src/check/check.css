@@ -15,9 +15,8 @@
 .breakdown th { font-weight: 400 } .breakdown td { font-weight: 600 } .breakdown .grand > * { border-bottom: 0; font-weight: 700; font-size: 1.1875rem }
 .next { background: var(--chalk2); border-left: 6px solid var(--chalk); padding: 16px 18px; margin: 16px 20px 0; display: grid; gap: 6px } .next.calm { background: var(--wash); border-color: var(--line) }
 .payslip { border: 1.5px solid var(--navy); border-radius: 10px; margin: 16px 20px 0; padding: 18px; display: grid; gap: 14px } .payslip .amount { font-size: 1.75rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums } .payslip img { width: 220px; max-width: 100%; height: auto; margin: auto } .copyrow { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 8px } .copyrow small { color: var(--muted); grid-column: 1/-1 } .copyrow b { font-size: 1.0625rem; font-variant-numeric: tabular-nums }
-.compare { display: grid; gap: 14px } .compare > div { border-top: 4px solid var(--navy); padding-top: 12px }
 @media (min-width: 820px) {
-  .experts-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px } .compare { grid-template-columns: 1fr 1fr; gap: 28px }
+  .experts-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px }
 }
 @media (max-width: 380px) { .top .lang button { padding-inline: 7px; font-size: .8125rem } .top .bell { min-width: 36px } }
 /* 현장 검수: 한 손으로 누를 수 있게 답 단추를 크게 둔다 */
