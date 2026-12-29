@@ -1,14 +1,15 @@
-import { Banknote, CalendarClock, ClipboardList, IdCard, MapPin, Phone } from 'lucide-react'
+import { Banknote, CalendarClock, ChevronRight, ClipboardList, IdCard, MapPin, Phone } from 'lucide-react'
 import { StrictMode, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useParams } from 'react-router'
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
 import { api, AppProvider, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Alerts, Auth, BellLink, Page } from '../shell.tsx'
-import { Btn, CarTile, Form, Hours, Lang, Load, Sheet, Status, Timeline } from '../ui.tsx'
+import { Btn, CarTile, Form, Lang, Load, Sheet, Status, Timeline } from '../ui.tsx'
 import '../style.css'
 import '../app.css'
 import './check.css'
-import { ProfileForm, RegionFees } from './Apply.tsx'
+import { ApplyHow, ProfileForm, ScheduleForm } from './Apply.tsx'
+import { readDraft, saveDraft } from './draft.ts'
 import { Inspect, LocalJobs, FieldPanel, ProReport, useSync } from './Inspect.tsx'
 import { leaveSafely } from './store.ts'
 import { carName, Left, usePolling } from './Bookings.tsx'
@@ -22,22 +23,31 @@ function Job({ b }: { b: Row }) {
   const { t, L, date, money } = useApp()
   return <Link className="job" to={`/bookings/${b.id}`}><CarTile /><span className="grow"><b>{carName(b)}</b><span>{date(b.slot_start, { time: true })}</span><span className="small muted">{L(b, 'region')}, {t(`ck.mode_${b.mode}`)}</span>{b.status === 'requested' && <span className="small warn-text"><Left until={b.accept_by} /></span>}</span><span className="end"><Status s={b.status} ns="cst" />{!['cancelled', 'no_show'].includes(b.status) && <b>{money(b.share)}</b>}</span></Link>
 }
+/** 아직 신청하지 않은 사람의 '예약' 화면: 무엇을 하면 예약을 받는지 차례로 보여 준다 */
+function Start() {
+  const { t, me } = useApp()
+  const d = readDraft(me!.id)
+  const steps = [['/profile', IdCard, 'cp.st_form', false], ['/schedule', CalendarClock, 'cp.st_schedule', !!d.schedule], ['/payouts', Banknote, 'cp.st_bank', !!d.bank]] as const
+  return <div className="apply"><ApplyHow />
+    <div className="astart"><h2>{t('cp.no_jobs')}</h2><p className="muted">{t('cp.start_how')}</p></div>
+    <nav className="menu icons" aria-label={t('cp.apply_title')}>{steps.map(([to, I, k, ok]) => <Link key={to} to={to}><i><I size={21} aria-hidden /></i><span><b>{t(k)}</b><small className={ok ? 'ok-text' : 'muted'}>{t(ok ? 'cp.st_done' : k + '_d')}</small></span><ChevronRight size={20} aria-hidden /></Link>)}</nav>
+    <Link className="btn wide" to="/profile">{t('cp.st_go')}</Link><a className="link" href="/">{t('cp.to_customer')}</a></div>
+}
 function Home() {
-  const { t, me, refresh, toast } = useApp()
+  const { t, me } = useApp()
   const q = useApi('/check/pro/profile'), list = useApi<Row[]>('/check/pro/bookings')
   usePolling(list.reload)
   const none = q.error?.code === 'no_expert'
   const top = <header className="bar"><h1>{none ? t('cp.apply_title') : me!.name}</h1><BellLink /></header>
-  const sent = () => { toast(t('cp.sent')); refresh(); q.reload(); list.reload() }
-  if (none) return <>{top}<main><div className="apply first"><ProfileForm apply done={sent} /><a className="link" href="/">{t('cp.to_customer')}</a></div></main></>
-  return <>{top}<main><LocalJobs /><Load q={q}>{({ expert: e, regions, docs }) => <>
+  if (none) return <>{top}<main><Start /></main></>
+  return <>{top}<main><LocalJobs /><Load q={q}>{({ expert: e, regions }) => <>
     <Banner e={e} />
-    {['needs_info', 'rejected'].includes(e.status) && <div className="apply"><p className="note">{t('cp.again')}</p><ProfileForm apply had={docs} regions={regions} prev={{ ...e, photo: '' }} done={sent} /></div>}
+    {['needs_info', 'rejected'].includes(e.status) && <div className="apply"><Link className="btn wide" to="/profile">{t('cp.fix')}</Link></div>}
     {e.status !== 'suspended' && (!regions.length || !Object.keys(e.hours).length) && <div className="next"><b>{t('cp.need_schedule')}</b><Link className="btn" to="/schedule">{t('cp.schedule')}</Link></div>}
     <Load q={list}>{(d) => {
       const pick = (s: string, k: string) => d.filter((b: Row) => b.status === s).sort((x: Row, y: Row) => x[k].localeCompare(y[k]))
       const groups = [['cp.g_requested', pick('requested', 'accept_by')], ['cp.g_working', d.filter((b: Row) => ['inspecting', 'reporting', 'disputed'].includes(b.status) || b.revise_requested_at || b.revising_at)], ['cp.g_confirmed', pick('confirmed', 'slot_start')], ['cp.g_accepted', pick('accepted', 'pay_by')], ['cp.g_past', d.filter((b: Row) => ['completed', 'cancelled', 'no_show'].includes(b.status) && !b.revise_requested_at && !b.revising_at)]] as [string, Row[]][]
-      return d.length ? groups.filter(([, g]) => g.length).map(([k, g]) => <section key={k}><h2>{t(k)}</h2><div className="rows">{g.map((b) => <Job key={b.id} b={b} />)}</div></section>) : e.status === 'approved' && <p className="state">{t('cp.no_jobs')}</p>
+      return d.length ? groups.filter(([, g]) => g.length).map(([k, g]) => <section key={k}><h2>{t(k)}</h2><div className="rows">{g.map((b) => <Job key={b.id} b={b} />)}</div></section>) : <p className="state">{t('cp.no_jobs')}</p>
     }}</Load></>}</Load></main></>
 }
 function Booking() {
@@ -64,27 +74,25 @@ function Booking() {
     </>
   }}</Load></Page>
 }
-function ScheduleForm({ d }: { d: Row }) {
-  const { t, toast } = useApp()
-  const [hours, setHours] = useState<Row>(Object.keys(d.expert.hours).length ? d.expert.hours : Object.fromEntries([1, 2, 3, 4, 5, 6].map((x) => [x, ['08:00', '18:00']])))
-  const [fees, setFees] = useState<Record<string, number>>(Object.fromEntries(d.regions.map((r: Row) => [r.region_id, r.travel_fee])))
-  return <Form submit={t('save')} init={{ closed_dates: d.expert.closed_dates }} fields={[{ k: 'closed_dates', label: t('cp.off_days'), type: 'tags', hint: '2027-02-05, 2027-02-06' }]} onSubmit={async (v) => { await api('PUT', '/check/pro/schedule', { ...v, hours, regions: Object.entries(fees).map(([k, x]) => ({ region_id: Number(k), travel_fee: x })) }); toast(t('ok.saved')) }}>{() => <>
-    <div className="field"><span className="label">{t('ck.hours')}</span><Hours hours={hours} setHours={setHours} /></div>
-    <div className="field"><span className="label">{t('ck.travel')}</span><small>{t('cp.regions_hint')}</small><RegionFees fees={fees} setFees={setFees} /></div>
-  </>}</Form>
-}
-const NeedExpert = ({ q, children }: { q: ReturnType<typeof useApi>; children: (d: any) => ReactNode }) => q.error?.code === 'no_expert' ? <Navigate to="/" replace /> : <Load q={q}>{children}</Load>
 function Schedule() {
-  const { t } = useApp()
+  const { t, me, toast } = useApp()
   const q = useApi('/check/pro/profile')
-  return <Page title={t('cp.schedule')} back={false}><section><NeedExpert q={q}>{(d) => <ScheduleForm d={d} />}</NeedExpert></section></Page>
+  return <Page title={t('cp.schedule')} back={false}><div className="apply">{q.error?.code === 'no_expert'
+    ? <><p className="note">{t('cp.before_schedule')}</p><ScheduleForm prev={readDraft(me!.id).schedule ?? {}} save={async (v) => { saveDraft(me!.id, { schedule: v }); toast(t('cp.kept')) }} /></>
+    : <Load q={q}>{(d) => <ScheduleForm prev={{ ...d.expert, regions: d.regions }} save={async (v) => { await api('PUT', '/check/pro/schedule', v); toast(t('ok.saved')) }} />}</Load>}</div></Page>
 }
 function Profile() {
-  const { t, refresh, toast } = useApp()
+  const { t, me, refresh, toast } = useApp()
+  const go = useNavigate()
   const q = useApi('/check/pro/profile')
   const { busy, run } = useAction()
-  return <Page title={t('cp.profile')} back={false}><NeedExpert q={q}>{({ expert: e, docs, photos }) => <><Banner e={e} /><div className="apply"><p className="note">{t('cp.review_note')}</p><ProfileForm key={e.id} apply={false} had={docs} prev={{ ...e, photo: photos.at(-1)?.id ?? '' }} done={() => { toast(t('ok.saved')); q.reload(); refresh() }} /></div></>}</NeedExpert>
-    <section className="foot"><Lang /><a className="btn line" href="/">{t('cp.to_customer')}</a><Btn kind="line" busy={busy} onClick={() => leaveSafely(t).then((ok) => ok && run(async () => { await api('POST', '/auth/logout'); await refresh() }))}>{t('logout')}</Btn></section></Page>
+  const none = q.error?.code === 'no_expert', again = ['needs_info', 'rejected'].includes(q.data?.expert.status)
+  const sent = () => { toast(t('cp.sent')); refresh(); go('/') }
+  return <><header className="bar"><h1>{t(none || again ? 'cp.apply_title' : 'cp.profile')}</h1><BellLink /></header><main>
+    {none ? <div className="apply"><ApplyHow /><ProfileForm apply done={sent} /></div> : <Load q={q}>{({ expert: e, docs, photos }) => <><Banner e={e} /><div className="apply">{again
+      ? <><p className="note">{t('cp.again')}</p><ProfileForm key={e.id} apply had={docs} prev={{ ...e, photo: photos.at(-1)?.id ?? '' }} done={sent} /></>
+      : <><p className="note">{t('cp.review_note')}</p><ProfileForm key={e.id} apply={false} had={docs} prev={{ ...e, photo: photos.at(-1)?.id ?? '' }} done={() => { toast(t('ok.saved')); q.reload(); refresh() }} /></>}</div></>}</Load>}
+    <section className="foot"><Lang /><a className="btn line" href="/">{t('cp.to_customer')}</a><Btn kind="line" busy={busy} onClick={() => leaveSafely(t).then((ok) => ok && run(async () => { await api('POST', '/auth/logout'); await refresh() }))}>{t('logout')}</Btn></section></main></>
 }
 function Shell() {
   const { t, me } = useApp()
@@ -92,7 +100,7 @@ function Shell() {
   useEffect(() => { scrollTo(0, 0) }, [loc.pathname])
   useSync()
   const tabs = [['/', ClipboardList, 'cp.jobs'], ['/schedule', CalendarClock, 'cp.schedule'], ['/payouts', Banknote, 'cpo.title'], ['/profile', IdCard, 'cp.profile']] as const
-  return <div className="app pro"><Auth why="cp.login_why"><Routes>
+  return <div className={'app pro' + (/^\/inspect\/|\/report$/.test(loc.pathname) ? '' : ' flat')}><Auth why="cp.login_why"><Routes>
     <Route path="/" element={<Home />} />
     <Route path="/bookings/:id" element={<Booking />} />
     <Route path="/bookings/:id/report" element={<ProReport />} />

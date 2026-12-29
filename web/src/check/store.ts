@@ -1,5 +1,6 @@
 // 현장 검수의 휴대전화 저장과 전송. 화면은 여기의 값을 보여 주고, 연결되면 아직 보내지 않은 것만 보낸다.
 // 고객과 판매자의 이름과 전화번호는 저장하지 않는다.
+import { dropDraft } from './draft.ts'
 import { BASE_PHOTOS, itemsFor, PHOTOS_PER_ITEM, PHOTOS_PER_JOB, problems, type AnswerRow, type Checklist, type Item } from '../../../shared/inspection.ts'
 import { api, ApiError, newKey, type Row } from '../lib.tsx'
 
@@ -349,5 +350,6 @@ export async function leaveSafely(t: (k: string, p?: Row) => string) {
   const n = await unsentTotal()
   if (n > 0 && !confirm(t('ci.leave_warn', { n }))) return false
   await wipe()
+  dropDraft()
   return true
 }

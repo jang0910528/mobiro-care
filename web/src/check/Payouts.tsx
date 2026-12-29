@@ -4,14 +4,21 @@ import { BANKS } from '../../../shared/banks.ts'
 import { api, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { Form, Load, Sheet } from '../ui.tsx'
-import { Link, Navigate } from 'react-router'
+import { Lock } from 'lucide-react'
+import { Link } from 'react-router'
+import { readDraft, saveDraft } from './draft.ts'
 import { carName } from './Bookings.tsx'
 
+function BankForm({ prev, save }: { prev: Row; save: (v: { bin: string; account: string; holder: string }) => Promise<unknown> }) {
+  const { t } = useApp()
+  return <Form submit={t('save')} init={prev} fields={[{ k: 'bin', label: t('cka.bank'), type: 'select', req: true, opts: [['', '-'], ...Object.entries(BANKS).sort((a, b) => a[1].localeCompare(b[1]))].slice(prev.bin ? 1 : 0) as [string, string][] }, { k: 'account', label: t('cka.account'), req: true, pattern: '[0-9A-Za-z\\s.\\-]{4,30}' }, { k: 'holder', label: t('cka.holder'), req: true, hint: t('cpo.holder_hint') }]} onSubmit={(v) => save({ bin: v.bin, account: v.account.replace(/[\s.-]/g, ''), holder: v.holder })} />
+}
 export function Payouts() {
-  const { t, money, date, toast } = useApp()
+  const { t, me, money, date, toast } = useApp()
   const q = useApi('/check/pro/payouts')
   const [bank, setBank] = useState(false), now = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7), [m, setM] = useState(now)
-  if (q.error?.code === 'no_expert') return <Navigate to="/" replace />
+  // 신청하기 전에는 받을 계좌만 미리 적어 둔다. 신청서를 낼 때 함께 보낸다
+  if (q.error?.code === 'no_expert') return <Page title={t('cpo.title')} back={false}><div className="apply"><p className="note">{t('cp.before_bank')}</p><div className="aform"><article><h2>{t('cpo.account')}<span className="abadge grey"><Lock size={15} aria-hidden />{t('cp.docs_only')}</span></h2><p className="small muted">{t('cpo.bank_note')}</p><BankForm prev={readDraft(me!.id).bank ?? {}} save={async (v) => { saveDraft(me!.id, { bank: v }); toast(t('cp.kept')) }} /></article></div></div></Page>
   return <Page title={t('cpo.title')} back={false}><Load q={q}>{(d) => <>
     <section className="payday"><p>{t('cpo.next', { date: date(d.next.date, { long: true }) })}</p><strong>{money(d.next.amount)}</strong>{d.debit > 0 && <p className="muted">{t('cpo.debit_left', { v: money(d.debit) })}</p>}</section>
     {d.bank.state !== 'ok' && <div className={'next' + (d.bank.state === 'waiting' ? ' calm' : '')}><b>{t(`cpo.my_${d.bank.state}`)}</b>{d.bank.note && <span>{d.bank.note}</span>}{d.bank.state !== 'waiting' && <button type="button" className="btn" onClick={() => setBank(true)}>{t('cpo.bank_set')}</button>}</div>}
@@ -21,7 +28,7 @@ export function Payouts() {
       {p.reversed_at && <small className="bad-text">{t('cpo.reversed', { at: date(p.reversed_at) })} {p.unreturned && `${t('cpo.unreturned')} `}{p.reverse_reason}</small>}<details><summary>{t('cpo.included', { n: p.items.length })}</summary><ul className="plain">{p.items.map((i: Row) => <li key={i.id} className="split"><Link className="link" to={`/bookings/${i.id}`}>{i.code}, {carName(i)}</Link><span>{money(i.amount)}</span></li>)}</ul></details></li>)}</ul>
       <div className="csvrow"><input type="month" aria-label={t('f.month')} value={m} max={now} onChange={(e) => e.target.value && setM(e.target.value)} /><a className="btn line" href={`/api/check/pro/payouts.csv?month=${m}`}>{t('cpo.csv')}</a></div></> : <p className="muted">{t('cpo.no_history')}</p>}</section>
     <section><h2>{t('cpo.account')}</h2>{d.bank.account ? <p>{d.bank.bank}, {d.bank.account}, {d.bank.holder}</p> : d.old_bank && <p className="note">{t('cpo.old_bank', { v: d.old_bank })}</p>}{d.bank.account && <button type="button" className="link" onClick={() => setBank(true)}>{t('cpo.bank_change')}</button>}</section>
-    {bank && <Sheet title={t('cpo.account')} onClose={() => setBank(false)}><p className="muted">{t('cpo.bank_note')}</p><Form submit={t('save')} init={d.bank} fields={[{ k: 'bin', label: t('cka.bank'), type: 'select', req: true, opts: [['', '-'], ...Object.entries(BANKS).sort((a, b) => a[1].localeCompare(b[1]))].slice(d.bank.bin ? 1 : 0) as [string, string][] }, { k: 'account', label: t('cka.account'), req: true }, { k: 'holder', label: t('cka.holder'), req: true, hint: t('cpo.holder_hint') }]} onSubmit={async (v) => { await api('PUT', '/check/pro/bank', { ...v, account: v.account.replace(/[\s.-]/g, '') }); toast(t('ok.saved')); setBank(false); q.reload() }} /></Sheet>}
+    {bank && <Sheet title={t('cpo.account')} onClose={() => setBank(false)}><p className="muted">{t('cpo.bank_note')}</p><BankForm prev={d.bank} save={async (v) => { await api('PUT', '/check/pro/bank', v); toast(t('ok.saved')); setBank(false); q.reload() }} /></Sheet>}
   </>}</Load></Page>
 }
 /** 예약 상세의 지급 상태 */

@@ -55,7 +55,7 @@ export const Lang = ({ short }: { short?: boolean }) => {
 /* ── 선언형 폼 ── */
 export type F = {
   k: string; label: string; type?: 'text' | 'area' | 'int' | 'money' | 'date' | 'select' | 'check' | 'tags' | 'multi' | 'files' | 'photo' | 'tel' | 'email' | 'password' | 'num'
-  opts?: [string | number, string][]; req?: boolean; hint?: string; kind?: string; half?: boolean; min?: string | number; max?: string | number; accept?: string; show?: (v: Row) => boolean; auto?: string
+  opts?: [string | number, string][]; req?: boolean; hint?: string; kind?: string; half?: boolean; min?: string | number; max?: string | number; accept?: string; show?: (v: Row) => boolean; auto?: string; pattern?: string
   /** 입력 칸 대신 그 자리에 보여 줄 내용 */
   view?: (v: Row) => ReactNode
 }
@@ -114,7 +114,7 @@ export function Form({ fields, init = {}, submit, onSubmit, children, foot }: { 
           <label className="pick">{uploading ? <span className="spinner small" /> : <Upload size={20} aria-hidden />}<span>{t('attach')}</span><input id={base.id} type="file" accept={f.accept ?? 'image/*'} multiple={f.type === 'files'} onChange={(e) => { pick(f, e.target.files); e.target.value = '' }} /></label>
         </div>
       }
-      default: return <input {...base} type={f.type ?? 'text'} min={f.min} max={f.max} autoComplete={f.auto ?? 'off'} value={v[f.k] ?? ''} onChange={on} />
+      default: return <input {...base} type={f.type ?? 'text'} min={f.min} max={f.max} pattern={f.pattern} autoComplete={f.auto ?? 'off'} value={v[f.k] ?? ''} onChange={on} />
     }
   }
   return (
