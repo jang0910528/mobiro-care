@@ -90,6 +90,7 @@ PUT /api/admin/translations|화면 문구 수정
 GET /api/check/catalog|차급별 가격, 차종, 부가 서비스 가격, 취소 수수료
 GET /api/check/experts|조건(차종, 지역, 날짜)에 맞는 승인된 전문가와 예상 금액
 GET /api/check/experts/:id|전문가 소개
+GET /api/check/experts/:id/days|60일 안에서 빈 시간이 있는 날
 GET /api/check/experts/:id/slots|날짜별 예약 가능 시간
 POST /api/check/bookings|검수 신청. 금액과 시간은 서버가 다시 확인
 GET /api/check/bookings|내 검수 예약

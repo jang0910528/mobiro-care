@@ -17,13 +17,15 @@ const HOUR = 3600e3
 const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 
-export async function checkSlots(db: Db, expert: Row, date: string, now = new Date()): Promise<{ time: string; start: Date; end: Date; free: boolean }[]> {
+type Slot = { time: string; start: Date; end: Date; free: boolean }
+/** from부터 to까지의 시간에 걸릴 수 있는 예약 */
+const takenOf = (db: Db, id: string, from: string, to: string) => q(`SELECT slot_start, slot_end FROM check_bookings WHERE expert_id=$1 AND status=ANY($2) AND slot_start < $4 AND slot_end > $3`,
+  [id, CHECK_OCCUPYING, new Date(localToUtc(from, '00:00', CHECK_TZ).getTime() - 24 * HOUR), new Date(localToUtc(to, '00:00', CHECK_TZ).getTime() + 48 * HOUR)], db)
+function slotsOf(expert: Row, date: string, taken: Row[], now: Date): Slot[] {
   const today = localDate(now, CHECK_TZ)
   const hours = expert.hours[new Date(date + 'T00:00:00Z').getUTCDay()]
   if (!hours || expert.closed_dates.includes(date) || date < today || date > addDays(today, 60)) return []
   const [open, close] = hours.map(minutes)
-  const taken = await q(`SELECT slot_start, slot_end FROM check_bookings WHERE expert_id=$1 AND status=ANY($2) AND slot_start < $4 AND slot_end > $3`,
-    [expert.id, CHECK_OCCUPYING, new Date(localToUtc(date, '00:00', CHECK_TZ).getTime() - 24 * HOUR), new Date(localToUtc(date, '00:00', CHECK_TZ).getTime() + 48 * HOUR)], db)
   const closed = date === today && !canBookToday(now)
   const out = []
   for (let m = Math.ceil(open / 60) * 60; m + CHECK_HOURS * 60 <= close; m += 60) {
@@ -32,6 +34,12 @@ export async function checkSlots(db: Db, expert: Row, date: string, now = new Da
     out.push({ time: hhmm(m), start, end, free })
   }
   return out
+}
+export const checkSlots = async (db: Db, expert: Row, date: string, now = new Date()) => slotsOf(expert, date, await takenOf(db, expert.id, date, date), now)
+/** 오늘부터 60일 안에서 빈 시간이 있는 날. 달력에 쓴다 */
+export async function checkDays(db: Db, expert: Row, now = new Date()): Promise<string[]> {
+  const today = localDate(now, CHECK_TZ), taken = await takenOf(db, expert.id, today, addDays(today, 60))
+  return Array.from({ length: 61 }, (_, i) => addDays(today, i)).filter((d) => slotsOf(expert, d, taken, now).some((x) => x.free))
 }
 
 export const lockCheck = async (db: Db, id: string) => must(await one('SELECT * FROM check_bookings WHERE id=$1 FOR UPDATE', [id], db))

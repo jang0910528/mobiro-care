@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { CalendarCheck, ChevronLeft, ChevronRight } from 'lucide-react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, ApiError, isoDay, newKey, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
@@ -6,22 +7,46 @@ import { Btn, Load, Login } from '../ui.tsx'
 import { Face } from './Experts.tsx'
 import { ModelSelect, RefundRules, useCatalog } from './Home.tsx'
 import { RegionField } from './Where.tsx'
-import { carTitle } from '../../../shared/check.ts'
+import { CHECK_HOURS, carTitle } from '../../../shared/check.ts'
 
 export function Breakdown({ inspection, contract, travel, total }: { inspection: number; contract: number; travel: number; total: number }) {
   const { t, money } = useApp()
   return <table className="tariff breakdown"><tbody><tr><th scope="row">{t('ck.inspection_fee')}</th><td>{money(inspection)}</td></tr>{contract > 0 && <tr><th scope="row">{t('ck.contract')}</th><td>{money(contract)}</td></tr>}<tr><th scope="row">{t('ck.travel_fee')}</th><td>{travel ? money(travel) : t('ck.free')}</td></tr><tr className="grand"><th scope="row">{t('ck.total')}</th><td>{money(total)}</td></tr></tbody></table>
 }
-function Slots({ id, date, time, onChange }: { id: string; date: string; time: string; onChange: (d: string, t: string) => void }) {
-  const { t } = useApp()
-  const q = useApi(`/check/experts/${id}/slots?date=${date}`)
-  const days = Array.from({ length: 61 }, (_, i) => new Date(Date.parse(isoDay()) + i * 864e5).toISOString().slice(0, 10))
-  const on = useRef<HTMLButtonElement>(null)
-  useEffect(() => { on.current?.scrollIntoView({ block: 'nearest', inline: 'center' }) }, [])
-  return <>
-    <div className="days" role="group" aria-label={t('choose_date')}>{days.map((d) => <button type="button" key={d} ref={d === date ? on : undefined} aria-pressed={d === date} onClick={() => onChange(d, '')}><small>{t('day.' + new Date(d).getUTCDay())}</small><b>{Number(d.slice(8))}</b><small>{t('month_short', { n: Number(d.slice(5, 7)) })}</small></button>)}</div>
-    <Load q={q}>{(d) => d.slots.some((s: Row) => s.free) ? <div className="slots" role="group" aria-label={t('ck.when')}>{d.slots.map((s: Row) => <button type="button" key={s.time} disabled={!s.free} aria-pressed={s.time === time} onClick={() => onChange(date, s.time)}>{s.time}</button>)}</div> : <p className="state">{t('ck.no_slots')}</p>}</Load>
-  </>
+/** 60일 안의 날을 고르는 달력. 빈 시간이 없는 날은 고를 수 없다 */
+function Month({ days, value, onPick }: { days: string[]; value: string; onPick: (d: string) => void }) {
+  const { t, lang, date } = useApp()
+  const first = isoDay().slice(0, 7), last = isoDay(60).slice(0, 7)
+  const [m, setM] = useState((value || days[0] || first).slice(0, 7))
+  const at = (n: number) => { const [y, k] = m.split('-').map(Number); return new Date(Date.UTC(y, k - 1 + n, 1)).toISOString().slice(0, 7) }
+  // 한국은 일요일, 베트남은 월요일부터
+  const from = lang === 'ko' ? 0 : 1, lead = (new Date(m + '-01').getUTCDay() - from + 7) % 7
+  const count = new Date(Date.parse(at(1) + '-01') - 864e5).getUTCDate(), today = isoDay()
+  return <div className="bcal">
+    <header><button type="button" className="icon" aria-label={t('ck.month_prev')} disabled={m <= first} onClick={() => setM(at(-1))}><ChevronLeft size={22} aria-hidden /></button>
+      <b aria-live="polite">{new Intl.DateTimeFormat(lang === 'ko' ? 'ko-KR' : 'vi-VN', { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(m + '-01'))}</b>
+      <button type="button" className="icon" aria-label={t('ck.month_next')} disabled={m >= last} onClick={() => setM(at(1))}><ChevronRight size={22} aria-hidden /></button></header>
+    <div className="week" aria-hidden>{Array.from({ length: 7 }, (_, i) => (i + from) % 7).map((w) => <span key={w} className={w === 0 ? 'sun' : undefined}>{t(`day.${w}`)}</span>)}</div>
+    <div className="dates" role="group" aria-label={t('choose_date')}>{Array.from({ length: count }, (_, i) => {
+      const d = `${m}-${String(i + 1).padStart(2, '0')}`
+      return <button type="button" key={d} style={i ? undefined : { gridColumnStart: lead + 1 }} disabled={!days.includes(d)} aria-pressed={d === value} aria-label={date(d, { long: true })} className={d === today ? 'today' : undefined} onClick={() => onPick(d)}>{i + 1}</button>
+    })}</div>
+    <p className="small muted">{t('ck.cal_note')}</p>
+  </div>
+}
+function Slots({ id, date: want, time, onChange }: { id: string; date: string; time: string; onChange: (d: string, t: string) => void }) {
+  const { t, date: show } = useApp()
+  const days = useApi<{ days: string[] }>(`/check/experts/${id}/days`)
+  const times = useRef<HTMLDivElement>(null)
+  // 고른 날이 없으면 가장 빠른 날을 먼저 보여 준다
+  const day = want >= isoDay() ? want : days.data?.days[0] ?? ''
+  const q = useApi(day ? `/check/experts/${id}/slots?date=${day}` : null)
+  return <Load q={days}>{({ days: list }) => !list.length ? <p className="state">{t('ck.no_days')}</p> : <>
+    <Month days={list} value={day} onPick={(d) => { onChange(d, ''); times.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }} />
+    <div className="times" ref={times}><h3>{show(day, { long: true })}</h3>
+      <Load q={q}>{(d) => d.slots.some((s: Row) => s.free) ? <>{([['ck.am', d.slots.filter((s: Row) => s.time < '12')], ['ck.pm', d.slots.filter((s: Row) => s.time >= '12')]] as [string, Row[]][]).filter(([, l]) => l.length).map(([k, l]) => <div key={k}><h4>{t(k)}</h4><div className="slots" role="group" aria-label={t(k)}>{l.map((s) => <button type="button" key={s.time} disabled={!s.free} aria-pressed={s.time === time} onClick={() => onChange(day, s.time)}>{s.time}</button>)}</div></div>)}
+        {time && <p className="chosen-time" role="status"><CalendarCheck size={20} aria-hidden /><span>{show(day, { long: true })} <b>{time}~{String(Number(time.slice(0, 2)) + CHECK_HOURS).padStart(2, '0')}{time.slice(2)}</b></span></p>}</> : <p className="state">{t('ck.no_slots')}</p>}</Load></div>
+  </>}</Load>
 }
 const STEPS = ['vehicle', 'place', 'time', 'confirm'] as const
 export function Book() {
@@ -86,7 +111,7 @@ export function Book() {
           {(['accompany', 'proxy'] as const).map((k) => <label key={k}><input type="radio" name="mode" value={k} checked={v.mode === k} onChange={on('mode')} /><span><b>{t(`ck.mode_${k}`)}</b><small>{t(`ck.mode_${k}_d`)}</small></span></label>)}
           {c.contractPrice != null && <label><input type="checkbox" name="contract" checked={v.contract} onChange={on('contract')} /><span><b>{t('ck.contract')}</b><small>{t('ck.contract_d')}</small></span><span className="cost">+{money(c.contractPrice)}</span></label>}
         </div></section></>}
-        {step === 2 && <section><h2>{t('ck.pick_time')}</h2><p className="muted">{t('ck.time_note')}</p><Slots id={id!} date={day} time={v.time} onChange={(d, time) => { setBad(''); set({ date: d, time }) }} />
+        {step === 2 && <section><h2>{t('ck.pick_time')}</h2><p className="muted">{t('ck.time_note')}</p><Slots id={id!} date={v.date ?? ''} time={v.time} onChange={(d, time) => { setBad(''); set({ date: d, time }) }} />
           <label className="field">{t('ck.ask')}<textarea name="notes" rows={3} maxLength={1000} placeholder={t('ck.ask_hint')} value={v.notes} onChange={on('notes')} /></label></section>}
         {step === 3 && m && area && <><section><h2>{t('ck.check_once')}</h2><dl className="info">
           {([['ck.expert', <span className="withface"><Face e={e} />{e.name}</span>], ['ck.s_vehicle', `${carTitle(m)}, ${v.year}`], ['ck.s_time', `${date(day, { long: true })} ${v.time}`], ['ck.s_place', `${v.address}, ${L(area, 'name')}`], ['ck.modes', t(`ck.mode_${v.mode}`)]] as const).map(([k, x]) => <div className="pair" key={k}><dt>{t(k)}</dt><dd>{x}</dd></div>)}</dl>

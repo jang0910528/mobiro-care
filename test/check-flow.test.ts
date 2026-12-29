@@ -194,6 +194,10 @@ describe('가격과 전문가 찾기', () => {
     assert.deepEqual(slots.filter((s: any) => s.free).map((s: any) => s.time), ['07:00', '13:00', '14:00', '15:00', '16:00'])
     assert.equal(slots.at(-1).time, '16:00')
     assert.deepEqual((await new Client().get(`/check/experts/${e.expertId}/slots?date=${tomorrow(61)}`)).json.slots, [])
+    // 달력의 날과 날짜별 빈 시간이 같다: 쉬는 날과 꽉 찬 날은 빠진다
+    const days = (await new Client().get(`/check/experts/${e.expertId}/days`)).json.days
+    assert.ok(days.includes(d)); for (const n of [0, 1, 2, 3, 4, 5, 6, 7, 60]) assert.equal(days.includes(tomorrow(n)), (await new Client().get(`/check/experts/${e.expertId}/slots?date=${tomorrow(n)}`)).json.slots.some((x: any) => x.free), tomorrow(n))
+    await q('UPDATE check_experts SET closed_dates=$2 WHERE id=$1', [e.expertId, [d]]); assert.ok(!(await new Client().get(`/check/experts/${e.expertId}/days`)).json.days.includes(d)); await q(`UPDATE check_experts SET closed_dates='{}' WHERE id=$1`, [e.expertId])
     const row = await one('SELECT * FROM check_experts WHERE id=$1', [e.expertId])
     const now = localToUtc(d, '10:30', 'Asia/Ho_Chi_Minh')
     assert.deepEqual((await checkSlots(pool, row!, d, now)).filter((s) => s.free).map((s) => s.time), ['14:00', '15:00', '16:00'])

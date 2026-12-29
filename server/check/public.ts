@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { must, one, pool, q, settings } from '../core.ts'
 import { day, idOf } from '../http.ts'
-import { checkSlots } from './bookings.ts'
+import { checkDays, checkSlots } from './bookings.ts'
 
 export const LIVE_EXPERT = `e.status='approved' AND u.status='active'`
 // 공개 정보만 고른다. 연락처와 계좌는 여기에 넣지 않는다
@@ -45,6 +45,7 @@ export default async function (app: FastifyInstance) {
       FROM check_reviews r JOIN check_bookings b ON b.id=r.booking_id JOIN users cu ON cu.id=r.user_id LEFT JOIN LATERAL (SELECT content FROM check_reports WHERE booking_id=b.id ORDER BY edition DESC LIMIT 1) p ON true
       WHERE r.expert_id=$1 AND r.status<>'hidden' ORDER BY r.created_at DESC LIMIT 50`, [idOf(req)]),
   }))
+  app.get('/api/check/experts/:id/days', async (req) => ({ days: await checkDays(pool, must(await one(`SELECT e.* FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1 AND ${LIVE_EXPERT}`, [idOf(req)]))) }))
   app.get('/api/check/experts/:id/slots', async (req) => {
     const { date } = z.object({ date: day }).parse(req.query)
     const e = must(await one(`SELECT e.* FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1 AND ${LIVE_EXPERT}`, [idOf(req)]))
