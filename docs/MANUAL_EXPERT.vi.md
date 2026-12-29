@@ -4,7 +4,7 @@ Truy cập địa chỉ CHECK, thêm `/pro` ở cuối.
 
 ## Bắt đầu
 
-1. Đăng ký bằng số điện thoại, vào **Hồ sơ > Điền hồ sơ** để điền phần giới thiệu, kinh nghiệm sửa chữa (từ 3 năm), chứng chỉ sửa chữa ô tô (bắt buộc), bằng cấp hoặc xác nhận công tác (nếu có), thiết bị rồi gửi. Khu vực, giờ làm việc và tài khoản nhận tiền đã lưu trước khi gửi sẽ được gửi cùng hồ sơ. Bạn cũng có thể thêm sau khi được duyệt. Người đang buôn xe cũ không thể đăng ký.
+1. Đăng ký bằng số điện thoại, điền ở màn hình đầu tiên phần giới thiệu, kinh nghiệm sửa chữa (từ 3 năm), chứng chỉ sửa chữa ô tô (bắt buộc), bằng cấp hoặc xác nhận công tác (nếu có), thiết bị rồi gửi. Khu vực, giờ làm việc và tài khoản nhận tiền đã lưu trước khi gửi sẽ được gửi cùng hồ sơ. Bạn cũng có thể thêm sau khi được duyệt. Người đang buôn xe cũ không thể đăng ký.
 2. Kết quả được gửi qua thông báo. Nếu cần **bổ sung**, hãy sửa và gửi lại.
 3. Trong **Hồ sơ > Khu vực và giờ làm việc**, lưu khu vực, phí đi lại, giờ làm việc và ngày nghỉ. Khách chỉ thấy bạn sau khi bạn lưu.
 
@@ -14,6 +14,8 @@ Truy cập địa chỉ CHECK, thêm `/pro` ở cuối.
 2. Sau khi bạn nhận, khách chuyển tiền cho MOBIRO. Lịch chưa được xác nhận nên bạn chưa cần đi.
 3. Khi đã nhận tiền, bạn có thông báo **đã xác nhận**. Lúc này bạn thấy địa chỉ, số điện thoại của khách và người bán.
 4. Nếu không đi được, hãy bấm **Hủy lịch** ngay. Khách được hoàn toàn bộ tiền. Hủy nhiều lần có thể bị tạm dừng hoạt động.
+
+Khi được duyệt, màn hình đầu tiên chuyển thành **Trang chủ**: số lịch mới, đang làm, đã xong và các yêu cầu mới, sắp xếp theo hạn trả lời, ngày hẹn hoặc giá. Trước khi được duyệt, nơi này hiện mẫu đăng ký hoặc trạng thái xét duyệt.
 
 Mục **Lịch hẹn** chia thành **Mới**, **Đang làm**, **Xong**, **Hủy**. Mục **Tiến độ** cho biết từng lịch đang ở bước nào và việc cần làm. Trong **Lịch sử**, bạn tìm lịch cũ theo tháng, xe, mã lịch hoặc tên khách và xem các thay đổi theo thời gian.
 

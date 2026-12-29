@@ -1,14 +1,14 @@
-import { Banknote, CalendarClock, ChevronRight, ClipboardList, IdCard, Landmark, ListChecks, MapPin, Phone, type LucideIcon } from 'lucide-react'
+import { Banknote, CalendarClock, ChevronRight, ClipboardList, House, IdCard, Landmark, ListChecks, MapPin, Phone, type LucideIcon } from 'lucide-react'
 import { StrictMode, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router'
 import { api, AppProvider, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Alerts, Auth, BellLink, Page } from '../shell.tsx'
-import { Btn, CarTile, Form, Lang, Load, Sheet, Status, Timeline } from '../ui.tsx'
+import { Btn, Form, Lang, Load, Sheet, Status, Timeline } from '../ui.tsx'
 import '../style.css'
 import '../app.css'
 import './check.css'
-import { ApplyHow, ProfileForm, ScheduleForm } from './Apply.tsx'
+import { ProfileForm, ScheduleForm } from './Apply.tsx'
 import { readDraft, saveDraft } from './draft.ts'
 import { Inspect, LocalJobs, FieldPanel, ProReport, useSync } from './Inspect.tsx'
 import { leaveSafely, tidyWorker } from './store.ts'
@@ -17,39 +17,19 @@ import { Face } from './Experts.tsx'
 import { Seg } from './parts.tsx'
 import { BANKS } from '../../../shared/banks.ts'
 import { BankPage, PayLine, Payouts } from './Payouts.tsx'
+import { Banner, GROUPS, groupOf, Job, revising, ApplyForm } from './pro-parts.tsx'
+import { ProHome } from './ProHome.tsx'
 import { Safe } from './Safe.tsx'
 
-const Banner = ({ e }: { e: Row }) => {
-  const { t } = useApp()
-  return e.status === 'approved' ? null : <div className={'next' + (['applied', 'reviewing'].includes(e.status) ? ' calm' : '')}><b>{t(`cp.is_${e.status}`)}</b>{e.review_note && <span>{e.review_note}</span>}</div>
-}
-function Job({ b }: { b: Row }) {
-  const { t, L, date, money } = useApp()
-  return <Link className="job" to={`/bookings/${b.id}`}><CarTile /><span className="grow"><b>{carName(b)}</b><span>{date(b.slot_start, { time: true })}</span><span className="small muted">{L(b, 'region')}, {t(`ck.mode_${b.mode}`)}</span>{b.status === 'requested' && <span className="small warn-text"><Left until={b.accept_by} /></span>}</span><span className="end"><Status s={b.status} ns="cst" />{!['cancelled', 'no_show'].includes(b.status) && <b>{money(b.share)}</b>}</span></Link>
-}
-/** 아직 신청하지 않은 사람의 '예약' 화면. 적을 것은 내 정보에 모여 있다 */
-function Start() {
-  const { t } = useApp()
-  return <div className="apply"><ApplyHow />
-    <div className="astart"><h2>{t('cp.no_jobs')}</h2><p className="muted">{t('cp.start_how')}</p></div>
-    <Link className="btn wide" to="/profile/edit">{t('cp.st_go')}</Link><a className="link" href="/">{t('cp.to_customer')}</a></div>
-}
-const revising = (b: Row) => !!(b.revise_requested_at || b.revising_at)
-const GROUPS = ['new', 'work', 'done', 'off'] as const
-const groupOf = (b: Row): (typeof GROUPS)[number] => (['requested', 'accepted'].includes(b.status) ? 'new' : ['cancelled', 'no_show'].includes(b.status) ? 'off' : b.status === 'completed' && !revising(b) ? 'done' : 'work')
 const by = (k: string) => (x: Row, y: Row) => (x[k] ?? '').localeCompare(y[k] ?? '')
-function Home() {
-  const { t, me } = useApp()
-  const q = useApi('/check/pro/profile'), list = useApi<Row[]>('/check/pro/bookings')
+/** 모든 예약을 접수, 진행, 완료, 취소로 나누어 본다 */
+function Jobs() {
+  const { t } = useApp()
+  const list = useApi<Row[]>('/check/pro/bookings')
   const [sp, setSp] = useSearchParams()
   usePolling(list.reload)
-  const none = q.error?.code === 'no_expert'
-  const top = <header className="bar"><h1>{none ? t('cp.apply_title') : me!.name}</h1><BellLink /></header>
-  if (none) return <>{top}<main><Start /></main></>
-  return <>{top}<main><LocalJobs /><Load q={q}>{({ expert: e, regions }) => <>
-    <Banner e={e} />
-    {['needs_info', 'rejected'].includes(e.status) && <div className="apply"><Link className="btn wide" to="/profile/edit">{t('cp.fix')}</Link></div>}
-    {e.status !== 'suspended' && (!regions.length || !Object.keys(e.hours).length) && <div className="next"><b>{t('cp.need_schedule')}</b><Link className="btn" to="/profile/schedule">{t('cp.schedule')}</Link></div>}
+  if (list.error?.code === 'no_expert') return <Page title={t('cp.jobs')} back={false}><p className="state">{t('cp.no_jobs')}</p></Page>
+  return <Page title={t('cp.jobs')} back={false} action={<BellLink />}>{list.error && <LocalJobs />}
     <Load q={list}>{(d: Row[]) => {
       const of = (k: string) => d.filter((b) => groupOf(b) === k)
       // 처음에는 비어 있지 않은 첫 칸을 연다
@@ -59,7 +39,7 @@ function Home() {
       return <><Seg label={t('cp.jobs')} on={on} flip={(k) => setSp({ tab: k }, { replace: true })} list={GROUPS.map((k) => [k, t(`cp.b_${k}`), of(k).length])} />
         {g.length ? parts.filter(([, x]) => x.length).map(([k, x]) => <section key={k}>{k && <h2>{t(k)}</h2>}<div className="rows">{x.map((b) => <Job key={b.id} b={b} />)}</div></section>) : <p className="state">{t(d.length ? `cp.none_${on}` : 'cp.no_jobs')}</p>}
         {['done', 'off'].includes(on) && g.length > 0 && <p className="center"><Link className="link" to="/working?tab=history">{t('cp.h_find')}</Link></p>}</>
-    }}</Load></>}</Load></main></>
+    }}</Load></Page>
 }
 const STEPS = ['confirmed', 'inspecting', 'reporting', 'completed']
 /** 진행 중인 예약 한 건: 어디까지 왔고 지금 무엇을 해야 하는지 */
@@ -139,23 +119,20 @@ function Profile() {
 /** 신청서와 프로필 고치기 */
 function EditProfile() {
   const { t, refresh, toast } = useApp()
-  const go = useNavigate()
   const q = useApi('/check/pro/profile')
-  const none = q.error?.code === 'no_expert', again = ['needs_info', 'rejected'].includes(q.data?.expert.status)
-  const sent = () => { toast(t('cp.sent')); refresh(); go('/') }
-  return <Page title={t(none || again ? 'cp.apply_title' : 'cp.m_form')}>
-    {none ? <div className="apply"><ApplyHow /><ProfileForm apply done={sent} /></div> : <Load q={q}>{({ expert: e, certs, docs, photos }) => <><Banner e={e} /><div className="apply">{again
-      ? <><p className="note">{t('cp.again')}</p><ProfileForm key={e.id} apply had={docs} hadCerts={certs} prev={{ ...e, photo: photos.at(-1)?.id ?? '' }} done={sent} /></>
-      : <><p className="note">{t('cp.review_note')}</p><ProfileForm key={e.id} apply={false} had={docs} hadCerts={certs} prev={{ ...e, photo: photos.at(-1)?.id ?? '' }} done={() => { toast(t('ok.saved')); q.reload(); refresh() }} /></>}</div></>}</Load>}</Page>
+  const apply = q.error?.code === 'no_expert' || ['needs_info', 'rejected'].includes(q.data?.expert.status)
+  return <Page title={t(apply ? 'cp.apply_title' : 'cp.m_form')}>{apply ? <ApplyForm q={q} /> : <Load q={q}>{({ expert: e, certs, docs, photos }) => <><Banner e={e} /><div className="apply"><p className="note">{t('cp.review_note')}</p>
+    <ProfileForm key={e.id} apply={false} had={docs} hadCerts={certs} prev={{ ...e, photo: photos.at(-1)?.id ?? '' }} done={() => { toast(t('ok.saved')); q.reload(); refresh() }} /></div></>}</Load>}</Page>
 }
 function Shell() {
   const { t, me } = useApp()
   const loc = useLocation()
   useEffect(() => { scrollTo(0, 0) }, [loc.pathname])
   useSync()
-  const tabs = [['/', ClipboardList, 'cp.jobs'], ['/working', ListChecks, 'cp.tab_work'], ['/payouts', Banknote, 'cpo.title'], ['/profile', IdCard, 'cp.profile']] as const
+  const tabs = [['/', House, 'nav.home'], ['/bookings', ClipboardList, 'cp.jobs'], ['/working', ListChecks, 'cp.tab_work'], ['/payouts', Banknote, 'cpo.title'], ['/profile', IdCard, 'cp.profile']] as const
   return <div className={'app pro' + (/^\/inspect\/|\/report$/.test(loc.pathname) ? '' : ' flat')}><Auth why="cp.login_why"><Routes>
-    <Route path="/" element={<Home />} />
+    <Route path="/" element={<ProHome />} />
+    <Route path="/bookings" element={<Jobs />} />
     <Route path="/bookings/:id" element={<Booking />} />
     <Route path="/bookings/:id/report" element={<ProReport />} />
     <Route path="/inspect/:id/:part?" element={<Inspect />} />

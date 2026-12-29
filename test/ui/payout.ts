@@ -76,7 +76,7 @@ try {
     for (const [name, tag] of [['지급 전', 'before'], ['확인 중', 'hold'], ['지급 완료', 'paid']]) { const b = e.getByRole('tab', { name }); await b.click(); await e.locator('.pseg [aria-selected=true]', { hasText: name }).waitFor(); const n = Number(await b.locator('small').innerText()); if (!n || await e.locator('.job').count() !== n || await e.locator('.paytag.' + tag).count() !== n) problems.push(name + ' 건수가 맞지 않음'); await check(e, 'p7-' + tag) }
     await e.getByRole('tab', { name: '전체' }).click()
     // 진행 관리와 이력
-    await e.goto(CHECK + '/pro'); for (const x of ['접수', '진행', '완료', '취소']) await e.getByRole('tab', { name: x }).click(); await e.getByRole('tab', { name: '취소', selected: true }).waitFor(); await check(e, 'p7-jobs')
+    await e.goto(CHECK + '/pro'); await e.getByText('새로운 예약 신청이 없습니다').waitFor(); await check(e, 'p7-home'); await e.goto(CHECK + '/pro/bookings'); for (const x of ['접수', '진행', '완료', '취소']) await e.getByRole('tab', { name: x }).click(); await e.getByRole('tab', { name: '취소', selected: true }).waitFor(); await check(e, 'p7-jobs')
     await e.goto(CHECK + '/pro/working'); await e.locator('.wcard').first().waitFor(); await check(e, 'p7-work'); await e.getByRole('tab', { name: '진행 이력' }).click(); await e.locator('.hist details').first().waitFor()
     await e.getByLabel('검색').fill('없는차'); await e.getByText('조건에 맞는 이력이 없습니다').waitFor(); await e.getByLabel('검색').fill('K-DEMO'); await e.locator('.hist summary').first().click(); await e.locator('.hist .events li').first().waitFor(); await check(e, 'p7-history'); await e.goto(CHECK + '/pro/payouts')
     await e.locator('details summary').first().click(); await check(e, 'p7-pro')
@@ -103,7 +103,7 @@ try {
     const [es, as] = [await e.context().storageState(), await a.context().storageState()]
     await Promise.all(([[320, 'vi'], [390, 'vi'], [768, 'ko'], [1280, 'vi']] as const).map(async ([w, lang]) => {
       const p = await open(w, 800, lang, es), d = await open(w, 800, lang, as)
-      await p.goto(CHECK + '/pro/payouts'); await p.locator('.payday').waitFor(); await check(p, `p-${w}-pro`); for (const [x, s] of [['', '.pseg'], ['/working', '.pseg'], ['/working?tab=history', '.hist'], ['/profile', '.pme'], ['/profile/bank', '.aform'], ['/payouts?tab=hold', '.pseg']]) { await p.goto(CHECK + '/pro' + x); await p.locator(s).first().waitFor(); await check(p, `p-${w}-pro${x.replace(/\W+/g, '_')}`) }
+      await p.goto(CHECK + '/pro/payouts'); await p.locator('.payday').waitFor(); await check(p, `p-${w}-pro`); for (const [x, s] of [['', '.pcount'], ['/bookings', '.pseg'], ['/working', '.pseg'], ['/working?tab=history', '.hist'], ['/profile', '.pme'], ['/profile/bank', '.aform'], ['/payouts?tab=hold', '.pseg']]) { await p.goto(CHECK + '/pro' + x); await p.locator(s).first().waitFor(); await check(p, `p-${w}-pro${x.replace(/\W+/g, '_')}`) }
       await d.goto(CARE + '/admin/check/payouts'); await d.locator('.grid').waitFor(); await check(d, `p-${w}-admin`)
       await d.locator('.grid tr', { hasText: 'Demo 3' }).getByRole('button').click(); await d.locator('[role=dialog] .entries, dialog .entries').first().waitFor(); await check(d, `p-${w}-sheet`)
       await d.goto(CARE + '/admin/check/payouts'); await d.locator('.chips .chip').nth(2).click(); await d.locator('.moneys').waitFor(); await check(d, `p-${w}-money`)
