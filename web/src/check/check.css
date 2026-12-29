@@ -84,3 +84,6 @@
 .times { margin-top: 18px; padding-top: 16px; border-top: 1px solid #e3e8f4 } .times h3 { margin: 0; font-size: 1.0625rem; color: #0b1b45 } .times h4 { margin: 14px 0 8px; font-size: .875rem; font-weight: 600; color: #5b6785 } .times .slots { grid-template-columns: repeat(4, minmax(0, 1fr)) } .times .slots button { padding: 0 }
 .app .chosen-time { display: flex; align-items: center; gap: 10px; margin: 16px 0 0; padding: 12px 14px; border-radius: 12px; background: #eaf0ff; color: #0b1b45 } .chosen-time svg { flex: none; color: #2f5df0 } .times + .field, .chosen-time + .field { margin-top: 20px }
 .app .dock .sum b { white-space: nowrap }
+/* 앞 화면에서 고른 것: 다시 묻지 않고 보여 준다 */
+.kept { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 14px; border-radius: 12px; background: #eef3ff; color: #0b1b45 } .kept svg { flex: none; color: #2f5df0 } .kept b { flex: 1; min-width: 0 } .kept .link { min-height: 44px; padding: 0 4px }
+.expert .firstday { display: flex; gap: 8px; font-size: .9375rem } .expert .firstday svg { flex: none; color: #2f5df0; margin-top: 2px } .elist > .note { margin: 0 }

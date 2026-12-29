@@ -12,6 +12,7 @@ import { Breakdown } from './Book.tsx'
 import { Consults } from './Consult.tsx'
 import { DisputeView } from './Report.tsx'
 import { carTitle } from '../../../shared/check.ts'
+import { dropTrip, saveTrip, tripQuery } from './trip.ts'
 
 export const carName = (b: Row) => `${carTitle(b.vehicle)} ${b.vehicle.year}`
 /** 화면을 열어 둔 동안 상대의 응답이나 입금 확인을 반영한다 */
@@ -65,12 +66,12 @@ function Pay({ b, p, paid, reload }: { b: Row; p: Row; paid: number; reload: () 
     {img && <figure><img src={img} alt={t('ck.pay_qr')} /><figcaption className="small muted">{t('ck.pay_qr')}</figcaption></figure>}
     {!b.transfer_reported_at && <Btn busy={busy} onClick={() => run(async () => { await api('POST', `/check/bookings/${b.id}/transfer-reported`); reload() })}>{t('ck.paid')}</Btn>}</div>
 }
-function Cancel({ b, onClose, done }: { b: Row; onClose: () => void; done: () => void }) {
+function Cancel({ b, account, onClose, done }: { b: Row; account: string; onClose: () => void; done: () => void }) {
   const { t, money } = useApp()
   const q = useApi(`/check/bookings/${b.id}/cancel-preview`)
   return <Sheet title={t('ck.cancel')} onClose={onClose}><Load q={q}>{(v) => <>
     {b.confirmed_at ? <><p className="when">{t('ck.cancel_refund', { v: money(v.refund) })}</p>{v.fee > 0 && <p className="note warn">{t('ck.cancel_fee', { v: money(v.fee) })}</p>}</> : <p>{t(v.refund ? 'ck.cancel_partial' : 'ck.cancel_free', { v: money(v.refund) })}</p>}
-    <Form submit={t('ck.cancel_do')} fields={[...(v.refund > 0 ? [{ k: 'refund_account', label: t('ck.refund_account'), req: true, hint: t('ck.refund_account_hint') }] : []), { k: 'reason', label: t('ck.reason') }]} onSubmit={async (x) => {
+    <Form submit={t('ck.cancel_do')} init={{ refund_account: account }} fields={[...(v.refund > 0 ? [{ k: 'refund_account', label: t('ck.refund_account'), req: true, hint: t('ck.refund_account_hint') }] : []), { k: 'reason', label: t('ck.reason') }]} onSubmit={async (x) => {
       try { await api('POST', `/check/bookings/${b.id}/cancel`, { ...x, expected_refund: v.refund }); done() } catch (e) { if (e instanceof ApiError && e.code === 'refund_changed') q.reload(); throw e }
     }} /></>}</Load></Sheet>
 }
@@ -90,24 +91,26 @@ function After({ b, dispute, review, reload }: { b: Row; dispute: Row | null; re
     {sheet === 'review' && <Sheet title={t('cv.write')} onClose={() => setSheet('')}><fieldset className="starpick"><legend>{t('cv.stars')}</legend>{[1, 2, 3, 4, 5].map((n) => <label key={n}><input type="radio" name="stars" checked={stars === n} onChange={() => setStars(n)} aria-label={t('cv.star_n', { n })} /><Star size={34} fill={n <= stars ? 'currentColor' : 'none'} aria-hidden /></label>)}</fieldset><Form submit={t('cv.send')} fields={[{ k: 'keywords', label: t('cv.keywords'), type: 'multi', opts: REVIEW_KEYWORDS.map((k) => [k, t(`cv.k_${k}`)]) }, { k: 'body', label: t('cv.body'), type: 'area' }, { k: 'share_result', label: t('cv.share'), type: 'check' }]} onSubmit={(v) => { if (!stars) throw new ApiError('stars_required'); return send('review', { ...v, rating: stars }, t('cv.sent')) }}></Form></Sheet>}
   </>
 }
+/** 전문가 사정으로 끝난 예약의 차와 판매자 정보. 다른 전문가를 찾을 때 다시 넣지 않게 한다 */
+const tripOf = (b: Row, r: Row) => ({ model: String(r.model), region: String(r.region), date: r.date, year: String(b.vehicle.year ?? ''), fuel: b.vehicle.ev ? 'gasoline' : b.vehicle.fuel, mileage: String(b.vehicle.mileage ?? ''), listing_url: b.listing_url ?? '', address: b.address, seller_name: b.seller_name ?? '', seller_phone: b.seller_phone ?? '', seller_agreed: true, mode: b.mode, contract: b.contract, notes: b.notes ?? '' })
 export function Booking() {
   const { id } = useParams()
   const { t, L, date, money, toast } = useApp()
   const q = useApi(`/check/bookings/${id}`)
   const [cancel, setCancel] = useState(false)
   usePolling(q.reload)
-  return <Page title={t('ck.booking')}><Load q={q}>{({ booking: b, events, payment, money: m, retry, dispute, review, consult_open, consults }) => <>
+  return <Page title={t('ck.booking')}><Load q={q}>{({ booking: b, events, payment, money: m, retry, dispute, review, consult_open, consults, last_account }) => <>
     <section className="btop"><p className="mhead"><Status s={b.status} ns="cst" /><span className="small muted">{b.code}</span></p><div className="rcar"><CarPic make={b.vehicle.make} name={carTitle(b.vehicle)} /><h2>{carName(b)}</h2></div><p className="mrow when"><CalendarDays size={22} aria-hidden />{date(b.slot_start, { time: true, long: true })}</p></section>
-    {!payment && <div className={'next' + (['requested', 'confirmed'].includes(b.status) ? '' : ' calm')}><b>{t(`ck.now_${b.status}`)}</b>{b.status === 'requested' && <span><Left until={b.accept_by} /></span>}{b.started_at && b.status === 'inspecting' && <span>{t('ck.started', { at: date(b.started_at, { time: true }) })}</span>}{b.status === 'reporting' && <span>{t('ck.report_by', { at: date(b.report_due, { time: true }) })}</span>}{b.published_at && <Link className="btn" to={`/bookings/${b.id}/report`}>{t('cr.open')}</Link>}{retry && <Link className="btn" to={`/experts?${new URLSearchParams(Object.entries(retry).map(([k, x]) => [k, String(x)]))}`}>{t('ck.find_other')}</Link>}</div>}
+    {!payment && <div className={'next' + (['requested', 'confirmed'].includes(b.status) ? '' : ' calm')}><b>{t(`ck.now_${b.status}`)}</b>{b.status === 'requested' && <span><Left until={b.accept_by} /></span>}{b.started_at && b.status === 'inspecting' && <span>{t('ck.started', { at: date(b.started_at, { time: true }) })}</span>}{b.status === 'reporting' && <span>{t('ck.report_by', { at: date(b.report_due, { time: true }) })}</span>}{b.published_at && <Link className="btn" to={`/bookings/${b.id}/report`}>{t('cr.open')}</Link>}{retry && <Link className="btn" to={`/experts?${tripQuery(retry)}`} onClick={() => { dropTrip(); saveTrip(tripOf(b, retry)) }}>{t('ck.find_other')}</Link>}</div>}
     {payment && <Pay b={b} p={payment} paid={m.paid - m.refunded} reload={q.reload} />}
     {b.refund_due === 0 && m.refunded > 0 && <div className="next calm"><b>{t('ck.refund_done')}</b><span>{money(m.refunded)}</span></div>}
-    {(b.refund_due > 0 || (b.status === 'cancelled' && b.transfer_reported_at)) && <div className="next"><b>{b.refund_due > 0 ? t('ck.refund_waiting', { v: money(b.refund_due) }) : t('ck.refund_checking')}</b>{b.refund_account ? <span>{t('ck.refund_to', { v: b.refund_account })}</span> : <><span>{t('ck.refund_need_account')}</span><Form submit={t('save')} fields={[{ k: 'refund_account', label: t('ck.refund_account'), req: true, hint: t('ck.refund_account_hint') }]} onSubmit={async (x) => { await api('POST', `/check/bookings/${b.id}/refund-account`, x); toast(t('ok.saved')); q.reload() }} /></>}</div>}
+    {(b.refund_due > 0 || (b.status === 'cancelled' && b.transfer_reported_at)) && <div className="next"><b>{b.refund_due > 0 ? t('ck.refund_waiting', { v: money(b.refund_due) }) : t('ck.refund_checking')}</b>{b.refund_account ? <span>{t('ck.refund_to', { v: b.refund_account })}</span> : <><span>{t('ck.refund_need_account')}</span><Form submit={t('save')} init={{ refund_account: last_account }} fields={[{ k: 'refund_account', label: t('ck.refund_account'), req: true, hint: t('ck.refund_account_hint') }]} onSubmit={async (x) => { await api('POST', `/check/bookings/${b.id}/refund-account`, x); toast(t('ok.saved')); q.reload() }} /></>}</div>}
     {b.published_at && <After b={b} dispute={dispute} review={review} reload={q.reload} />}
     {b.published_at && <Consults id={b.id} open={consult_open} list={consults} reload={q.reload} />}
     <section><Head icon={ClipboardList}>{t('ck.details')}</Head><dl className="brows">{([['ck.expert', UserRound, <Link className="link withface" to={`/experts/${b.expert_id}`}><Face e={{ photo: b.expert_photo }} />{b.expert_name}</Link>], ['f.phone', Phone, b.expert_phone ? <a className="link" href={`tel:${b.expert_phone}`}>{b.expert_phone}</a> : ['requested', 'accepted'].includes(b.status) ? t('ck.phone_later') : b.published_at && t('ck.phone_closed')], ['ck.s_place', MapPin, `${b.address}, ${L(b, 'region')}`], ['ck.modes', ClipboardCheck, t(`ck.mode_${b.mode}`)], ['ck.seller', Store, [b.seller_name, b.seller_phone].filter(Boolean).join(', ')], ['ck.ask', MessageSquareText, b.notes]] as [string, LucideIcon, ReactNode][]).filter(([, , x]) => x).map(([k, I, x]) => <div key={k}><dt><I size={22} strokeWidth={1.8} aria-hidden />{t(k)}</dt><dd>{x}</dd></div>)}</dl></section>
     <section><Head icon={Wallet}>{t('ck.amounts')}</Head><Breakdown inspection={b.price_inspection} contract={b.price_contract} travel={b.travel_fee} total={b.total} />{m.paid > 0 && <p className="note">{t('ck.paid_sum', { v: money(m.paid) })}{m.refunded > 0 && ` ${t('ck.refunded_sum', { v: money(m.refunded) })}`}</p>}</section>
     <details className="fold"><summary><History size={24} aria-hidden /><b>{t('history')}</b><ChevronDown className="go" size={24} aria-hidden /></summary><Timeline events={events} ns="cst" /></details>
     <section className="foot"><Link className="btn line" to={`/support?ref=${b.code}`}>{t('ask_support')}</Link>{['requested', 'accepted', 'confirmed'].includes(b.status) && <button type="button" className="link" onClick={() => setCancel(true)}>{t('ck.cancel')}</button>}</section>
-    {cancel && <Cancel b={b} onClose={() => setCancel(false)} done={() => { setCancel(false); toast(t('ck.cancelled')); q.reload() }} />}
+    {cancel && <Cancel b={b} account={last_account} onClose={() => setCancel(false)} done={() => { setCancel(false); toast(t('ck.cancelled')); q.reload() }} />}
   </>}</Load></Page>
 }

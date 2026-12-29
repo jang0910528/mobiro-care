@@ -1,12 +1,13 @@
-import { CalendarCheck, ChevronLeft, ChevronRight } from 'lucide-react'
-import { useRef, useState, type FormEvent } from 'react'
+import { CalendarCheck, CarFront, ChevronLeft, ChevronRight, MapPin } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, ApiError, isoDay, newKey, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { Btn, Load, Login } from '../ui.tsx'
 import { Face } from './Experts.tsx'
-import { ModelSelect, RefundRules, useCatalog } from './Home.tsx'
+import { ClassPrice, ModelSelect, RefundRules, useCatalog } from './Home.tsx'
 import { RegionField } from './Where.tsx'
+import { dropTrip, readTrip, saveTrip, tripQuery } from './trip.ts'
 import { CHECK_HOURS, carTitle } from '../../../shared/check.ts'
 
 export function Breakdown({ inspection, contract, travel, total }: { inspection: number; contract: number; travel: number; total: number }) {
@@ -38,14 +39,16 @@ function Slots({ id, date: want, time, onChange }: { id: string; date: string; t
   const { t, date: show } = useApp()
   const days = useApi<{ days: string[] }>(`/check/experts/${id}/days`)
   const times = useRef<HTMLDivElement>(null)
-  // 고른 날이 없으면 가장 빠른 날을 먼저 보여 준다
-  const day = want >= isoDay() ? want : days.data?.days[0] ?? ''
+  // 그사이 예약이 찬 날에 골라 둔 시간은 비운다
+  useEffect(() => { if (time && days.data && !days.data.days.includes(want)) onChange('', '') }, [days.data]) // eslint-disable-line
+  // 고른 날이 없거나 이 전문가가 볼 수 없는 날이면 가장 빠른 날을 먼저 보여 준다
+  const list0 = days.data?.days ?? [], day = list0.includes(want) ? want : list0[0] ?? ''
   const q = useApi(day ? `/check/experts/${id}/slots?date=${day}` : null)
   return <Load q={days}>{({ days: list }) => !list.length ? <p className="state">{t('ck.no_days')}</p> : <>
     <Month days={list} value={day} onPick={(d) => { onChange(d, ''); times.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }} />
     <div className="times" ref={times}><h3>{show(day, { long: true })}</h3>
-      <Load q={q}>{(d) => d.slots.some((s: Row) => s.free) ? <>{([['ck.am', d.slots.filter((s: Row) => s.time < '12')], ['ck.pm', d.slots.filter((s: Row) => s.time >= '12')]] as [string, Row[]][]).filter(([, l]) => l.length).map(([k, l]) => <div key={k}><h4>{t(k)}</h4><div className="slots" role="group" aria-label={t(k)}>{l.map((s) => <button type="button" key={s.time} disabled={!s.free} aria-pressed={s.time === time} onClick={() => onChange(day, s.time)}>{s.time}</button>)}</div></div>)}
-        {time && <p className="chosen-time" role="status"><CalendarCheck size={20} aria-hidden /><span>{show(day, { long: true })} <b>{time}~{String(Number(time.slice(0, 2)) + CHECK_HOURS).padStart(2, '0')}{time.slice(2)}</b></span></p>}</> : <p className="state">{t('ck.no_slots')}</p>}</Load></div>
+      <Load q={q}>{(d) => d.slots.some((s: Row) => s.free) ? <>{([['ck.am', d.slots.filter((s: Row) => s.time < '12')], ['ck.pm', d.slots.filter((s: Row) => s.time >= '12')]] as [string, Row[]][]).filter(([, l]) => l.length).map(([k, l]) => <div key={k}><h4>{t(k)}</h4><div className="slots" role="group" aria-label={t(k)}>{l.map((s) => <button type="button" key={s.time} disabled={!s.free} aria-pressed={day === want && s.time === time} onClick={() => onChange(day, s.time)}>{s.time}</button>)}</div></div>)}
+        {time && day === want && <p className="chosen-time" role="status"><CalendarCheck size={20} aria-hidden /><span>{show(day, { long: true })} <b>{time}~{String(Number(time.slice(0, 2)) + CHECK_HOURS).padStart(2, '0')}{time.slice(2)}</b></span></p>}</> : <p className="state">{t('ck.no_slots')}</p>}</Load></div>
   </>}</Load>
 }
 const STEPS = ['vehicle', 'place', 'time', 'confirm'] as const
@@ -55,13 +58,14 @@ export function Book() {
   const { t, L, money, date, boot, me } = useApp()
   const nav = useNavigate()
   const { busy, run } = useAction()
-  const store = 'check-book:' + id
-  // 뒤로 가거나 로그인하고 돌아와도 입력이 남는다
-  const [v, setV] = useState<Row>(() => ({ year: '', fuel: 'gasoline', mileage: '', listing_url: '', address: '', seller_name: '', seller_phone: '', seller_agreed: false, mode: 'accompany', contract: false, time: '', notes: '', key: newKey(), ...JSON.parse(sessionStorage.getItem(store) ?? '{}'), ...Object.fromEntries((['model', 'region', 'date'] as const).map((k) => [k, sp.get(k)]).filter(([, x]) => x)) }))
-  const set = (x: Row) => { setV((o) => { const n = { ...o, ...x }; sessionStorage.setItem(store, JSON.stringify(n)); return n }) }
+  // 뒤로 가거나, 로그인하고 돌아오거나, 다른 전문가를 골라도 입력이 남는다. 시간만 전문가마다 다시 고른다
+  const [v, setV] = useState<Row>(() => { const was = readTrip(); return saveTrip({ ...Object.fromEntries(tripQuery(Object.fromEntries(sp))), expert: id, ...(was.expert === id && was.key ? {} : { time: '', key: newKey() }) }) })
+  const set = (x: Row) => setV(saveTrip(x, true))
+  // 앞 화면에서 고른 차와 지역은 다시 묻지 않고 보여 주기만 한다
+  const [ask, setAsk] = useState({ car: !v.model, place: !v.region })
   const q = useApi(`/check/experts/${id}`), cat = useCatalog()
   const [bad, setBad] = useState('')
-  const ready = v.model && v.region && v.year && v.address && v.seller_agreed
+  const ready = v.model && v.region && (!q.data || q.data.expert.regions?.some((r: Row) => String(r.region_id) === String(v.region))) && v.year && v.address && v.seller_agreed
   const want = Math.min(3, Math.max(0, Number(sp.get('step') ?? 1) - 1))
   const step = want >= 2 && !ready ? (v.model && v.year ? 1 : 0) : want === 3 && !v.time ? 2 : want
   const go = (n: number) => { const s = new URLSearchParams(sp); for (const k of ['model', 'region', 'date']) s.delete(k); s.set('step', String(n + 1)); setSp(s); scrollTo(0, 0) }
@@ -81,7 +85,7 @@ export function Book() {
           if (err instanceof ApiError && err.code === 'price_changed') { cat.reload(); q.reload() }
           throw err
         })
-      sessionStorage.removeItem(store)
+      dropTrip()
       nav(`/bookings/${r.id}`, { replace: true })
     })
     const next = (ev: FormEvent) => {
@@ -95,14 +99,16 @@ export function Book() {
     return <><ol className="stepper">{STEPS.map((s, i) => <li key={s} className={i <= step ? 'on' : ''} aria-current={i === step ? 'step' : undefined}>{t(`ck.s_${s}`)}</li>)}</ol>
       <form onSubmit={next} id="book">
         {step === 0 && <section><h2>{t('ck.which_car')}</h2><div className="form">
-          <ModelSelect classes={c.classes} models={c.models} value={String(v.model ?? '')} onChange={(model) => set({ model })} required />
+          {m && !ask.car ? <><div className="kept"><CarFront size={22} aria-hidden /><b>{carTitle(m)}</b><button type="button" className="link" onClick={() => setAsk({ ...ask, car: true })}>{t('ck.change')}</button></div><ClassPrice m={m} c={cls} /></>
+            : <ModelSelect classes={c.classes} models={c.models} value={String(v.model ?? '')} onChange={(model) => { setAsk({ ...ask, car: true }); set({ model }) }} required />}
           <label className="field half">{t('f.year')}<input name="year" type="number" inputMode="numeric" min={1980} max={new Date().getFullYear() + 1} required value={v.year} onChange={on('year')} /></label>
           <label className="field half">{t('f.mileage')}<input name="mileage" type="number" inputMode="numeric" min={0} max={3000000} value={v.mileage} onChange={on('mileage')} /></label>
           {!m?.ev && <label className="field">{t('f.fuel')}<select name="fuel" value={v.fuel} onChange={on('fuel')}>{['gasoline', 'diesel', 'hybrid', 'lpg'].map((f) => <option key={f} value={f}>{t('fuel.' + f)}</option>)}</select></label>}
           <label className="field">{t('ck.listing')}<input name="listing_url" type="url" placeholder="https://" value={v.listing_url} onChange={on('listing_url')} /><small>{t('ck.listing_hint')}</small></label>
         </div>{refused && <p className="error" role="alert">{t(refused)}</p>}</section>}
         {step === 1 && <><section><h2>{t('ck.where_car')}</h2><div className="form">
-          <RegionField label={t('f.region')} required ask value={area ? String(v.region) : ''} ids={(e.regions ?? []).map((r: Row) => r.region_id)} onChange={(region) => set({ region })} />
+          {area && !ask.place ? <div className="kept"><MapPin size={22} aria-hidden /><b>{L(area, 'name')}</b><button type="button" className="link" onClick={() => setAsk({ ...ask, place: true })}>{t('ck.change')}</button></div>
+            : <RegionField label={t('f.region')} required ask value={area ? String(v.region) : ''} ids={(e.regions ?? []).map((r: Row) => r.region_id)} onChange={(region) => { setAsk((o) => ({ ...o, place: true })); set({ region }) }} />}
           <label className="field">{t('f.address')}<input name="address" required minLength={5} maxLength={300} value={v.address} onChange={on('address')} /><small>{t('ck.address_hint')}</small></label>
           <label className="field half">{t('ck.seller_name')}<input name="seller_name" maxLength={60} value={v.seller_name} onChange={on('seller_name')} /></label>
           <label className="field half">{t('ck.seller_phone')}<input name="seller_phone" type="tel" maxLength={20} value={v.seller_phone} onChange={on('seller_phone')} /></label>

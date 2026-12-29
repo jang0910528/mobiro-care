@@ -18,6 +18,7 @@ import accompany from './parts/mode_accompany.webp'
 import proxy from './parts/mode_proxy.webp'
 import tire from './parts/tire.webp'
 import { RegionField } from './Where.tsx'
+import { readTrip, saveTrip, tripQuery } from './trip.ts'
 import { CLASS_MARK } from '../../../shared/check.ts'
 
 export const useCatalog = () => useApi('/check/catalog')
@@ -29,7 +30,7 @@ export function RegionSelect({ value, onChange, ids, blank, ...p }: { value: str
   return <select name="region" {...p} value={value} onChange={(e) => onChange(e.target.value)}><option value="">{blank ?? t('ck.pick_region')}</option>{['HCM', 'HN'].map((c) => { const rs = list.filter((r: Row) => r.city === c); return rs.length > 0 && <optgroup key={c} label={t(`ck.city_${c.toLowerCase()}`)}>{rs.map((r: Row) => <option key={r.id} value={r.id}>{L(r, 'name')}</option>)}</optgroup> })}</select>
 }
 /** 고른 차의 차급과 검수비. 가격이 없는 차급은 따로 문의받는다 */
-function ClassPrice({ m, c }: { m: Row; c: Row }) {
+export function ClassPrice({ m, c }: { m: Row; c: Row }) {
   const { t, L, money } = useApp()
   return <p className="carprice" role="status"><i>{CLASS_MARK[c.code]}</i><span><b>{L(c, 'name')}</b>{m.ev && <small className="ev"><Zap size={13} aria-hidden /> {t('ck.ev_only')}</small>}</span>{c.price == null ? <Link className="link" to="/support">{t('ck.contact')}</Link> : <span className="sum"><b>{money(c.price)}</b><small>{t('ck.travel_apart')}</small></span>}</p>
 }
@@ -46,20 +47,20 @@ export function ModelSelect({ models, classes, value, onChange, required }: { mo
     {picked && classes && <ClassPrice m={picked} c={classes.find((c) => c.code === picked.class)!} />}
   </>
 }
-export function Finder({ init = {}, title, done }: { init?: Row; title?: string; done?: () => void }) {
+export function Finder({ title }: { title?: string }) {
   const { t } = useApp()
   const nav = useNavigate()
   const cat = useCatalog()
-  const [v, setV] = useState<Row>({ model: '', region: '', date: '', ...init })
+  const [v, setV] = useState<Row>(readTrip), set = (x: Row) => setV(saveTrip(x))
   const go = (e: FormEvent) => {
     e.preventDefault()
-    nav('/experts?' + new URLSearchParams(Object.entries(v).filter(([, x]) => x) as [string, string][]))
-    done?.()
+    const s = tripQuery(v)
+    nav('/experts?' + (s.size ? s : 'all=1'))
   }
   return <form className="finder" onSubmit={go}>{title && <h2>{title}</h2>}
-    <ModelSelect classes={cat.data?.classes} models={cat.data?.models ?? []} value={v.model} onChange={(model) => setV({ ...v, model })} />
-    <RegionField label={t('ck.where')} value={v.region} onChange={(region) => setV((o) => ({ ...o, region }))} />
-    <label className="field">{t('ck.when')}<span className={'datebox' + (v.date ? '' : ' empty')}><input type="date" name="date" min={isoDay()} max={isoDay(60)} value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} />{!v.date && <span className="ph" aria-hidden>{t('ck.pick_date')}</span>}<Calendar size={20} strokeWidth={1.8} aria-hidden /></span></label>
+    <ModelSelect classes={cat.data?.classes} models={cat.data?.models ?? []} value={v.model} onChange={(model) => set({ model })} />
+    <RegionField label={t('ck.where')} value={v.region} onChange={(region) => set({ region })} />
+    <label className="field">{t('ck.when')}<span className={'datebox' + (v.date ? '' : ' empty')}><input type="date" name="date" min={isoDay()} max={isoDay(60)} value={v.date} onChange={(e) => set({ date: e.target.value })} />{!v.date && <span className="ph" aria-hidden>{t('ck.pick_date')}</span>}<Calendar size={20} strokeWidth={1.8} aria-hidden /></span></label>
     <Btn type="submit">{t('ck.find')}</Btn>
   </form>
 }
@@ -113,7 +114,7 @@ function ExpertStrip() {
   const { t, money } = useApp()
   const q = useApi('/check/experts')
   const [f, setF] = useState<keyof typeof FILTERS>('all')
-  return <div className="block"><div className="blockhead"><h2>{t('ck.approved')}</h2><Link to="/experts">{t('ck.see_all')}<ChevronRight size={18} aria-hidden /></Link></div><p className="why">{t('ck.approved_d')}</p>
+  return <div className="block"><div className="blockhead"><h2>{t('ck.approved')}</h2><Link to="/experts?all=1">{t('ck.see_all')}<ChevronRight size={18} aria-hidden /></Link></div><p className="why">{t('ck.approved_d')}</p>
     <Load q={q}>{(d) => { const list = d.experts.filter(FILTERS[f]).slice(0, 8); return <>
       <div className="pills" role="group" aria-label={t('ck.sort')}>{(Object.keys(FILTERS) as (keyof typeof FILTERS)[]).map((k) => <button type="button" key={k} aria-pressed={f === k} onClick={() => setF(k)}>{t(FILTER_NAME[k])}</button>)}</div>
       {list.length ? <div className="xstrip">{list.map((e: Row) => <Link key={e.id} className="xcard" to={`/experts/${e.id}`}><span className="who"><Face e={e} /><span><b>{e.name}</b><span className="small muted">{t('ck.career_years', { n: e.career_years })}</span>
@@ -151,10 +152,10 @@ export function RefundRules({ who = 'me' }: { who?: 'me' | 'expert' }) {
 export function PriceList() {
   const { t } = useApp()
   const q = useCatalog()
-  const [model, setModel] = useState('')
-  return <Page title={t('ck.price')}><Load q={q}>{(d) => <><section className="mycar"><h2>{t('ck.my_price')}</h2><div className="form"><ModelSelect models={d.models} classes={d.classes} value={model} onChange={setModel} /></div></section>
+  const [model, setModel] = useState<string>(() => readTrip().model)
+  return <Page title={t('ck.price')}><Load q={q}>{(d) => <><section className="mycar"><h2>{t('ck.my_price')}</h2><div className="form"><ModelSelect models={d.models} classes={d.classes} value={model} onChange={(id) => { setModel(id); saveTrip({ model: id }) }} /></div></section>
     <section><h2>{t('ck.class_prices')}</h2><Prices d={d} /></section><ClassCars d={d} />
-    <section><Link className="btn wide" to={'/experts' + (model && `?model=${model}`)}>{t('ck.find')}</Link></section></>}</Load></Page>
+    <section><Link className="btn wide" to="/experts">{t('ck.find')}</Link></section></>}</Load></Page>
 }
 export function Refund() {
   const { t } = useApp()

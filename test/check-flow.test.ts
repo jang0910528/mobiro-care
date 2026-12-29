@@ -184,6 +184,20 @@ describe('가격과 전문가 찾기', () => {
     for (const secret of ['bank_info', 'phone', 'email', 'review_note', '+849']) assert.ok(!r.text.includes(secret), secret)
     err(await new Client().get(`/check/experts/${paused.expertId}`), 404, 'not_found')
   })
+  it('맞는 전문가가 없으면 날짜, 지역 순서로 풀어 이유와 함께 보여 준다', async () => {
+    const adm = await admin(), all = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, ['08:00', '18:00']]))
+    const others = (await q("UPDATE check_experts SET status='suspended' WHERE status='approved' RETURNING id")).map((x: any) => x.id)
+    const e = await expert(adm, {}, { hours: all, closed_dates: [tomorrow(3)], regions: [{ region_id: 5, travel_fee: 0 }] })
+    const find = async (s: string) => (await new Client().get('/check/experts?' + s)).json, ids = (r: any) => r.experts.map((x: any) => x.id)
+    const other = (await one('SELECT id FROM regions WHERE active AND id<>5 ORDER BY id LIMIT 1'))!.id
+    let r = await find(`region=5&date=${tomorrow(4)}`); assert.deepEqual([ids(r), r.eased], [[e.expertId], []]); assert.equal(r.experts[0].first_day, undefined)
+    r = await find(`region=5&date=${tomorrow(3)}`); assert.deepEqual([ids(r), r.eased, r.experts[0].first_day], [[e.expertId], ['date'], tomorrow(4)])
+    r = await find(`region=${other}&date=${tomorrow(4)}`); assert.deepEqual([ids(r), r.eased], [[e.expertId], ['region']])
+    r = await find(`region=${other}&date=${tomorrow(3)}`); assert.deepEqual([ids(r), r.eased, r.experts[0].first_day], [[e.expertId], ['region', 'date'], tomorrow(4)])
+    // 볼 수 없는 차는 조건을 풀어도 나오지 않는다
+    r = await find(`make=Khongco&date=${tomorrow(3)}`); assert.deepEqual([ids(r), r.eased], [[], []])
+    await q("UPDATE check_experts SET status='approved' WHERE id=ANY($1)", [others])
+  })
   it('앞뒤 이동 시간을 두고 시간을 연다', async () => {
     const adm = await admin()
     const e = await expert(adm, {}, { hours: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, ['07:00', '18:00']])) })
@@ -387,6 +401,7 @@ describe('선입금·취소·환불', () => {
     assert.equal((await pay(a.id)).status, 200)
     assert.deepEqual([(await row(a.id)).status, (await row(a.id)).refund_due], ['cancelled', 1_200_000])
     await a.c.ok('POST', `/check/bookings/${a.id}/refund-account`, { refund_account: 'VCB 123 PHAM HOA' })
+    assert.equal((await a.c.ok('GET', `/check/bookings/${a.id}`)).last_account, 'VCB 123 PHAM HOA')
     const b = await checkBooking(e, 'accepted')
     await q(`UPDATE check_bookings SET slot_start=now()-interval '1 hour', slot_end=now()+interval '1 hour' WHERE id=$1`, [b.id])
     await pay(b.id)

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { must, one, pool, q, settings } from '../core.ts'
+import { must, one, pool, q, settings, type Row } from '../core.ts'
 import { day, idOf } from '../http.ts'
 import { checkDays, checkSlots } from './bookings.ts'
 
@@ -24,18 +24,37 @@ export default async function (app: FastifyInstance) {
   app.get('/api/check/experts', async (req) => {
     const f = z.object({ model: z.coerce.number().int().optional(), make: z.string().trim().max(40).optional(), region: z.coerce.number().int().optional(), date: day.optional(), ev: z.string().optional(), sort: z.enum(['recommended', 'career', 'new']).default('recommended') }).parse(req.query)
     const m = f.model ? must(await one('SELECT m.*, c.price FROM check_models m JOIN check_classes c ON c.code=m.class WHERE m.id=$1 AND m.active', [f.model]), 'model_not_found') : null
-    const rows = await q(`SELECT ${CARD},${STATS},${REGIONS},x.travel_fee,e.hours,e.closed_dates FROM check_experts e JOIN users u ON u.id=e.user_id LEFT JOIN check_expert_regions x ON x.expert_id=e.id AND x.region_id=$1
-      WHERE ${LIVE_EXPERT} AND ($1::int IS NULL OR x.region_id IS NOT NULL) AND EXISTS (SELECT 1 FROM check_expert_regions r WHERE r.expert_id=e.id)
-        AND ($2::text IS NULL OR NOT $2=ANY(e.excluded_classes)) AND (NOT $3::bool OR e.ev)
-        AND ($5::text IS NULL OR EXISTS (SELECT 1 FROM unnest(e.brands) b WHERE regexp_replace(lower(b),'[^a-z0-9]','','g')=regexp_replace(lower($5),'[^a-z0-9]','','g')))
-      ORDER BY ${{ recommended: `EXISTS (SELECT 1 FROM unnest(e.brands) b WHERE lower(b)=lower($4)) DESC, ${RATING}, ${RECENT}, e.career_years DESC, e.approved_at`, career: '($4::text IS NULL), e.career_years DESC, e.approved_at', new: '($4::text IS NULL), e.approved_at DESC' }[f.sort]} LIMIT 100`,
-      [f.region ?? null, m?.class ?? null, f.ev === '1' || !!m?.ev, m?.make ?? null, f.make || null])
-    const experts = []
-    for (const { hours, closed_dates, ...e } of rows) {
-      if (f.date && !(await checkSlots(pool, { id: e.id, hours, closed_dates }, f.date)).some((s) => s.free)) continue
-      experts.push({ ...e, price: m?.price != null && f.region ? m.price + e.travel_fee : null })
+    const find = async (region?: number, date?: string) => {
+      const rows = await q(`SELECT ${CARD},${STATS},${REGIONS},x.travel_fee,e.hours,e.closed_dates FROM check_experts e JOIN users u ON u.id=e.user_id LEFT JOIN check_expert_regions x ON x.expert_id=e.id AND x.region_id=$1
+        WHERE ${LIVE_EXPERT} AND ($1::int IS NULL OR x.region_id IS NOT NULL) AND EXISTS (SELECT 1 FROM check_expert_regions r WHERE r.expert_id=e.id)
+          AND ($2::text IS NULL OR NOT $2=ANY(e.excluded_classes)) AND (NOT $3::bool OR e.ev)
+          AND ($5::text IS NULL OR EXISTS (SELECT 1 FROM unnest(e.brands) b WHERE regexp_replace(lower(b),'[^a-z0-9]','','g')=regexp_replace(lower($5),'[^a-z0-9]','','g')))
+        ORDER BY ${{ recommended: `EXISTS (SELECT 1 FROM unnest(e.brands) b WHERE lower(b)=lower($4)) DESC, ${RATING}, ${RECENT}, e.career_years DESC, e.approved_at`, career: '($4::text IS NULL), e.career_years DESC, e.approved_at', new: '($4::text IS NULL), e.approved_at DESC' }[f.sort]} LIMIT 100`,
+        [region ?? null, m?.class ?? null, f.ev === '1' || !!m?.ev, m?.make ?? null, f.make || null])
+      const experts = []
+      for (const { hours, closed_dates, ...e } of rows) {
+        if (date && !(await checkSlots(pool, { id: e.id, hours, closed_dates }, date)).some((s) => s.free)) continue
+        experts.push({ ...e, price: m?.price != null && region ? m.price + e.travel_fee : null })
+      }
+      return experts
     }
-    return { experts }
+    let experts: Row[] = await find(f.region, f.date), eased: string[] = []
+    // 맞는 전문가가 없으면 날짜, 지역 순서로 조건을 풀어 가장 가까운 결과를 보여 준다. 차에 맞지 않는 전문가는 넣지 않는다
+    for (const drop of [['date'], ['region'], ['region', 'date']]) {
+      if (experts.length || !drop.every((k) => f[k as 'date' | 'region'])) continue
+      const noDate = drop.includes('date')
+      experts = await find(drop.includes('region') ? undefined : f.region, noDate ? undefined : f.date)
+      if (noDate) {
+        const near = []
+        for (const e of experts) {
+          const days = await checkDays(pool, must(await one('SELECT * FROM check_experts WHERE id=$1', [e.id])))
+          if (days.length) near.push({ ...e, first_day: days.find((d) => d >= f.date!) ?? days.at(-1) })
+        }
+        experts = near
+      }
+      if (experts.length) eased = drop
+    }
+    return { experts, eased }
   })
   app.get('/api/check/experts/:id', async (req) => ({
     expert: must(await one(`SELECT ${CARD},${STATS},${REGIONS},e.hours FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1 AND ${LIVE_EXPERT}`, [idOf(req)])),

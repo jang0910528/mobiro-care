@@ -15,6 +15,9 @@ const order = z.object({
   date: day, time: z.string().regex(/^\d\d:\d\d$/), notes: text(1000).default(''), expected_total: money,
 })
 
+/** 전에 적은 환불 계좌. 다시 적지 않게 채워 준다 */
+const lastAccount = async (userId: string): Promise<string> => (await one(`SELECT refund_account FROM check_bookings WHERE user_id=$1 AND refund_account<>'' ORDER BY created_at DESC LIMIT 1`, [userId]))?.refund_account ?? ''
+
 export default async function (app: FastifyInstance) {
   app.post('/api/check/bookings', async (req) => {
     const u = need(req)
@@ -58,7 +61,7 @@ export default async function (app: FastifyInstance) {
     const bank = b.status === 'accepted' ? (await settings()).check_bank as { bin: string; bank: string; account: string; name: string } | null : null
     const due = b.total - (money.paid - money.refunded), memo = memoOf(b)
     const payment = bank && { bank: bank.bank, account: bank.account, name: bank.name, amount: due, memo, qr: vietQr({ bin: bank.bin, account: bank.account, amount: due, memo }), pay_by: b.pay_by }
-    return { booking: viewFor(b, 'customer'), events: await checkEvents(b.id), payment, money, retry, ...await afterOf(b.id), ...await consultsOf(b.id) }
+    return { booking: viewFor(b, 'customer'), events: await checkEvents(b.id), payment, money, retry, last_account: await lastAccount(b.user_id), ...await afterOf(b.id), ...await consultsOf(b.id) }
   })
 
   const mine = async (db: Db, userId: string, id: string) => {

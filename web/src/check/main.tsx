@@ -16,6 +16,7 @@ import { Shared } from './Share.tsx'
 import { Legal, Me, Support } from '../customer/Me.tsx'
 import { Safe } from './Safe.tsx'
 import { tidyWorker } from './store.ts'
+import { dropTrip } from './trip.ts'
 
 const from = new URLSearchParams(location.search)
 if (from.get('utm_source') && !sessionStorage.getItem('source')) sessionStorage.setItem('source', from.get('utm_source')!.slice(0, 60))
@@ -50,10 +51,13 @@ function MyBookings() {
   return me || p.has('login') ? <Auth><Mine /></Auth> : <SignedOut />
 }
 function Shell() {
-  const { t } = useApp()
+  const { t, me } = useApp()
   const loc = useLocation()
   const joining = useMobiroLogin()
   useEffect(() => { scrollTo(0, 0) }, [loc.pathname])
+  // 로그아웃하거나 다른 사람으로 바뀌면 앞사람이 넣던 차와 판매자 정보를 지운다
+  const last = useRef(me?.id)
+  useEffect(() => { if (last.current && last.current !== me?.id) dropTrip(); last.current = me?.id }, [me?.id])
   const tabs = [['/', House, 'nav.home'], ['/experts', UsersRound, 'ck.nav_experts'], ['/bookings', CalendarCheck, 'ck.mine'], ['/me', UserRound, 'nav.me']] as const
   // 예약을 고르고 적는 동안에는 아래 메뉴 대신 진행 단추만 둔다
   const focus = /^\/(book|experts)\/./.test(loc.pathname)
