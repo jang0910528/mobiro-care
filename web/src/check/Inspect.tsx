@@ -7,6 +7,7 @@ import { Page } from '../shell.tsx'
 import { Btn, Form, Sheet, Stars } from '../ui.tsx'
 import { DisputeView, GradeMark, ReportView } from './Report.tsx'
 import { badOf, field, fuelOf, keepApp, lackOf, localJobs, pendingOf, shotsOf, syncAll, type Field, type Job, type Shot, type View } from './store.ts'
+import { carTitle } from '../../../shared/check.ts'
 
 /** 앱이 열려 있는 동안 남은 전송을 이어 간다 */
 export function useSync() {
@@ -33,7 +34,7 @@ function useField(id: string): { f: Field; v: View; tried: boolean; error: strin
   }, [f])
   return { f, v, ...s }
 }
-const car = (j: Job) => { const m = j.models.find((x) => x.id === j.info.model_id) ?? j.booking.vehicle; return `${m.make} ${m.model} ${j.info.year}` }
+const car = (j: Job) => { const m = j.models.find((x) => x.id === j.info.model_id) ?? j.booking.vehicle; return `${carTitle(m)} ${j.info.year}` }
 
 /** 저장과 전송 상태. 검수 화면 위에 항상 보인다 */
 function SyncLine({ f, v }: { f: Field; v: View }) {

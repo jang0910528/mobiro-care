@@ -6,10 +6,13 @@ import { admin, app, car, cfg, checkBooking, checkOrder, Client, customer, eleva
 after(async () => { await app.close(); await pool.end() })
 
 describe('CHECK 데이터', () => {
-  it('하노이 지역은 CHECK 전용이고 가격은 비어 있다', async () => {
+  it('하노이 지역은 CHECK 전용이고, 차급마다 가격과 차종이 정해져 있다', async () => {
     assert.equal((await one(`SELECT count(*) n FROM regions WHERE city='HN' AND services='{check}'`))!.n, 12)
-    assert.equal((await one(`SELECT count(*) n FROM check_classes WHERE price IS NULL`))!.n, 5)
-    assert.ok((await one('SELECT count(*) n FROM check_models'))!.n >= 40)
+    const rows = await q(`SELECT c.code,c.price::int AS price,count(m.*)::int AS n FROM check_classes c JOIN check_models m ON m.class=c.code AND m.active GROUP BY c.code ORDER BY c.sort`)
+    assert.deepEqual(rows.map((r) => [r.code, r.price, r.n]), [['small', 790_000, 30], ['mid', 990_000, 52], ['large', 1_290_000, 67], ['premium', 1_890_000, 62], ['sport', null, 31]])
+    const of = async (make: string, model: string) => { const m = (await one('SELECT class,ev FROM check_models WHERE make=$1 AND model=$2', [make, model]))!; return [m.class, m.ev] }
+    assert.deepEqual([await of('VinFast', 'VF 5'), await of('Mazda', 'Mazda3'), await of('Hyundai', 'Tucson'), await of('BYD', 'Seal'), await of('Ford', 'Ranger Raptor')], [['mid', true], ['mid', false], ['large', false], ['large', true], ['sport', false]])
+    assert.equal((await one(`SELECT count(*)::int n FROM check_models WHERE ev`))!.n, 12)
   })
   it('장부는 고치거나 지울 수 없다', async () => {
     const u = (await one(`INSERT INTO users (name,phone) VALUES ('L','+84900000001') RETURNING id`))!.id
@@ -118,7 +121,7 @@ describe('가격과 전문가 찾기', () => {
     const adm = await admin()
     const e = await expert(adm)
     const p = { modelId: await model('Vios'), regionId: 5, expertId: e.expertId, contract: true }
-    await assert.rejects(quote(pool, p), /price_not_set/)
+    await assert.rejects(quote(pool, { ...p, modelId: await model('911'), contract: false }), /price_not_set/)
     err(await adm.put('/admin/check/classes/small', { price: 900_000 }), 403, 'elevation_required')
     await openCheck()
     assert.deepEqual(await quote(pool, p), { class: 'small', inspection: 900_000, contract: 200_000, travel: 100_000, total: 1_200_000 })
@@ -126,11 +129,11 @@ describe('가격과 전문가 찾기', () => {
     await adm.ok('PUT', '/admin/check/classes/small', { price: 950_000 })
     assert.equal((await quote(pool, { ...p, contract: false })).total, 1_050_000)
     await adm.ok('PUT', '/admin/check/classes/small', { price: 900_000 })
-    const m = await adm.ok('POST', '/admin/check/models', { make: 'Toyota', model: 'Avanza', class: 'mid', ev: false, active: true })
-    await adm.ok('PUT', `/admin/check/models/${m.id}`, { make: 'Toyota', model: 'Avanza', class: 'large', ev: false, active: false })
+    const m = await adm.ok('POST', '/admin/check/models', { make: 'Toyota', model: 'Rush', class: 'mid', ev: false, active: true })
+    await adm.ok('PUT', `/admin/check/models/${m.id}`, { make: 'Toyota', model: 'Rush', class: 'large', ev: false, active: false })
     const cat = (await new Client().get('/check/catalog')).json
     assert.equal(cat.classes.find((c: any) => c.code === 'small').price, 900_000)
-    assert.ok(!cat.models.some((x: any) => x.model === 'Avanza'))
+    assert.ok(!cat.models.some((x: any) => x.model === 'Rush'))
   })
   it('조건에 맞는 승인된 전문가만 찾는다', async () => {
     const adm = await admin()

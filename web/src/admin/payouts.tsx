@@ -1,12 +1,12 @@
 // CHECK 전문가 정산: 지급하기, 지급 기록, 월별 돈 맞추기
 import QR from 'qrcode'
 import { useEffect, useState } from 'react'
-import { payday, vietQr } from '../../../shared/check.ts'
+import { carTitle, payday, vietQr } from '../../../shared/check.ts'
 import { ApiError, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Form, Load, Sheet, type F } from '../ui.tsx'
 import { H, secure } from './ui.tsx'
 
-const carOf = (v: Row) => `${v.make} ${v.model} ${v.year}`
+const carOf = (v: Row) => `${carTitle(v)} ${v.year}`
 export function Payouts() {
   const { t, money, date } = useApp()
   const [tab, setTab] = useState<'due' | 'history' | 'money'>('due'), [id, setId] = useState('')

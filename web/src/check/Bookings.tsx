@@ -10,8 +10,9 @@ import { REVIEW_KEYWORDS } from '../../../shared/inspection.ts'
 import { Breakdown } from './Book.tsx'
 import { Consults } from './Consult.tsx'
 import { DisputeView } from './Report.tsx'
+import { carTitle } from '../../../shared/check.ts'
 
-export const carName = (b: Row) => `${b.vehicle.make} ${b.vehicle.model} ${b.vehicle.year}`
+export const carName = (b: Row) => `${carTitle(b.vehicle)} ${b.vehicle.year}`
 /** 화면을 열어 둔 동안 상대의 응답이나 입금 확인을 반영한다 */
 export function usePolling(reload: () => void) {
   useEffect(() => { const id = setInterval(() => document.visibilityState === 'visible' && reload(), 30_000); return () => clearInterval(id) }, [reload])

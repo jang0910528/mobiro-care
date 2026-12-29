@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { CHECK_TZ } from '../../shared/check.ts'
+import { carTitle, CHECK_TZ } from '../../shared/check.ts'
 import { addDays, csv, localDate, localToUtc, q, type Row } from '../core.ts'
 import { day, need, sendCsv } from '../http.ts'
 import { splitBetween } from './payouts.ts'
@@ -25,7 +25,7 @@ async function stats(x: z.infer<typeof query>) {
     WHERE b.is_test=$4 AND b.created_at>=$1 AND b.created_at<$2`, [...range, x.by === 'model', x.test === '1'])
   const groups = new Map<string, Row[]>()
   for (const r of rows) {
-    const id = x.by === 'region' ? r.region_id : x.by === 'expert' ? r.expert_id : `${r.make} ${r.model}`
+    const id = x.by === 'region' ? r.region_id : x.by === 'expert' ? r.expert_id : carTitle(r)
     groups.get(id)?.push(r) ?? groups.set(id, [r])
   }
   const sum = (list: Row[]) => {

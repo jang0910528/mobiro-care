@@ -9,6 +9,7 @@ import { GroupIcon, PartImage } from './parts.tsx'
 import vios from './parts/vios.webp'
 import { ReportTools } from './Share.tsx'
 import './report.css'
+import { carTitle } from '../../../shared/check.ts'
 
 /** 등급과 점수, 항목 수, 비율 막대. 등급을 낮춘 이유를 항상 함께 적는다 */
 export function GradeMark({ r }: { r: Result }) {
@@ -51,10 +52,10 @@ function Report({ d, onEdition, src = fileUrl }: View) {
   const swapped = c.vehicle.model !== v.model || c.vehicle.year !== v.year || c.vehicle.fuel !== v.fuel
   return <article className="report">
     <section className="hero-car">{(hero || d.example) && <div className="shot">{hero ? <a href={src(hero)} target="_blank" rel="noopener"><img src={src(hero)} alt={t('cr.photos')} /></a> : <><img src={vios} alt="" /><span>{t('cr.car_example')}</span></>}</div>}
-      <h2 className="carname">{v.make} {v.model} {v.year}</h2><p>{[c.odometer != null && `${km(c.odometer)} km`, t('fuel.' + v.fuel), t('cr.inspected', { at: date(c.inspected_at) })].filter(Boolean).join(' · ')}</p>
+      <h2 className="carname">{carTitle(v)} {v.year}</h2><p>{[c.odometer != null && `${km(c.odometer)} km`, t('fuel.' + v.fuel), t('cr.inspected', { at: date(c.inspected_at) })].filter(Boolean).join(' · ')}</p>
       {(r.private?.plate || r.private?.vin) && <p className="small muted">{[r.private.plate, r.private.vin].filter(Boolean).join(', ')}</p>}
       {c.vehicle.mileage != null && c.odometer != null && c.vehicle.mileage !== c.odometer && <p className="note warn">{t('cr.km_differs', { a: km(c.vehicle.mileage), b: km(c.odometer) })}</p>}
-      {swapped && <p className="note warn">{t('cr.car_differs', { v: `${c.vehicle.make} ${c.vehicle.model} ${c.vehicle.year}, ${t('fuel.' + c.vehicle.fuel)}` })}</p>}</section>
+      {swapped && <p className="note warn">{t('cr.car_differs', { v: `${carTitle(c.vehicle)} ${c.vehicle.year}, ${t('fuel.' + c.vehicle.fuel)}` })}</p>}</section>
     <section><GradeMark r={c.result} /></section>
     {r.reason && <div className="next"><b>{t('cr.edition_why', { n: r.edition })}</b><Said text={r.reason} tr={tr?.reason} from={c.lang} />{d.changed.length > 0 && <span>{t('cr.changed_n', { n: d.changed.length })}</span>}</div>}
     <section className="fact"><i><Wrench size={26} aria-hidden /></i><div><h2>{t('cr.cost')}</h2><p className="sum">{x.cost ? range(x.cost) : t('cr.cost_none')}</p><p className="small muted">{x.unpriced > 0 && <>{t('cr.cost_missing', { n: x.unpriced })} · </>}{t('cr.cost_note')}</p></div></section>

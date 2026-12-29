@@ -64,7 +64,7 @@ export default async function (app: FastifyInstance) {
   // 가격과 차종
   app.get('/api/admin/check/prices', async (req) => {
     need(req, ...A)
-    return { classes: await q('SELECT * FROM check_classes ORDER BY sort'), models: await q('SELECT * FROM check_models ORDER BY make, model') }
+    return { classes: await q('SELECT * FROM check_classes ORDER BY sort'), models: await q('SELECT * FROM check_models ORDER BY sort, make, model') }
   })
   app.put('/api/admin/check/classes/:code', async (req) => {
     const u = needElevated(req, ...A)

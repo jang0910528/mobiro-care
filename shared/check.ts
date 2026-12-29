@@ -64,6 +64,10 @@ export function vietQr(p: { bin: string; account: string; amount: number; memo: 
 }
 export const CHECK_EQUIPMENT = ['paint_gauge', 'scanner', 'battery_tester', 'endoscope', 'thermal_camera', 'tread_gauge', 'brake_fluid_tester', 'coolant_tester', 'portable_lift', 'stethoscope'] as const
 export const CHECK_CLASSES = ['small', 'mid', 'large', 'premium', 'sport'] as const
+/** 가격표와 안내에 쓰는 차급 표시. 검수 결과의 A~E 등급과는 다르다 */
+export const CLASS_MARK: Record<string, string> = { small: 'A', mid: 'B', large: 'C', premium: 'D', sport: 'E' }
+/** 'Mazda Mazda3', 'MG MG5'처럼 제조사가 두 번 나오지 않게 한다 */
+export const carTitle = (v: Record<string, any>): string => v.model.toLowerCase().startsWith(v.make.toLowerCase()) ? v.model : `${v.make} ${v.model}`
 export const CHECK_TZ = 'Asia/Ho_Chi_Minh'
 /** 검수 1건의 길이, 예약 사이 이동 여유, 예약 가능한 최소 시간(시간 단위) */
 export const CHECK_HOURS = 2, CHECK_GAP_HOURS = 1, CHECK_LEAD_HOURS = 3

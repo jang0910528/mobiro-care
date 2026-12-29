@@ -9,6 +9,7 @@ import { RegionSelect, useCatalog } from './Home.tsx'
 import paintGauge from './parts/paint_gauge.webp'
 import scanner from './parts/scanner.webp'
 import treadGauge from './parts/tread_gauge.webp'
+import { carTitle } from '../../../shared/check.ts'
 
 export const Face = ({ e, big }: { e: Row; big?: boolean }) => e.photo ? <img className={'face' + (big ? ' big' : '')} src={fileUrl(e.photo)} alt="" loading="lazy" /> : <span className={'face' + (big ? ' big' : '')} aria-hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="7.6" r="4.4" /><path d="M3.4 21.4c0-5 3.6-7.7 8.6-7.7s8.6 2.7 8.6 7.7c0 .4-.3.6-.7.6H4.1c-.4 0-.7-.2-.7-.6Z" /></svg></span>
 /** 'Hà Nội - Ba Đình', 'Quận 7 (Phú Mỹ Hưng)'처럼 긴 지역 이름을 도시 이름 뒤에 붙일 만큼 줄인다 */
@@ -37,11 +38,12 @@ export function Experts() {
   const makes = [...new Set((cat.data?.models ?? []).map((x: Row) => x.make as string))] as string[]
   const keep = new URLSearchParams(Object.entries(p).filter(([k]) => ['model', 'region', 'date'].includes(k)))
   // 홈에서 고르고 온 차와 날짜는 단추로 보여 주고, 눌러서 뺀다
-  const picked = [m && ['model', `${m.make} ${m.model}`], p.date && ['date', date(p.date)]].filter(Boolean) as [string, string][]
+  const picked = [m && ['model', carTitle(m)], p.date && ['date', date(p.date)]].filter(Boolean) as [string, string][]
   return <Page title={t('ck.experts')} back={false} action={<b className="barlogo">MOBIRO CHECK</b>}><div className="finds">
     <div className="picks"><label><MapPin size={22} aria-hidden /><RegionSelect aria-label={t('f.region')} blank={t('f.region')} value={p.region ?? ''} onChange={(region) => put({ region })} /></label>
       <label><Car size={24} aria-hidden /><select name="make" aria-label={t('f.make')} value={p.make ?? ''} onChange={(e) => put({ make: e.target.value, model: '' })}><option value="">{t('f.make')}</option>{makes.map((x) => <option key={x}>{x}</option>)}</select></label></div>
     {picked.length > 0 && <div className="chosen">{picked.map(([k, v]) => <button type="button" key={k} aria-label={t('ck.drop', { v })} onClick={() => put({ [k]: '' })}>{v} <X size={16} aria-hidden /></button>)}</div>}
+    {m && cat.data!.classes.find((c: Row) => c.code === m.class)?.price == null && <p className="note warn">{t('ck.contact_only')} <Link className="link" to="/support">{t('ck.contact')}</Link></p>}
     <div className="sorts"><h2 aria-live="polite">{q.data ? t('ck.found', { n: q.data.experts.length }) : ' '}</h2><select aria-label={t('ck.sort')} value={p.sort ?? 'recommended'} onChange={(e) => put({ sort: e.target.value })}>{['recommended', 'career', 'new'].map((s) => <option key={s} value={s}>{t(`ck.sort_${s}`)}</option>)}</select><button type="button" aria-pressed={p.ev === '1'} onClick={() => put({ ev: p.ev === '1' ? '' : '1' })}><Zap size={17} aria-hidden /> {t('ck.ev_cars')}</button></div>
     <Load q={q}>{(d) => d.experts.length ? <div className="elist">{d.experts.map((e: Row) => <ExpertRow key={e.id} e={e} to={`/experts/${e.id}?${keep}`} />)}</div> : <div className="state"><p>{t('ck.no_match')}</p><Btn kind="line" onClick={() => setSp({}, { replace: true })}>{t('ck.reset')}</Btn></div>}</Load>
   </div></Page>

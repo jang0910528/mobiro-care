@@ -6,8 +6,9 @@ import { H, secure } from './ui.tsx'
 import { AiPanel, ConsultAdmin, Stats } from './more.tsx'
 import { Checklists, Quality, Reviews, Storage } from './quality.tsx'
 import { PayBox, Payouts } from './payouts.tsx'
+import { carTitle } from '../../../shared/check.ts'
 
-const carOf = (b: Row) => `${b.vehicle.make} ${b.vehicle.model} ${b.vehicle.year}`
+const carOf = (b: Row) => `${carTitle(b.vehicle)} ${b.vehicle.year}`
 const Info = ({ rows }: { rows: [string, React.ReactNode][] }) => { const { t } = useApp(); return <dl className="info">{rows.filter(([, v]) => v || v === 0).map(([k, v]) => <div key={k} className="pair"><dt>{t(k)}</dt><dd>{v}</dd></div>)}</dl> }
 
 function Todo() {

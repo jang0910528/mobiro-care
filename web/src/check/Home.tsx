@@ -1,4 +1,4 @@
-import { Calendar, ChevronDown, ChevronRight, ClipboardCheck, UsersRound } from 'lucide-react'
+import { Calendar, ChevronDown, ChevronRight, ClipboardCheck, UsersRound, Zap } from 'lucide-react'
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { isoDay, useApi, useApp, type Row } from '../lib.tsx'
@@ -15,6 +15,7 @@ import paint from './parts/paint.webp'
 import cabin from './parts/cabin.webp'
 import under from './parts/under.webp'
 import tire from './parts/tire.webp'
+import { CLASS_MARK } from '../../../shared/check.ts'
 
 export const useCatalog = () => useApi('/check/catalog')
 
@@ -24,8 +25,13 @@ export function RegionSelect({ value, onChange, ids, blank, ...p }: { value: str
   const list = boot.regions.filter((r: Row) => !ids || ids.includes(r.id))
   return <select name="region" {...p} value={value} onChange={(e) => onChange(e.target.value)}><option value="">{blank ?? t('ck.pick_region')}</option>{['HCM', 'HN'].map((c) => { const rs = list.filter((r: Row) => r.city === c); return rs.length > 0 && <optgroup key={c} label={t(`ck.city_${c.toLowerCase()}`)}>{rs.map((r: Row) => <option key={r.id} value={r.id}>{L(r, 'name')}</option>)}</optgroup> })}</select>
 }
+/** 고른 차의 차급과 검수비. 가격이 없는 차급은 따로 문의받는다 */
+function ClassPrice({ m, c }: { m: Row; c: Row }) {
+  const { t, L, money } = useApp()
+  return <p className="carprice" role="status"><i>{CLASS_MARK[c.code]}</i><span><b>{L(c, 'name')}</b>{m.ev && <small className="ev"><Zap size={13} aria-hidden /> {t('ck.ev_only')}</small>}</span>{c.price == null ? <Link className="link" to="/support">{t('ck.contact')}</Link> : <span className="sum"><b>{money(c.price)}</b><small>{t('ck.travel_apart')}</small></span>}</p>
+}
 /** 제조사를 고르면 모델이 열린다 */
-export function ModelSelect({ models, value, onChange, required }: { models: Row[]; value: string; onChange: (id: string) => void; required?: boolean }) {
+export function ModelSelect({ models, classes, value, onChange, required }: { models: Row[]; classes?: Row[]; value: string; onChange: (id: string) => void; required?: boolean }) {
   const { t } = useApp()
   const picked = models.find((m) => String(m.id) === value)
   const [make, setMake] = useState('')
@@ -34,6 +40,7 @@ export function ModelSelect({ models, value, onChange, required }: { models: Row
   return <>
     <label className="field">{t('f.make')}<select name="make" required={required} value={now} onChange={(e) => { setMake(e.target.value); onChange('') }}><option value="">{t('ck.pick_make')}</option>{makes.map((m) => <option key={m}>{m}</option>)}</select></label>
     <label className="field">{t('f.model')}<select name="model" required={required || !!now} disabled={!now} value={value} onChange={(e) => onChange(e.target.value)}><option value="">{t('ck.pick_model')}</option>{models.filter((m) => m.make === now).map((m) => <option key={m.id} value={m.id}>{m.model}</option>)}</select></label>
+    {picked && classes && <ClassPrice m={picked} c={classes.find((c) => c.code === picked.class)!} />}
   </>
 }
 export function Finder({ init = {}, title, done }: { init?: Row; title?: string; done?: () => void }) {
@@ -47,7 +54,7 @@ export function Finder({ init = {}, title, done }: { init?: Row; title?: string;
     done?.()
   }
   return <form className="finder" onSubmit={go}>{title && <h2>{title}</h2>}
-    <ModelSelect models={cat.data?.models ?? []} value={v.model} onChange={(model) => setV({ ...v, model })} />
+    <ModelSelect classes={cat.data?.classes} models={cat.data?.models ?? []} value={v.model} onChange={(model) => setV({ ...v, model })} />
     <label className="field">{t('ck.where')}<RegionSelect value={v.region} onChange={(region) => setV({ ...v, region })} /></label>
     <label className="field">{t('ck.when')}<span className={'datebox' + (v.date ? '' : ' empty')}><input type="date" name="date" min={isoDay()} max={isoDay(60)} value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} />{!v.date && <span className="ph" aria-hidden>{t('ck.pick_date')}</span>}<Calendar size={20} strokeWidth={1.8} aria-hidden /></span></label>
     <Btn type="submit">{t('ck.find')}</Btn>
@@ -73,11 +80,19 @@ function CarParts() {
     <div className="part">{POINTS.map(([k, , , src]) => <img key={k} src={src} width={400} height={320} alt="" hidden={on !== k} />)}<p aria-live="polite"><b>{t(`ck.pt_${on}`)}</b>{t(`ck.pt_${on}_d`)}</p></div>
   </div>
 }
-export function Prices() {
+function Prices({ d }: { d: Row }) {
   const { t, L, money } = useApp()
-  const q = useCatalog()
-  return <Load q={q}>{(d) => <><table className="tariff"><tbody>{d.classes.map((c: Row) => <tr key={c.code}><th scope="row">{L(c, 'name')}<small>{d.models.filter((m: Row) => m.class === c.code).slice(0, 4).map((m: Row) => m.model).join(', ')}</small></th><td className={c.price == null ? 'soon' : ''}>{c.price == null ? t('ck.soon') : money(c.price)}</td></tr>)}
-    {d.contractPrice != null && <tr><th scope="row">{t('ck.contract')}<small>{t('ck.contract_d')}</small></th><td>+{money(d.contractPrice)}</td></tr>}</tbody></table><p className="note">{t('ck.travel_note')}</p></>}</Load>
+  return <><table className="tariff classes"><tbody>{d.classes.map((c: Row) => <tr key={c.code}><th scope="row"><i>{CLASS_MARK[c.code]}</i>{L(c, 'name')}</th><td>{c.price == null ? <Link className="link" to="/support">{t('ck.contact')}</Link> : money(c.price)}</td></tr>)}
+    {d.contractPrice != null && <tr><th scope="row"><span>{t('ck.contract')}<small>{t('ck.contract_d')}</small></span></th><td>+{money(d.contractPrice)}</td></tr>}</tbody></table><p className="note">{t('ck.travel_note')}</p></>
+}
+/** 차급마다 어떤 차가 들어가는지. 가격표에는 넣지 않고 따로 펼쳐 본다 */
+function ClassCars({ d }: { d: Row }) {
+  const { t, L } = useApp()
+  return <section className="classcars"><h2>{t('ck.class_cars')}</h2><p className="muted">{t('ck.class_cars_d')}</p>{d.classes.map((c: Row) => {
+    const list = d.models.filter((m: Row) => m.class === c.code), makes = [...new Set(list.map((m: Row) => m.make as string))] as string[]
+    return <details key={c.code}><summary><i>{CLASS_MARK[c.code]}</i><b>{L(c, 'name')}</b><span className="muted">{t('ck.n_models', { n: list.length })}</span><ChevronDown size={22} strokeWidth={1.8} aria-hidden /></summary>
+      <dl>{makes.map((k) => <div key={k}><dt><Brand name={k} /></dt><dd>{list.filter((m: Row) => m.make === k).map((m: Row) => <span key={m.id}>{m.model}{m.ev && <Zap size={14} aria-label={t('ck.ev_cars')} />}</span>)}</dd></div>)}</dl></details>
+  })}<p className="note">{t('ck.class_missing')} <Link className="link" to="/support">{t('ck.contact')}</Link></p></section>
 }
 export const Steps = () => { const { t } = useApp(); return <ol className="steps">{[1, 2, 3, 4, 5].map((n) => <li key={n}><div><b>{t(`ck.step${n}`)}</b><span>{t(`ck.step${n}_d`)}</span></div></li>)}</ol> }
 
@@ -129,7 +144,11 @@ export function RefundRules() {
 }
 export function PriceList() {
   const { t } = useApp()
-  return <Page title={t('ck.price')}><section><Prices /></section><section><Link className="btn wide" to="/experts">{t('ck.find')}</Link></section></Page>
+  const q = useCatalog()
+  const [model, setModel] = useState('')
+  return <Page title={t('ck.price')}><Load q={q}>{(d) => <><section className="mycar"><h2>{t('ck.my_price')}</h2><div className="form"><ModelSelect models={d.models} classes={d.classes} value={model} onChange={setModel} /></div></section>
+    <section><h2>{t('ck.class_prices')}</h2><Prices d={d} /></section><ClassCars d={d} />
+    <section><Link className="btn wide" to={'/experts' + (model && `?model=${model}`)}>{t('ck.find')}</Link></section></>}</Load></Page>
 }
 export function Refund() {
   const { t } = useApp()

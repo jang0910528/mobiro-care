@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { acceptBy, canBookToday, canMoveCheck, CHECK_ACTIVE, CHECK_OCCUPYING, crc16, expertShare, payBy, payday, payFor, refundAmount, total, vietQr } from '../shared/check.ts'
+import { carTitle, acceptBy, canBookToday, canMoveCheck, CHECK_ACTIVE, CHECK_OCCUPYING, crc16, expertShare, payBy, payday, payFor, refundAmount, total, vietQr } from '../shared/check.ts'
 
 const slot = new Date('2027-01-10T03:00:00Z') // 현지 10:00
 const dayBefore18 = new Date('2027-01-09T11:00:00Z') // 현지 전날 18:00
@@ -69,4 +69,8 @@ it('정산일: 그날 0시 전에 조건이 된 예약까지', () => {
   assert.equal(payday(new Date('2027-01-04T17:00:00Z'), 2), '2027-01-12')
   assert.equal(payday(new Date('2027-01-04T17:00:00Z'), 0), '2027-01-10')
   assert.equal(payday(new Date('2027-01-08T16:00:00Z'), 6), '2027-01-09')
+})
+
+it('제조사 이름을 두 번 적지 않는다', () => {
+  assert.deepEqual([['Mazda', 'Mazda3'], ['MG', 'MG5'], ['Mazda', 'CX-5'], ['MG', 'ZS']].map(([make, model]) => carTitle({ make, model })), ['Mazda3', 'MG5', 'Mazda CX-5', 'MG ZS'])
 })

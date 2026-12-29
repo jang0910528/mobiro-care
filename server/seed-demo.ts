@@ -88,7 +88,6 @@ await q(`INSERT INTO banners (title_ko,title_vi,body_ko,body_vi,link,position,sp
 await q(`INSERT INTO notices (title_ko,title_vi,body_ko,body_vi) VALUES ('데모 환경 안내','Môi trường thử nghiệm','화면 확인용 데이터입니다. 실제 정비소가 아닙니다.','Dữ liệu dùng để xem thử. Không phải gara thật.')`)
 
 // MOBIRO CHECK: 가격, 입금 계좌, 승인된 전문가. 이름과 금액은 모두 예시다
-for (const [code, price] of Object.entries({ small: 900_000, mid: 1_100_000, large: 1_400_000, premium: 1_900_000 })) await q('UPDATE check_classes SET price=$2 WHERE code=$1', [code, price])
 for (const [k, v] of Object.entries({ check_open: true, check_contract_price: 200_000, check_cancel_fee: 200_000, check_bank: { bin: '970436', bank: 'Demo Bank', account: '0000000000', name: 'MOBIRO DEMO' } }))
   await q('UPDATE settings SET value=$2 WHERE key=$1', [k, JSON.stringify(v)])
 const checkers: Row[] = []
@@ -129,14 +128,14 @@ async function report(id: string, vehicle: Row, expert: string, start: Date, dis
   else await q(`INSERT INTO check_reviews (booking_id,expert_id,user_id,rating,keywords,body,share_result) VALUES ($1,$2,$3,5,'{kind,detailed}','Đánh giá mẫu để xem thử giao diện.',true)`, [id, expert, k2.id])
 }
 const old: string[] = [] // 문제 제기 기간이 끝나 지급할 수 있는 예약
-for (const [i, [status, make, name, cls, price, days, who]] of ([['requested', 'Hyundai', 'Accent', 'small', 900_000, 4, 1], ['accepted', 'Mazda', 'CX-5', 'mid', 1_100_000, 5, 1], ['confirmed', 'Ford', 'Everest', 'large', 1_400_000, 3, 2], ['cancelled', 'Kia', 'Morning', 'small', 900_000, 6, 2], ['no_show', 'Toyota', 'Camry', 'mid', 1_100_000, -2, 2],
-  ['confirmed', 'Toyota', 'Vios', 'small', 900_000, 0, 1], ['completed', 'Mazda', '3', 'small', 900_000, -1, 2], ['disputed', 'Honda', 'City', 'small', 900_000, -3, 2],
-  ['completed', 'Toyota', 'Vios', 'small', 900_000, -14, 2], ['completed', 'Hyundai', 'Tucson', 'mid', 1_100_000, -20, 2]] as const).entries()) {
+for (const [i, [status, make, name, days, who]] of ([['requested', 'Hyundai', 'Accent', 4, 1], ['accepted', 'Mazda', 'CX-5', 5, 1], ['confirmed', 'Ford', 'Everest', 3, 2], ['cancelled', 'Kia', 'Morning', 6, 2], ['no_show', 'Toyota', 'Camry', -2, 2],
+  ['confirmed', 'Toyota', 'Vios', 0, 1], ['completed', 'Mazda', 'Mazda3', -1, 2], ['disputed', 'Honda', 'City', -3, 2],
+  ['completed', 'Toyota', 'Vios', -14, 2], ['completed', 'Hyundai', 'Tucson', -20, 2]] as const).entries()) {
   const steps = PATHS[status], paid = steps.includes('confirmed'), over = ['cancelled', 'no_show'].includes(status)
   // 0일은 지금 바로 현장 검수를 시작해 볼 수 있는 예약이다
   const start = days ? localToUtc(addDays(localDate(new Date(), 'Asia/Ho_Chi_Minh'), days), '09:00', 'Asia/Ho_Chi_Minh') : new Date(Date.now() + 30 * 60_000)
-  const m = await one('SELECT id FROM check_models WHERE make=$1 AND model=$2', [make, name])
-  const vehicle = { model_id: m?.id ?? null, make, model: name, class: cls, ev: false, year: 2020, fuel: 'gasoline', mileage: 60_000 }
+  const m = (await one('SELECT m.id,m.class,c.price::int AS price FROM check_models m JOIN check_classes c ON c.code=m.class WHERE m.make=$1 AND m.model=$2', [make, name]))!, price = m.price as number
+  const vehicle = { model_id: m.id, make, model: name, class: m.class, ev: false, year: 2020, fuel: 'gasoline', mileage: 60_000 }
   const id = await tx(async (db) => {
     const b = (await one(`INSERT INTO check_bookings (code,user_id,expert_id,vehicle,region_id,address,lat,lng,mode,contract,slot_start,slot_end,status,price_inspection,price_contract,travel_fee,total,commission_rate,accept_by,pay_by,accepted_at,confirmed_at,transfer_reported_at,cancelled_by,cancel_reason,refund_due,refund_account,idempotency_key,cancel_fee,is_test)
       SELECT $1,$2,$3,$4,g.id,'Địa chỉ mẫu',g.lat,g.lng,'accompany',false,$6::timestamptz,$6::timestamptz+interval '2 hours',$7,$8,0,0,$8,25,now()+interval '2 hours',CASE WHEN $9 THEN now()+interval '2 hours' END,CASE WHEN $9 THEN now() END,CASE WHEN $10 THEN now() END,CASE WHEN $7='accepted' THEN now() END,$11,$12,$13,$14,$1,200000,true FROM regions g WHERE g.id=$5 RETURNING id`,
@@ -160,10 +159,10 @@ await q(`INSERT INTO check_consults (booking_id,user_id,kind,call_time,note,cons
 await q(`UPDATE check_experts SET bank_bin='970436', bank_account='0000000003', bank_holder='CHUYEN GIA DEMO 3', bank_confirmed_at=now() WHERE id=$1`, [checkers[2].id])
 await q(`UPDATE check_experts SET bank_bin='970407', bank_account='0000000002', bank_holder='CHUYEN GIA DEMO 2' WHERE id=$1`, [checkers[1].id])
 await tx(async (db) => {
-  const ref = 'DEMO-PAY-1', pay = 825_000
+  const ref = 'DEMO-PAY-1', pay = 967_500
   const p = (await one(`INSERT INTO check_payouts (expert_id,gross,offset_amount,deduction,bank,bank_ref,note,is_test,created_by,at) VALUES ($1,$2,0,0,$3,$4,'Dữ liệu mẫu',true,$5,now()-interval '5 days') RETURNING id`, [checkers[2].id, pay, { bin: '970436', bank: 'Vietcombank', account: '0000000003', holder: 'CHUYEN GIA DEMO 3' }, ref, boss.id], db))!
   const l = (await one(`INSERT INTO check_ledger (booking_id,kind,amount,bank_ref,created_by,at) VALUES ($1,'payout',$2,$3,$4,now()-interval '5 days') RETURNING id`, [old[1], pay, ref, boss.id], db))!
-  await db.query('INSERT INTO check_payout_items (payout_id,booking_id,amount,kept,ledger_id) VALUES ($1,$2,$3,1100000,$4)', [p.id, old[1], pay, l.id])
+  await db.query('INSERT INTO check_payout_items (payout_id,booking_id,amount,kept,ledger_id) VALUES ($1,$2,$3,1290000,$4)', [p.id, old[1], pay, l.id])
 })
 await pool.query('DELETE FROM notifications WHERE user_id=$1', [k2.id])
 console.log(`데모 계정 비밀번호: ${password}

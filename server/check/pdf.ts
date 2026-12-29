@@ -1,7 +1,7 @@
 import { Worker } from 'node:worker_threads'
 import ko from '../../shared/i18n/ko.json' with { type: 'json' }
 import vi from '../../shared/i18n/vi.json' with { type: 'json' }
-import { CHECK_TZ } from '../../shared/check.ts'
+import { carTitle, CHECK_TZ } from '../../shared/check.ts'
 import { costOf, digest, SHARES, type ReportItem } from '../../shared/inspection.ts'
 import { cfg, fail, q, type Row } from '../core.ts'
 import { ensure } from '../files.ts'
@@ -40,10 +40,10 @@ export function outline(d: Row, lang: Lang, t: Words): Block[] {
     const cost = costOf(i)
     return [{ kind: 'item', text: name(i), side: t(`cr.a_${i.answer}`), answer: i.answer, sub: [i.phrases.map((p) => p[lang]).join(', '), said(i.note, tr?.notes?.[i.code]), cost ? t('cr.cost_one', { v: range(cost) }) : ''].filter(Boolean).join('\n') }, ...(i.photos.length ? [{ kind: 'photos' as const, ids: i.photos }] : [])]
   }
-  add({ kind: 'title', text: `${v.make} ${v.model} ${v.year}` }, { kind: 'text', text: [c.odometer != null && `${c.odometer.toLocaleString('vi-VN')} km`, t('fuel.' + v.fuel), t('cr.inspected', { at: day(c.inspected_at) })].filter(Boolean).join(', ') })
+  add({ kind: 'title', text: `${carTitle(v)} ${v.year}` }, { kind: 'text', text: [c.odometer != null && `${c.odometer.toLocaleString('vi-VN')} km`, t('fuel.' + v.fuel), t('cr.inspected', { at: day(c.inspected_at) })].filter(Boolean).join(', ') })
   if (r.private.plate || r.private.vin) add({ kind: 'text', text: [r.private.plate, r.private.vin].filter(Boolean).join(', ') })
   if (c.vehicle.mileage != null && c.odometer != null && c.vehicle.mileage !== c.odometer) add({ kind: 'strong', text: t('cr.km_differs', { a: c.vehicle.mileage.toLocaleString('vi-VN'), b: c.odometer.toLocaleString('vi-VN') }) })
-  if (c.vehicle.model !== v.model || c.vehicle.year !== v.year || c.vehicle.fuel !== v.fuel) add({ kind: 'strong', text: t('cr.car_differs', { v: `${c.vehicle.make} ${c.vehicle.model} ${c.vehicle.year}, ${t('fuel.' + c.vehicle.fuel)}` }) })
+  if (c.vehicle.model !== v.model || c.vehicle.year !== v.year || c.vehicle.fuel !== v.fuel) add({ kind: 'strong', text: t('cr.car_differs', { v: `${carTitle(c.vehicle)} ${c.vehicle.year}, ${t('fuel.' + c.vehicle.fuel)}` }) })
   add({ kind: 'grade', text: g ?? '?', side: t(g ? `cr.g_${g.toLowerCase()}` : 'cr.g_hold'), sub: [g ? t('cr.score', { n: c.result.score.toLocaleString('vi-VN') }) : t('cr.hold_why', { n: c.result.counts.unknown }), ...c.result.caps.map((k: string) => t(`cr.cap_${k}`, { g: g ?? '' }))].join('\n') })
   add({ kind: 'bar', parts: SHARES.map((k) => ({ answer: k, n: c.result.counts[k], name: `${t(`cr.a_${k}`)} ${c.result.counts[k]}` })) })
   if (r.reason) add({ kind: 'strong', text: t('cr.edition_why', { n: r.edition }) }, { kind: 'text', text: said(r.reason, tr?.reason) })
