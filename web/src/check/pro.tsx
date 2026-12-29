@@ -15,6 +15,7 @@ import { leaveSafely, tidyWorker } from './store.ts'
 import { carName, Left, usePolling } from './Bookings.tsx'
 import { Face } from './Experts.tsx'
 import { Seg } from './parts.tsx'
+import { Welcome } from './Welcome.tsx'
 import { BANKS } from '../../../shared/banks.ts'
 import { BankPage, PayLine, Payouts } from './Payouts.tsx'
 import { ApplyForm, Banner, by, groupOf, JobList, revising } from './pro-parts.tsx'
@@ -123,7 +124,7 @@ function Shell() {
   useEffect(() => { scrollTo(0, 0) }, [loc.pathname])
   useSync()
   const tabs = [['/', House, 'nav.home'], ['/bookings', ClipboardList, 'cp.jobs'], ['/working', ListChecks, 'cp.tab_work'], ['/payouts', Banknote, 'cpo.title'], ['/profile', IdCard, 'cp.profile']] as const
-  return <div className={'app pro' + (/^\/inspect\/|\/report$/.test(loc.pathname) ? '' : ' flat')}><Auth why="cp.login_why"><Routes>
+  return <div className={'app pro' + (/^\/inspect\/|\/report$/.test(loc.pathname) ? '' : ' flat')}><Auth first={<Welcome />}><Routes>
     <Route path="/" element={<ProHome />} />
     <Route path="/bookings" element={<Jobs />} />
     <Route path="/bookings/:id" element={<Booking />} />

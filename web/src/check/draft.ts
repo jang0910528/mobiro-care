@@ -6,5 +6,7 @@ export type Draft = { form?: Row; schedule?: { hours: Row; closed_dates: string[
 const key = (user: string) => 'pro-apply:' + user
 export function readDraft(user: string): Draft { try { return JSON.parse(sessionStorage.getItem(key(user)) ?? '{}') } catch { return {} } }
 export function saveDraft(user: string, d: Draft) { try { sessionStorage.setItem(key(user), JSON.stringify({ ...readDraft(user), ...d })) } catch { /* 저장 공간을 못 쓰면 이 화면에서만 남는다 */ } }
+/** 실제로 적은 것이 있는지. 양식을 열기만 해도 빈 값이 저장되므로 값을 본다 */
+export function hasDraft(user: string) { const d = readDraft(user); return !!d.schedule || !!d.bank || Object.values(d.form ?? {}).some((x) => (Array.isArray(x) ? x.length : x)) }
 /** 사람을 주지 않으면 이 창에 남은 신청서를 모두 지운다(로그아웃) */
 export function dropDraft(user?: string) { try { for (const k of user ? [key(user)] : Object.keys(sessionStorage).filter((k) => k.startsWith(key('')))) sessionStorage.removeItem(k) } catch { /* 위와 같다 */ } }

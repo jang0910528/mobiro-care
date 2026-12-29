@@ -4,7 +4,7 @@ Truy cập địa chỉ CHECK, thêm `/pro` ở cuối.
 
 ## Bắt đầu
 
-1. Đăng ký bằng số điện thoại, điền ở màn hình đầu tiên phần giới thiệu, kinh nghiệm sửa chữa (từ 3 năm), chứng chỉ sửa chữa ô tô (bắt buộc), bằng cấp hoặc xác nhận công tác (nếu có), thiết bị rồi gửi. Khu vực, giờ làm việc và tài khoản nhận tiền đã lưu trước khi gửi sẽ được gửi cùng hồ sơ. Bạn cũng có thể thêm sau khi được duyệt. Người đang buôn xe cũ không thể đăng ký.
+1. Ở màn hình đầu tiên, chọn **Đăng ký mới**, tạo tài khoản bằng số điện thoại rồi điền trong đơn phần giới thiệu, kinh nghiệm sửa chữa (từ 3 năm), chứng chỉ sửa chữa ô tô (bắt buộc), bằng cấp hoặc xác nhận công tác (nếu có), thiết bị rồi gửi. Khu vực, giờ làm việc và tài khoản nhận tiền đã lưu trước khi gửi sẽ được gửi cùng hồ sơ. Bạn cũng có thể thêm sau khi được duyệt. Người đang buôn xe cũ không thể đăng ký.
 2. Kết quả được gửi qua thông báo. Nếu cần **bổ sung**, hãy sửa và gửi lại.
 3. Trong **Hồ sơ > Khu vực và giờ làm việc**, lưu khu vực, phí đi lại, giờ làm việc và ngày nghỉ. Khách chỉ thấy bạn sau khi bạn lưu.
 

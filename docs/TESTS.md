@@ -7,7 +7,7 @@
 | 타입 검사 | `npm run typecheck` | 통과 |
 | API·번역 | `npm test` | 188개 중 188개 통과 |
 | 브라우저 전체 흐름 | `npm run test:ui` | 13단계 모두 통과 |
-| CHECK 전문가 앱의 확정된 탭과 옛 화면 정리 | `node test/ui/tabs.ts` | 7단계 모두 통과 |
+| CHECK 전문가 앱의 확정된 탭과 옛 화면 정리 | 서버를 `OTP_DEV_ECHO=true`로 띄운 뒤 `node test/ui/tabs.ts` | 10단계 모두 통과 |
 | CHECK 브라우저 흐름 | `node test/ui/check.ts` | 7단계 모두 통과 |
 | CHECK 현장 검수 브라우저 흐름 | `node test/ui/inspect.ts` | 9단계 모두 통과 |
 | CHECK 저장·전송 어긋남 | `node test/ui/field.ts` (데모 DB의 `DATABASE_URL` 필요) | 7단계 모두 통과 |

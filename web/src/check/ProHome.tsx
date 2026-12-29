@@ -2,13 +2,15 @@
 import { BadgeCheck, Bell, BriefcaseBusiness, CalendarClock, ChevronRight, Landmark, MapPin, RotateCw } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { useApi, useApp, type Row } from '../lib.tsx'
+import { api, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { BellLink } from '../shell.tsx'
 import { CarArt, Lang, Load } from '../ui.tsx'
 import { usePolling } from './Bookings.tsx'
 import { Face } from './Experts.tsx'
+import { hasDraft } from './draft.ts'
 import { LocalJobs } from './Inspect.tsx'
 import { ApplyForm, Banner, GROUPS, groupOf, JobList, openGroup } from './pro-parts.tsx'
+import { leaveSafely } from './store.ts'
 
 const SORTS = { due: (a: Row, b: Row) => a.accept_by.localeCompare(b.accept_by), date: (a: Row, b: Row) => a.slot_start.localeCompare(b.slot_start), price: (a: Row, b: Row) => b.share - a.share }
 type Sort = keyof typeof SORTS
@@ -51,6 +53,16 @@ function Dash({ e, regions, photo }: { e: Row; regions: Row[]; photo?: string })
 }
 const ready = (e: Row, regions: Row[]) => regions.length > 0 && Object.keys(e.hours).length > 0
 
+/** 고객 계정 등으로 이미 로그인한 사람이 다른 계정으로 바꿀 수 있게 한다 */
+function Account() {
+  const { t, me, refresh } = useApp()
+  const { busy, run } = useAction()
+  const change = async () => {
+    if (hasDraft(me!.id) && !confirm(t('cp.acc_warn'))) return
+    if (await leaveSafely(t)) await run(async () => { await api('POST', '/auth/logout'); await refresh() })
+  }
+  return <p className="paccount"><span>{t('cp.acc_now', { name: me!.name })}</span><button type="button" className="link" disabled={busy} onClick={change}>{t('cp.acc_change')}</button></p>
+}
 export function ProHome() {
   const { t } = useApp()
   const q = useApi('/check/pro/profile'), e = q.data?.expert as Row | undefined
@@ -60,6 +72,6 @@ export function ProHome() {
   const was = e && (e.approved_at || ['approved', 'suspended'].includes(e.status)), again = e && !was && ['needs_info', 'rejected'].includes(e.status)
   const live = !e ? '' : e.status === 'suspended' ? 'off' : e.status !== 'approved' ? 'wait' : ready(e, q.data.regions) ? 'on' : 'unset'
   const top = <header className="bar phead"><b className="wordmark">MOBIRO <i>Check</i></b>{none && <Lang short />}<BellLink />{live && <span className={'plive ' + live}>{t(`cp.l_${live}`)}</span>}</header>
-  if (none || again) return <>{top}<main><div className="headline"><h1>{t('cp.apply_title')}</h1></div><ApplyForm q={q} /></main></>
+  if (none || again) return <>{top}<main><div className="headline"><h1>{t('cp.apply_title')}</h1></div><Account /><ApplyForm q={q} /></main></>
   return <>{top}<main>{q.error && <LocalJobs />}<Load q={q}>{(d) => was ? <Dash e={d.expert} regions={d.regions} photo={d.photos.at(-1)?.id} /> : <Waiting e={d.expert} regions={d.regions} />}</Load></main></>
 }

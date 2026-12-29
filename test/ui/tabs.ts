@@ -35,6 +35,23 @@ await Promise.all([
     }
     await p.context().close()
   })),
+  ...([[390, 'ko'], [320, 'vi'], [1280, 'ko']] as const).map(([w, lang]) => run(`첫 화면은 로그인과 신규 신청 ${w}`, async () => {
+    const p = await open(w, lang), shot = (n: string) => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/w-${w}-${n}.png`, fullPage: true })
+    for (const u of ['', '/working', '/profile/edit']) {
+      await p.goto(CHECK + '/pro' + u); await p.locator('.welcome input[type=tel]').waitFor()
+      const got = await words(p.locator('.welcome .pseg button')); need(got === (lang === 'ko' ? '로그인 신규 신청' : 'Đăng nhập Đăng ký mới'), `${w} ${u || '/'} 첫 화면이 다름: ${got}`); need(!(await p.locator('.tabs').count()), '로그인 전인데 아래 탭이 나옴')
+    }
+    await shot('login'); await p.locator('.wnew button').click(); need(await p.locator('.welcome .steps li').count() === 3, '신청 방법이 없음'); await shot('new')
+    need(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w} 가로 스크롤`)
+    if (await p.locator('.note.warn').count()) return p.context().close() // 문자 인증이 꺼진 서버
+    await p.locator('input[type=tel]').fill('09' + String(Date.now() + w).slice(-8)); await p.locator('.wform button[type=submit]').click(); await p.locator('.note.warn').waitFor()
+    await p.locator('.wform input').fill((await p.locator('.note.warn').innerText()).match(/\d{6}/)![0]); await p.locator('.wform button[type=submit]').click()
+    await p.locator('.wform input[autocomplete=name]').fill('Thợ mới'); for (const n of [0, 1]) await p.locator('.wform input[type=checkbox]').nth(n).check(); await p.locator('.wform button[type=submit]').click()
+    await p.locator('.aform').waitFor(); need(/\/pro\/?$/.test(p.url()), '가입 뒤 신청서가 아닌 곳: ' + p.url()); await p.locator('.tabs').waitFor(); await shot('form')
+    let asked = 0; p.on('dialog', (d: any) => { asked++; asked === 1 ? d.dismiss() : d.accept() })
+    if (w === 390) { await p.locator('.aform textarea').first().fill('소개'); await p.locator('.paccount button').click(); await p.waitForTimeout(300); need(asked === 1 && await p.locator('.aform').count(), '적던 신청서를 묻지 않고 지움') } // 물었을 때 취소하면 그대로 있다
+    await p.locator('.paccount button').click(); await p.locator('.welcome').waitFor(); need(asked === (w === 390 ? 2 : 0), '적은 것이 없는데 물음'); await p.context().close()
+  })),
   run('단추를 누른 적이 있는 옛 창도 탭을 옮기면 새 버전이 된다', async () => {
     const p = await open(390); let stale = true
     await p.route('**/assets/pro-old.js', (r: any) => r.fulfill({ contentType: 'text/javascript', body: code }))
