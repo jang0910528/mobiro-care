@@ -1079,6 +1079,8 @@
  "cp.st_bank_d": "Tài khoản của chính bạn",
  "cp.st_done": "Đã lưu",
  "cp.st_go": "Bắt đầu điền hồ sơ",
+ "renew": "Đã có phiên bản mới. Hãy lưu nội dung đang nhập rồi bấm.",
+ "renew_do": "Tải lại",
  "cp.login_why": "Đăng nhập để đăng ký làm chuyên gia hoặc quản lý lịch hẹn.",
  "cp.how": "Đăng ký được từ 3 năm kinh nghiệm sửa chữa.",
  "cp.intro": "Giới thiệu",

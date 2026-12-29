@@ -136,7 +136,12 @@ try {
     await e.getByText('확정되면 주소와 연락처가 보입니다').waitFor(); await check(e, 'e4-request', true)
     if ((await e.locator('body').innerText()).includes('99 Nguyễn')) problems.push('확정 전에 주소가 보임')
     await e.getByRole('button', { name: '수락하기' }).click(); await e.getByText('입금 대기').first().waitFor(); await check(e, 'e5-accepted')
-    await e.goto(CHECK + '/pro/schedule'); await e.locator('.hour').first().waitFor(); await check(e, 'e6-schedule', true); await e.locator('main button[type=submit]').click(); await e.locator('.toast:not(.bad)').waitFor()
+    // 열어 둔 창에 새 버전이 올라오면 저절로 다시 열고, 적던 것이 있으면 묻는다
+    let opened = 0; const count = (r: any) => { if (r.isNavigationRequest()) opened++ }
+    await e.route('**/pro', async (r: any) => r.request().isNavigationRequest() ? r.continue() : r.fulfill({ contentType: 'text/html', body: '<script src="/assets/new.js"></script>' }))
+    await e.goto(CHECK + '/pro/payouts'); e.on('request', count); await e.locator('.renew').waitFor(); need(opened <= 1, `새 버전에서 ${opened}번 다시 열림`)
+    await e.evaluate(() => sessionStorage.removeItem('updated')); await e.unroute('**/pro'); e.off('request', count)
+    await e.goto(CHECK + '/pro/schedule'); await e.locator('.hour').first().waitFor(); need(!await e.locator('.renew').count(), '같은 버전인데 새로고침을 권함'); await check(e, 'e6-schedule', true); await e.locator('main button[type=submit]').click(); await e.locator('.toast:not(.bad)').waitFor()
     await e.goto(CHECK + '/pro/profile'); await e.locator('form.aform').waitFor(); await check(e, 'e7-profile', true); await e.goto(CHECK + '/pro/notifications'); await e.locator('.notice').first().waitFor(); await check(e, 'e8-alerts'); await e.context().close()
     await c.goto(CHECK + bookingPath); await c.locator('.payslip img').waitFor(); await check(c, 'k9-pay', true)
     await c.getByRole('button', { name: '입금했어요' }).click(); await c.getByText('입금 확인 중').waitFor()

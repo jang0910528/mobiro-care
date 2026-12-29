@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useUpdate } from './update.ts'
 import ko from '../../shared/i18n/ko.json'
 import vi from '../../shared/i18n/vi.json'
 
@@ -72,6 +73,7 @@ export function AppProvider({ children, service, offline }: { children: ReactNod
   const [failed, setFailed] = useState(false)
   const [msg, setMsg] = useState<{ text: string; bad?: boolean; id: number } | null>(null)
   const chosen = useRef(!!localStorage.getItem('lang'))
+  const renew = useUpdate()
 
   const refresh = useCallback(async () => {
     const s = await api('GET', '/me')
@@ -129,7 +131,7 @@ export function AppProvider({ children, service, offline }: { children: ReactNod
 
   if (failed) return <div className="fullpage"><p>{app!.t('err.network')}</p><button className="btn" onClick={load}>{app!.t('retry')}</button></div>
   if (!boot || session.user === undefined) return <div className="fullpage" role="status" aria-label="Loading"><div className="spinner" /></div>
-  return <Ctx.Provider value={app!}>{children}<div className="toasts" role="status" aria-live="polite">{msg && <div key={msg.id} className={'toast' + (msg.bad ? ' bad' : '')}>{msg.text}</div>}</div></Ctx.Provider>
+  return <Ctx.Provider value={app!}>{renew && <div className="renew" role="status"><span>{app!.t('renew')}</span><button type="button" onClick={() => location.reload()}>{app!.t('renew_do')}</button></div>}{children}<div className="toasts" role="status" aria-live="polite">{msg && <div key={msg.id} className={'toast' + (msg.bad ? ' bad' : '')}>{msg.text}</div>}</div></Ctx.Provider>
 }
 
 export function useApi<T = any>(path: string | null) {
