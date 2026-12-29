@@ -98,6 +98,7 @@ try {
   })
   await step('화면 크기와 두 언어', async () => {
     await c.goto(CHECK + '/guide'); await c.locator('.gprep').waitFor(); if (await c.locator('.glooks > div').count() !== 5 || await c.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('.gmodes img')].some((i) => !i.naturalWidth))) problems.push('이용 안내의 그림이나 검수 항목이 빠짐')
+    await c.goto(CHECK + '/bookings'); await c.locator('.mcard').first().waitFor(); const mc = await c.locator('.mgroup').first().innerText(); if (!mc.includes('진행 중인 검수') || !mc.includes('Toyota Vios 2021') || !mc.includes('1.090.000')) problems.push('내 예약 카드 내용이 다름: ' + mc); await check(c, 'k8-mine', true)
     const urls = ['/', '/guide', '/refund', '/price', '/experts', expertPath, '/bookings', '/me', '/support', '/notifications', '/legal', bookingPath]
     const state = await c.context().storageState()
     await Promise.all(([[320, 'vi'], [390, 'vi'], [768, 'ko'], [1280, 'ko']] as const).map(async ([w, lang]) => {

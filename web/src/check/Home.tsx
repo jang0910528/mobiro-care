@@ -104,7 +104,7 @@ function Ongoing() {
   const q = useApi<Row[]>('/check/bookings')
   const live = (q.data ?? []).filter((b) => !['completed', 'cancelled', 'no_show'].includes(b.status))
   if (!live.length) return null
-  return <div className="block"><div className="blockhead"><h2>{t('ck.ongoing')}</h2><Link to="/bookings">{t('ck.see_all')}<ChevronRight size={18} aria-hidden /></Link></div><BookingCard b={live[0]} next /></div>
+  return <div className="block"><div className="blockhead"><h2>{t('ck.ongoing')}</h2><Link to="/bookings">{t('ck.see_all')}<ChevronRight size={18} aria-hidden /></Link></div><BookingCard b={live[0]} /></div>
 }
 const FILTERS = { all: () => true, ev: (e: Row) => e.ev, hcm: (e: Row) => e.regions?.some((r: Row) => r.city === 'HCM'), hn: (e: Row) => e.regions?.some((r: Row) => r.city === 'HN') } as const
 const FILTER_NAME = { all: 'ck.f_all', ev: 'ck.sees_ev', hcm: 'ck.city_hcm', hn: 'ck.city_hn' } as const

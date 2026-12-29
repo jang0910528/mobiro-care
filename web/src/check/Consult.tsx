@@ -1,4 +1,5 @@
 // 대출·보험 상담 신청
+import { HandCoins } from 'lucide-react'
 import { useState } from 'react'
 import { CONSULT_KINDS, CONSULT_TERMS } from '../../../shared/check.ts'
 import { api, useAction, useApp, type Row } from '../lib.tsx'
@@ -12,7 +13,7 @@ export function Consults({ id, open, list, reload }: { id: string; open: boolean
   const left = CONSULT_KINDS.filter((k) => !list.some((c) => c.kind === k && LIVE.includes(c.status)))
   if (!list.length && !open) return null
   const answer = async (answer: 'yes' | 'no', share_report = false) => { await api('POST', `/check/consults/${to!.id}/partner`, { answer, partner_id: to!.partner_id, share_report, version: CONSULT_TERMS }); setTo(null); toast(t('ok.saved')); reload() }
-  return <section><h2>{t('cs.title')}</h2>
+  return <section><h2 className="ih"><HandCoins size={24} strokeWidth={1.9} aria-hidden />{t('cs.title')}</h2>
     {list.map((c) => <div className="creview" key={c.id}><div className="between"><b>{t(`cs.k_${c.kind}`)}</b><Status s={c.status} ns="css" /></div><p className="small muted">{date(c.created_at, { time: true })}</p>
       {c.partner_name && LIVE.includes(c.status) && (c.partner_answer ? <p>{t(`cs.said_${c.partner_answer}`, { name: c.partner_name })}</p> : <><p>{t('cs.partner_ask', { name: c.partner_name })}</p><Btn onClick={() => setTo(c)}>{t('cs.partner_see')}</Btn></>)}
       {(LIVE.includes(c.status) || (c.status === 'closed' && c.forwarded_at)) && <div className="actions"><button type="button" className="link" disabled={busy} onClick={() => confirm(t(c.forwarded_at ? 'cs.cancel_sent' : 'cs.cancel_ask')) && run(async () => { await api('POST', `/check/consults/${c.id}/cancel`); reload() }, t('cs.cancelled'))}>{t('cs.cancel')}</button></div>}</div>)}

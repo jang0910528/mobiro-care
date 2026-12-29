@@ -4,13 +4,11 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { fileUrl, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { Btn, Load, Stars } from '../ui.tsx'
-import { Brand, logoOf } from './Brand.tsx'
+import { Brand, CarPic } from './Brand.tsx'
 import { RegionSelect, useCatalog } from './Home.tsx'
 import paintGauge from './parts/paint_gauge.webp'
 import scanner from './parts/scanner.webp'
 import treadGauge from './parts/tread_gauge.webp'
-import tucson from './parts/tucson.webp'
-import vios from './parts/vios.webp'
 import { carTitle } from '../../../shared/check.ts'
 
 export const Face = ({ e, big }: { e: Row; big?: boolean }) => e.photo ? <img className={'face' + (big ? ' big' : '')} src={fileUrl(e.photo)} alt="" loading="lazy" /> : <span className={'face' + (big ? ' big' : '')} aria-hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="7.6" r="4.4" /><path d="M3.4 21.4c0-5 3.6-7.7 8.6-7.7s8.6 2.7 8.6 7.7c0 .4-.3.6-.7.6H4.1c-.4 0-.7-.2-.7-.6Z" /></svg></span>
@@ -57,13 +55,10 @@ function Gear({ code }: { code: string }) {
   const I = GEAR_ICON[code] ?? Wrench
   return <li>{GEAR_IMAGE[code] ? <img src={GEAR_IMAGE[code]} width={300} height={240} alt="" /> : <span><I size={40} strokeWidth={1.5} aria-hidden /></span>}{t('eq.' + code)}</li>
 }
-/** 그 차종의 실제 사진이 있을 때만 사진을 쓰고, 없으면 제조사 로고를 쓴다 */
-const PHOTOS: Record<string, string> = { 'Hyundai Tucson': tucson, 'Toyota Vios': vios }
 function Review({ r }: { r: Row }) {
   const { t, date } = useApp()
-  const photo = PHOTOS[r.model], logo = logoOf(r.make ?? '')
   return <article className="creview"><div className="rline"><span className="five" role="img" aria-label={`${r.rating}/5`}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={24} className={n <= r.rating ? 'on' : ''} aria-hidden />)}</span><time className="muted">{date(r.created_at)}</time></div>
-    <p className="rcar">{photo ? <img src={photo} alt="" /> : logo && <img className="rlogo" src={logo} alt="" />}<b>{r.model}</b></p>
+    <p className="rcar"><CarPic make={r.make ?? ''} name={r.model} /><b>{r.model}</b></p>
     <p className="pre">{r.body}</p>{r.keywords.length > 0 && <ul className="tags">{r.keywords.map((k: string) => <li key={k}>{t(`cv.k_${k}`)}</li>)}</ul>}<p className="small muted">{[r.author, r.grade && t('cv.result', { g: r.grade, n: r.defects })].filter(Boolean).join(' • ')}</p>{r.reply && <p className="note pre"><b>{t('cv.expert_said')}</b> {r.reply}</p>}</article>
 }
 /** 시간이 같은 요일끼리 묶는다. 월요일부터 시작한다 */

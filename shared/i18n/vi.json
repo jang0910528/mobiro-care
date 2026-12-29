@@ -1791,6 +1791,7 @@
  "ci.no_names": "Đừng ghi tên, số điện thoại, biển số. Báo cáo có thể được chia sẻ cho gia đình hoặc người bán.",
  "csa.late": "Khách đã hủy. Đừng gửi thông tin cho {name}. Nếu đã gửi, hãy ghi nhận để hệ thống nhắc báo đối tác xóa.",
  "err.customer_left": "Khách đã xóa tài khoản nên không dùng AI cho lịch hẹn này. Hãy tự viết nhận xét.",
+ "ck.past": "Lịch đã qua",
  "ck.ongoing": "Kiểm tra đang tiến hành",
  "ck.see_all": "Xem tất cả",
  "ck.next_step": "Tiếp theo: {v}",
