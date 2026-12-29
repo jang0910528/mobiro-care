@@ -63,6 +63,8 @@ export function vietQr(p: { bin: string; account: string; amount: number; memo: 
   return s + crc16(s)
 }
 export const CHECK_EQUIPMENT = ['paint_gauge', 'scanner', 'battery_tester', 'endoscope', 'thermal_camera', 'tread_gauge', 'brake_fluid_tester', 'coolant_tester', 'portable_lift', 'stethoscope'] as const
+/** 전문가로 신청할 수 있는 최소 정비 경력(년). 바꾸면 DB 제약과 shared/i18n의 안내 문구도 함께 바꾼다 */
+export const EXPERT_MIN_YEARS = 3
 export const CHECK_CLASSES = ['small', 'mid', 'large', 'premium', 'sport'] as const
 /** 가격표와 안내에 쓰는 차급 표시. 검수 결과의 A~E 등급과는 다르다 */
 export const CLASS_MARK: Record<string, string> = { small: 'A', mid: 'B', large: 'C', premium: 'D', sport: 'E' }

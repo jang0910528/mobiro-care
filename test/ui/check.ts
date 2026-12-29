@@ -8,6 +8,7 @@ const OUT = process.env.SHOTS || 'test/ui/shots'
 mkdirSync(OUT, { recursive: true })
 const browser = await chromium.launch()
 const problems: string[] = []
+const need = (ok: unknown, msg: string) => { if (!ok) problems.push(msg) }
 const open = async (width: number, height = 844, lang = 'ko') => {
   const ctx = await browser.newContext({ viewport: { width, height }, locale: 'vi-VN', serviceWorkers: 'block' })
   await ctx.addInitScript((l: string) => localStorage.getItem('lang') || localStorage.setItem('lang', l), lang)
@@ -112,10 +113,16 @@ try {
   })
   await step('전문가: 가입 신청과 심사 상태', async () => {
     const n = await open(360); await n.goto(CHECK + '/pro'); await mailLogin(n, 'khach2@demo.care')
-    await n.locator('form.form').waitFor(); await check(n, 'e1-apply', true)
-    await n.getByLabel(/^소개/).fill('엔진과 차체를 꼼꼼히 봅니다.'); await n.getByLabel(/정비 경력/).fill('9'); await n.getByLabel(/일한 곳/).fill('수입차 정비소 9년')
-    await n.locator('input[type=file]').first().setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') })
-    await n.locator('.thumb').waitFor(); await n.getByLabel(/딜러로 일하지/).check(); await n.locator('form.form button[type=submit]').click()
+    await n.locator('form.aform').waitFor(); await check(n, 'e1-apply', true)
+    await n.getByLabel(/^자기소개/).fill('엔진과 차체를 꼼꼼히 봅니다.'); await n.getByLabel(/정비 경력/).fill('3'); await n.getByLabel(/근무처/).fill('수입차 정비소 9년')
+    await n.getByRole('button', { name: '추가', exact: true }).click(); need(await n.locator('.sheet .chip').count() > 25, '차종 목록의 제조사가 나오지 않음'); await n.locator('.sheet').getByRole('button', { name: 'Kia' }).click(); await check(n, 'e1-brands'); await n.getByRole('button', { name: '선택 완료' }).click()
+    need(await n.locator('.aform').getByRole('button', { name: 'Kia', pressed: true }).count() === 1, '고른 제조사가 표시되지 않음')
+    await n.locator('.ago [type=submit]').click(); await n.getByText('확인할 서류를 올려 주세요').waitFor()
+    await n.locator('input[type=file][multiple]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') })
+    await n.locator('.thumb').waitFor(); const next = () => n.locator('.ago [type=submit]').click(); await next(); await n.getByRole('heading', { name: '활동 지역' }).waitFor(); await check(n, 'e1-apply2', true); await n.getByRole('button', { name: '뒤로' }).click(); need(await n.getByLabel(/정비 경력/).inputValue() === '3', '돌아오면 입력이 사라짐')
+    await next(); await next(); await n.getByText('하나 이상 선택해 주세요').waitFor(); await n.getByRole('button', { name: '도장 두께 측정기' }).click(); await n.locator('.aform summary').first().click(); await n.locator('.fee input[type=checkbox]').nth(1).check(); await n.locator('.fee > input').fill('50000'); await check(n, 'e1-apply2b')
+    await next(); await n.getByRole('heading', { name: '정산 정보' }).waitFor(); await n.getByLabel('은행 이름').selectOption({ label: 'Vietcombank' }); await n.getByLabel('계좌번호').fill('0011 2233'); await n.getByLabel('예금주').fill('NGUYEN A'); await check(n, 'e1-apply3', true)
+    await n.getByLabel(/딜러로 일하지/).check(); await n.getByRole('button', { name: '심사 신청하기' }).click()
     await n.getByText('심사하고 있습니다').first().waitFor(); await n.getByText('전문가 신청 정보가 없습니다').waitFor({ state: 'detached', timeout: 3000 }); await check(n, 'e2-applied', true); await n.context().close()
   })
   await step('전문가: 새 예약을 수락하고 일정을 저장한다', async () => {
@@ -125,7 +132,7 @@ try {
     if ((await e.locator('body').innerText()).includes('99 Nguyễn')) problems.push('확정 전에 주소가 보임')
     await e.getByRole('button', { name: '수락하기' }).click(); await e.getByText('입금 대기').first().waitFor(); await check(e, 'e5-accepted')
     await e.goto(CHECK + '/pro/schedule'); await e.locator('.hour').first().waitFor(); await check(e, 'e6-schedule', true); await e.locator('main button[type=submit]').click(); await e.locator('.toast:not(.bad)').waitFor()
-    await e.goto(CHECK + '/pro/profile'); await e.locator('form.form').waitFor(); await check(e, 'e7-profile'); await e.goto(CHECK + '/pro/notifications'); await e.locator('.notice').first().waitFor(); await check(e, 'e8-alerts'); await e.context().close()
+    await e.goto(CHECK + '/pro/profile'); await e.locator('form.aform').waitFor(); await check(e, 'e7-profile', true); await e.goto(CHECK + '/pro/notifications'); await e.locator('.notice').first().waitFor(); await check(e, 'e8-alerts'); await e.context().close()
     await c.goto(CHECK + bookingPath); await c.locator('.payslip img').waitFor(); await check(c, 'k9-pay', true)
     await c.getByRole('button', { name: '입금했어요' }).click(); await c.getByText('입금 확인 중').waitFor()
   })

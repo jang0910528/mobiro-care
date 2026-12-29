@@ -1,19 +1,33 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { CHECK_ROW, checkEvents, lockCheck, moveCheck, refundFor, viewFor } from './bookings.ts'
-import { CHECK_CLASSES, CHECK_EQUIPMENT } from '../../shared/check.ts'
+import { CHECK_CLASSES, CHECK_EQUIPMENT, EXPERT_MIN_YEARS } from '../../shared/check.ts'
 import { audit, fail, must, one, pool, q, track, tx, type Db } from '../core.ts'
 import { attach, fileIds, filesOf } from '../files.ts'
 import { afterOf } from './after.ts'
-import { payOf } from './payouts.ts'
+import { bank, payOf, saveBank } from './payouts.ts'
 import { day, idOf, money, need, regionFor, text, uuid } from '../http.ts'
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 const profile = z.object({
-  intro: text(1000, 5), notice: text(1000).default(''), career_years: z.number().int().min(5).max(70), career: text(2000, 2), certificates: text(1000).default(''),
+  intro: text(1000, 5), notice: text(1000).default(''), career_years: z.number().int().min(EXPERT_MIN_YEARS).max(70), career: text(2000, 2), certificates: text(1000).default(''),
   brands: z.array(text(40, 1)).max(40).default([]), equipment: z.array(z.enum(CHECK_EQUIPMENT)).max(20).default([]), excluded_classes: z.array(z.enum(CHECK_CLASSES)).max(4).default([]),
   ev: z.boolean().default(false), not_dealer: z.literal(true),
 })
+const schedule = z.object({
+  hours: z.record(z.string().regex(/^[0-6]$/), z.tuple([time, time]).refine(([a, c]) => a < c)), closed_dates: z.array(day).max(120),
+  regions: z.array(z.object({ region_id: z.number().int(), travel_fee: money })).min(1).max(60).refine((r) => new Set(r.map((x) => x.region_id)).size === r.length),
+})
+async function saveSchedule(db: Db, id: string, b: z.infer<typeof schedule>) {
+  await db.query('UPDATE check_experts SET hours=$2, closed_dates=$3 WHERE id=$1', [id, JSON.stringify(b.hours), b.closed_dates])
+  // 운영팀이 중지한 지역도 이미 등록한 전문가의 설정은 남겨 둔다
+  const held = new Set((await q('SELECT region_id FROM check_expert_regions WHERE expert_id=$1', [id], db)).map((r) => r.region_id))
+  await db.query('DELETE FROM check_expert_regions WHERE expert_id=$1', [id])
+  for (const r of b.regions) {
+    if (!held.has(r.region_id)) await regionFor('check', r.region_id, db)
+    await db.query('INSERT INTO check_expert_regions VALUES ($1,$2,$3)', [id, r.region_id, r.travel_fee])
+  }
+}
 // 심사의 근거가 되는 항목: 바꾸면 다시 심사한다
 const REVIEWED = ['career_years', 'career', 'certificates'] as const
 
@@ -26,7 +40,7 @@ export const expertRegions = (id: string) => q('SELECT r.region_id, r.travel_fee
 export default async function (app: FastifyInstance) {
   app.post('/api/check/pro/apply', async (req) => {
     const u = need(req)
-    const { docs, photo, ...b } = profile.extend({ docs: fileIds, photo: uuid.nullish() }).parse(req.body)
+    const { docs, photo, schedule: plan, bank: account, ...b } = profile.extend({ docs: fileIds, photo: uuid.nullish(), schedule: schedule.nullish(), bank: bank.nullish() }).parse(req.body)
     const cols = Object.keys(b) as (keyof typeof b)[]
     return tx(async (db) => {
       await db.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE', [u.id])
@@ -38,6 +52,8 @@ export default async function (app: FastifyInstance) {
       await attach(db, docs, u.id, 'expert_doc', id)
       if (!(await one(`SELECT 1 FROM files WHERE kind='expert_doc' AND ref_id=$1`, [id], db))) fail(400, 'docs_required')
       if (photo) await attach(db, [photo], u.id, 'expert_photo', id)
+      if (plan) await saveSchedule(db, id, plan)
+      if (account) await saveBank(db, u.id, id, account, req.ip)
       await track(db, 'check_expert_applied', u, id)
       return { id }
     })
@@ -61,20 +77,8 @@ export default async function (app: FastifyInstance) {
   })
   app.put('/api/check/pro/schedule', async (req) => {
     const { expert } = await expertOf(req)
-    const b = z.object({
-      hours: z.record(z.string().regex(/^[0-6]$/), z.tuple([time, time]).refine(([a, c]) => a < c)), closed_dates: z.array(day).max(120),
-      regions: z.array(z.object({ region_id: z.number().int(), travel_fee: money })).min(1).max(60).refine((r) => new Set(r.map((x) => x.region_id)).size === r.length),
-    }).parse(req.body)
-    await tx(async (db) => {
-      await db.query('UPDATE check_experts SET hours=$2, closed_dates=$3 WHERE id=$1', [expert.id, JSON.stringify(b.hours), b.closed_dates])
-      // 운영팀이 중지한 지역도 이미 등록한 전문가의 설정은 남겨 둔다
-      const held = new Set((await q('SELECT region_id FROM check_expert_regions WHERE expert_id=$1', [expert.id], db)).map((r) => r.region_id))
-      await db.query('DELETE FROM check_expert_regions WHERE expert_id=$1', [expert.id])
-      for (const r of b.regions) {
-        if (!held.has(r.region_id)) await regionFor('check', r.region_id, db)
-        await db.query('INSERT INTO check_expert_regions VALUES ($1,$2,$3)', [expert.id, r.region_id, r.travel_fee])
-      }
-    })
+    const b = schedule.parse(req.body)
+    await tx((db) => saveSchedule(db, expert.id, b))
     return { ok: true }
   })
 

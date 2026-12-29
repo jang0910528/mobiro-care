@@ -69,9 +69,18 @@ describe('전문가 가입과 심사', () => {
     err(await c.get('/check/pro/profile'), 404, 'no_expert')
     const doc = (await c.upload('expert_doc', await png())).json.id
     err(await c.post('/check/pro/apply', { ...expertProfile, docs: [] }), 400, 'docs_required')
-    err(await c.post('/check/pro/apply', { ...expertProfile, docs: [doc], career_years: 4 }), 400, 'invalid_input')
+    err(await c.post('/check/pro/apply', { ...expertProfile, docs: [doc], career_years: 2 }), 400, 'invalid_input')
     err(await c.post('/check/pro/apply', { ...expertProfile, docs: [doc], not_dealer: false }), 400, 'invalid_input')
-    const { id } = await c.ok('POST', '/check/pro/apply', { ...expertProfile, docs: [doc] })
+    // 지역·시간·계좌를 함께 내고, 하나라도 틀리면 신청 전체가 저장되지 않는다
+    const plan = { hours: { 2: ['09:00', '17:00'] }, closed_dates: [], regions: [{ region_id: 5, travel_fee: 50_000 }] }, bank = { bin: '970436', account: '00112233', holder: 'LE MINH' }
+    err(await c.post('/check/pro/apply', { ...expertProfile, docs: [doc], schedule: { ...plan, regions: [{ region_id: 99999, travel_fee: 0 }] }, bank }), 400, 'invalid_input')
+    err(await c.post('/check/pro/apply', { ...expertProfile, docs: [doc], schedule: plan, bank: { ...bank, bin: '1' } }), 400, 'invalid_input')
+    err(await c.get('/check/pro/profile'), 404, 'no_expert')
+    const accounts = (await adm.ok('GET', '/admin/check/todo')).accounts
+    const { id } = await c.ok('POST', '/check/pro/apply', { ...expertProfile, career_years: 3, docs: [doc], schedule: plan, bank })
+    const mine = await c.ok('GET', '/check/pro/profile')
+    assert.deepEqual([mine.expert.hours, mine.regions.map((r: any) => [r.region_id, r.travel_fee]), mine.expert.bank_account, mine.expert.bank_confirmed_at], [plan.hours, [[5, 50_000]], '00112233', null])
+    assert.equal((await adm.ok('GET', '/admin/check/todo')).accounts, accounts) // 승인하기 전에는 계좌 확인 일감이 아니다
     assert.deepEqual((await c.get('/me')).json.expert, { id, status: 'applied' })
     err(await c.post('/check/pro/apply', { ...expertProfile, docs: [] }), 409, 'already_applied')
     for (const status of ['needs_info', 'rejected', 'suspended']) err(await adm.post(`/admin/check/experts/${id}`, { status }), 400, 'reason_required')

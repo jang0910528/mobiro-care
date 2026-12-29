@@ -79,11 +79,19 @@ const isDue = (j: Row, weekday: number) => j.state === 'ready' && payday(j.ready
 /** 할 일 건수: 정산일이 지난 지급이 있는 전문가와 확인을 기다리는 계좌 */
 export async function payoutTodo(): Promise<Row> {
   const w = (await settings()).check_payout_weekday as number
-  return { payouts: new Set((await unpaid(pool)).filter((j) => isDue(j, w)).map((j) => j.expert_id)).size, accounts: must(await one(`SELECT count(*) AS n FROM check_experts WHERE bank_account IS NOT NULL AND bank_confirmed_at IS NULL AND bank_note=''`)).n }
+  return { payouts: new Set((await unpaid(pool)).filter((j) => isDue(j, w)).map((j) => j.expert_id)).size, accounts: must(await one(`SELECT count(*) AS n FROM check_experts WHERE approved_at IS NOT NULL AND bank_account IS NOT NULL AND bank_confirmed_at IS NULL AND bank_note=''`)).n }
 }
 
-const bank = z.object({ bin: z.string().refine((v) => v in BANKS), account: z.string().regex(/^[0-9A-Za-z]{4,19}$/), holder: text(80, 2) })
+export const bank = z.object({ bin: z.string().refine((v) => v in BANKS), account: z.string().regex(/^[0-9A-Za-z]{4,19}$/), holder: text(80, 2) })
 const sameBank = (e: Row, b: z.infer<typeof bank>) => e.bank_bin === b.bin && e.bank_account === b.account && e.bank_holder === b.holder
+/** 전문가가 적은 계좌를 저장한다. 신청하며 함께 적은 계좌는 바뀐 것이 아니라서 알리지 않는다 */
+export async function saveBank(db: Db, userId: string, expertId: string, b: z.infer<typeof bank>, ip: string) {
+  const e = await lockExpert(db, expertId)
+  if (sameBank(e, b) && !e.bank_note) return
+  await db.query(`UPDATE check_experts SET bank_bin=$2, bank_account=$3, bank_holder=$4, bank_confirmed_at=NULL, bank_note='' WHERE id=$1`, [e.id, b.bin, b.account, b.holder])
+  if (e.approved_at) await notify(db, userId, 'check_bank_changed', { bank: BANKS[b.bin], last: b.account.slice(-4) }, '/pro/payouts')
+  await audit(db, userId, 'check_expert.bank_changed', e.id, { before: e.bank_account?.slice(-4) ?? '', bank: b.bin, last: b.account.slice(-4) }, ip)
+}
 const reason = text(300, 2)
 const vnd = (n: number) => n.toLocaleString('vi-VN') + '₫'
 
@@ -116,13 +124,7 @@ export default async function (app: FastifyInstance) {
   app.put('/api/check/pro/bank', async (req) => {
     const { u, expert } = await expertOf(req)
     const b = bank.parse(req.body)
-    await tx(async (db) => {
-      const e = await lockExpert(db, expert.id)
-      if (sameBank(e, b) && !e.bank_note) return
-      await db.query(`UPDATE check_experts SET bank_bin=$2, bank_account=$3, bank_holder=$4, bank_confirmed_at=NULL, bank_note='' WHERE id=$1`, [e.id, b.bin, b.account, b.holder])
-      await notify(db, u.id, 'check_bank_changed', { bank: BANKS[b.bin], last: b.account.slice(-4) }, '/pro/payouts')
-      await audit(db, u.id, 'check_expert.bank_changed', e.id, { before: e.bank_account?.slice(-4) ?? '', bank: b.bin, last: b.account.slice(-4) }, req.ip)
-    })
+    await tx((db) => saveBank(db, u.id, expert.id, b, req.ip))
     return { ok: true }
   })
 
@@ -131,7 +133,7 @@ export default async function (app: FastifyInstance) {
     need(req, ...A)
     const w = (await settings()).check_payout_weekday as number, by = new Map<string, Row[]>()
     for (const j of await unpaid(pool)) by.set(j.expert_id, [...(by.get(j.expert_id) ?? []), j])
-    const rows = await q(`SELECT e.*,u.name,u.phone,${DEBIT} AS debit FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=ANY($1) OR (e.bank_account IS NOT NULL AND e.bank_confirmed_at IS NULL AND e.bank_note='') OR ${DEBIT}>0`, [[...by.keys()]])
+    const rows = await q(`SELECT e.*,u.name,u.phone,${DEBIT} AS debit FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=ANY($1) OR (e.approved_at IS NOT NULL AND e.bank_account IS NOT NULL AND e.bank_confirmed_at IS NULL AND e.bank_note='') OR ${DEBIT}>0`, [[...by.keys()]])
     const sum = (l: Row[]) => l.reduce((n, j) => n + j.amount, 0)
     return { weekday: w, today: localDate(new Date(), CHECK_TZ), experts: rows.map((e) => {
       const jobs = by.get(e.id) ?? [], ready = jobs.filter((j) => j.state === 'ready')

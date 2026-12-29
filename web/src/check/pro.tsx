@@ -2,34 +2,18 @@ import { Banknote, CalendarClock, ClipboardList, IdCard, MapPin, Phone } from 'l
 import { StrictMode, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useParams } from 'react-router'
-import { CHECK_EQUIPMENT } from '../../../shared/check.ts'
 import { api, AppProvider, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Alerts, Auth, BellLink, Page } from '../shell.tsx'
-import { Btn, CarTile, Files, Form, Hours, Lang, Load, Sheet, Status, Timeline, type F } from '../ui.tsx'
+import { Btn, CarTile, Form, Hours, Lang, Load, Sheet, Status, Timeline } from '../ui.tsx'
 import '../style.css'
 import '../app.css'
 import './check.css'
+import { ProfileForm, RegionFees } from './Apply.tsx'
 import { Inspect, LocalJobs, FieldPanel, ProReport, useSync } from './Inspect.tsx'
 import { leaveSafely } from './store.ts'
 import { carName, Left, usePolling } from './Bookings.tsx'
-import { useCatalog } from './Home.tsx'
 import { PayLine, Payouts } from './Payouts.tsx'
 
-function ProfileForm({ prev, apply, done }: { prev?: Row; apply: boolean; done: () => void }) {
-  const { t, L } = useApp()
-  const cat = useCatalog()
-  return <Load q={cat}>{(c) => {
-    const fields: F[] = [
-      { k: 'intro', label: t('cp.intro'), type: 'area', req: true, hint: t('cp.intro_hint') }, { k: 'career_years', label: t('cp.years'), type: 'int', min: 5, max: 70, req: true, hint: t('cp.years_hint') },
-      { k: 'career', label: t('cp.career'), type: 'area', req: true, hint: t('cp.career_hint') }, { k: 'certificates', label: t('cp.certs'), type: 'area' },
-      { k: 'docs', label: t('cp.docs'), type: 'files', kind: 'expert_doc', accept: 'image/*,application/pdf', hint: t('cp.docs_hint') }, { k: 'photo', label: t('cp.photo'), type: 'photo', kind: 'expert_photo' },
-      { k: 'brands', label: t('ck.brands'), type: 'tags', hint: 'Toyota, Hyundai, VinFast' }, { k: 'equipment', label: t('ck.equipment'), type: 'multi', opts: CHECK_EQUIPMENT.map((x) => [x, t('eq.' + x)]) },
-      { k: 'excluded_classes', label: t('cp.excluded'), type: 'multi', opts: c.classes.map((x: Row) => [x.code, L(x, 'name')]) }, { k: 'ev', label: t('cp.ev'), type: 'check' },
-      { k: 'notice', label: t('cp.notice'), type: 'area' }, { k: 'not_dealer', label: t('cp.not_dealer'), type: 'check', req: true },
-    ]
-    return <Form submit={t(apply ? 'cp.send' : 'save')} init={prev ?? {}} fields={fields} onSubmit={async (v) => { await api(apply ? 'POST' : 'PUT', apply ? '/check/pro/apply' : '/check/pro/profile', v); done() }} />
-  }}</Load>
-}
 const Banner = ({ e }: { e: Row }) => {
   const { t } = useApp()
   return e.status === 'approved' ? null : <div className={'next' + (['applied', 'reviewing'].includes(e.status) ? ' calm' : '')}><b>{t(`cp.is_${e.status}`)}</b>{e.review_note && <span>{e.review_note}</span>}</div>
@@ -43,12 +27,12 @@ function Home() {
   const q = useApi('/check/pro/profile'), list = useApi<Row[]>('/check/pro/bookings')
   usePolling(list.reload)
   const none = q.error?.code === 'no_expert'
-  const top = <header className="bar"><h1>{none ? t('cp.title') : me!.name}</h1><BellLink /></header>
+  const top = <header className="bar"><h1>{none ? t('cp.apply_title') : me!.name}</h1><BellLink /></header>
   const sent = () => { toast(t('cp.sent')); refresh(); q.reload(); list.reload() }
-  if (none) return <>{top}<main><section><p className="lead">{t('cp.how')}</p><ProfileForm apply done={sent} /></section></main></>
+  if (none) return <>{top}<main><div className="apply first"><ProfileForm apply done={sent} /><a className="link" href="/">{t('cp.to_customer')}</a></div></main></>
   return <>{top}<main><LocalJobs /><Load q={q}>{({ expert: e, regions, docs }) => <>
     <Banner e={e} />
-    {['needs_info', 'rejected'].includes(e.status) && <section><h2>{t('cp.again')}</h2><Files list={docs} /><ProfileForm apply prev={{ ...e, docs: [], photo: '' }} done={sent} /></section>}
+    {['needs_info', 'rejected'].includes(e.status) && <div className="apply"><p className="note">{t('cp.again')}</p><ProfileForm apply had={docs} regions={regions} prev={{ ...e, photo: '' }} done={sent} /></div>}
     {e.status !== 'suspended' && (!regions.length || !Object.keys(e.hours).length) && <div className="next"><b>{t('cp.need_schedule')}</b><Link className="btn" to="/schedule">{t('cp.schedule')}</Link></div>}
     <Load q={list}>{(d) => {
       const pick = (s: string, k: string) => d.filter((b: Row) => b.status === s).sort((x: Row, y: Row) => x[k].localeCompare(y[k]))
@@ -81,12 +65,12 @@ function Booking() {
   }}</Load></Page>
 }
 function ScheduleForm({ d }: { d: Row }) {
-  const { t, L, boot, toast } = useApp()
+  const { t, toast } = useApp()
   const [hours, setHours] = useState<Row>(Object.keys(d.expert.hours).length ? d.expert.hours : Object.fromEntries([1, 2, 3, 4, 5, 6].map((x) => [x, ['08:00', '18:00']])))
   const [fees, setFees] = useState<Record<string, number>>(Object.fromEntries(d.regions.map((r: Row) => [r.region_id, r.travel_fee])))
   return <Form submit={t('save')} init={{ closed_dates: d.expert.closed_dates }} fields={[{ k: 'closed_dates', label: t('cp.off_days'), type: 'tags', hint: '2027-02-05, 2027-02-06' }]} onSubmit={async (v) => { await api('PUT', '/check/pro/schedule', { ...v, hours, regions: Object.entries(fees).map(([k, x]) => ({ region_id: Number(k), travel_fee: x })) }); toast(t('ok.saved')) }}>{() => <>
     <div className="field"><span className="label">{t('ck.hours')}</span><Hours hours={hours} setHours={setHours} /></div>
-    <div className="field"><span className="label">{t('ck.travel')}</span><small>{t('cp.regions_hint')}</small>{['HCM', 'HN'].map((city) => <details key={city} open={boot.regions.some((r: Row) => r.city === city && r.id in fees)}><summary>{t(`ck.city_${city.toLowerCase()}`)}</summary>{boot.regions.filter((r: Row) => r.city === city).map((r: Row) => <div className="fee" key={r.id}><label className="check"><input type="checkbox" checked={r.id in fees} onChange={(e) => { const n = { ...fees }; if (e.target.checked) n[r.id] = 0; else delete n[r.id]; setFees(n) }} /><span>{L(r, 'name')}</span></label>{r.id in fees && <input inputMode="numeric" aria-label={`${L(r, 'name')} ${t('ck.travel_fee')}`} value={fees[r.id].toLocaleString('vi-VN')} onChange={(e) => setFees({ ...fees, [r.id]: Number(e.target.value.replace(/\D/g, '').slice(0, 9)) })} />}</div>)}</details>)}</div>
+    <div className="field"><span className="label">{t('ck.travel')}</span><small>{t('cp.regions_hint')}</small><RegionFees fees={fees} setFees={setFees} /></div>
   </>}</Form>
 }
 const NeedExpert = ({ q, children }: { q: ReturnType<typeof useApi>; children: (d: any) => ReactNode }) => q.error?.code === 'no_expert' ? <Navigate to="/" replace /> : <Load q={q}>{children}</Load>
@@ -99,7 +83,7 @@ function Profile() {
   const { t, refresh, toast } = useApp()
   const q = useApi('/check/pro/profile')
   const { busy, run } = useAction()
-  return <Page title={t('cp.profile')} back={false}><NeedExpert q={q}>{({ expert: e, docs, photos }) => <><Banner e={e} /><section><p className="note">{t('cp.review_note')}</p><Files list={docs} /><ProfileForm key={e.id} apply={false} prev={{ ...e, docs: [], photo: photos.at(-1)?.id ?? '' }} done={() => { toast(t('ok.saved')); q.reload(); refresh() }} /></section></>}</NeedExpert>
+  return <Page title={t('cp.profile')} back={false}><NeedExpert q={q}>{({ expert: e, docs, photos }) => <><Banner e={e} /><div className="apply"><p className="note">{t('cp.review_note')}</p><ProfileForm key={e.id} apply={false} had={docs} prev={{ ...e, photo: photos.at(-1)?.id ?? '' }} done={() => { toast(t('ok.saved')); q.reload(); refresh() }} /></div></>}</NeedExpert>
     <section className="foot"><Lang /><a className="btn line" href="/">{t('cp.to_customer')}</a><Btn kind="line" busy={busy} onClick={() => leaveSafely(t).then((ok) => ok && run(async () => { await api('POST', '/auth/logout'); await refresh() }))}>{t('logout')}</Btn></section></Page>
 }
 function Shell() {

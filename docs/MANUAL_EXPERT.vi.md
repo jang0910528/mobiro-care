@@ -4,7 +4,7 @@ Truy cập địa chỉ CHECK, thêm `/pro` ở cuối.
 
 ## Bắt đầu
 
-1. Đăng ký bằng số điện thoại, gửi phần giới thiệu, kinh nghiệm sửa chữa (từ 5 năm) và giấy tờ chứng minh. Người đang buôn xe cũ không thể đăng ký.
+1. Đăng ký bằng số điện thoại, gửi phần giới thiệu, kinh nghiệm sửa chữa (từ 3 năm), giấy tờ chứng minh, thiết bị, khu vực và giờ làm việc. Tài khoản nhận tiền có thể gửi cùng lúc hoặc thêm sau khi được duyệt. Người đang buôn xe cũ không thể đăng ký.
 2. Kết quả được gửi qua thông báo. Nếu cần **bổ sung**, hãy sửa và gửi lại.
 3. Trong **Khu vực, lịch**, lưu khu vực, phí đi lại, giờ làm việc và ngày nghỉ. Khách chỉ thấy bạn sau khi bạn lưu.
 
