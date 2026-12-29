@@ -17,4 +17,4 @@ export function Elevate() {
   useEffect(() => { askPassword = () => new Promise((ok, no) => setP({ ok, no })) }, [])
   return p && <Sheet title={t('elevate.title')} onClose={() => { p.no(new ApiError('cancelled')); setP(null) }}><p>{t('elevate.why')}</p><Form submit={t('confirm')} fields={[{ k: 'password', label: t('f.password'), type: 'password', req: true, auto: 'current-password' }]} onSubmit={async (v) => { await api('POST', '/auth/elevate', v); p.ok(); setP(null) }} /></Sheet>
 }
-export const H = ({ title, children }: { title: string; children?: React.ReactNode }) => { useEffect(() => { document.title = `${title} | MOBIRO Care Admin` }, [title]); return <div className="split head"><h1>{title}</h1>{children}</div> }
+export const H = ({ title, children }: { title: string; children?: React.ReactNode }) => { useEffect(() => { document.title = `${title} | MOBIRO Admin` }, [title]); return <div className="split head"><h1>{title}</h1>{children}</div> }

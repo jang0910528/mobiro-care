@@ -58,7 +58,7 @@ describe('두 주소', () => {
     assert.equal(await page(h, '/pro/x'), 'MOBIRO CHECK Pro')
     assert.equal(await page(h, '/admin'), 404)
     assert.equal(await page('localhost:4000', '/'), 'MOBIRO Care')
-    assert.equal(await page('localhost:4000', '/admin'), 'MOBIRO Care Admin')
+    assert.equal(await page('localhost:4000', '/admin'), 'MOBIRO Admin')
   })
 })
 

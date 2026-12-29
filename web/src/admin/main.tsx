@@ -1,12 +1,13 @@
-import { Banknote, CalendarDays, CarFront, FileClock, Gauge, Gavel, Image, Languages, ListTree, LogOut, Map as MapI, Megaphone, MessageSquare, Percent, Settings, Star, Store, Users } from 'lucide-react'
+import { LogOut } from 'lucide-react'
 import { StrictMode, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router'
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router'
 import ko from '../../../shared/i18n/ko.json'
 import vi from '../../../shared/i18n/vi.json'
 import { api, ApiError, AppProvider, isoDay, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Files, Form, ICON_NAMES, Lang, Load, Login, Sheet, Status, Timeline, type F } from '../ui.tsx'
 import { CheckAdmin } from './check.tsx'
+import { GroupSwitch, Menu } from './menu.tsx'
 import { Elevate, H, secure } from './ui.tsx'
 import '../style.css'
 import '../app.css'
@@ -190,8 +191,7 @@ function Shell() {
   const loc = useLocation()
   useEffect(() => { scrollTo(0, 0); document.querySelector('.desk aside nav .active')?.scrollIntoView({ block: 'nearest', inline: 'center' }) }, [loc.pathname])
   const out = <button type="button" onClick={() => run(async () => { await api('POST', '/auth/logout'); await refresh() })}><LogOut size={20} aria-hidden /><span>{t('logout')}</span></button>
-  if (!me || !['admin', 'super_admin'].includes(me.role)) return <div className="gate"><header><span className="logo">MOBIRO<span>Care Admin</span></span><Lang /></header><div className="panel narrow"><h1>{t('admin.login')}</h1>{me ? <><p>{t('err.forbidden')}</p><nav className="inline">{out}</nav></> : <Login emailOnly />}</div></div>
-  const nav = [['/', Gauge, 'an.dashboard'], ...(boot.check?.url ? [['/check', CarFront, 'an.check'] as const] : []), ['/shops', Store, 'an.shops'], ['/bookings', CalendarDays, 'an.bookings'], ['/requests', Gavel, 'an.requests'], ['/commissions', Banknote, 'an.commissions'], ['/policies', Percent, 'an.policies'], ['/users', Users, 'an.users'], ['/inquiries', MessageSquare, 'an.inquiries'], ['/reviews', Star, 'reviews'], ['/banners', Image, 'an.banners'], ['/notices', Megaphone, 'notices'], ['/categories', ListTree, 'an.categories'], ['/regions', MapI, 'an.regions'], ['/translations', Languages, 'an.translations'], ['/settings', Settings, 'an.settings'], ['/audit', FileClock, 'an.audit']] as const
-  return <div className="desk"><aside><span className="logo">MOBIRO<span>Care Admin</span></span><nav aria-label="Menu">{nav.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={19} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav><div className="side"><Lang short />{out}</div></aside><main><Routes><Route path="/" element={<Dashboard />} />{Object.keys(LIST).map((k) => <Route key={k} path={'/' + k} element={<ListView key={k} name={k} />} />)}<Route path="/check/*" element={<CheckAdmin />} /><Route path="/policies" element={<Policies />} />{['banners', 'notices', 'categories', 'regions'].map((k) => <Route key={k} path={'/' + k} element={<Content key={k} kind={k} />} />)}<Route path="/translations" element={<Translations />} /><Route path="/settings" element={<SettingsView />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></main><Elevate /></div>
+  if (!me || !['admin', 'super_admin'].includes(me.role)) return <div className="gate"><header><span className="logo">MOBIRO<span>Admin</span></span><Lang /></header><div className="panel narrow"><h1>{t('admin.login')}</h1>{me ? <><p>{t('err.forbidden')}</p><nav className="inline">{out}</nav></> : <Login emailOnly />}</div></div>
+  return <div className="desk adm"><aside><span className="logo">MOBIRO<span>Admin</span></span><Menu /><div className="side"><Lang short />{out}</div></aside><main><GroupSwitch /><Routes><Route path="/" element={<Dashboard />} />{Object.keys(LIST).map((k) => <Route key={k} path={'/' + k} element={<ListView key={k} name={k} />} />)}<Route path="/check/*" element={<CheckAdmin />} /><Route path="/policies" element={<Policies />} />{['banners', 'notices', 'categories', 'regions'].map((k) => <Route key={k} path={'/' + k} element={<Content key={k} kind={k} />} />)}<Route path="/translations" element={<Translations />} /><Route path="/settings" element={<SettingsView />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></main><Elevate /></div>
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><AppProvider><BrowserRouter basename="/admin"><Shell /></BrowserRouter></AppProvider></StrictMode>)

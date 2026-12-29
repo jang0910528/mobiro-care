@@ -95,6 +95,9 @@ try {
     await login(a, '/admin', 'admin@demo.care'); await a.locator('.head .check').click(); await a.locator('.funnel').waitFor(); await a.waitForTimeout(400); await check(a, 'a1-dashboard', false); await a.screenshot({ path: `${OUT}/a1-dashboard.png`, fullPage: true })
     await a.goto(BASE + '/admin/commissions?status=due'); await a.locator('tbody .link').first().click(); await a.locator('dialog button[type=submit]').click()
     await a.locator('dialog input[type=password]').fill(PW); await a.locator('dialog button[type=submit]').last().click(); await a.locator('dialog').first().waitFor({ state: 'detached' }); await check(a, 'a2-commissions')
+    // 메뉴 묶음: 지금 묶음은 펴져 있고, 다른 묶음은 눌러서 편다
+    const grp = (x: string) => a.locator('.ghead', { hasText: x }); if (await grp('정비예약').getAttribute('aria-expanded') !== 'true' || await grp('공통').getAttribute('aria-expanded') !== 'false') problems.push('관리자 메뉴 묶음이 잘못 펴짐')
+    await grp('모비로 체크').click(); await a.locator('.group', { hasText: '모비로 체크' }).getByRole('link', { name: '전문가', exact: true }).click(); await a.waitForURL(/check\/experts/); await grp('공통').click(); await a.getByRole('link', { name: '회원', exact: true }).click(); await a.waitForURL(/admin\/users/); await check(a, 'a1-menu', false)
     for (const u of ['shops', 'bookings', 'requests', 'policies', 'users', 'inquiries', 'reviews', 'banners', 'notices', 'categories', 'regions', 'translations', 'settings', 'audit']) { await a.goto(`${BASE}/admin/${u}`); await a.locator('h1').waitFor(); await check(a, 'a-' + u) }
     await a.goto(BASE + '/admin/shops'); await a.locator('tbody .link').first().click(); await a.locator('dialog .flags').waitFor(); await check(a, 'a3-shop')
   })

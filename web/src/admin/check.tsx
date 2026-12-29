@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, NavLink, Route, Routes, useSearchParams } from 'react-router'
+import { Link, Navigate, Route, Routes, useSearchParams } from 'react-router'
 import { api, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Files, Form, Load, Sheet, Status, Timeline } from '../ui.tsx'
 import { H, secure } from './ui.tsx'
@@ -111,7 +111,5 @@ function CheckSettings() {
   ]} onSubmit={async ({ bin, bank, account, name, ...v }) => { await secure('PUT', '/admin/settings', { ...v, check_bank: bin || bank || account || name ? { bin, bank, account, name } : null }); toast(t('ok.saved')); q.reload() }} />{me!.role !== 'super_admin' && <p className="note">{t('set.super_only')}</p>}</div>}</Load><AiPanel /><Storage /></>
 }
 export function CheckAdmin() {
-  const { t } = useApp()
-  return <><nav className="subnav" aria-label="MOBIRO CHECK">{[['', 'cka.todo'], ['/bookings', 'cka.bookings'], ['/experts', 'cka.experts'], ['/payouts', 'cpo.title'], ['/reviews', 'ckq.reviews'], ['/checklist', 'ckq.checklist'], ['/prices', 'cka.prices'], ['/consults', 'csa.title'], ['/stats', 'ckst.title'], ['/settings', 'cka.settings']].map(([to, k]) => <NavLink key={k} to={'/check' + to} end>{t(k)}</NavLink>)}</nav>
-    <Routes><Route path="/" element={<Todo />} /><Route path="/bookings" element={<Bookings />} /><Route path="/experts" element={<Experts />} /><Route path="/payouts" element={<Payouts />} /><Route path="/reviews" element={<Reviews />} /><Route path="/checklist" element={<Checklists />} /><Route path="/prices" element={<Prices />} /><Route path="/consults" element={<ConsultAdmin />} /><Route path="/stats" element={<Stats />} /><Route path="/settings" element={<CheckSettings />} /><Route path="*" element={<Navigate to="/check" replace />} /></Routes></>
+  return <Routes><Route path="/" element={<Todo />} /><Route path="/bookings" element={<Bookings />} /><Route path="/experts" element={<Experts />} /><Route path="/payouts" element={<Payouts />} /><Route path="/reviews" element={<Reviews />} /><Route path="/checklist" element={<Checklists />} /><Route path="/prices" element={<Prices />} /><Route path="/consults" element={<ConsultAdmin />} /><Route path="/stats" element={<Stats />} /><Route path="/settings" element={<CheckSettings />} /><Route path="*" element={<Navigate to="/check" replace />} /></Routes>
 }
