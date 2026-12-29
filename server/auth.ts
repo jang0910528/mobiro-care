@@ -9,12 +9,13 @@ import { AppError, audit, cfg, checkPassword, digits, fail, hashPassword, hmac, 
 import { CHECK_ACTIVE } from '../shared/check.ts'
 import { ACTIVE } from '../shared/status.ts'
 
-const SESSION_DAYS = 30
+const SESSION_DAYS = 30, CHECK_DAYS = 180
+const sessionCookie = (reply: FastifyReply, t: string, hours: number) => reply.setCookie(COOKIE, t, { httpOnly: true, sameSite: 'lax', secure: cfg.origin.startsWith('https'), path: '/', maxAge: hours * 3600 })
 async function startSession(db: Db, reply: FastifyReply, user: Row) {
   const t = token()
   const hours = ['admin', 'super_admin'].includes(user.role) ? 12 : SESSION_DAYS * 24
   await db.query(`INSERT INTO sessions (token_hash,user_id,expires_at) VALUES ($1,$2,now()+$3*interval '1 hour')`, [sha(t), user.id, hours])
-  reply.setCookie(COOKIE, t, { httpOnly: true, sameSite: 'lax', secure: cfg.origin.startsWith('https'), path: '/', maxAge: hours * 3600 })
+  sessionCookie(reply, t, hours)
 }
 export async function normalizePhone(raw: string, country: string) {
   const c = must(await one('SELECT * FROM countries WHERE code=$1 AND active', [country]), 'invalid_phone')
@@ -144,7 +145,12 @@ export default async function (app: FastifyInstance) {
     return { ok: true }
   })
 
-  app.get('/api/me', me)
+  app.get('/api/me', async (req, reply) => {
+    // CHECK은 앱을 열 때마다 로그인 기간을 늘려 고객이 다시 인증하지 않게 한다. 하루에 한 번만 쓴다. 관리자는 늘리지 않는다
+    if (req.user && isCheck(req) && !['admin', 'super_admin'].includes(req.user.role)
+      && await one(`UPDATE sessions SET expires_at=now()+$2*interval '1 day' WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at<now()+($2-1)*interval '1 day' RETURNING 1`, [req.tokenHash, CHECK_DAYS])) sessionCookie(reply, req.cookies[COOKIE]!, CHECK_DAYS * 24)
+    return me(req)
+  })
   app.patch('/api/me', async (req) => {
     const u = need(req)
     const b = z.object({ name: profile.name.optional(), lang: profile.lang.optional(), marketing: z.boolean().optional(), email: z.email().toLowerCase().optional(), password: password.optional(), currentPassword: z.string().optional() }).parse(req.body)

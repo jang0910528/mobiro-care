@@ -40,7 +40,7 @@ const admin = async (path: string) => { await a.goto(CARE + '/admin/check' + pat
 let id = '', link = ''
 try {
   await step('고객: 번역과 원문을 함께 보고 PDF를 받는다', async () => {
-    await login(c, CHECK + '/bookings', 'khach2@demo.care')
+    await login(c, CHECK + '/bookings?login', 'khach2@demo.care')
     id = await c.evaluate(async () => (await (await fetch('/api/check/bookings')).json()).find((b: any) => b.code === 'K-DEMO7').id)
     await c.goto(`${CHECK}/bookings/${id}/report`); await has(c, /앞 브레이크 패드가 30% 정도 남았습니다/, '번역'); await c.locator('.issue', { hasText: '앞 브레이크 패드' }).locator('summary').click(); await has(c, /원문: Má phanh trước còn khoảng 30%/, '원문'); await has(c, /전문가가 쓴 원문이 우선합니다/, '번역 안내'); await check(c, 'x1-report')
     const [d] = await Promise.all([c.waitForEvent('download'), c.getByRole('button', { name: 'PDF 저장' }).click()])

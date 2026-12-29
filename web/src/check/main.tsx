@@ -1,7 +1,7 @@
 import { CalendarCheck, House, UserRound, UsersRound } from 'lucide-react'
 import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router'
 import { AppProvider, useApp } from '../lib.tsx'
 import { Alerts, Auth } from '../shell.tsx'
 import '../style.css'
@@ -10,7 +10,7 @@ import './check.css'
 import Home, { Guide, PriceList, Refund } from './Home.tsx'
 import { Expert, Experts } from './Experts.tsx'
 import { Book } from './Book.tsx'
-import { Booking, Mine } from './Bookings.tsx'
+import { Booking, Mine, NoneYet } from './Bookings.tsx'
 import { CustomerReport, ExampleReport } from './Report.tsx'
 import { Shared } from './Share.tsx'
 import { Legal, Me, Support } from '../customer/Me.tsx'
@@ -20,6 +20,12 @@ import { tidyWorker } from './store.ts'
 const from = new URLSearchParams(location.search)
 if (from.get('utm_source') && !sessionStorage.getItem('source')) sessionStorage.setItem('source', from.get('utm_source')!.slice(0, 60))
 
+/** 예약 탭은 로그인하지 않아도 열린다. 예약하면서 로그인한 뒤에는 바로 목록이 나온다 */
+function MyBookings() {
+  const { me } = useApp()
+  const [p] = useSearchParams()
+  return me || p.has('login') ? <Auth><Mine /></Auth> : <NoneYet />
+}
 function Shell() {
   const { t } = useApp()
   const loc = useLocation()
@@ -36,7 +42,7 @@ function Shell() {
       <Route path="/experts" element={<Experts />} />
       <Route path="/experts/:id" element={<Expert />} />
       <Route path="/book/:expert" element={<Book />} />
-      <Route path="/bookings" element={<Auth><Mine /></Auth>} />
+      <Route path="/bookings" element={<MyBookings />} />
       <Route path="/bookings/:id" element={<Auth><Booking /></Auth>} />
       <Route path="/bookings/:id/report" element={<Auth><CustomerReport /></Auth>} />
       <Route path="/s/:token" element={<Shared />} />

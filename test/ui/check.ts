@@ -103,6 +103,11 @@ try {
     const home = async () => { const { p } = await at(10.7725, 106.698); await p.goto(CHECK); await p.locator('.finder .nearby small', { hasText: '1군' }).waitFor().catch(() => problems.push('홈에서 위치로 지역을 고르지 못함')); await check(p, 'k1-near'); await p.context().close() }
     await Promise.all([book(10.7725, 106.698, true, /1군/, true), book(21.0287, 105.8524, true, /가지 않는 지역/, false), book(37.5665, 126.978, true, /서비스 지역 밖/, false), book(10.7725, 106.698, false, /확인할 수 없습니다/, false), home()])
   })
+  await step('고객: 예약 탭은 로그인하지 않아도 열린다', async () => {
+    const p = await open(390); await p.goto(CHECK + '/bookings'); await p.getByText('예약하면 이 화면에 바로 나옵니다').waitFor(); need(!await p.locator('input').count(), '예약 탭이 인증을 요구함'); await check(p, 'k0-none-yet')
+    await p.getByRole('link', { name: /이미 예약했다면/ }).click(); await p.locator('input[type=tel]').waitFor(); await mailLogin(p, 'khach2@demo.care'); await p.locator('.mcard').first().waitFor()
+    await p.goto(CHECK + '/bookings'); await p.locator('.mcard').first().waitFor(); await p.context().close()
+  })
   await step('고객: 비회원으로 4단계를 채우고 로그인해 신청한다', async () => {
     await c.locator('.dock .btn').click()
     await c.locator('input[name=year]').fill('2021'); await c.locator('input[name=mileage]').fill('46000'); await check(c, 'k4-vehicle'); await c.locator('.dock .btn').click()

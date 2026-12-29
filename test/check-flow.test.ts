@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { after, describe, it } from 'node:test'
 import { existsSync } from 'node:fs'
 import { admin, app, car, cfg, checkBooking, checkOrder, Client, customer, elevate, expert, expertProfile, key, model, oil, one, openCheck, png, pool, q, shop, tomorrow } from './helpers.ts'
+import { sha } from '../server/core.ts'
 
 after(async () => { await app.close(); await pool.end() })
 
@@ -628,5 +629,19 @@ describe('전문가 진행 이력', () => {
     assert.equal((await find('q=' + r.code.toLowerCase())).length, 1); assert.equal((await find('q=%25')).length, 0)
     err(await e.get('/check/pro/history?month=2026-13'), 400, 'invalid_input')
     err(await (await customer()).get('/check/pro/history'), 404, 'no_expert')
+  })
+})
+
+describe('로그인 유지', () => {
+  const host = { host: new URL(cfg.checkOrigin).host }, days = async (c: Client) => Number((await one(`SELECT extract(epoch FROM expires_at-now())/86400 d FROM sessions s WHERE token_hash=$1`, [sha(c.cookie.split('=')[1])]))!.d)
+  it('CHECK을 열면 기간이 늘어나고, Care와 관리자는 그대로다. 로그아웃하면 끝난다', async () => {
+    const c = await customer()
+    await c.get('/me'); assert.ok(await days(c) < 31)
+    const r = await c.call('GET', '/me', undefined, host)
+    assert.match(String(r.headers['set-cookie']), /care_session=.*Max-Age=15552000/); assert.ok(await days(c) > 179)
+    assert.equal((await c.call('GET', '/me', undefined, host)).headers['set-cookie'], undefined, '하루에 한 번만')
+    const a = await admin(); await a.call('GET', '/me', undefined, host); assert.ok(await days(a) < 1)
+    const old = c.cookie; await c.ok('POST', '/auth/logout'); c.cookie = old
+    assert.equal((await c.call('GET', '/me', undefined, host)).json.user, null)
   })
 })
