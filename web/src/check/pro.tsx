@@ -1,15 +1,15 @@
 import { Banknote, CalendarClock, ChevronRight, ClipboardList, House, IdCard, Landmark, ListChecks, MapPin, Phone, type LucideIcon } from 'lucide-react'
 import { StrictMode, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router'
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, AppProvider, useAction, useApi, useApp, type Row } from '../lib.tsx'
-import { Alerts, Auth, BellLink, Page } from '../shell.tsx'
+import { Alerts, BellLink, Page } from '../shell.tsx'
 import { Btn, Form, Lang, Load, Sheet, Status, Timeline } from '../ui.tsx'
 import '../style.css'
 import '../app.css'
 import './check.css'
 import { ProfileForm, ScheduleForm } from './Apply.tsx'
-import { readDraft, saveDraft } from './draft.ts'
+import { applying, readDraft, saveDraft, startApply } from './draft.ts'
 import { Inspect, LocalJobs, FieldPanel, ProReport, useSync } from './Inspect.tsx'
 import { leaveSafely, tidyWorker } from './store.ts'
 import { carName, Left, usePolling } from './Bookings.tsx'
@@ -119,12 +119,16 @@ function EditProfile() {
     <ProfileForm key={e.id} apply={false} had={docs} hadCerts={certs} prev={{ ...e, photo: photos.at(-1)?.id ?? '' }} done={() => { toast(t('ok.saved')); q.reload(); refresh() }} /></div></>}</Load>}</Page>
 }
 function Shell() {
-  const { t, me } = useApp()
+  const { t, me, expert } = useApp()
+  const go = useNavigate(), [chose, setChose] = useState(false)
   const loc = useLocation()
   useEffect(() => { scrollTo(0, 0) }, [loc.pathname])
   useSync()
+  useEffect(() => { if (!me) setChose(false) }, [me])
+  // 전문가로 등록되지 않은 사람에게는 신규 신청을 고르기 전까지 어느 주소에서나 첫 화면을 보인다
+  if (!me || (expert === null && !chose && !applying(me.id))) return <div className="app pro flat"><Welcome start={() => { startApply(); setChose(true); go('/', { replace: true }) }} /></div>
   const tabs = [['/', House, 'nav.home'], ['/bookings', ClipboardList, 'cp.jobs'], ['/working', ListChecks, 'cp.tab_work'], ['/payouts', Banknote, 'cpo.title'], ['/profile', IdCard, 'cp.profile']] as const
-  return <div className={'app pro' + (/^\/inspect\/|\/report$/.test(loc.pathname) ? '' : ' flat')}><Auth first={<Welcome />}><Routes>
+  return <div className={'app pro' + (/^\/inspect\/|\/report$/.test(loc.pathname) ? '' : ' flat')}><Routes>
     <Route path="/" element={<ProHome />} />
     <Route path="/bookings" element={<Jobs />} />
     <Route path="/bookings/:id" element={<Booking />} />
@@ -139,7 +143,7 @@ function Shell() {
     <Route path="/profile/bank" element={<BankPage />} />
     <Route path="/notifications" element={<Alerts />} />
     <Route path="*" element={<Navigate to="/" replace />} />
-  </Routes></Auth>{me && !loc.pathname.startsWith('/inspect/') && <nav className="tabs" aria-label="Menu">{tabs.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={23} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav>}</div>
+  </Routes>{!loc.pathname.startsWith('/inspect/') && <nav className="tabs" aria-label="Menu">{tabs.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={23} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav>}</div>
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><Safe><AppProvider service="check" offline><BrowserRouter basename="/pro"><Shell /></BrowserRouter></AppProvider></Safe></StrictMode>)
 tidyWorker()

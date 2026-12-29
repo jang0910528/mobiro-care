@@ -1160,6 +1160,8 @@
  "cp.wel_s3d": "Sau khi hồ sơ được duyệt, bạn có thể nhận lịch hẹn.",
  "cp.wel_first": "Bạn là người mới?",
  "cp.wel_go": "Đăng ký làm chuyên gia",
+ "cp.wel_not_yet": "Tài khoản {name} chưa đăng ký làm chuyên gia. Bạn có thể đăng ký bằng tài khoản này.",
+ "cp.wel_write": "Điền đơn đăng ký",
  "cp.acc_now": "Đang đăng ký bằng tài khoản {name}.",
  "cp.acc_change": "Đăng nhập tài khoản khác",
  "cp.acc_warn": "Đơn đang điền sẽ bị xóa. Bạn muốn đăng nhập tài khoản khác?",

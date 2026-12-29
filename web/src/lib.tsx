@@ -54,6 +54,8 @@ type App = {
   L: (row: Row | undefined | null, field: string) => string
   service?: 'check'
   boot: Row; me: Row | null; shop: Row | null; unread: number
+  /** 전문가 기록. 없으면 null, 아직 모르면 undefined */
+  expert?: Row | null
   refresh: () => Promise<void>
   toast: (msg: string, bad?: boolean) => void
   money: (v: number | null | undefined, currency?: string) => string
@@ -109,7 +111,7 @@ export function AppProvider({ children, service, offline }: { children: ReactNod
     const over = new Map((boot?.translations ?? []).map((x: Row) => [`${x.lang}:${x.key}`, x.value]))
     const t = (key: string, params: Row = {}) => String(over.get(`${lang}:${key}`) ?? DICT[lang][key] ?? key).replace(/\{(\w+)\}/g, (_, k) => String(params[k] ?? ''))
     return {
-      lang, t, service, boot: boot ?? {}, me: session.user ?? null, shop: session.shop ?? null, unread: session.unread ?? 0, refresh,
+      lang, t, service, boot: boot ?? {}, me: session.user ?? null, shop: session.shop ?? null, expert: session.expert, unread: session.unread ?? 0, refresh,
       setLang: (l) => {
         chosen.current = true
         localStorage.setItem('lang', l)

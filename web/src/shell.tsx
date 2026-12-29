@@ -13,10 +13,9 @@ export function Page({ title, children, back = true, action, sub }: { title: str
   // 외부에서 바로 들어온 화면은 되돌아갈 기록이 없으므로 홈으로
   return <><header className="bar">{back && <button type="button" className="icon" aria-label={t('back')} onClick={() => (loc.key === 'default' ? nav('/') : nav(-1))}><ArrowLeft size={22} /></button>}{sub == null ? <h1>{title}</h1> : <b className="wordmark">MOBIRO <i>Check</i></b>}{action}</header><main>{sub != null && <div className="headline"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>}{children}</main></>
 }
-export function Auth({ children, why, first }: { children: ReactNode; why?: string; first?: ReactNode }) {
+export function Auth({ children, why }: { children: ReactNode; why?: string }) {
   const { me, t, service } = useApp()
   if (me) return children
-  if (first) return first
   return <Page title={t('login')}><div className="pad narrow"><p className="lead">{t(why ?? (service === 'check' ? 'ck.login_why' : 'login.why'))}</p><Login legal="/legal" /><Lang /></div></Page>
 }
 /** 알림 링크. 고객 화면과 /pro는 서로 다른 앱이라 건너갈 때는 새로 연다 */

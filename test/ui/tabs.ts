@@ -23,6 +23,12 @@ const now = await script(first), [html, code] = await first.evaluate((x: string)
 await Promise.all([
   ...([['chuyengia3@demo.care', 390, 'ko'], ['chuyengia3@demo.care', 320, 'vi'], ['chuyengia3@demo.care', 1280, 'ko'], ['chuyengia1@demo.care', 390, 'ko'], ['khach@demo.care', 390, 'ko']] as const).map(([mail, w, lang]) => run(`탭 구성 ${mail} ${w}`, async () => {
     const p = await open(w, lang); await p.goto(CHECK + '/pro'); need(await login(p, mail), mail + ' 로그인')
+    if (mail.startsWith('khach')) { // 전문가가 아닌 계정은 어느 주소에서나 첫 화면을 먼저 본다
+      for (const u of ['', '/working', '/profile/edit']) { await p.goto(CHECK + '/pro' + u); await p.locator('.welcome input[type=tel]').waitFor(); need(await words(p.locator('.welcome .pseg button')) === '로그인 신규 신청' && !(await p.locator('.tabs').count()), `고객 계정 ${u || '/'} 첫 화면이 다름`) }
+      await p.locator('.wnew button').click(); await p.getByText('아직 전문가로 등록되지 않았습니다').waitFor(); if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/w-khach.png', fullPage: true })
+      await p.getByRole('button', { name: '신청서 작성하기' }).click(); await p.locator('.aform').waitFor()
+      const m = await p.evaluate(async () => (await fetch((document.querySelector('link[rel=manifest]') as HTMLLinkElement).href)).json()); need(m.start_url === '/pro', '홈 화면 아이콘이 다른 화면을 엶')
+    }
     for (const u of ['', '/bookings', '/working', '/payouts', '/profile', '/profile/schedule', '/profile/bank']) {
       await p.goto(CHECK + '/pro' + u); await p.locator('.tabs').waitFor(); const got = await words(p.locator('.tabs a'))
       need(got === TABS[lang], `${mail} ${w} ${u || '/'} 아래 탭이 다름: ${got}`)

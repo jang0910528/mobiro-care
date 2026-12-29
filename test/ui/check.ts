@@ -130,7 +130,7 @@ try {
     }))
   })
   await step('전문가: 가입 신청과 심사 상태', async () => {
-    const n = await open(360); await n.goto(CHECK + '/pro'); await mailLogin(n, 'khach2@demo.care')
+    const n = await open(360); await n.goto(CHECK + '/pro'); await mailLogin(n, 'khach2@demo.care'); await n.getByRole('button', { name: '신청서 작성하기' }).click()
     await n.getByLabel(/^자기소개/).waitFor(); await check(n, 'e0-start', true); const tab = (x: string) => n.locator('.tabs').getByText(x, { exact: true }).click()
     // 신청 전에도 메뉴마다 제 화면이 나오고, 오가도 적은 내용이 남는다
     await tab('예약'); await n.getByText('새로 접수된 예약이 없습니다').waitFor(); need(!await n.getByRole('tab').count(), '예약 탭에 접수 말고 다른 단계가 보임'); await tab('진행'); for (const [x, w] of [['완료', '완료한 예약이 없습니다'], ['취소', '취소된 예약이 없습니다'], ['전체 이력', '조건에 맞는 이력이 없습니다']]) { await n.getByRole('tab', { name: x }).click(); await n.getByText(w).waitFor() } await n.getByRole('tab', { name: '진행' }).click(); await n.getByText('진행 중인 예약이 없습니다').waitFor(); await tab('내 정보'); await n.getByText('정산 계좌').waitFor(); await check(n, 'e0-me'); await n.getByText('신청서 작성', { exact: true }).click(); await n.getByLabel(/^자기소개/).fill('엔진과 차체를 꼼꼼히 봅니다.'); await n.getByLabel(/정비 경력/).fill('3'); await n.getByLabel(/근무처/).fill('수입차 정비소 9년'); await n.getByLabel(/자격증 이름/).fill('자동차정비기능사 2015'); await check(n, 'e1-apply', true)
