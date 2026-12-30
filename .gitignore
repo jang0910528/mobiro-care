@@ -8,3 +8,4 @@ uploads
 backups
 test/ui/shots
 dist-preview
+__pycache__/
