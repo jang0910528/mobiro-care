@@ -3,13 +3,13 @@ import cookie from '@fastify/cookie'
 import helmet from '@fastify/helmet'
 import multipart from '@fastify/multipart'
 import statics from '@fastify/static'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { ZodError } from 'zod'
 import { trialGate } from './trial.ts'
 import { AppError, cfg, fail, one, q, sha } from './core.ts'
 import type { User } from './bookings.ts'
-import { forwarded, moved, COOKIE, oldCheck, rewriteUrl, underCheck } from './http.ts'
+import { BASE, forwarded, mountOf, moved, COOKIE, oldCheck, rewriteUrl, underCheck } from './http.ts'
 import authRoutes from './auth.ts'
 import zaloRoutes from './zalo.ts'
 import publicRoutes from './public.ts'
@@ -47,10 +47,10 @@ export async function build(opts: { logger?: boolean; stream?: { write: (line: s
   })
 
   if (cfg.proxyKey && cfg.checkOrigin) app.addHook('onRequest', async (req, reply) => {
-    // 앱 주소로 바로 들어온 화면은 mobiro.co/check로 보낸다. Care와 관리자는 제 주소에서 그대로 연다
-    const check = underCheck(req), url = req.originalUrl
-    if (forwarded(req.headers) || (!check && req.host === new URL(cfg.origin).host) || req.method !== 'GET' || /^(\/check)?\/(api|assets)\/|^[^?]*\.\w+(\?|$)/.test(url)) return
-    return reply.header('cache-control', 'no-store').redirect(cfg.checkOrigin + (check ? url : moved(url)))
+    // 앱 주소로 바로 들어온 화면은 mobiro.co의 /check나 /care로 보낸다. Care와 관리자는 제 주소에서 그대로 연다
+    const url = req.originalUrl, mounted = mountOf(url)
+    if (forwarded(req.headers) || (!mounted && req.host === new URL(cfg.origin).host) || req.method !== 'GET' || /^(\/check|\/care)?\/(api|assets)\/|^[^?]*\.\w+(\?|$)/.test(url)) return
+    return reply.header('cache-control', 'no-store').redirect(cfg.checkOrigin + (mounted ? url : moved(url)))
   })
   trialGate(app)
   const origins = [cfg.origin, cfg.checkOrigin].filter(Boolean)
@@ -87,8 +87,11 @@ export async function build(opts: { logger?: boolean; stream?: { write: (line: s
   const dist = resolve(import.meta.dirname, '../dist')
   if (existsSync(dist)) {
     await app.register(statics, { root: dist, index: false, setHeaders: (res: any, path) => void (res.setHeader ?? res.header).call(res, 'cache-control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache') })
+    /** Care와 관리자 화면이 부르는 파일도 그 자리 아래에서 찾게 한다 */
+    const under = (mount: string, file: string) => readFileSync(resolve(dist, file), 'utf8').replace(/((?:src|href)=")\/(?=[\w])/g, `$1${mount}/`)
     const page = (req: FastifyRequest, reply: FastifyReply) => {
-      const url = req.url, area = /^\/(partner|admin)(\/|\?|$)/.exec(url)?.[1], check = underCheck(req), old = oldCheck(req)
+      // 관리자는 CHECK과 Care를 함께 보므로 /check/admin 한 곳에 둔다
+      const url = req.url, mount = mountOf(url), area = /^(?:\/care)?\/(partner)(?=\/|\?|$)|^(?:\/check)?\/(admin)(?=\/|\?|$)/.exec(url)?.slice(1).find(Boolean), check = underCheck(req), old = oldCheck(req)
       if (url.startsWith('/api/') || !['GET', 'HEAD'].includes(req.method) || /\.\w+$/.test(url.split('?')[0]) || (check && !cfg.checkOrigin) || (old && area)) return reply.code(404).send({ error: 'not_found' })
       // 공유 링크의 주소가 검색이나 다른 사이트에 남지 않게 한다
       if (/^(\/check)?\/s\//.test(url)) reply.header('x-robots-tag', 'noindex, nofollow').header('referrer-policy', 'no-referrer')
@@ -97,6 +100,8 @@ export async function build(opts: { logger?: boolean; stream?: { write: (line: s
         if ((req.headers['sec-fetch-mode'] ?? 'navigate') !== 'navigate') return reply.type('text/html').send('<script src="/assets/moved.js"></script>')
         return reply.redirect(moved(url))
       }
+      if (/^\/care\/admin(\/|\?|$)/.test(url)) return reply.redirect(url.replace('/care', BASE))
+      if (mount && (area || !check)) return reply.type('text/html').header('cache-control', 'no-cache').send(under(mount, `${area ?? 'index'}.html`))
       return reply.sendFile(check ? (/^\/check\/expert(\/|\?|$)/.test(url) ? 'check-pro.html' : 'check.html') : `${area ?? 'index'}.html`)
     }
     app.get('/', page)

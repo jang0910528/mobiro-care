@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { carTitle, CONSULT_KINDS } from '../../../shared/check.ts'
-import { api, isoDay, useAction, useApi, useApp, type Row } from '../lib.tsx'
+import { api, BASE, isoDay, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Form, Load, Sheet, Status } from '../ui.tsx'
 import { H } from './ui.tsx'
 
@@ -21,7 +21,7 @@ export function Stats() {
     return r[k] == null ? '-' : k === 'completion' ? `${r[k]}%` : r[k].toLocaleString('vi-VN')
   }
   const line = (r: Row, name: string) => <>{<th scope="row">{name}</th>}{COLS[f.by].map((k) => <td key={k} className={['grades', 'defects'].includes(k) ? 'wide' : 'n'}>{cell(r, k)}</td>)}</>
-  return <><H title={t('ckst.title')}><a className="btn line" href={`/api/admin/check/stats.csv?${s}`} download>{t('csv')}</a></H>
+  return <><H title={t('ckst.title')}><a className="btn line" href={`${BASE}/api/admin/check/stats.csv?${s}`} download>{t('csv')}</a></H>
     <div className="filters"><select aria-label={t('ckst.by')} value={f.by} onChange={(e) => set({ ...f, by: e.target.value })}>{['region', 'model', 'expert'].map((x) => <option key={x} value={x}>{t(`ckst.by_${x}`)}</option>)}</select><input type="date" aria-label={t('ckst.from')} value={f.from} max={f.to} onChange={(e) => set({ ...f, from: e.target.value })} /><span aria-hidden>~</span><input type="date" aria-label={t('ckst.to')} value={f.to} min={f.from} onChange={(e) => set({ ...f, to: e.target.value })} /><label className="chip"><input type="checkbox" checked={f.test === '1'} onChange={(e) => set({ ...f, test: e.target.checked ? '1' : '0' })} />{t('cpo.test_only')}</label></div>
     <p className="note">{t('ckst.how')}</p>
     <Load q={q}>{(d) => d.rows.length ? <div className="scroll"><table className="grid stats"><thead><tr><th>{t(`ckst.by_${f.by}`)}</th>{COLS[f.by].map((k) => <th key={k} className={['grades', 'defects'].includes(k) ? '' : 'n'}>{t(`ckst.${k}`)}</th>)}</tr></thead><tbody>{d.rows.map((r: Row) => <tr key={r.id}>{line(r, r.name ?? L(r, 'name'))}</tr>)}</tbody>{f.by !== 'model' && <tfoot><tr>{line(d.total, t('ckst.total'))}</tr></tfoot>}</table></div> : <p className="state">{t('empty.data')}</p>}</Load></>

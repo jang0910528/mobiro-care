@@ -2,7 +2,7 @@ import { CalendarCheck, House, Store, UserRound } from 'lucide-react'
 import { StrictMode, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
-import { api, AppProvider, useApp } from '../lib.tsx'
+import { api, AppProvider, BASE, useApp } from '../lib.tsx'
 import { Alerts, Auth } from '../shell.tsx'
 import '../style.css'
 import '../app.css'
@@ -57,5 +57,5 @@ function Shell() {
     </div>
   )
 }
-createRoot(document.getElementById('root')!).render(<StrictMode><AppProvider><BrowserRouter><Shell /></BrowserRouter></AppProvider></StrictMode>)
-if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch(() => {})
+createRoot(document.getElementById('root')!).render(<StrictMode><AppProvider><BrowserRouter basename={BASE || '/'}><Shell /></BrowserRouter></AppProvider></StrictMode>)
+if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register(BASE + '/sw.js').catch(() => {})

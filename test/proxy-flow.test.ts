@@ -24,6 +24,16 @@ describe('mobiro.co에서 넘어온 요청', () => {
     for (const p of ['/check', '/check/bookings', '/check/expert/apply']) { const r = await visit(p); assert.equal(r.status, 200, p); assert.match(await r.text(), /MOBIRO CHECK/) }
     assert.match((await visit('/check/sw.js')).headers.get('content-type')!, /javascript/)
   })
+  it('관리자와 정비예약도 mobiro.co에서 열리고, 부르는 파일이 모두 그 아래에 있다', { skip }, async () => {
+    for (const [p, name, at] of [['/check/admin', 'MOBIRO Admin', '/check/'], ['/check/admin/bookings', 'MOBIRO Admin', '/check/'], ['/care', 'MOBIRO Care', '/care/'], ['/care/gara?category=1', 'MOBIRO Care', '/care/'], ['/care/partner/settings', 'MOBIRO Care Partner', '/care/']]) {
+      const r = await visit(p!), html = await r.text(); assert.equal(r.status, 200, p); assert.equal(/<title>(.*?)</.exec(html)?.[1], name, p)
+      const files = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]!); assert.ok(files.length > 3)
+      for (const f of files) { assert.ok(f.startsWith(at!), `${p}: ${f}`); assert.equal((await visit(f)).status, 200, f) }
+    }
+    assert.equal((await visit('/care/admin/shops')).headers.get('location'), '/check/admin/shops')
+    assert.equal((await visit('/care/api/bootstrap')).status, 200); assert.match(await (await visit('/care/sw.js')).text(), /care-v/)
+    assert.equal((await visit('/care/none.js')).status, 404)
+  })
   it('가입하면 쿠키가 전해지고, 기록에는 접속자의 IP가 남는다. 꾸민 IP는 쓰지 않는다', async () => {
     const r = await post('/check/api/auth/email/signup', { email: 'proxy@x.test', password: 'mat-khau-1', name: 'Khách', phone: '0901 222 333', country: 'VN', lang: 'vi', terms: true, privacy: true, marketing: false }, { 'x-forwarded-for': '1.1.1.1', 'x-mobiro-ip': '2.2.2.2' })
     assert.equal(r.status, 200, await r.clone().text())
@@ -44,7 +54,7 @@ describe('mobiro.co에서 넘어온 요청', () => {
 describe('앱 주소로 바로 들어온 사람', () => {
   const go = async (host: string, url: string) => (await app.inject({ url, headers: { host } }))
   it('mobiro.co/check의 같은 화면으로 간다', async () => {
-    for (const [a, z] of [['/', '/check'], ['/check', '/check'], ['/check/bookings?x=1', '/check/bookings?x=1'], ['/pro/working', '/check/expert/working'], ['/bookings', '/check/bookings']]) { const r = await go('mobiro-check.test', a!); assert.equal(r.headers.location, SITE + z, a) }
+    for (const [a, z] of [['/', '/check'], ['/check', '/check'], ['/check/bookings?x=1', '/check/bookings?x=1'], ['/pro/working', '/check/expert/working'], ['/bookings', '/check/bookings'], ['/admin/shops', '/check/admin/shops'], ['/care/me', '/care/me']]) { const r = await go('mobiro-check.test', a!); assert.equal(r.headers.location, SITE + z, a) }
   })
   it('Care와 관리자는 제 주소에서 그대로 열린다', { skip }, async () => {
     const care = new URL(cfg.origin).host; for (const p of ['/', '/admin', '/partner']) assert.equal((await go(care, p)).statusCode, 200, p)

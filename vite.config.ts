@@ -7,11 +7,11 @@ const page = (f: string) => resolve(import.meta.dirname, 'web', f)
 export default defineConfig({
   root: 'web',
   plugins: [react(), {
-    name: 'mpa', // 개발 서버에서도 /partner/*, /admin/*, /check/* 를 각 HTML로 연결
+    name: 'mpa', // 개발 서버에서도 /partner/*, /admin/*, /check/*, /care/* 를 각 HTML로 연결
     configureServer(s) {
       s.middlewares.use((req, _res, next) => {
-        const m = /^\/(partner|admin|check\/expert|check)(\/[^.]*)?(\?.*)?$/.exec(req.url ?? '')
-        if (m && !/^\/check\/api\//.test(req.url!)) req.url = m[1] === 'check/expert' ? '/check-pro.html' : `/${m[1]}.html`
+        const m = /^\/(partner|admin|check\/admin|check\/expert|check|care\/partner|care)(\/[^.]*)?(\?.*)?$/.exec(req.url ?? '')
+        if (m && !/^\/(check|care)\/api\//.test(req.url!)) req.url = m[1] === 'check/expert' ? '/check-pro.html' : m[1] === 'care' ? '/index.html' : `/${m[1].split('/').pop()}.html`
         else req.url = rewriteUrl(req)
         next()
       })

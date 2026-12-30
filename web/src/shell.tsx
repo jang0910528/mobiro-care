@@ -16,7 +16,7 @@ export function Page({ title, children, back = true, action, sub }: { title: str
 export function Auth({ children, why }: { children: ReactNode; why?: string }) {
   const { me, t } = useApp()
   if (me) return children
-  return <Page title={t('login')}><div className="pad narrow"><p className="lead">{t(why ?? 'login.why')}</p><Login legal="/legal" /><Lang /></div></Page>
+  return <Page title={t('login')}><div className="pad narrow"><p className="lead">{t(why ?? 'login.why')}</p><Login legal={BASE + '/legal'} /><Lang /></div></Page>
 }
 /** 알림 링크. 고객 화면과 전문가 화면은 서로 다른 앱이라 건너갈 때는 새로 연다 */
 function Go({ to, children }: { to: string; children: ReactNode }) {

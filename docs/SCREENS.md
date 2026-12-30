@@ -13,7 +13,9 @@
 | 검수 리포트 | `mobiro.co/check/reports` |
 | 전문가 로그인과 홈 | `mobiro.co/check/expert` |
 | 전문가 신청 | `mobiro.co/check/expert/apply` |
-| 정비예약(MOBIRO Care) | 향후 `mobiro.co/care`. 아직 옮기지 않았다 |
+| 관리자(CHECK과 Care를 함께) | `mobiro.co/check/admin` |
+| 정비예약(MOBIRO Care) | `mobiro.co/care` |
+| 정비업체 | `mobiro.co/care/partner` |
 
 ## 전문가(정비사) 앱 `/check/expert`
 

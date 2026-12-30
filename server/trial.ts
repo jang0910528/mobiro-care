@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { strike, throttle } from './auth.ts'
 import { cfg } from './core.ts'
-import { underCheck } from './http.ts'
+import { mountOf } from './http.ts'
 
 const COOKIE = 'care_trial'
 const mark = (s: string) => createHmac('sha256', cfg.secret || 'dev').update('trial:' + s).digest('hex')
@@ -20,13 +20,13 @@ export function trialGate(app: FastifyInstance) {
   app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 4096 }, (_req, body, ok) => ok(null, Object.fromEntries(new URLSearchParams(body as string))))
   app.addHook('onRequest', async (req, reply) => {
     reply.header('x-robots-tag', 'noindex, nofollow')
-    const path = req.url.split('?')[0], form = underCheck(req) ? '/check/trial' : '/trial'
+    const path = req.url.split('?')[0], form = mountOf(req.originalUrl) + '/trial'
     if (same(req.cookies[COOKIE] ?? '', pass) || (req.method === 'POST' && path === '/trial') || /^\/(icon-\d+\.png|[\w-]+\.webmanifest)$/.test(path)) return
     reply.code(401).header('cache-control', 'no-store')
     return path.startsWith('/api/') ? reply.send({ error: 'access_code' }) : reply.type('text/html').send(page(req.method === 'GET' ? req.originalUrl : '/', form))
   })
   app.post('/trial', async (req, reply) => {
-    const form = underCheck(req) ? '/check/trial' : '/trial'
+    const form = mountOf(req.originalUrl) + '/trial'
     const { code = '', next = '/' } = (req.body ?? {}) as Record<string, string>
     const to = /^\/(?![/\\])/.test(next) ? next : '/'
     reply.header('cache-control', 'no-store')

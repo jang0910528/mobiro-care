@@ -1,4 +1,4 @@
-// mobiro.co의 /check와 /check/* 만 MOBIRO CHECK 앱으로 넘긴다. 다른 주소는 이 코드를 거치지 않는다(docs/OPERATIONS.md).
+// mobiro.co의 /check(고객·전문가·관리자)와 /care(정비예약)만 MOBIRO CHECK 앱으로 넘긴다. 다른 주소는 이 코드를 거치지 않는다(docs/OPERATIONS.md).
 // 변수: APP(앱 주소), 비밀값: PROXY_KEY(앱의 PROXY_KEY와 같은 값)
 const OURS = /^(care_|zalo_|mobiro_join$)/
 export default {
@@ -13,7 +13,7 @@ export default {
       return await fetch(new Request(new Request(env.APP + url.pathname + url.search, request), { headers, redirect: 'manual' }))
     } catch (e) {
       console.error(JSON.stringify({ message: 'app unreachable', path: url.pathname, error: String(e) }))
-      return new Response('MOBIRO CHECK: 잠시 뒤에 다시 열어 주세요. / Vui lòng thử lại sau.', { status: 502, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } })
+      return new Response('MOBIRO: 잠시 뒤에 다시 열어 주세요. / Vui lòng thử lại sau.', { status: 502, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } })
     }
   },
 }

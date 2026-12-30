@@ -1,3 +1,4 @@
+import { mountOf } from '../../shared/path.ts'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useUpdate } from './update.ts'
 import ko from '../../shared/i18n/ko.json'
@@ -11,7 +12,7 @@ export class ApiError extends Error {
   constructor(code: string, fields: string[] = []) { super(code); this.code = code; this.fields = fields }
 }
 /** CHECK 화면은 /check 아래에 있고, 서버 요청도 그 아래로 보낸다. Care 화면에서는 빈 값이다 */
-export const BASE = /^\/check(\/|$)/.test(location.pathname) ? '/check' : ''
+export const BASE = mountOf(location.pathname)
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** 조회는 통신 실패 시 두 번 더 시도한다. 변경 요청은 자동 재시도하지 않는다(중복 처리 방지 키가 있는 화면에서 사용자가 다시 누른다). */
