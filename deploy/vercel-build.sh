@@ -1,12 +1,20 @@
 #!/bin/bash
-# 시험용 사이트를 Vercel 안에서 만든다. ACCESS_CODE 없이는 만들지 않는다.
+# 접속 암호가 있는 사이트를 Vercel 안에서 만든다. ACCESS_CODE 없이는 만들지 않는다.
+# DEMO_PASSWORD가 있으면 데모 자료를 넣는다. 데모를 지운 뒤에는 이 변수를 없애야 다시 들어가지 않는다.
+# DEMO_PURGE=check는 지울 건수만 세고, DEMO_PURGE=yes는 정말 지운다(되돌릴 수 없다).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-: "${ACCESS_CODE:?}" "${APP_SECRET:?}" "${DEMO_PASSWORD:?}" "${DATABASE_URL:?}"
+: "${ACCESS_CODE:?}" "${APP_SECRET:?}" "${DATABASE_URL:?}"
 npx vite build
-NODE_ENV=development UPLOAD_DIR=/tmp/seed-uploads node server/migrate.ts
-NODE_ENV=development UPLOAD_DIR=/tmp/seed-uploads node server/seed-demo.ts | grep -v '비밀번호'
-NODE_ENV=development UPLOAD_DIR=/tmp/seed-uploads node server/trial-accounts.ts
+db() { NODE_ENV=development UPLOAD_DIR=/tmp/seed-uploads node "$@"; }
+db server/migrate.ts
+if [ -n "${ADMIN_EMAIL:-}" ] && [ -n "${ADMIN_PASSWORD:-}" ]; then db server/create-admin.ts; fi
+if [ "${DEMO_PURGE:-}" = yes ]; then db server/purge-demo.ts --yes
+elif [ -n "${DEMO_PASSWORD:-}" ]; then
+  db server/seed-demo.ts | grep -v '비밀번호'
+  db server/trial-accounts.ts
+  if [ "${DEMO_PURGE:-}" = check ]; then db server/purge-demo.ts; fi
+fi
 # Vercel은 CommonJS가 ES 모듈을 require하는 것을 지원하지 않아 그런 패키지만 미리 바꾼다
 npx rolldown node_modules/content-disposition/dist/index.js --format cjs --platform node --file /tmp/content-disposition.cjs
 npm prune --omit=dev --no-audit --no-fund
