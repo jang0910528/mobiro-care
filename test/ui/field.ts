@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import pg from 'pg'
 import sharp from 'sharp'
 const { chromium } = createRequire(import.meta.url)('playwright')
-const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', PW = process.env.DEMO_PASSWORD!
+const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000/check', PW = process.env.DEMO_PASSWORD!
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL })
 const one = async (s: string, v: unknown[] = []) => (await db.query(s, v)).rows[0]
 const problems: string[] = []
@@ -49,16 +49,16 @@ const login = async () => {
   await e.locator('input[type=email]').fill('chuyengia3@demo.care'); await e.locator('input[type=password]').fill(PW)
   await e.locator('form button[type=submit]').click(); await e.locator('input[type=password]').waitFor({ state: 'detached' })
 }
-const go = (id: string, part = '') => e.goto(`${CHECK}/pro/inspect/${id}${part}`)
+const go = (id: string, part = '') => e.goto(`${CHECK}/expert/inspect/${id}${part}`)
 const begin = async (id: string) => { await go(id); await e.getByRole('button', { name: '검수 시작' }).click(); await e.locator('.when').first().waitFor(); await e.getByText('모두 저장하고 보냈습니다').waitFor() }
 const stored = (id: string) => e.evaluate((x: string) => new Promise((ok) => { const r = indexedDB.open('check-field'); r.onsuccess = () => { const g = r.result.transaction('jobs').objectStore('jobs').get(x); g.onsuccess = () => ok(g.result ?? null) } }), id) as Promise<any>
 const photos = async (id: string) => (await one('SELECT count(*)::int n FROM check_photos WHERE booking_id=$1 AND removed_at IS NULL', [id])).n
 
 const [A, B, C, D, F, G, H] = await Promise.all(['Finish', 'Cancel', 'Reject', 'Photo', 'Bad', 'Again', 'Gone'].map(booking))
-await e.goto(CHECK + '/pro'); await login()
+await e.goto(CHECK + '/expert'); await login()
 
 await step('통신 없이 끝낸 검수는 화면을 바로 열어도 끝난다', async () => {
-  await e.goto(CHECK + '/pro/working'); await e.locator('.wcard', { hasText: 'Finish' }).first().click(); await e.getByRole('button', { name: '현장 준비' }).click(); await e.getByText('준비했습니다. 통신이 없어도').waitFor({ timeout: 15000 })
+  await e.goto(CHECK + '/expert/working'); await e.locator('.wcard', { hasText: 'Finish' }).first().click(); await e.getByRole('button', { name: '현장 준비' }).click(); await e.getByText('준비했습니다. 통신이 없어도').waitFor({ timeout: 15000 })
   await ctx.setOffline(true); await go(A)
   await e.getByRole('button', { name: '검수 시작' }).click(); await e.locator('.when').first().waitFor()
   await e.locator('.job', { hasText: '차량 확인' }).click(); await e.locator('input[name=year]').fill('2021'); await e.locator('select[name=fuel]').selectOption('gasoline'); await e.locator('input[name=odometer]').fill('50000'); await e.locator('.dock .btn').click()
@@ -81,7 +81,7 @@ await step('시작 전에 취소된 예약은 검수를 막고 휴대전화에�
   for (const id of [B, H]) { await go(id); await e.getByRole('button', { name: '검수 시작' }).waitFor(); need(await stored(id), '준비한 검수가 저장되지 않음') }
   await db.query(`UPDATE check_bookings SET status='cancelled' WHERE id=ANY($1)`, [[B, H]])
   await go(B); await e.getByText('더 이상 고칠 수 없습니다').waitFor(); need(!(await e.getByRole('button', { name: '검수 시작' }).count()), '취소된 예약을 시작할 수 있음')
-  await e.goto(CHECK + '/pro'); await e.locator('main').waitFor()
+  await e.goto(CHECK + '/expert'); await e.locator('main').waitFor()
   for (const id of [B, H]) need(await wait(async () => !(await stored(id))), '취소된 검수가 휴대전화에 남음')
 })
 await step('서버가 계속 거절해도 요청을 몰아 보내지 않는다', async () => {
@@ -113,15 +113,15 @@ await step('보낼 수 없는 사진은 찍은 것으로 세지 않는다', asyn
 })
 await step('보내는 중에 로그아웃했다가 다시 들어와도 계속 저장된다', async () => {
   await begin(G)
-  await e.goto(CHECK + '/pro/working'); await e.locator('.wcard', { hasText: 'Again' }).first().click(); await e.locator('.job, .when').first().waitFor()
+  await e.goto(CHECK + '/expert/working'); await e.locator('.wcard', { hasText: 'Again' }).first().click(); await e.locator('.job, .when').first().waitFor()
   if (!e.url().includes('/inspect/')) await e.locator(`a[href$="/inspect/${G}"]`).first().click()
   await e.locator('.job', { hasText: '차량 확인' }).click()
-  await net({ hold: `PUT /api/check/pro/bookings/${G}/inspection` })
+  await net({ hold: `PUT /check/api/check/pro/bookings/${G}/inspection` })
   const put = e.waitForRequest((r: any) => r.method() === 'PUT'); await e.locator('input[name=odometer]').fill('70000'); await put
   // 새로고침 없이 앱 안에서만 이동한다
-  await e.evaluate(() => { history.pushState(null, '', '/pro/profile'); dispatchEvent(new PopStateEvent('popstate')) })
+  await e.evaluate(() => { history.pushState(null, '', '/check/expert/profile'); dispatchEvent(new PopStateEvent('popstate')) })
   await e.getByRole('button', { name: '로그아웃' }).click(); await login(); await e.waitForTimeout(2600); await net({})
-  await e.evaluate((x: string) => { history.pushState(null, '', '/pro/inspect/' + x + '/car'); dispatchEvent(new PopStateEvent('popstate')) }, G)
+  await e.evaluate((x: string) => { history.pushState(null, '', '/check/expert/inspect/' + x + '/car'); dispatchEvent(new PopStateEvent('popstate')) }, G)
   await e.locator('input[name=odometer]').fill('71000')
   need(await wait(async () => (await stored(G))?.info.odometer === 71000, 3000), '다시 들어온 뒤 휴대전화에 저장되지 않음')
 })

@@ -16,12 +16,12 @@
 | 이름 | 필수 | 설명 |
 |---|---|---|
 | `PUBLIC_ORIGIN` | 예 | 서비스 주소. 변경 요청의 출처 검사와 보안 쿠키에 사용 |
-| `CHECK_ORIGIN` | CHECK 운영에 필요 | CHECK 주소. 비우면 CHECK가 꺼짐. Docker 구성에서는 `CHECK_DOMAIN`으로 자동 설정 |
+| `CHECK_ORIGIN` | CHECK 운영에 필요 | CHECK이 열리는 주소의 앞부분. 화면은 그 뒤의 `/check`에 있다(예: `https://mobiro.co`이면 `https://mobiro.co/check`). 비우면 CHECK가 꺼짐. Docker 구성에서는 `CHECK_DOMAIN`으로 자동 설정 |
 | `DATABASE_URL` | 예 | PostgreSQL 접속 주소 |
 | `APP_SECRET` | 예 | 32자 이상. 짧으면 운영 모드에서 시작하지 않음 |
 | `UPLOAD_DIR` | 예 | 업로드 폴더. 반드시 영구 디스크 |
 | `SMS_WEBHOOK_URL`, `SMS_WEBHOOK_TOKEN` | 고객 가입에 필요 | 아래 참고 |
-| `ZALO_APP_ID`, `ZALO_APP_SECRET` | 전문가 잘로 로그인에 필요 | developers.zalo.me에서 앱을 만들고 Callback URL에 `<CHECK_ORIGIN>/api/auth/zalo/callback`을 등록. 비우면 단추를 눌렀을 때 준비 중으로 안내. 실제 Zalo 서버와는 아직 시험하지 않았으므로 켠 뒤 로그인과 연결을 한 번씩 확인 |
+| `ZALO_APP_ID`, `ZALO_APP_SECRET` | 고객과 전문가의 잘로 로그인에 필요 | developers.zalo.me에서 앱을 만들고 Callback URL에 `<CHECK_ORIGIN>/check/api/auth/zalo/callback`을 등록. 비우면 단추를 눌렀을 때 준비 중으로 안내. 실제 Zalo 서버와는 아직 시험하지 않았으므로 켠 뒤 로그인과 연결을 한 번씩 확인 |
 | `MAP_TILE_URL`, `MAP_ATTRIBUTION` | 권장 | 상용 지도 타일 주소와 출처 표기 |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | AI를 쓸 때 | 비우면 AI 초안과 번역이 보이지 않음. 모델은 기본값이 없음 |
 | `MOBIRO_*` | 아니요 | [연동 안내](MOBIRO_INTEGRATION.md) |
@@ -37,6 +37,21 @@ Authorization: Bearer <SMS_WEBHOOK_TOKEN>
 ```
 
 **설정하지 않으면 운영환경에서 신규 가입이 불가능합니다.** 화면에는 발송할 수 없다는 안내가 나옵니다.
+
+
+## mobiro.co 뒤에 붙이기
+
+CHECK의 화면, 서버 요청, 파일은 모두 `/check` 아래에 있습니다. mobiro.co를 운영하는 서버에서 `/check`와 `/check/*`만 이 앱으로 넘기면 되고, 기존 모비로 화면은 건드리지 않습니다.
+
+1. 이 앱에 `CHECK_ORIGIN=https://mobiro.co`를 넣습니다. 변경 요청의 출처를 이 값으로 확인하므로 정확해야 합니다.
+2. mobiro.co에서 주소를 바꾸지 않고 넘깁니다(이동이 아니라 전달). 경로의 `/check`를 떼지 말고 그대로 보냅니다.
+   - Vercel: `vercel.json`의 `rewrites`에 `{"source":"/check","destination":"https://<이 앱>/check"}`와 `{"source":"/check/:path*","destination":"https://<이 앱>/check/:path*"}`
+   - Nginx: `location ~ ^/check(/|$) { proxy_pass https://<이 앱>; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; client_max_body_size 60m; }`
+3. 접속자의 IP가 그대로 전달되는지 확인합니다. 모두 같은 IP로 보이면 로그인과 가입의 횟수 제한에 여러 사람이 함께 걸립니다.
+4. 모비로에 서비스 워커가 있으면 `/check`는 저장하거나 가로채지 않게 합니다.
+5. Zalo 앱의 Callback URL을 `https://mobiro.co/check/api/auth/zalo/callback`으로 등록합니다.
+
+이메일 가입은 메일 주소의 주인인지 확인하지 않고, 비밀번호를 잊었을 때 다시 정하는 기능도 아직 없습니다. 둘 다 메일 발송이 필요하므로 정식 운영 전에 붙입니다.
 
 ## 배포
 

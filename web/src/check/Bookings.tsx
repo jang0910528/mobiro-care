@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck, ClipboardList, Clock, History, MapPin, MessageCircleMore, MessageSquareText, Phone, Star, Store, UserRound, Wallet, type LucideIcon } from 'lucide-react'
+import { ArrowRight, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck, ClipboardList, Clock, FileCheck, History, MapPin, MessageCircleMore, MessageSquareText, Phone, Star, Store, UserRound, Wallet, type LucideIcon } from 'lucide-react'
 import QR from 'qrcode'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
@@ -54,15 +54,24 @@ function MineCard({ b }: { b: Row }) {
     {(!act || act[0] === 'paid') && <Hint b={b} />}
     <div className="mfoot"><Face e={{ photo: b.expert_photo }} /><span><small>{b.expert_name}</small><b>{money(b.total)}</b></span>{act && <Link className={`mact ${act[0]}`} to={`/bookings/${b.id}${act[1]}`}>{t(`ck.act_${act[0]}`)}</Link>}</div></article>
 }
-export function SignedOut() {
+export function SignedOut({ of }: { of: 'mine' | 'reports' }) {
   const { t } = useApp()
-  return <Page title={t('ck.mine')} back={false}><div className="howto"><div className="state"><i className="mempty" aria-hidden><CalendarDays size={36} strokeWidth={1.8} /></i><p><b>{t('ck.signed_out')}</b></p><p>{t('ck.signed_out_d')}</p><Link className="btn" to="/bookings?login">{t('login')}</Link><p><Link className="link" to="/experts">{t('ck.find')}</Link></p></div></div></Page>
+  return <Page title={t('ck.' + of)} back={of === 'reports'}><div className="howto"><div className="state"><i className="mempty" aria-hidden><CalendarDays size={36} strokeWidth={1.8} /></i><p><b>{t(of === 'mine' ? 'ck.signed_out' : 'ck.rep_out')}</b></p><p>{t('ck.signed_out_d')}</p><Link className="btn" to={of === 'mine' ? '/bookings?login' : '/reports?login'}>{t('login')}</Link><p><Link className="link" to="/experts">{t('ck.find')}</Link></p></div></div></Page>
 }
 export function Mine() {
   const { t } = useApp()
   const q = useApi<Row[]>('/check/bookings')
   usePolling(q.reload)
   return <Page title={t('ck.mine')} back={false}><div className="howto"><Load q={q} empty={<><i className="mempty" aria-hidden><CalendarDays size={36} strokeWidth={1.8} /></i><p>{t('ck.no_bookings')}</p><Link className="btn" to="/experts">{t('ck.find')}</Link></>}>{(d) => ([['ck.ongoing', Clock, d.filter((b: Row) => !OVER.includes(b.status))], ['ck.past', History, d.filter((b: Row) => OVER.includes(b.status))]] as [string, LucideIcon, Row[]][]).filter(([, , list]) => list.length).map(([k, I, list]) => <div className={'mgroup' + (k === 'ck.past' ? ' past' : '')} key={k}><Head icon={I}>{t(k)} <span>({list.length})</span></Head>{list.map((b) => <MineCard key={b.id} b={b} />)}</div>)}</Load></div></Page>
+}
+/** 받은 검수 리포트만 모아 본다. 새로 발행된 것이 위로 온다 */
+export function Reports() {
+  const { t, date } = useApp()
+  const q = useApi<Row[]>('/check/bookings')
+  usePolling(q.reload)
+  const list = q.data && q.data.filter((b) => b.published_at).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
+  return <Page title={t('ck.reports')}><div className="howto"><Load q={{ ...q, data: list }} empty={<><i className="mempty" aria-hidden><FileCheck size={36} strokeWidth={1.8} /></i><p><b>{t('ck.rep_none')}</b></p><p>{t('ck.rep_none_d')}</p><Link className="btn" to="/bookings">{t('ck.mine')}</Link></>}>{(d) => <div className="replist">{d.map((b: Row) => <Link key={b.id} to={`/bookings/${b.id}/report`} className="job card"><span className="mpic"><MakeLogo make={b.vehicle.make} /></span><span className="grow"><b className="name">{carName(b)}</b>
+    <span className="small muted withicon"><FileCheck size={17} aria-hidden />{t('ck.rep_at', { at: date(b.published_at) })}</span><span className="small muted withicon"><UserRound size={17} aria-hidden />{b.expert_name}</span></span><ChevronRight size={22} className="muted" aria-hidden /></Link>)}</div>}</Load></div></Page>
 }
 export const Head = ({ icon: I, children }: { icon: LucideIcon; children: ReactNode }) => <h2 className="ih"><I size={24} strokeWidth={1.9} aria-hidden />{children}</h2>
 function Copy({ label, value, children }: { label: string; value: string; children?: ReactNode }) {

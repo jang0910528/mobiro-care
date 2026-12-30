@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { AppError, cfg, fail, must, one, type Db } from './core.ts'
 import type { User } from './bookings.ts'
+export { BASE, rewriteUrl } from '../shared/path.ts'
 
 declare module 'fastify' {
   interface FastifyRequest { user: User | null; tokenHash: string; elevated: boolean }
@@ -30,8 +31,11 @@ export async function shopOf(req: FastifyRequest, ownerOnly = false) {
   if (ownerOnly && shop.member_role !== 'owner') fail(403, 'forbidden')
   return { u, shop }
 }
-/** CHECK 주소로 들어온 요청인지. 알림처럼 함께 쓰는 데이터를 서비스별로 나눌 때 쓴다 */
-export const isCheck = (req: FastifyRequest) => !!cfg.checkOrigin && req.host === new URL(cfg.checkOrigin).host
+export const underCheck = (req: FastifyRequest) => /^\/check(\/|\?|$)/.test(req.originalUrl)
+/** /check를 쓰기 전의 CHECK 주소. 새 주소로 넘기고, 열어 둔 옛 창의 요청은 그대로 받는다 */
+export const oldCheck = (req: FastifyRequest) => !underCheck(req) && !!cfg.checkOrigin && cfg.checkOrigin !== cfg.origin && req.host === new URL(cfg.checkOrigin).host
+/** CHECK에서 온 요청인지. 알림처럼 함께 쓰는 데이터를 서비스별로 나눌 때 쓴다 */
+export const isCheck = (req: FastifyRequest) => !!cfg.checkOrigin && (underCheck(req) || oldCheck(req))
 /** 지역이 해당 서비스에서 운영 중인지 확인한다 */
 export async function regionFor(service: 'care' | 'check', id: number, db?: Db) {
   const r = await one('SELECT * FROM regions WHERE id=$1 AND active AND $2=ANY(services)', [id, service], db)

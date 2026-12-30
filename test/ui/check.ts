@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 const { chromium } = createRequire(import.meta.url)('playwright')
-const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000'
+const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000/check'
 const PW = process.env.DEMO_PASSWORD!
 const OUT = process.env.SHOTS || 'test/ui/shots'
 mkdirSync(OUT, { recursive: true })
@@ -42,7 +42,7 @@ await c.route(/\/Map-.*\.js/, async (r: any) => { await new Promise((ok) => setT
 try {
   await step('고객: 조건을 골라 전문가를 찾는다', async () => {
     await c.goto(CHECK + '/'); await c.locator('.finder').waitFor(); await check(c, 'k1-home', true)
-    await c.locator('.quick a[href="/price"]').click(); await c.locator('table.tariff tr').first().waitFor(); await check(c, 'k1-price'); await c.goBack(); await c.locator('.finder').waitFor()
+    await c.locator('.quick a[href="/check/price"]').click(); await c.locator('table.tariff tr').first().waitFor(); await check(c, 'k1-price'); await c.goBack(); await c.locator('.finder').waitFor()
     const part = async () => [await c.locator('.carmap [aria-pressed=true]').innerText(), await c.locator('.ptabs [aria-pressed=true]').innerText(), await c.locator('.part b').innerText(), (await c.locator('.part img:visible').getAttribute('src'))!].join('|')
     const seen = new Set<string>()
     for (let i = 0; i < 5; i++) {
@@ -52,7 +52,7 @@ try {
       seen.add(byTab.split('|')[3]!); await c.locator('.cards').screenshot({ path: `${OUT}/part-${i + 1}.png` })
     }
     if (seen.size !== 5) throw new Error('부품 사진이 항목마다 다르지 않음')
-    await c.locator('.quick a[href="/refund"]').click(); await c.locator('.rrules').nth(1).waitFor(); const rf = await c.locator('.rrules dd').allInnerTexts(); if (rf.join('|').replace(/\s/g, ' ') !== '100% 환불|200.000 ₫ 빼고 환불|환불 없음|100% 환불') problems.push('환불 금액 안내가 다름: ' + rf); await check(c, 'k1-refund'); await c.goBack(); await c.locator('.finder').waitFor()
+    await c.locator('.quick a[href="/check/refund"]').click(); await c.locator('.rrules').nth(1).waitFor(); const rf = await c.locator('.rrules dd').allInnerTexts(); if (rf.join('|').replace(/\s/g, ' ') !== '100% 환불|200.000 ₫ 빼고 환불|환불 없음|100% 환불') problems.push('환불 금액 안내가 다름: ' + rf); await check(c, 'k1-refund'); await c.goBack(); await c.locator('.finder').waitFor()
     await c.locator('.finder select[name=make]').selectOption('Toyota')
     await c.locator('.finder select[name=model]').selectOption({ label: 'Vios' })
     if (!(await c.locator('.finder .carprice').innerText()).includes('790.000')) throw new Error('모델을 골라도 검수비가 나오지 않음')
@@ -78,7 +78,7 @@ try {
     for (const [city, n] of [['하노이', 1], ['호찌민', 2]] as const) { await c.locator('.pills button', { hasText: city }).click(); if ((await c.locator('.xcard').count()) !== n) throw new Error('홈의 도시 단추: ' + city) }
     await c.goto(searched); await c.locator('.expert').first().waitFor()
     await c.locator('.expert').first().click(); await c.locator('.dock').waitFor(); await c.waitForLoadState('networkidle')
-    expertPath = new URL(c.url()).pathname
+    expertPath = new URL(c.url()).pathname.replace('/check', '')
     if ((await c.locator('.gear img').count()) !== 3 || (await c.locator('.facts > div').count()) !== 3 || (await c.locator('.srow .maker').count()) !== (await c.locator('.srow:not(.gear) li').count())) throw new Error('프로필의 장비나 숫자가 빠짐')
     await check(c, 'k3-expert', true); await c.locator('.fold summary').first().click(); await c.locator('.fold .tariff').waitFor()
     const wt = (await c.locator('.worktime > div').allInnerTexts()).map((x: string) => x.replace(/\s+/g, ' ')).join('|'); if (wt !== '월~토 08:00 – 18:00|일요일 08:00 – 12:00') problems.push('활동 시간 묶음이 다름: ' + wt)
@@ -86,7 +86,7 @@ try {
     await check(c, 'k3-expert-open', true)
   })
   await step('고객: 위치로 지역을 저절로 고른다', async () => {
-    const cat = await c.evaluate(async () => (await fetch('/api/check/catalog')).json()), exp = expertPath.split('/').pop()!.split('?')[0]
+    const cat = await c.evaluate(async () => (await fetch('/check/api/check/catalog')).json()), exp = expertPath.split('/').pop()!.split('?')[0]
     const at = async (lat: number, lng: number, allow = true) => {
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ko-KR', serviceWorkers: 'block', geolocation: { latitude: lat, longitude: lng }, permissions: allow ? ['geolocation'] : [] }), p = await ctx.newPage()
       p.setDefaultTimeout(8000); p.on('pageerror', (e: Error) => problems.push('JS 오류: ' + e.message))
@@ -128,9 +128,9 @@ try {
   await step('고객: 로그아웃이면 로그인을 안내하고, 로그인하면 이름과 예약이 바로 나온다', async () => {
     const p = await open(390); await p.goto(CHECK + '/'); await p.locator('.hiacct', { hasText: '로그인하지 않았습니다' }).waitFor()
     await p.goto(CHECK + '/bookings'); await p.getByText('로그인하면 내 예약을 볼 수 있습니다').waitFor(); await check(p, 'k0-signed-out')
-    await p.getByRole('link', { name: '로그인', exact: true }).click(); await p.locator('input[type=tel]').waitFor(); await mailLogin(p, 'khach2@demo.care'); await p.locator('.mcard').first().waitFor()
+    await p.getByRole('link', { name: '로그인', exact: true }).click(); await p.locator('.wbtn.zalo').waitFor(); need(await p.locator('.signin .wbtn').count() === 2 && !await p.locator('input').count(), '고객 로그인이 잘로와 이메일 둘이 아님'); await check(p, 'k0-login'); await mailLogin(p, 'khach2@demo.care'); await p.locator('.mcard').first().waitFor()
     await p.goto(CHECK + '/bookings'); await p.locator('.mcard').first().waitFor(); need(!await p.locator('input').count(), '로그인했는데 다시 인증을 요구함')
-    const name = await p.evaluate(async () => (await (await fetch('/api/me')).json()).user.name)
+    const name = await p.evaluate(async () => (await (await fetch('/check/api/me')).json()).user.name)
     await p.goto(CHECK + '/'); await p.locator('.hiacct', { hasText: name }).getByText('로그인 중').waitFor(); await check(p, 'k0-home-in'); await p.context().close()
   })
   await step('고객: 모비로 앱의 코드로 자동 로그인하고, 회원이 아니면 앞사람의 로그인을 끝낸다', async () => {
@@ -139,11 +139,11 @@ try {
     await p.route('**/api/auth/mobiro', async (r: any) => {
       sent.push(r.request().postDataJSON().code)
       if (sent.length > 1) return r.fulfill({ status: 409, json: { error: 'signup_required' } })
-      await p.evaluate((password: string) => fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'khach2@demo.care', password }) }).then((x) => x.text()), PW); return r.fulfill({ json: { ok: true } })
+      await p.evaluate((password: string) => fetch('/check/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'khach2@demo.care', password }) }).then((x) => x.text()), PW); return r.fulfill({ json: { ok: true } })
     })
     await p.goto(CHECK + '/bookings#mobiro_code=abcdefghijklmnop1234'); await p.locator('.mcard').first().waitFor(); need(!p.url().includes('mobiro_code'), '코드가 주소에 남음')
-    await p.goto(CHECK + '/legal'); await p.goto(CHECK + '/#mobiro_code=abcdefghijklmnop5678'); await p.locator('input[type=tel]').waitFor()
-    need(sent.join() === 'abcdefghijklmnop1234,abcdefghijklmnop5678', '코드를 한 번씩 보내지 않음: ' + sent); need(await p.evaluate(async () => (await (await fetch('/api/me')).json()).user === null), '앞사람의 로그인이 남음'); await p.context().close()
+    await p.goto(CHECK + '/legal'); await p.goto(CHECK + '/#mobiro_code=abcdefghijklmnop5678'); await p.locator('.signin .wbtn').first().waitFor()
+    need(sent.join() === 'abcdefghijklmnop1234,abcdefghijklmnop5678', '코드를 한 번씩 보내지 않음: ' + sent); need(await p.evaluate(async () => (await (await fetch('/check/api/me')).json()).user === null), '앞사람의 로그인이 남음'); await p.context().close()
   })
   await step('고객: 비회원으로 4단계를 채우고 로그인해 신청한다', async () => {
     await c.locator('.dock .btn').click()
@@ -157,7 +157,7 @@ try {
     await c.locator('.breakdown').waitFor(); await check(c, 'k7-confirm', true)
     await mailLogin(c, 'khach@demo.care')
     await c.locator('.dock .btn').click(); await c.waitForURL(/bookings\/[0-9a-f-]{36}/); await c.getByText('전문가 응답 대기').first().waitFor(); await check(c, 'k8-requested', true)
-    bookingPath = new URL(c.url()).pathname
+    bookingPath = new URL(c.url()).pathname.replace('/check', '')
   })
   await step('화면 크기와 두 언어', async () => {
     await c.goto(CHECK + '/guide'); await c.locator('.gprep').waitFor(); if (await c.locator('.glooks > div').count() !== 5 || await c.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('.gmodes img')].some((i) => !i.naturalWidth))) problems.push('이용 안내의 그림이나 검수 항목이 빠짐')
@@ -174,7 +174,7 @@ try {
     }))
   })
   await step('전문가: 가입 신청과 심사 상태', async () => {
-    const n = await open(360); await n.goto(CHECK + '/pro'); await mailLogin(n, 'khach2@demo.care'); await n.getByRole('button', { name: '신청서 작성하기' }).click()
+    const n = await open(360); await n.goto(CHECK + '/expert'); await mailLogin(n, 'khach2@demo.care'); await n.getByRole('button', { name: '신청서 작성하기' }).click()
     await n.getByLabel(/^자기소개/).waitFor(); await check(n, 'e0-start', true); const tab = (x: string) => n.locator('.tabs').getByText(x, { exact: true }).click()
     // 신청 전에도 메뉴마다 제 화면이 나오고, 오가도 적은 내용이 남는다
     await tab('예약'); await n.getByText('새로 접수된 예약이 없습니다').waitFor(); need(!await n.getByRole('tab').count(), '예약 탭에 접수 말고 다른 단계가 보임'); await tab('진행'); for (const [x, w] of [['완료', '완료한 예약이 없습니다'], ['취소', '취소된 예약이 없습니다'], ['전체 이력', '조건에 맞는 이력이 없습니다']]) { await n.getByRole('tab', { name: x }).click(); await n.getByText(w).waitFor() } await n.getByRole('tab', { name: '진행' }).click(); await n.getByText('진행 중인 예약이 없습니다').waitFor(); await tab('내 정보'); await n.getByText('정산 계좌').waitFor(); await check(n, 'e0-me'); await n.getByText('신청서 작성', { exact: true }).click(); await n.getByLabel(/^자기소개/).fill('엔진과 차체를 꼼꼼히 봅니다.'); await n.getByLabel(/정비 경력/).fill('3'); await n.getByLabel(/근무처/).fill('수입차 정비소 9년'); await n.getByLabel(/자격증 이름/).fill('자동차정비기능사 2015'); await check(n, 'e1-apply', true)
@@ -193,27 +193,27 @@ try {
     await tab('내 정보'); await n.getByText('지역 1곳').waitFor(); await n.getByText(/Vietcombank \*{4}2233/).click(); await n.getByText(/Vietcombank, 00112233/).waitFor(); await check(n, 'e2-bank', true); await n.context().close()
   })
   await step('전문가: 새 예약을 수락하고 일정을 저장한다', async () => {
-    const e = await open(360); await e.goto(CHECK + '/pro'); await mailLogin(e, 'chuyengia1@demo.care')
+    const e = await open(360); await e.goto(CHECK + '/expert'); await mailLogin(e, 'chuyengia1@demo.care')
     await e.locator('.job').first().waitFor(); await e.getByText('활동 중', { exact: true }).waitFor(); await check(e, 'e3-home', true); for (const [x, w] of [['진행', '진행 중인 예약이 없습니다'], ['완료', '완료한 예약이 없습니다'], ['취소', '취소된 예약이 없습니다']]) { await e.getByRole('tab', { name: x }).click(); await e.getByText(w).waitFor() } await e.getByRole('tab', { name: '접수' }).click(); need(!await e.locator('.psort').count(), '예약이 하나인데 정렬 단추가 보임'); await e.locator('.job').first().click()
     await e.getByText('확정되면 주소와 연락처가 보입니다').waitFor(); await check(e, 'e4-request', true)
     if ((await e.locator('body').innerText()).includes('99 Nguyễn')) problems.push('확정 전에 주소가 보임')
     await e.getByRole('button', { name: '수락하기' }).click(); await e.getByText('입금 대기').first().waitFor(); await check(e, 'e5-accepted')
-    const sw = (u: string) => e.evaluate((x: string) => fetch(x).then((r) => r.text()), u + '/sw.js'); need((await sw(CHECK)).includes('check-v'), '전에 설치된 앱이 새 버전을 받지 못함')
+    const sw = (u: string) => e.evaluate((x: string) => fetch(x).then((r) => r.text()), u); need((await sw('/check/sw.js')).includes('check-v') && (await sw('/sw.js')).includes('unregister'), '일꾼 파일이 제자리에 없음')
     // 전에 깔린 일꾼(서비스 워커)과 저장된 옛 화면은 앱이 치운다. 현장 준비를 한 전문가에게만 둔다
-    const w = await browser.newContext({ locale: 'ko-KR' }), wp = await w.newPage(); await wp.goto(CHECK + '/api/health'); await wp.evaluate(async () => { await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready; await (await caches.open('care-v2')).put('/pro', new Response('옛 화면')) })
-    await wp.goto(CHECK + '/pro'); await wp.waitForFunction(async () => !(await navigator.serviceWorker.getRegistrations()).length && !(await caches.keys()).length).catch(() => problems.push('전에 깔린 일꾼이나 옛 화면이 남음')); await w.close()
+    const w = await browser.newContext({ locale: 'ko-KR' }), wp = await w.newPage(); await wp.goto(new URL('/api/health', CHECK)+ ''); await wp.evaluate(async () => { await navigator.serviceWorker.register('/check-sw.js'); await navigator.serviceWorker.ready; await (await caches.open('check-v6')).put('/pro', new Response('옛 화면')) })
+    await wp.goto(CHECK + '/expert'); await wp.waitForFunction(async () => !(await navigator.serviceWorker.getRegistrations()).length && !(await caches.keys()).length).catch(() => problems.push('전에 깔린 일꾼이나 옛 화면이 남음')); await w.close()
     // 열어 둔 창에 새 버전이 올라오면 저절로 다시 열고, 적던 것이 있으면 묻는다
     let opened = 0; const count = (r: any) => { if (r.isNavigationRequest()) opened++ }
-    await e.route('**/pro', async (r: any) => r.request().isNavigationRequest() ? r.continue() : r.fulfill({ contentType: 'text/html', body: '<script src="/assets/new.js"></script>' }))
-    await e.goto(CHECK + '/pro/payouts'); e.on('request', count); await e.locator('.renew').waitFor(); need(opened <= 1, `새 버전에서 ${opened}번 다시 열림`)
-    await e.evaluate(() => sessionStorage.removeItem('updated')); await e.unroute('**/pro'); e.off('request', count)
-    await e.goto(CHECK + '/pro/schedule'); await e.locator('.hour').first().waitFor(); need(!await e.locator('.renew').count(), '같은 버전인데 새로고침을 권함'); await check(e, 'e6-schedule', true); await e.locator('main button[type=submit]').click(); await e.locator('.toast:not(.bad)').waitFor()
-    await e.goto(CHECK + '/pro/profile'); await e.locator('.apply .pid').waitFor(); await check(e, 'e7-me', true); await e.goto(CHECK + '/pro/profile/edit'); await e.locator('form.aform').waitFor(); await check(e, 'e7-profile', true); await e.goto(CHECK + '/pro/notifications'); await e.locator('.notice').first().waitFor(); await check(e, 'e8-alerts'); await e.context().close()
+    await e.route('**/check/expert', async (r: any) => r.request().isNavigationRequest() ? r.continue() : r.fulfill({ contentType: 'text/html', body: '<script src="/check/assets/new.js"></script>' }))
+    await e.goto(CHECK + '/expert/payouts'); e.on('request', count); await e.locator('.renew').waitFor(); need(opened <= 1, `새 버전에서 ${opened}번 다시 열림`)
+    await e.evaluate(() => sessionStorage.removeItem('updated')); await e.unroute('**/check/expert'); e.off('request', count)
+    await e.goto(CHECK + '/expert/schedule'); await e.locator('.hour').first().waitFor(); need(!await e.locator('.renew').count(), '같은 버전인데 새로고침을 권함'); await check(e, 'e6-schedule', true); await e.locator('main button[type=submit]').click(); await e.locator('.toast:not(.bad)').waitFor()
+    await e.goto(CHECK + '/expert/profile'); await e.locator('.apply .pid').waitFor(); await check(e, 'e7-me', true); await e.goto(CHECK + '/expert/profile/edit'); await e.locator('form.aform').waitFor(); await check(e, 'e7-profile', true); await e.goto(CHECK + '/expert/notifications'); await e.locator('.notice').first().waitFor(); await check(e, 'e8-alerts'); await e.context().close()
     await c.goto(CHECK + bookingPath); await c.locator('.payslip img').waitFor(); await check(c, 'k9-pay', true)
     await c.getByRole('button', { name: '입금했어요' }).click(); await c.getByText('입금 확인 중').waitFor()
   })
   await step('관리자: 입금 확인, 전문가 취소, 환불', async () => {
-    const CARE = CHECK.replace('check.', '')
+    const CARE = CHECK.replace(/check\.|\/check$/g, '')
     const a = await open(1280, 860); await a.goto(CARE + '/admin/'); await mailLogin(a, 'admin@demo.care')
     const code = /K-[A-Z0-9]{6,}/.exec(await c.locator('main').innerText())![0], mine = () => a.locator('tr', { hasText: code }).getByRole('button', { name: '상세', includeHidden: true })
     const dialog = a.locator('dialog, [role=dialog]').last()
@@ -222,7 +222,7 @@ try {
     if (!(await dialog.innerText()).includes('1.090.000')) problems.push('받을 금액이 보이지 않음')
     await a.getByLabel(/거래번호/).fill('FT-UI-1'); await a.getByRole('button', { name: '입금 등록' }).click(); await a.locator('.toast:not(.bad)').waitFor()
     await c.goto(CHECK + bookingPath); await c.getByText('예약 확정').first().waitFor(); await check(c, 'k10-confirmed', true)
-    const e = await open(360); await e.goto(CHECK + '/pro'); await mailLogin(e, 'chuyengia1@demo.care'); await e.goto(CHECK + '/pro' + bookingPath)
+    const e = await open(360); await e.goto(CHECK + '/expert'); await mailLogin(e, 'chuyengia1@demo.care'); await e.goto(CHECK + '/expert' + bookingPath)
     await e.getByText('99 Nguyễn').waitFor(); await check(e, 'e9-confirmed', true)
     await e.getByRole('button', { name: '예약 취소' }).click(); await e.locator('dialog textarea, [role=dialog] textarea').fill('차가 고장 났습니다'); await e.locator('dialog button[type=submit], [role=dialog] button[type=submit]').click(); await e.getByText('취소됨').first().waitFor(); await e.context().close()
     await c.reload(); await c.getByLabel(/환불받을 계좌/).fill('VCB 0123456 KHACH DEMO'); await c.locator('main form button[type=submit]').first().click(); await c.locator('.toast:not(.bad)').waitFor()

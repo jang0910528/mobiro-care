@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs'
 import { request } from 'node:http'
 import pg from 'pg'
 const { chromium } = createRequire(import.meta.url)('playwright')
-const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', OUT = process.env.SHOTS || 'test/ui/shots'
+const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000/check', OUT = process.env.SHOTS || 'test/ui/shots'
 mkdirSync(OUT, { recursive: true })
 const db = new pg.Client(process.env.DATABASE_URL); await db.connect()
 const browser = await chromium.launch(), problems: string[] = [], need = (ok: unknown, m: string) => { if (!ok) problems.push(m) }
@@ -14,7 +14,7 @@ const real = async (r: any): Promise<any> => { const u = new URL(r.request().url
 const page = async (width: number, lang: string) => {
   const p = await (await browser.newContext({ viewport: { width, height: 844 }, serviceWorkers: 'block' })).newPage()
   await p.addInitScript((l: string) => localStorage.setItem('lang', l), lang); p.setDefaultTimeout(8000); p.on('pageerror', (e: Error) => problems.push('JS 오류: ' + e.message))
-  await p.goto(CHECK + '/guide'); await p.evaluate((pw: string) => fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'mobiro' }, body: JSON.stringify({ email: 'khach2@demo.care', password: pw }) }).then((r) => { if (!r.ok) throw new Error('로그인 실패') }), process.env.DEMO_PASSWORD!)
+  await p.goto(CHECK + '/guide'); await p.evaluate((pw: string) => fetch('/check/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'mobiro' }, body: JSON.stringify({ email: 'khach2@demo.care', password: pw }) }).then((r) => { if (!r.ok) throw new Error('로그인 실패') }), process.env.DEMO_PASSWORD!)
   // 데모 예약의 상태를 화면에서만 바꿔 모든 상태를 한 번에 본다
   await p.route('**/api/check/bookings', async (r: any) => {
     const d = await real(r), b = d[0]
@@ -67,7 +67,7 @@ try {
     const own = (await db.query(`SELECT b.id FROM check_bookings b JOIN users u ON u.id=b.user_id WHERE u.email='khach2@demo.care' AND b.status='accepted'`)).rows[0]
     if (!own) throw new Error('입금 대기인 데모 예약이 없음')
     await db.query('UPDATE check_bookings SET transfer_reported_at=NULL WHERE id=$1', [own.id]) // 데모는 이미 입금을 알린 예약이다
-    const card = p.locator('.mcard', { has: p.locator(`a[href="/bookings/${own.id}"]`) })
+    const card = p.locator('.mcard', { has: p.locator(`a[href="/check/bookings/${own.id}"]`) })
     await p.goto(CHECK + '/bookings'); await card.click({ position: { x: 60, y: 90 } }); await p.waitForURL(`**/bookings/${own.id}`)
     await p.goto(CHECK + '/bookings'); await card.locator('.mact.pay').click(); await p.locator('#pay').waitFor(); await p.waitForFunction(() => { const t = document.querySelector('#pay')!.getBoundingClientRect().top; return t >= 0 && t < innerHeight / 2 })
     await p.goto(CHECK + '/bookings'); await p.locator('.mact.report').first().click(); await p.waitForURL('**/report')
@@ -79,7 +79,7 @@ try {
     // 언어 전환이나 로그인처럼 전에 단추를 누른 적이 있어도, 적는 칸이 없는 화면은 저절로 바뀐다
     if (how === '단추를 누른 뒤') await p.evaluate(() => { const b = document.createElement('button'); document.querySelector('main')!.append(b); b.click(); b.remove() })
     p.on('request', (r: any) => { if (r.isNavigationRequest()) opened++ })
-    await p.route(CHECK + '/', (r: any) => r.fulfill({ contentType: 'text/html', body: '<script src="/assets/new.js"></script>' }))
+    await p.route(CHECK, (r: any) => r.fulfill({ contentType: 'text/html', body: '<script src="/check/assets/new.js"></script>' }))
     await p.clock.fastForward(how === '누름' ? 11_000 : 61_000); if (how === '누름') await p.locator('.howto').click({ position: { x: 2, y: 2 } })
     for (let i = 0; i < 30 && !opened; i++) await new Promise((ok) => setTimeout(ok, 100))
     need(opened === 1, `새 버전이 저절로 열리지 않음(${how}): ${opened}번`); await p.context().close()

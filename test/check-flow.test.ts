@@ -38,7 +38,7 @@ describe('두 주소', () => {
     const care = (await c.get('/bootstrap')).json, check = (await c.get('/bootstrap?service=check')).json
     assert.ok(!care.regions.some((r: any) => /Hà Nội/.test(r.name_vi)))
     assert.equal(check.regions.filter((r: any) => /Hà Nội/.test(r.name_vi)).length, 12)
-    assert.deepEqual(check.check, { url: cfg.checkOrigin, open: false })
+    assert.deepEqual(check.check, { url: cfg.checkOrigin + '/check', open: false })
   })
   it('두 주소의 변경 요청만 받는다', async () => {
     const c = await customer()
@@ -55,9 +55,9 @@ describe('두 주소', () => {
   it('주소에 맞는 화면을 준다', { skip: !existsSync('dist') }, async () => {
     const page = async (host: string, url: string) => { const r = await app.inject({ url, headers: { host } }); return r.statusCode === 200 ? /<title>(.*?)<\/title>/.exec(r.body)?.[1] : r.statusCode }
     const h = new URL(cfg.checkOrigin).host
-    assert.equal(await page(h, '/'), 'MOBIRO CHECK')
-    assert.equal(await page(h, '/experts'), 'MOBIRO CHECK')
-    assert.equal(await page(h, '/pro/x'), 'MOBIRO CHECK Pro')
+    assert.equal(await page(h, '/check'), 'MOBIRO CHECK')
+    assert.equal(await page(h, '/check/experts'), 'MOBIRO CHECK')
+    assert.equal(await page(h, '/check/expert/x'), 'MOBIRO CHECK Pro')
     assert.equal(await page(h, '/admin'), 404)
     assert.equal(await page('localhost:4000', '/'), 'MOBIRO Care')
     assert.equal(await page('localhost:4000', '/admin'), 'MOBIRO Admin')

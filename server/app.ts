@@ -9,7 +9,7 @@ import { ZodError } from 'zod'
 import { trialGate } from './trial.ts'
 import { AppError, cfg, fail, one, q, sha } from './core.ts'
 import type { User } from './bookings.ts'
-import { COOKIE, isCheck } from './http.ts'
+import { BASE, COOKIE, oldCheck, rewriteUrl, underCheck } from './http.ts'
 import authRoutes from './auth.ts'
 import zaloRoutes from './zalo.ts'
 import publicRoutes from './public.ts'
@@ -33,7 +33,7 @@ export async function build(opts: { logger?: boolean; stream?: { write: (line: s
   // 프록시 1단 뒤에서만 X-Forwarded-For를 신뢰
   // 공유 링크의 주소는 그 자체가 열쇠이므로 기록에 남기지 않는다
   const req = (r: any) => ({ method: r.method, url: r.url.replace(/(\/shared\/|\/s\/)[^/?]+/, '$1***').replace(/(\/zalo\/callback)\?.*/, '$1?***'), host: r.host, remoteAddress: r.ip })
-  const app = Fastify({ logger: opts.logger ? { serializers: { req }, ...(opts.stream && { stream: opts.stream }) } : false, trustProxy: (cfg.prod ? 1 : false) as any, bodyLimit: 256 * 1024 })
+  const app = Fastify({ rewriteUrl, logger: opts.logger ? { serializers: { req }, ...(opts.stream && { stream: opts.stream }) } : false, trustProxy: (cfg.prod ? 1 : false) as any, bodyLimit: 256 * 1024 })
   await app.register(cookie)
   await app.register(multipart, { limits: { fileSize: 50 * 1024 * 1024, files: 1 } })
   const tileHost = new URL(cfg.mapTiles.replace('{s}', 'a').replace(/\{.\}/g, '0')).origin
@@ -79,18 +79,23 @@ export async function build(opts: { logger?: boolean; stream?: { write: (line: s
   if (existsSync(dist)) {
     await app.register(statics, { root: dist, index: false, setHeaders: (res: any, path) => void (res.setHeader ?? res.header).call(res, 'cache-control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache') })
     const page = (req: FastifyRequest, reply: FastifyReply) => {
-      if (req.url.startsWith('/api/') || !['GET', 'HEAD'].includes(req.method) || /\.\w+$/.test(req.url.split('?')[0])) return reply.code(404).send({ error: 'not_found' })
-      const area = /^\/(partner|admin|pro)(\/|\?|$)/.exec(req.url)?.[1]
-      const check = isCheck(req)
-      if (area && (area === 'pro') !== check) return reply.code(404).send({ error: 'not_found' })
-      const name = check ? (area ? 'check-pro' : 'check') : area ?? 'index'
+      const url = req.url, area = /^\/(partner|admin)(\/|\?|$)/.exec(url)?.[1], check = underCheck(req), old = oldCheck(req)
+      if (url.startsWith('/api/') || !['GET', 'HEAD'].includes(req.method) || /\.\w+$/.test(url.split('?')[0]) || (check && !cfg.checkOrigin) || (old && area)) return reply.code(404).send({ error: 'not_found' })
       // 공유 링크의 주소가 검색이나 다른 사이트에 남지 않게 한다
-      if (check && req.url.startsWith('/s/')) reply.header('x-robots-tag', 'noindex, nofollow').header('referrer-policy', 'no-referrer')
-      return reply.sendFile(`${name}.html`)
+      if (/^(\/check)?\/s\//.test(url)) reply.header('x-robots-tag', 'noindex, nofollow').header('referrer-policy', 'no-referrer')
+      if (old) {
+        // 열어 둔 옛 창이 새 버전을 살피는 요청이다. 모르는 파일을 하나 보여 주면 그 창이 스스로 다시 열려 새 주소로 온다
+        if ((req.headers['sec-fetch-mode'] ?? 'navigate') !== 'navigate') return reply.type('text/html').send('<script src="/assets/moved.js"></script>')
+        const rest = url.replace(/^\/pro(?=\/|\?|$)/, '/expert')
+        return reply.redirect(BASE + (/^\/(\?|$)/.test(rest) ? rest.slice(1) : rest))
+      }
+      return reply.sendFile(check ? (/^\/check\/expert(\/|\?|$)/.test(url) ? 'check-pro.html' : 'check.html') : `${area ?? 'index'}.html`)
     }
     app.get('/', page)
-    // 전에 설치된 CHECK 앱은 sw.js를 찾는다. 그 앱도 새 버전을 받게 CHECK 주소에서는 CHECK 것을 준다
-    app.get('/sw.js', (req, reply) => reply.sendFile(isCheck(req) ? 'check-sw.js' : 'sw.js'))
+    // 옛 주소에 깔린 일꾼(서비스 워커)은 스스로 치우게 한다. 새 일꾼은 /check/sw.js에 있다
+    const retire = (reply: FastifyReply) => reply.type('text/javascript').header('cache-control', 'no-cache').send("self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('check-')).map((k) => caches.delete(k)))).then(() => self.registration.unregister())))")
+    app.get('/sw.js', (req, reply) => oldCheck(req) ? retire(reply) : reply.sendFile('sw.js'))
+    app.get('/check-sw.js', (req, reply) => underCheck(req) ? reply.sendFile('check-sw.js') : retire(reply))
     app.setNotFoundHandler(page)
   }
   return app

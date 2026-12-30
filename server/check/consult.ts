@@ -27,7 +27,7 @@ export const purgeConsults = async () => {
 /** 탈퇴. users의 이름과 번호를 지우기 전에 부른다 */
 export async function forgetConsults(db: Db, userId: string) {
   // 이미 보냈거나 보냈을 수 있는 것만 이름과 번호를 남긴다. 제휴사에 지워 달라고 하려면 누구인지 알려야 한다
-  await db.query(`UPDATE check_consults c SET left_name=u.name,left_phone=u.phone FROM users u WHERE c.user_id=$1 AND u.id=$1 AND c.partner_answer='yes' AND c.withdraw_told_at IS NULL`, [userId])
+  await db.query(`UPDATE check_consults c SET left_name=u.name,left_phone=coalesce(u.phone,u.contact_phone) FROM users u WHERE c.user_id=$1 AND u.id=$1 AND c.partner_answer='yes' AND c.withdraw_told_at IS NULL`, [userId])
   await db.query(`UPDATE check_consults SET status='cancelled',ended_at=now() WHERE user_id=$1 AND (status=ANY($2) OR (status='closed' AND forwarded_at IS NOT NULL))`, [userId, LIVE])
   await db.query(`UPDATE check_consults SET call_time='',note='',admin_note='',purged_at=now() WHERE user_id=$1`, [userId])
 }
@@ -81,7 +81,7 @@ export default async function (app: FastifyInstance) {
   })
   app.get('/api/admin/check/consults/:id', async (req) => {
     const u = need(req, ...A)
-    const c = must(await one('SELECT c.*,b.code,b.vehicle,coalesce(c.left_name,u.name) AS customer,coalesce(c.left_phone,u.phone) AS phone FROM check_consults c JOIN check_bookings b ON b.id=c.booking_id JOIN users u ON u.id=c.user_id WHERE c.id=$1', [idOf(req)]))
+    const c = must(await one('SELECT c.*,b.code,b.vehicle,coalesce(c.left_name,u.name) AS customer,coalesce(c.left_phone,u.phone,u.contact_phone) AS phone FROM check_consults c JOIN check_bookings b ON b.id=c.booking_id JOIN users u ON u.id=c.user_id WHERE c.id=$1', [idOf(req)]))
     await audit(pool, u.id, 'pii.read_consult', c.id, {}, req.ip)
     return c
   })

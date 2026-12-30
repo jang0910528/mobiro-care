@@ -1,31 +1,32 @@
 // 전문가 앱의 첫 화면: 로그인(잘로·이메일)과 신규 전문가 신청(docs/SCREENS.md)
 import { ArrowLeft, Mail } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { api, useApp, type ApiError, type Row } from '../lib.tsx'
+import { useLocation, useNavigate } from 'react-router'
+import { api, BASE, useApp, type ApiError, type Row } from '../lib.tsx'
 import { Btn, Form, joinFields, Lang, Login } from '../ui.tsx'
 import hero from './pro-hero.webp'
 import { Seg } from './parts.tsx'
 
 /** 잘로에서 돌아온 결과. 한 번 읽고 주소에서 지운다 */
 const result = () => {
-  const u = new URL(location.href), r = u.searchParams.get('zalo'), fresh = u.searchParams.has('new')
-  if (r || fresh) { u.searchParams.delete('zalo'); u.searchParams.delete('new'); history.replaceState(history.state, '', u) }
-  return { r, fresh }
+  const u = new URL(location.href), r = u.searchParams.get('zalo')
+  if (r) { u.searchParams.delete('zalo'); history.replaceState(history.state, '', u) }
+  return r
 }
 const NOTE = { off: 'cp.wel_zalo_off', off_new: 'cp.wel_join_off', failed: 'cp.wel_zalo_failed', failed_new: 'cp.wel_join_failed', blocked: 'err.account_blocked' } as Record<string, string>
 
 export function Welcome({ start }: { start: () => void }) {
   const { t, lang, me, boot, toast, refresh } = useApp()
-  const [on, setOn] = useState<'login' | 'new'>('login'), [mail, setMail] = useState(false)
+  // 신규 신청은 주소가 따로 있다(/check/expert/apply)
+  const go = useNavigate(), on = useLocation().pathname === '/apply' ? 'new' : 'login', [mail, setMail] = useState(false)
   const [note, setNote] = useState(''), [zalo, setZalo] = useState<string | null>(null)
   useEffect(() => { document.title = `${t('cp.wel_title')} | MOBIRO CHECK` }, [t])
   useEffect(() => {
-    const { r, fresh } = result()
-    if (fresh) setOn('new')
-    if (r) setNote((fresh && NOTE[r + '_new']) || (NOTE[r] ?? NOTE.failed))
+    const r = result()
+    if (r) setNote((on === 'new' && NOTE[r + '_new']) || (NOTE[r] ?? NOTE.failed))
     if (boot.zalo) api('GET', '/auth/zalo/link').then((x) => setZalo(x.name), () => {})
   }, [boot.zalo])
-  const flip = (x: 'login' | 'new') => { setOn(x); setMail(false); setNote('') }
+  const flip = (x: 'login' | 'new') => { if (x !== on) go(x === 'new' ? '/apply' : '/', { replace: true }); setMail(false); setNote('') }
   /** 본인 확인이 끝난 계정에 기다리던 잘로를 연결한다. 연결하지 못해도 로그인은 그대로다 */
   const link = async () => {
     if (!zalo) return
@@ -44,14 +45,14 @@ export function Welcome({ start }: { start: () => void }) {
       {on === 'login' ? <div className="wform">
         {note && <p className="note warn" role="alert">{t(note)}</p>}
         {zalo && <p className="note">{t('cp.wel_zalo_link', { name: zalo })}</p>}
-        {mail || zalo ? <><Login emailOnly done={async () => { await link(); setOn('new') }} /><button type="button" className="link" onClick={cancel}>{t('cp.wel_other')}</button></>
-          : <>{boot.zalo ? <a className="wbtn zalo" href="/api/auth/zalo">{mark}{t('cp.wel_zalo')}</a> : <button type="button" className="wbtn zalo" onClick={() => setNote(NOTE.off)}>{mark}{t('cp.wel_zalo')}</button>}
+        {mail || zalo ? <><Login emailOnly done={async () => { await link(); go('/apply', { replace: true }) }} /><button type="button" className="link" onClick={cancel}>{t('cp.wel_other')}</button></>
+          : <>{boot.zalo ? <a className="wbtn zalo" href={BASE + '/api/auth/zalo'}>{mark}{t('cp.wel_zalo')}</a> : <button type="button" className="wbtn zalo" onClick={() => setNote(NOTE.off)}>{mark}{t('cp.wel_zalo')}</button>}
             <button type="button" className="wbtn" onClick={() => { setNote(''); setMail(true) }}><Mail size={26} strokeWidth={1.8} aria-hidden />{t('cp.wel_mail')}</button></>}
       </div> : <><h2>{t('cp.wel_how')}</h2><ol className="steps">{(['1', '2', '3'] as const).map((n) => <li key={n}><div><b>{t(`cp.wel_s${n}`)}</b><p>{t(`cp.wel_s${n}d`)}</p></div></li>)}</ol>
         <div className="wform">{note && <p className="note warn" role="alert">{t(note)}</p>}{me ? <><p className="note">{t('cp.wel_not_yet', { name: me.name })}</p><Btn onClick={start}>{t('cp.wel_write')}</Btn><button type="button" className="link" onClick={() => flip('login')}>{t('cp.acc_change')}</button></>
           : zalo ? <><p className="note">{t('cp.wel_zalo_new', { name: zalo })}</p>
-            <Form submit={t('cp.wel_join_go')} init={{ lang, name: zalo }} fields={[{ k: 'name', label: t('f.name'), req: true, auto: 'name' }, { k: 'phone', label: t('cp.wel_phone'), type: 'tel', req: true, auto: 'tel', hint: t('cp.wel_phone_d') }, ...joinFields(t)]} foot={<a className="link" href="/legal" target="_blank" rel="noopener">{t('consent.read')}</a>} onSubmit={join} />
+            <Form submit={t('cp.wel_join_go')} init={{ lang, name: zalo }} fields={[{ k: 'name', label: t('f.name'), req: true, auto: 'name' }, { k: 'phone', label: t('cp.wel_phone'), type: 'tel', req: true, auto: 'tel', hint: t('cp.wel_phone_d') }, ...joinFields(t)]} foot={<a className="link" href={BASE + '/legal'} target="_blank" rel="noopener">{t('consent.read')}</a>} onSubmit={join} />
             <button type="button" className="link" onClick={cancel}>{t('cp.wel_zalo_other')}</button></>
-          : boot.zalo ? <a className="wbtn zalo" href="/api/auth/zalo?for=new">{mark}{t('cp.wel_join')}</a> : <button type="button" className="wbtn zalo" onClick={() => setNote(NOTE.off_new)}>{mark}{t('cp.wel_join')}</button>}</div></>}
-      <a className="link wback" href="/"><ArrowLeft size={20} aria-hidden />{t('cp.back_customer')}</a></div></main></>
+          : boot.zalo ? <a className="wbtn zalo" href={BASE + '/api/auth/zalo?for=new'}>{mark}{t('cp.wel_join')}</a> : <button type="button" className="wbtn zalo" onClick={() => setNote(NOTE.off_new)}>{mark}{t('cp.wel_join')}</button>}</div></>}
+      <a className="link wback" href={BASE}><ArrowLeft size={20} aria-hidden />{t('cp.back_customer')}</a></div></main></>
 }

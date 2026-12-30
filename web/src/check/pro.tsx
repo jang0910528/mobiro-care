@@ -2,7 +2,7 @@ import { Banknote, Bell, CalendarClock, CalendarDays, ChevronDown, ChevronRight,
 import { StrictMode, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router'
-import { api, AppProvider, useAction, useApi, useApp, type Row } from '../lib.tsx'
+import { BASE, api, AppProvider, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Alerts, BellLink, Page } from '../shell.tsx'
 import { Btn, Form, Lang, Load, Sheet } from '../ui.tsx'
 import '../style.css'
@@ -126,7 +126,7 @@ function Profile() {
       : <Load q={q}>{({ expert: e, regions, photos }) => { const days = Object.keys(e.hours).length, bank = !e.bank_account ? 'none' : e.bank_confirmed_at ? 'ok' : e.bank_note ? 'rejected' : 'waiting'
         return <><Who e={e} photo={photos.at(-1)?.id} /><Banner e={e} />
           {menu([['/profile/edit', IdCard, 'cp.m_form', t(['needs_info', 'rejected'].includes(e.status) ? 'cp.fix' : 'cp.st_form_d'), false], ['/profile/schedule', CalendarClock, 'cp.st_schedule', regions.length && days ? t('cp.m_regions', { a: regions.length, b: days }) : t('cp.m_unset'), false], ['/profile/bank', Landmark, 'cp.st_bank', bank === 'none' ? t('cp.m_unset') : `${BANKS[e.bank_bin]} ****${e.bank_account.slice(-4)} · ${t(`cp.acct_${bank}`)}`, bank === 'ok']])}</> }}</Load>}</div>
-    <div className="apply"><div className="menu icons pset"><div><Globe size={22} aria-hidden /><span><b>{t('cp.lang')}</b></span><Lang /></div><a href="/"><Monitor size={22} aria-hidden /><span><b>{t('cp.to_customer')}</b></span><ChevronRight size={20} aria-hidden /></a>
+    <div className="apply"><div className="menu icons pset"><div><Globe size={22} aria-hidden /><span><b>{t('cp.lang')}</b></span><Lang /></div><a href={BASE}><Monitor size={22} aria-hidden /><span><b>{t('cp.to_customer')}</b></span><ChevronRight size={20} aria-hidden /></a>
       <button type="button" className="out" disabled={busy} onClick={() => leaveSafely(t).then((ok) => ok && run(async () => { await api('POST', '/auth/logout'); await refresh() }))}><LogOut size={22} aria-hidden /><span><b>{t('logout')}</b></span><ChevronRight size={20} aria-hidden /></button></div></div></main></>
 }
 /** 신청서와 프로필 고치기 */
@@ -162,10 +162,11 @@ function Shell() {
   useSync()
   useEffect(() => { if (!me) setChose(false) }, [me])
   // 전문가로 등록되지 않은 사람에게는 신규 신청을 고르기 전까지 어느 주소에서나 첫 화면을 보인다
-  if (!me || (expert === null && !chose && !applying(me.id))) return <div className="app pro flat"><Welcome start={() => { startApply(); setChose(true); go('/', { replace: true }) }} /></div>
+  if (!me || (expert === null && !chose && !applying(me.id))) return <div className="app pro flat"><Welcome start={() => { startApply(); setChose(true); go('/apply', { replace: true }) }} /></div>
   const tabs = [['/', House, 'nav.home'], ['/bookings', ClipboardList, 'cp.jobs'], ['/working', ListChecks, 'cp.tab_work'], ['/payouts', Banknote, 'cpo.title'], ['/profile', IdCard, 'cp.profile']] as const
   return <div className={'app pro' + (/^\/inspect\/|\/report$/.test(loc.pathname) ? '' : ' flat')}><Routes>
     <Route path="/" element={<ProHome />} />
+    <Route path="/apply" element={expert && !['needs_info', 'rejected'].includes(expert.status) ? <Navigate to="/" replace /> : <ProHome />} />
     <Route path="/bookings" element={<Jobs />} />
     <Route path="/bookings/:id" element={<Booking />} />
     <Route path="/bookings/:id/report" element={<ProReport />} />
@@ -181,5 +182,5 @@ function Shell() {
     <Route path="*" element={<Navigate to="/" replace />} />
   </Routes>{!loc.pathname.startsWith('/inspect/') && <nav className="tabs" aria-label="Menu">{tabs.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={23} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav>}</div>
 }
-createRoot(document.getElementById('root')!).render(<StrictMode><Safe><AppProvider service="check" offline><BrowserRouter basename="/pro"><Shell /></BrowserRouter></AppProvider></Safe></StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode><Safe><AppProvider service="check" offline><BrowserRouter basename="/check/expert"><Shell /></BrowserRouter></AppProvider></Safe></StrictMode>)
 tidyWorker()

@@ -101,7 +101,7 @@ export default async function (app: FastifyInstance) {
     const f = filters.extend({ todo: z.enum(Object.keys(TODO) as [keyof typeof TODO]).optional() }).parse(req.query)
     return q(`SELECT b.id,b.code,b.status,b.slot_start,b.total,b.refund_due,b.transfer_reported_at,b.vehicle,b.is_test,cu.name AS customer,eu.name AS expert,e.status AS expert_status,g.name_vi AS region
       FROM check_bookings b JOIN users cu ON cu.id=b.user_id JOIN check_experts e ON e.id=b.expert_id JOIN users eu ON eu.id=e.user_id JOIN regions g ON g.id=b.region_id
-      WHERE ($1::text IS NULL OR replace(b.code,'-','') ILIKE replace($1,'-','') OR cu.name ILIKE $1 OR eu.name ILIKE $1 OR cu.phone ILIKE $1) AND ($2='' OR b.status=ANY(string_to_array($2,','))) AND (${f.todo ? TODO[f.todo] : 'true'}) ORDER BY b.created_at DESC LIMIT 300`, [like(f.q), f.status])
+      WHERE ($1::text IS NULL OR replace(b.code,'-','') ILIKE replace($1,'-','') OR cu.name ILIKE $1 OR eu.name ILIKE $1 OR cu.phone ILIKE $1 OR cu.contact_phone ILIKE $1) AND ($2='' OR b.status=ANY(string_to_array($2,','))) AND (${f.todo ? TODO[f.todo] : 'true'}) ORDER BY b.created_at DESC LIMIT 300`, [like(f.q), f.status])
   })
   app.get('/api/admin/check/bookings/:id', async (req) => {
     const u = need(req, ...A)

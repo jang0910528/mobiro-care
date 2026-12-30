@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { COOKIE, isCheck, need, text } from './http.ts'
+import { BASE, COOKIE, isCheck, need, text } from './http.ts'
 import { forgetCustomer } from './check/inspection.ts'
 import { forgetConsults } from './check/consult.ts'
 import { closeShares } from './check/share.ts'
@@ -16,6 +16,14 @@ export async function startSession(db: Db, reply: FastifyReply, user: Row) {
   const hours = ['admin', 'super_admin'].includes(user.role) ? 12 : SESSION_DAYS * 24
   await db.query(`INSERT INTO sessions (token_hash,user_id,expires_at) VALUES ($1,$2,now()+$3*interval '1 hour')`, [sha(t), user.id, hours])
   sessionCookie(reply, t, hours)
+}
+/** 가입한 사람을 만들고 동의를 남긴 뒤 로그인시킨다. who에는 본인을 알아볼 값만 준다 */
+export async function enroll(db: Db, reply: FastifyReply, b: { name: string; lang: string; country: string; marketing: boolean; source?: string }, who: Partial<Record<'phone' | 'contact_phone' | 'email' | 'password_hash' | 'zalo_user_id' | 'mobiro_user_id', string | null>>) {
+  const row = { ...who, name: b.name, lang: b.lang, country: b.country, marketing_consent: b.marketing, source: b.source || null }, keys = Object.keys(row)
+  const u = must(await one(`INSERT INTO users (${keys}) VALUES (${keys.map((_, i) => '$' + (i + 1))}) RETURNING *`, Object.values(row), db)) as any
+  for (const [type, granted] of [['terms', true], ['privacy', true], ['marketing', b.marketing]]) await db.query('INSERT INTO consents (user_id,type,version,granted) VALUES ($1,$2,$3,$4)', [u.id, type, cfg.termsVersion, granted])
+  await track(db, 'signup', u, '', { source: b.source })
+  await startSession(db, reply, u)
 }
 export async function normalizePhone(raw: string, country: string) {
   const c = must(await one('SELECT * FROM countries WHERE code=$1 AND active', [country]), 'invalid_phone')
@@ -35,7 +43,10 @@ export async function throttle(key: string, max: number) {
 export const strike = (key: string) => q('INSERT INTO login_attempts (key) VALUES ($1)', [key])
 
 export const profile = { name: text(60, 1), lang: z.enum(['vi', 'ko']) }
+export const consents = { ...profile, terms: z.literal(true), privacy: z.literal(true), marketing: z.boolean(), country: z.string().default('VN'), source: text(60).optional() }
 const password = z.string().min(8).max(128)
+const JOIN = 'mobiro_join'
+const joining = (t = '') => one('SELECT * FROM mobiro_joins WHERE ticket_hash=$1 AND expires_at>now()', [sha(t)])
 
 export async function me(req: FastifyRequest) {
   const u = req.user
@@ -43,7 +54,7 @@ export async function me(req: FastifyRequest) {
   const shop = await one('SELECT s.id, s.name, s.status, m.role FROM shop_members m JOIN shops s ON s.id=m.shop_id WHERE m.user_id=$1', [u.id])
   const expert = (await one('SELECT id, status FROM check_experts WHERE user_id=$1', [u.id])) ?? null
   const unread = (await one(`SELECT count(*) n FROM notifications WHERE user_id=$1 AND read_at IS NULL AND ${NOTICE_HERE('$2')}`, [u.id, isCheck(req)]))!.n
-  return { user: { id: u.id, name: u.name, phone: u.phone, email: u.email, lang: u.lang, country: u.country, role: u.role, marketing: u.marketing_consent, hasPassword: !!u.password_hash }, shop, expert, unread }
+  return { user: { id: u.id, name: u.name, phone: u.phone, contactPhone: (u as any).contact_phone, email: u.email, lang: u.lang, country: u.country, role: u.role, marketing: u.marketing_consent, hasPassword: !!u.password_hash }, shop, expert, unread }
 }
 
 export default async function (app: FastifyInstance) {
@@ -83,16 +94,24 @@ export default async function (app: FastifyInstance) {
   })
 
   app.post('/api/auth/signup', async (req, reply) => {
-    const b = z.object({ ticket: z.string(), ...profile, terms: z.literal(true), privacy: z.literal(true), marketing: z.boolean(), country: z.string().default('VN'), source: text(60).optional(), email: z.email().toLowerCase().optional(), password: password.optional() }).refine((v) => !v.email === !v.password, { path: ['password'] }).parse(req.body)
+    const b = z.object({ ticket: z.string(), ...consents, email: z.email().toLowerCase().optional(), password: password.optional() }).refine((v) => !v.email === !v.password, { path: ['password'] }).parse(req.body)
     const hash = b.password ? await hashPassword(b.password) : null
     await tx(async (db) => {
       const otp = await one('UPDATE otp_codes SET used_at=now() WHERE ticket_hash=$1 AND used_at IS NULL AND expires_at>now() RETURNING phone', [sha(b.ticket)], db)
       if (!otp) return fail(400, 'ticket_expired')
-      const u = must(await one('INSERT INTO users (phone,name,lang,country,marketing_consent,source,email,password_hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *', [otp.phone, b.name, b.lang, b.country, b.marketing, b.source || null, b.email ?? null, hash], db)) as any
-      for (const [type, granted] of [['terms', true], ['privacy', true], ['marketing', b.marketing]]) await db.query('INSERT INTO consents (user_id,type,version,granted) VALUES ($1,$2,$3,$4)', [u.id, type, cfg.termsVersion, granted])
-      await track(db, 'signup', u, '', { source: b.source })
-      await startSession(db, reply, u)
+      await enroll(db, reply, b, { phone: otp.phone, email: b.email ?? null, password_hash: hash })
     })
+    return { ok: true }
+  })
+  /** CHECK 고객의 이메일 가입. 전화번호는 인증하지 않으므로 연락처로만 두고 로그인에는 쓰지 않는다 */
+  app.post('/api/auth/email/signup', async (req, reply) => {
+    if (!isCheck(req)) return fail(404, 'not_found')
+    const b = z.object({ ...consents, email: z.email().toLowerCase(), password, phone: text(20, 8) }).parse(req.body)
+    const phone = await normalizePhone(b.phone, b.country)
+    await throttle('join:' + req.ip, 20)
+    await strike('join:' + req.ip)
+    const hash = await hashPassword(b.password)
+    await tx((db) => enroll(db, reply, b, { email: b.email, password_hash: hash, contact_phone: phone })).catch((e) => e.code === '23505' ? fail(409, 'email_taken') : Promise.reject(e))
     return { ok: true }
   })
 
@@ -134,15 +153,37 @@ export default async function (app: FastifyInstance) {
     if (!r?.ok) return fail(502, 'integration_failed')
     const id = z.object({ userId: z.string().min(1).max(100), name: text(60, 1), phone: z.string(), phoneVerified: z.boolean(), lang: z.enum(['vi', 'ko']).default('vi'), country: z.string().default('VN') }).parse(await r.json())
     const phone = id.phoneVerified ? await normalizePhone(id.phone, id.country) : null
-    await tx(async (db) => {
+    const known = await tx(async (db) => {
       let u = await one('SELECT * FROM users WHERE mobiro_user_id=$1 FOR UPDATE', [id.userId], db)
       // 인증된 전화번호가 같고 아직 다른 MOBIRO 계정에 연결되지 않은 경우에만 연결
       if (!u && phone) u = await one('UPDATE users SET mobiro_user_id=$1 WHERE phone=$2 AND mobiro_user_id IS NULL RETURNING *', [id.userId, phone], db)
       // 동의 없이 신규 회원을 만들지 않는다: 약관 동의가 포함된 일반 가입으로 안내
-      if (!u) return fail(409, 'signup_required')
+      if (!u) return false
       if (u.status !== 'active') fail(403, 'account_blocked')
       await startSession(db, reply, u)
+      return true
     })
+    if (known) return { ok: true }
+    // CHECK은 모비로가 확인한 정보로 가입할 수 있게 동의를 받을 때까지 맡아 둔다. 전화번호를 다시 인증하지 않는다
+    if (isCheck(req)) {
+      const t = token(), contact = phone ?? await normalizePhone(id.phone, id.country).catch(() => null)
+      await q('DELETE FROM mobiro_joins WHERE expires_at<now() OR mobiro_id=$1', [id.userId])
+      await q(`INSERT INTO mobiro_joins (ticket_hash,mobiro_id,name,phone,contact_phone,country,expires_at) VALUES ($1,$2,$3,$4,$5,$6,now()+interval '15 minutes')`, [sha(t), id.userId, id.name, phone, contact, id.country])
+      reply.setCookie(JOIN, t, { httpOnly: true, sameSite: 'lax', secure: cfg.origin.startsWith('https'), path: BASE + '/api/auth', maxAge: 900 })
+    }
+    return fail(409, 'signup_required')
+  })
+  app.get('/api/auth/mobiro/join', async (req) => ({ name: (await joining(req.cookies[JOIN]))?.name ?? null }))
+  app.post('/api/auth/mobiro/signup', async (req, reply) => {
+    const b = z.object({ ...consents, country: z.string().optional() }).parse(req.body)
+    await tx(async (db) => {
+      const p = await one('DELETE FROM mobiro_joins WHERE ticket_hash=$1 AND expires_at>now() RETURNING *', [sha(req.cookies[JOIN] ?? '')], db)
+      if (!p) return fail(400, 'ticket_expired')
+      // 그 번호를 이미 다른 회원이 쓰면 연락처로만 둔다
+      const taken = p.phone && await one('SELECT 1 FROM users WHERE phone=$1', [p.phone], db)
+      await enroll(db, reply, { ...b, country: p.country }, { mobiro_user_id: p.mobiro_id, phone: taken ? null : p.phone, contact_phone: p.contact_phone })
+    })
+    reply.clearCookie(JOIN, { path: BASE + '/api/auth' })
     return { ok: true }
   })
 
@@ -154,7 +195,8 @@ export default async function (app: FastifyInstance) {
   })
   app.patch('/api/me', async (req) => {
     const u = need(req)
-    const b = z.object({ name: profile.name.optional(), lang: profile.lang.optional(), marketing: z.boolean().optional(), email: z.email().toLowerCase().optional(), password: password.optional(), currentPassword: z.string().optional() }).parse(req.body)
+    const b = z.object({ name: profile.name.optional(), lang: profile.lang.optional(), marketing: z.boolean().optional(), contact_phone: text(20, 8).optional(), email: z.email().toLowerCase().optional(), password: password.optional(), currentPassword: z.string().optional() }).parse(req.body)
+    const contact = b.contact_phone ? await normalizePhone(b.contact_phone, u.country) : null
     if ((b.email || b.password) && u.password_hash) {
       await throttle('elevate:' + u.id, 5)
       if (!(await checkPassword(b.currentPassword ?? '', u.password_hash))) {
@@ -163,8 +205,8 @@ export default async function (app: FastifyInstance) {
       }
     }
     await tx(async (db) => {
-      await db.query('UPDATE users SET name=COALESCE($2,name), lang=COALESCE($3,lang), marketing_consent=COALESCE($4,marketing_consent), email=COALESCE($5,email), password_hash=COALESCE($6,password_hash) WHERE id=$1',
-        [u.id, b.name, b.lang, b.marketing, b.email, b.password ? await hashPassword(b.password) : null])
+      await db.query('UPDATE users SET name=COALESCE($2,name), lang=COALESCE($3,lang), marketing_consent=COALESCE($4,marketing_consent), email=COALESCE($5,email), password_hash=COALESCE($6,password_hash), contact_phone=COALESCE($7,contact_phone) WHERE id=$1',
+        [u.id, b.name, b.lang, b.marketing, b.email, b.password ? await hashPassword(b.password) : null, contact])
       if (b.password) await db.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND token_hash<>$2 AND revoked_at IS NULL', [u.id, req.tokenHash])
       if (b.marketing !== undefined && b.marketing !== u.marketing_consent) await db.query(`INSERT INTO consents (user_id,type,version,granted) VALUES ($1,'marketing',$2,$3)`, [u.id, cfg.termsVersion, b.marketing])
     })

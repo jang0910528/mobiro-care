@@ -71,7 +71,7 @@ describe('공유 링크', () => {
     assert.ok(r.json.expert.startsWith('Chuyên gia'))
     assert.match(r.headers['x-robots-tag'] as string, /noindex/)
     assert.match(r.headers['cache-control'] as string, /no-store/)
-    const page = await app.inject({ method: 'GET', url: `/s/${x.token}`, headers: { host: 'check.localhost:4000' } })
+    const page = await app.inject({ method: 'GET', url: `/check/s/${x.token}`, headers: { host: 'check.localhost:4000' } })
     if (page.statusCode === 200) { assert.match(page.headers['x-robots-tag'] as string, /noindex/); assert.equal(page.headers['referrer-policy'], 'no-referrer') }
     // 만들기 전에 보는 모습도 같은 기준으로 가린다
     const pre = await x.c.get(`/check/bookings/${x.id}/share-preview`)

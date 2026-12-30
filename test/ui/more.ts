@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 const { chromium } = createRequire(import.meta.url)('playwright')
-const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', CARE = process.env.CARE_URL || 'http://localhost:4000'
+const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000/check', CARE = process.env.CARE_URL || 'http://localhost:4000'
 const PW = process.env.DEMO_PASSWORD!, OUT = process.env.SHOTS || 'test/ui/shots'
 mkdirSync(OUT, { recursive: true })
 const browser = await chromium.launch(), problems: string[] = []
@@ -41,7 +41,7 @@ let id = '', link = ''
 try {
   await step('고객: 번역과 원문을 함께 보고 PDF를 받는다', async () => {
     await login(c, CHECK + '/bookings?login', 'khach2@demo.care')
-    id = await c.evaluate(async () => (await (await fetch('/api/check/bookings')).json()).find((b: any) => b.code === 'K-DEMO7').id)
+    id = await c.evaluate(async () => (await (await fetch('/check/api/check/bookings')).json()).find((b: any) => b.code === 'K-DEMO7').id)
     await c.goto(`${CHECK}/bookings/${id}/report`); await has(c, /앞 브레이크 패드가 30% 정도 남았습니다/, '번역'); await c.locator('.issue', { hasText: '앞 브레이크 패드' }).locator('summary').click(); await has(c, /원문: Má phanh trước còn khoảng 30%/, '원문'); await has(c, /전문가가 쓴 원문이 우선합니다/, '번역 안내'); await check(c, 'x1-report')
     const [d] = await Promise.all([c.waitForEvent('download'), c.getByRole('button', { name: 'PDF 저장' }).click()])
     need(d.suggestedFilename() === 'mobiro-check-K-DEMO7.pdf', 'PDF 이름 ' + d.suggestedFilename()); await d.saveAs(`${OUT}/x1.pdf`)
@@ -80,7 +80,7 @@ try {
     await a.goto(CARE + '/admin/check/consults?status=cancelled'); await a.locator('.grid tr', { hasText: 'K-DEMO7' }).first().getByRole('button').click(); await has(sheet, /정보를 보내지 마세요/, '취소 안내'); await check(a, 'x15-late'); await sheet.getByRole('button', { name: '전달했음으로 기록' }).click(); await has(sheet, /지워 달라고 알리세요/, '삭제 요청 안내')
   })
   await step('전문가: 초안을 받아, 읽었다고 확인하고 발행한다', async () => {
-    const e = await open(360); e.on('dialog', (d: any) => d.accept()); await login(e, CHECK + '/pro', 'chuyengia3@demo.care'); await e.goto(`${CHECK}/pro/bookings/${id}`)
+    const e = await open(360); e.on('dialog', (d: any) => d.accept()); await login(e, CHECK + '/expert', 'chuyengia3@demo.care'); await e.goto(`${CHECK}/expert/bookings/${id}`)
     await e.getByRole('button', { name: '리포트 고치기' }).click(); await e.waitForURL(/inspect/); await e.locator('.job', { hasText: '종합 의견' }).click()
     let go = () => {}; const held = new Promise<void>((ok) => { go = ok }); await e.route('**/inspection/draft', async (r: any) => { await held; await r.continue() })
     await e.getByRole('button', { name: '의견 초안 만들기' }).click(); await e.getByText('초안을 만드는 중입니다').waitFor(); need(!(await e.locator('textarea').isEditable()), '초안을 기다리는 동안 쓴 글이 사라질 수 있음'); go(); await e.waitForFunction(() => document.querySelector('textarea')?.value.startsWith('Xe đã được')); await check(e, 'x9-draft'); await e.locator('.dock .btn').click()

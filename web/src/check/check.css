@@ -194,3 +194,7 @@
 .app .inspect .iphotos .files > .pick:not(:first-child) { grid-column: 1 / -1; aspect-ratio: auto; display: flex; align-items: center; justify-content: center; gap: 8px; height: 44px; border-radius: 12px; font-size: .875rem !important; font-weight: 600 !important }
 .app .inspect .answers svg { fill: none }
 .inspect .icard .two { align-items: end } .app .inspect .iopinion { display: grid; gap: 14px } .iopinion > .note, .iopinion .draft .note { margin: 0 } .iopinion .draft { display: grid; gap: 10px } .iopinion textarea { min-height: 180px }
+/* 고객 로그인과 리포트 목록 */
+.signin { display: grid; gap: 14px; margin-bottom: 20px } .signin > .note { margin: 0 } .signin > h2 { margin: 0; font-size: 1.125rem; color: #0b1b45 } .signin > .link { justify-self: center } .signin .sifirst { margin: 6px 0 0; text-align: center; color: var(--muted) }
+.replist { display: grid; gap: 12px }
+.signin { scroll-margin-top: 110px }

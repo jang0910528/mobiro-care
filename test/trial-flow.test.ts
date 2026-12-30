@@ -32,6 +32,9 @@ describe('시험용 사이트', () => {
     assert.equal((await app.inject({ url: '/api/bootstrap', cookies: { care_trial: c.value } })).statusCode, 200)
     // 처음 열려던 화면으로 돌아가되 다른 사이트로는 보내지 않는다
     assert.equal((await enter('thu-nghiem-2026', '/pro/bookings')).headers.location, '/pro/bookings')
+    const at = (await app.inject('/check/expert/apply')).body; assert.match(at, /value="\/check\/expert\/apply"/); assert.match(at, /action="\/check\/trial"/)
+    assert.equal((await app.inject({ method: 'POST', url: '/check/trial', headers: { 'content-type': 'application/x-www-form-urlencoded' }, payload: 'code=thu-nghiem-2026&next=/check' })).headers.location, '/check')
+    assert.equal((await app.inject('/check/icon-192.png')).statusCode === 401, false, '아이콘은 막지 않는다')
     for (const x of ['//evil.example', 'https://evil.example', '/\\evil.example']) assert.equal((await enter('thu-nghiem-2026', x)).headers.location, '/')
   })
   it('계속 틀리면 맞는 암호도 잠시 막는다', async () => {

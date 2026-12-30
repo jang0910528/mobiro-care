@@ -18,13 +18,16 @@
 |---|---|---|---|
 | `POST /api/auth/otp/request` | 공개 | 인증번호 발송(번호당 45초 간격, 시간당 5회) | `{ phone: text(20, 8), country: z.string().default('VN'), lang: z.enum(['vi', 'ko']).default('vi') }` |
 | `POST /api/auth/otp/verify` | 공개 | 인증번호 확인. 기존 회원이면 로그인, 새 번호면 가입용 임시 확인값 반환 | `{ phone: text(20, 8), country: z.string().default('VN'), code: z.string().regex(/^\d{6}$/) }` |
-| `POST /api/auth/signup` | 공개 | 약관 동의와 함께 가입 | `{ ticket: z.string(), ...profile, terms: z.literal(true), privacy: z.literal(true), marketing: z.boolean(), country: z.string().default('VN'), source: text(60).optional(), email: z.email().toLowerCase().optional(), password: password.optional() }` |
+| `POST /api/auth/signup` | 공개 | 약관 동의와 함께 가입 | `{ ticket: z.string(), ...consents, email: z.email().toLowerCase().optional(), password: password.optional() }` |
+| `POST /api/auth/email/signup` | 공개 | CHECK 고객의 이메일 가입. 연락처는 인증하지 않아 로그인에 쓰지 않음 | `{ ...consents, email: z.email().toLowerCase(), password, phone: text(20, 8) }` |
 | `POST /api/auth/login` | 공개 | 이메일·비밀번호 로그인 | `{ email: z.email().toLowerCase(), password: z.string().max(128) }` |
 | `POST /api/auth/elevate` | 로그인 | 비밀번호 재확인(10분 유효) | `{ password: z.string().max(128) }` |
 | `POST /api/auth/logout` | 공개 | 현재 세션 종료 |  |
 | `POST /api/auth/mobiro` | 공개 | MOBIRO 일회용 코드 로그인. 연동 설정 전에는 503 | `{ code: z.string().min(16).max(256) }` |
+| `GET /api/auth/mobiro/join` | 공개 | 약관 동의를 기다리는 MOBIRO 회원의 이름(CHECK) |  |
+| `POST /api/auth/mobiro/signup` | 공개 | MOBIRO가 확인한 회원의 가입(CHECK). 약관 동의만 받음 | `{ ...consents, country: z.string().optional() }` |
 | `GET /api/me` | 공개 | 내 정보와 연동 상태 |  |
-| `PATCH /api/me` | 로그인 | 이름·언어·이메일·비밀번호·마케팅 동의 변경 | `{ name: profile.name.optional(), lang: profile.lang.optional(), marketing: z.boolean().optional(), email: z.email().toLowerCase().optional(), password: password.optional(), currentPassword: z.string().optional() }` |
+| `PATCH /api/me` | 로그인 | 이름·언어·이메일·비밀번호·마케팅 동의 변경 | `{ name: profile.name.optional(), lang: profile.lang.optional(), marketing: z.boolean().optional(), contact_phone: text(20, 8).optional(), email: z.email().toLowerCase().optional(), password: password.optional(), currentPassword: z.string().optional() }` |
 | `GET /api/me/export` | 로그인 | 내 데이터 내려받기(JSON) |  |
 | `DELETE /api/me` | 로그인 | 탈퇴. 진행 중 거래가 있으면 거부 |  |
 
@@ -32,11 +35,11 @@
 
 | 메서드·경로 | 권한 | 설명 | 입력 |
 |---|---|---|---|
-| `GET /api/auth/zalo` | 공개 | Zalo 로그인 시작(CHECK 전문가 앱). 설정 전에는 첫 화면으로 돌려보냄 |  |
+| `GET /api/auth/zalo` | 공개 | Zalo 로그인 시작(CHECK). 고객은 to에 돌아올 주소를 준다. 설정 전에는 그 화면으로 돌려보냄 |  |
 | `GET /api/auth/zalo/callback` | 공개 | Zalo에서 돌아오는 주소. 연결된 계정이면 로그인, 처음이면 연결 대기 | `{ code: z.string().min(1).max(2000), state: z.string().max(200) }` |
 | `GET /api/auth/zalo/link` | 공개 | 연결을 기다리는 Zalo 이름 |  |
 | `DELETE /api/auth/zalo/link` | 공개 | Zalo 연결 취소 |  |
-| `POST /api/auth/zalo/signup` | 공개 | Zalo를 확인한 신규 전문가의 가입. 연락처는 인증하지 않아 로그인에 쓰지 않음 | `{ ...profile, phone: z.string().min(8).max(20), terms: z.literal(true), privacy: z.literal(true), marketing: z.boolean(), country: z.string().default('VN'), source: z.string().max(60).optional() }` |
+| `POST /api/auth/zalo/signup` | 공개 | Zalo를 확인한 고객과 신규 전문가의 가입. 연락처는 인증하지 않아 로그인에 쓰지 않음 | `{ ...consents, phone: z.string().min(8).max(20) }` |
 | `POST /api/auth/zalo/link` | 로그인 | 로그인한 계정에 Zalo 연결 |  |
 
 ## 공개 조회

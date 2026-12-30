@@ -1,7 +1,7 @@
 // 전문가 정산: 다음에 받을 돈, 예약별 지급 상태, 입금 내역. 계좌는 내 정보에서 정한다
 import { useState, type ReactNode } from 'react'
 import { BANKS } from '../../../shared/banks.ts'
-import { api, useApi, useApp, type Row } from '../lib.tsx'
+import { BASE, api, useApi, useApp, type Row } from '../lib.tsx'
 import { BellLink, Page } from '../shell.tsx'
 import { Form, Load } from '../ui.tsx'
 import { Banknote, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Clock, Download, Landmark, Lock, Wallet } from 'lucide-react'
@@ -50,7 +50,7 @@ export function Payouts() {
       {['all', 'paid'].includes(kind) && <section><h2>{t('cpo.batches')}</h2>{d.history.length ? <><ul className="prows pdeps">{d.history.map((p: Row) => <li key={p.id} className={p.reversed_at ? 'back' : ''}><div className="pdep"><i className="pico"><Banknote size={22} aria-hidden /></i><div><span className="split"><span>{date(p.at)}</span><b className="pmoney">{money(p.net)}</b></span>{p.bank_ref && <small className="muted">{t('cka.bank_ref')} {p.bank_ref}</small>}</div></div>
         {p.net !== p.gross && <dl><div><dt>{t('cpo.gross')}</dt><dd>{money(p.gross)}</dd></div>{p.offset_amount > 0 && <div><dt>{t('cpo.debit')}</dt><dd>-{money(p.offset_amount)}</dd></div>}{p.deduction > 0 && <div><dt>{t('cpo.deduction')} ({p.deduction_reason})</dt><dd>-{money(p.deduction)}</dd></div>}</dl>}
         {p.reversed_at && <p className="wnote hot"><CircleAlert size={19} aria-hidden /><span>{t('cpo.reversed', { at: date(p.reversed_at) })} {p.unreturned && `${t('cpo.unreturned')} `}{p.reverse_reason}</span></p>}<details><summary>{t('cpo.included', { n: p.items.length })}<ChevronDown size={19} aria-hidden /></summary><ul className="plain">{p.items.map((i: Row) => <li key={i.id} className="split"><Link className="link" to={`/bookings/${i.id}`}>{carName(i)} · {i.code}</Link><span>{money(i.amount)}</span></li>)}</ul></details></li>)}</ul>
-        <div className="csvrow"><input type="month" aria-label={t('f.month')} value={m} max={now} onChange={(e) => e.target.value && setM(e.target.value)} /><a className="btn line" href={`/api/check/pro/payouts.csv?month=${m}`}><Download size={18} aria-hidden />{t('cpo.csv')}</a></div></> : <p className="muted">{t('cpo.no_history')}</p>}</section>}
+        <div className="csvrow"><input type="month" aria-label={t('f.month')} value={m} max={now} onChange={(e) => e.target.value && setM(e.target.value)} /><a className="btn line" href={`${BASE}/api/check/pro/payouts.csv?month=${m}`}><Download size={18} aria-hidden />{t('cpo.csv')}</a></div></> : <p className="muted">{t('cpo.no_history')}</p>}</section>}
     </>
   }}</Load></Page>
 }

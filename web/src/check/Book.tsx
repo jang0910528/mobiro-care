@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, ApiError, isoDay, newKey, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
+import { SignIn } from './SignIn.tsx'
 import { Btn, Load, Login } from '../ui.tsx'
 import { Face } from './Experts.tsx'
 import { ClassPrice, ModelSelect, RefundRules, useCatalog } from './Home.tsx'
@@ -121,7 +122,7 @@ export function Book() {
           <section><h2>{t('ck.refund_rules')}</h2><RefundRules /></section></>}
         {bad && <p className="error pad" role="alert">{bad}</p>}
       </form>
-      {step === 3 && !me && <section><h2>{t('ck.login_to_book')}</h2><Login legal="/legal" /></section>}
+      {step === 3 && !me && <section><h2>{t('ck.login_to_book')}</h2><SignIn /></section>}
       <div className="dock">{total != null && <div className="sum"><small>{t('ck.total')}</small><b>{money(total)}</b></div>}<Btn type="submit" form="book" busy={busy} disabled={(step === 0 && !!refused) || (step === 3 && (!me || total == null))}>{t(step === 3 ? 'ck.request' : 'ck.next')}</Btn></div></>
   }}</Load>}</Load></Page>
 }

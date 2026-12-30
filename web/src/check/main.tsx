@@ -1,16 +1,17 @@
 import { CalendarCheck, House, UserRound, UsersRound } from 'lucide-react'
-import { StrictMode, useEffect, useRef, useState } from 'react'
+import { StrictMode, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, AppProvider, useApp } from '../lib.tsx'
-import { Alerts, Auth } from '../shell.tsx'
+import { Alerts } from '../shell.tsx'
 import '../style.css'
 import '../app.css'
 import './check.css'
 import Home, { Guide, PriceList, Refund } from './Home.tsx'
 import { Expert, Experts } from './Experts.tsx'
 import { Book } from './Book.tsx'
-import { Booking, Mine, SignedOut } from './Bookings.tsx'
+import { Booking, Mine, Reports, SignedOut } from './Bookings.tsx'
+import { Auth } from './SignIn.tsx'
 import { CustomerReport, ExampleReport } from './Report.tsx'
 import { Shared } from './Share.tsx'
 import { Legal, Me, Support } from '../customer/Me.tsx'
@@ -24,17 +25,17 @@ if (from.get('utm_source') && !sessionStorage.getItem('source')) sessionStorage.
 /** 모비로 앱이 넘긴 일회용 코드로 자동 로그인한다. 코드는 # 뒤에 있어 서버 기록에 남지 않는다. 끝날 때까지 true */
 function useMobiroLogin() {
   const { refresh, toast, t } = useApp()
-  const nav = useNavigate()
+  const nav = useNavigate(), here = useLocation()
   const [code] = useState(() => /^#mobiro_code=(.+)$/.exec(location.hash)?.[1])
   const [busy, setBusy] = useState(!!code), sent = useRef(false)
   useEffect(() => {
     if (!code || sent.current) return
     sent.current = true
-    nav(location.pathname + location.search, { replace: true })
+    nav(here.pathname + here.search, { replace: true })
     void (async () => {
       try { await api('POST', '/auth/mobiro', { code }) } catch (e) {
         const why = (e as { code: string }).code
-        toast(t('err.' + why), true)
+        toast(t(why === 'signup_required' ? 'ck.mobiro_new' : 'err.' + why), why !== 'signup_required')
         // 모비로 계정이 이 앱의 회원이 아니면, 전에 쓰던 다른 사람의 로그인을 남겨 두지 않는다
         if (['signup_required', 'account_blocked'].includes(why)) { await api('POST', '/auth/logout').catch(() => {}); nav('/me') }
       }
@@ -45,10 +46,10 @@ function useMobiroLogin() {
   return busy
 }
 /** 로그인했으면 바로 목록을, 로그아웃 상태면 로그인 안내를 보여 준다 */
-function MyBookings() {
+function Own({ of, children }: { of: 'mine' | 'reports'; children: ReactNode }) {
   const { me } = useApp()
   const [p] = useSearchParams()
-  return me || p.has('login') ? <Auth><Mine /></Auth> : <SignedOut />
+  return me || p.has('login') ? <Auth>{children}</Auth> : <SignedOut of={of} />
 }
 function Shell() {
   const { t, me } = useApp()
@@ -71,7 +72,8 @@ function Shell() {
       <Route path="/experts" element={<Experts />} />
       <Route path="/experts/:id" element={<Expert />} />
       <Route path="/book/:expert" element={<Book />} />
-      <Route path="/bookings" element={<MyBookings />} />
+      <Route path="/bookings" element={<Own of="mine"><Mine /></Own>} />
+      <Route path="/reports" element={<Own of="reports"><Reports /></Own>} />
       <Route path="/bookings/:id" element={<Auth><Booking /></Auth>} />
       <Route path="/bookings/:id/report" element={<Auth><CustomerReport /></Auth>} />
       <Route path="/s/:token" element={<Shared />} />
@@ -85,5 +87,5 @@ function Shell() {
     {!focus && <nav className="tabs" aria-label="Menu">{tabs.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={23} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav>}
   </div>
 }
-createRoot(document.getElementById('root')!).render(<StrictMode><Safe><AppProvider service="check"><BrowserRouter><Shell /></BrowserRouter></AppProvider></Safe></StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode><Safe><AppProvider service="check"><BrowserRouter basename="/check"><Shell /></BrowserRouter></AppProvider></Safe></StrictMode>)
 tidyWorker()

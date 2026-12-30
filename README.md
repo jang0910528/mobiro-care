@@ -13,7 +13,7 @@ cp .env.example .env
 npm run build
 DEMO_PASSWORD=원하는비밀번호 npm run db:seed-demo
 npm start                            # http://localhost:4000
-                                     # CHECK: http://check.localhost:4000 (전문가는 /pro)
+                                     # CHECK: http://check.localhost:4000/check (전문가는 /check/expert)
 ```
 
 데모 계정: `khach@demo.care`(고객), `gara1@demo.care`(정비소), `chuyengia1@demo.care`(CHECK 전문가), `admin@demo.care`(관리자). 데모 데이터는 통계에서 제외되고, 운영 모드에서는 넣을 수 없습니다.

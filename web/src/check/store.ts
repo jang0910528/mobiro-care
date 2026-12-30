@@ -2,7 +2,7 @@
 // 고객과 판매자의 이름과 전화번호는 저장하지 않는다.
 import { dropDraft } from './draft.ts'
 import { BASE_PHOTOS, itemsFor, PHOTOS_PER_ITEM, PHOTOS_PER_JOB, problems, type AnswerRow, type Checklist, type Item } from '../../../shared/inspection.ts'
-import { api, ApiError, newKey, type Row } from '../lib.tsx'
+import { BASE, api, ApiError, newKey, type Row } from '../lib.tsx'
 
 export type Entry = AnswerRow & { rev: number }
 export type Shot = { id: string; item: string; file?: string; sent: boolean; gone?: boolean; bad?: boolean }
@@ -163,7 +163,7 @@ export class Field {
     const has = this.urls.get(s.id)
     if (has) return has
     const b = await readShot(s.id).catch(() => undefined)
-    if (!b) return s.file ? `/api/files/${s.file}` : ''
+    if (!b) return s.file ? `${BASE}/api/files/${s.file}` : ''
     const u = URL.createObjectURL(new Blob([b.data], { type: b.type }))
     this.urls.set(s.id, u)
     return u
@@ -334,14 +334,19 @@ export async function wipe() {
   localStorage.removeItem('check-boot')
   localStorage.removeItem(READY)
 }
-const READY = 'field-ready'
+const READY = 'field-ready', WORKER = BASE + '/sw.js'
 /** 화면을 저장해 두는 일꾼(서비스 워커)은 현장 준비를 한 전문가에게만 둔다. 다른 사람에게 있으면 옛 화면이 열리거나 화면이 멈출 수 있어 지운다 */
 export async function tidyWorker() {
   if (!('serviceWorker' in navigator) || !import.meta.env.PROD) return
   try {
-    if (localStorage.getItem(READY) || (await allJobs().catch(() => [])).length) return void await navigator.serviceWorker.register('/check-sw.js')
-    await Promise.all((await navigator.serviceWorker.getRegistrations()).map((r) => r.unregister()))
-    await Promise.all((await caches.keys()).map((k) => caches.delete(k)))
+    const ready = !!localStorage.getItem(READY) || (await allJobs().catch(() => [])).length > 0, regs = await navigator.serviceWorker.getRegistrations()
+    const ours = (r: ServiceWorkerRegistration) => new URL((r.active ?? r.waiting ?? r.installing)?.scriptURL ?? location.href).pathname
+    const now = regs.find((r) => ours(r) === WORKER)
+    // 모비로와 주소를 함께 쓰므로 CHECK의 것만 치운다
+    await Promise.all(regs.filter((r) => ours(r) === '/check-sw.js' || (!ready && r === now)).map((r) => r.unregister()))
+    if (!ready) await Promise.all((await caches.keys()).filter((k) => k.startsWith('check-')).map((k) => caches.delete(k)))
+    else if (now) await navigator.serviceWorker.register(WORKER)
+    else await keepApp()
   } catch { /* 저장 공간을 못 쓰는 브라우저는 그대로 쓴다 */ }
 }
 /** 통신이 없어도 열리도록 앱 화면을 저장하고, 브라우저가 함부로 지우지 않게 요청한다 */
@@ -350,13 +355,13 @@ export async function keepApp(): Promise<boolean> {
   if (!('serviceWorker' in navigator)) return false
   try {
     localStorage.setItem(READY, '1')
-    if (import.meta.env.PROD) await navigator.serviceWorker.register('/check-sw.js')
+    if (import.meta.env.PROD) await navigator.serviceWorker.register(WORKER)
     const reg = await Promise.race([navigator.serviceWorker.ready, new Promise<never>((_, no) => setTimeout(() => no(new Error('no worker')), 8000))])
     return await new Promise<boolean>((ok) => {
       const ch = new MessageChannel()
       setTimeout(() => ok(false), 20_000)
       ch.port1.onmessage = (e) => ok(e.data === true)
-      reg.active!.postMessage({ keep: '/pro', assets: performance.getEntriesByType('resource').map((r) => new URL(r.name)).filter((u) => u.origin === location.origin && u.pathname.startsWith('/assets/')).map((u) => u.pathname) }, [ch.port2])
+      reg.active!.postMessage({ keep: BASE + '/expert', assets: performance.getEntriesByType('resource').map((r) => new URL(r.name)).filter((u) => u.origin === location.origin && u.pathname.startsWith(BASE + '/assets/')).map((u) => u.pathname) }, [ch.port2])
     })
   } catch { return false }
 }

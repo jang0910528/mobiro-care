@@ -23,7 +23,7 @@ function idFrom(token: string): string {
 /** 로그인하지 않은 사람에게 보여 줄 내용만 골라 담는다. photos가 없으면 공유할 수 있는 사진 전부 */
 async function sharedView(bookingId: string, photos?: string[]) {
   const d = await reportFor(bookingId), r = d.report!, c = r.content
-  const b = must(await one(`SELECT b.address,b.seller_name,b.seller_phone,b.code,cu.name AS customer,cu.phone,eu.name AS expert,coalesce(eu.phone,eu.contact_phone) AS expert_phone FROM check_bookings b JOIN users cu ON cu.id=b.user_id JOIN check_experts e ON e.id=b.expert_id JOIN users eu ON eu.id=e.user_id WHERE b.id=$1`, [bookingId]))
+  const b = must(await one(`SELECT b.address,b.seller_name,b.seller_phone,b.code,cu.name AS customer,coalesce(cu.phone,cu.contact_phone) AS phone,eu.name AS expert,coalesce(eu.phone,eu.contact_phone) AS expert_phone FROM check_bookings b JOIN users cu ON cu.id=b.user_id JOIN check_experts e ON e.id=b.expert_id JOIN users eu ON eu.id=e.user_id WHERE b.id=$1`, [bookingId]))
   const hide = (s: string) => scrub(s, [b.seller_name, b.seller_phone, b.customer, b.phone, b.expert_phone, b.address, b.code, r.private.plate, r.private.vin])
   const ok = photos && new Set(photos), pick = (ids: string[]) => (ok ? ids.filter((x) => ok.has(x)) : ids)
   const sections = c.sections.map((s: Row) => ({ ...s, items: s.items.map((i: Row) => ({ ...i, note: hide(i.note), photos: pick(i.photos) })) }))
