@@ -56,6 +56,7 @@ try {
     await p.goto(`${CHECK}/bookings/${past.id}`); await p.locator('.fold summary').waitFor(); need(!await p.locator('.bsteps').isVisible(), `${n}: 예약 이력이 펼쳐진 채로 열림`)
     await p.locator('.fold summary').click(); await p.locator('.bsteps').waitFor(); await p.locator('.ask svg').waitFor(); await fits(p, `n-steps-${n}`)
     const steps = await p.locator('.fold').innerText(); if (lang === 'ko') for (const x of ['예약 이력', '전문가 응답 대기', '예약 자동 취소', '전문가 응답 기한 초과']) need(steps.includes(x), `${n}: 예약 이력에 없음 ${x}`)
+    if (lang === 'ko') need(steps.indexOf('예약 자동 취소') < steps.indexOf('전문가 응답 대기'), `${n}: 예약 이력이 최신순이 아님`)
     if (n !== 'ko-390') return
     for (const c of await p.locator('.mcard').all()) { const code = await c.locator('.mcode').innerText(), a = (await c.locator('.mact').allInnerTexts()).join(); need(a === (ACT[code] ?? ''), `${code}: 단추가 다름 "${a}"`) }
     // 글자와 바탕의 대비

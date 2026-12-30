@@ -109,10 +109,10 @@ function After({ b, dispute, review, reload }: { b: Row; dispute: Row | null; re
     {sheet === 'review' && <Sheet title={t('cv.write')} onClose={() => setSheet('')}><fieldset className="starpick"><legend>{t('cv.stars')}</legend>{[1, 2, 3, 4, 5].map((n) => <label key={n}><input type="radio" name="stars" checked={stars === n} onChange={() => setStars(n)} aria-label={t('cv.star_n', { n })} /><Star size={34} fill={n <= stars ? 'currentColor' : 'none'} aria-hidden /></label>)}</fieldset><Form submit={t('cv.send')} fields={[{ k: 'keywords', label: t('cv.keywords'), type: 'multi', opts: REVIEW_KEYWORDS.map((k) => [k, t(`cv.k_${k}`)]) }, { k: 'body', label: t('cv.body'), type: 'area' }, { k: 'share_result', label: t('cv.share'), type: 'check' }]} onSubmit={(v) => { if (!stars) throw new ApiError('stars_required'); return send('review', { ...v, rating: stars }, t('cv.sent')) }}></Form></Sheet>}
   </>
 }
-/** 예약이 지나온 단계. 취소와 불참은 회색 점이고, 저절로 취소됐으면 이유를, 사람이 취소했으면 누가 했는지 보인다 */
+/** 예약이 지나온 단계. 최신이 맨 위다. 취소와 불참은 회색 점이고, 저절로 취소됐으면 이유를, 사람이 취소했으면 누가 했는지 보인다 */
 function Steps({ events }: { events: Row[] }) {
   const { t, date } = useApp()
-  return <ol className="bsteps">{events.map((e, i) => {
+  return <ol className="bsteps">{[...events].reverse().map((e, i) => {
     const over = ['cancelled', 'no_show'].includes(e.to_status), auto = e.actor_role === 'system' && e.to_status === 'cancelled'
     const why = ['accept_timeout', 'pay_timeout', 'slot_passed'].includes(e.note) ? t(`ck.why_${e.note}`) : [over && !auto && t(`actor.${e.actor_role}`), e.note].filter(Boolean).join(' · ')
     return <li key={i} className={over ? 'over' : ''}><b>{t(auto ? 'ck.auto_cancelled' : `csm.${e.to_status}`)}</b><time>{date(e.at, { time: true })}</time>{why && <span>{why}</span>}</li>
