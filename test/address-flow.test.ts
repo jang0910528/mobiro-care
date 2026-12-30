@@ -45,7 +45,8 @@ describe('CHECK 주소', () => {
     assert.match((await b.go('GET', '/sw.js')).body, /check-v/); assert.match((await b.go('GET', '/sw.js', undefined, CARE)).body, /care-v/)
     for (const u of ['/none.js', '/partner']) assert.equal((await b.go('GET', u)).statusCode, 404)
     assert.equal((await b.go('GET', '/s/abc')).headers['referrer-policy'], 'no-referrer')
-    for (const f of ['/check.webmanifest', '/pro.webmanifest']) { const m = (await b.go('GET', f)).json(); for (const x of [m.scope, m.start_url]) assert.match(title(await b.go('GET', x))!, /CHECK/); for (const i of m.icons) assert.equal((await b.go('GET', i.src)).statusCode, 200) }
+    for (const f of ['/check.webmanifest', '/pro.webmanifest']) { const m = (await b.go('GET', f)).json(); for (const x of [m.scope, m.start_url]) assert.match(title(await b.go('GET', x))!, /CHECK/); const k = f.slice(1).split('.')[0]!; assert.ok(m.icons.some((i: any) => i.purpose === 'maskable')); assert.match((await b.go('GET', m.start_url)).body, new RegExp(`apple-touch-icon" sizes="180x180" href="/${k}-icon-180.png`))
+      for (const i of m.icons) { assert.ok(i.src.startsWith(`/${k}-icon-`), i.src); const r = await b.go('GET', i.src); assert.equal(r.statusCode, 200); assert.equal(`${r.rawPayload.readUInt32BE(16)}x${r.rawPayload.readUInt32BE(20)}`, i.sizes) } }
   })
   it('CHECK 주소로 온 요청은 CHECK으로 보고, 다른 사이트의 요청은 막는다', async () => {
     const b = new Browser(); assert.equal((await b.go('GET', '/api/bootstrap')).json().check.url, cfg.checkOrigin)

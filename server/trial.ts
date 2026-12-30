@@ -23,7 +23,7 @@ export function trialGate(app: FastifyInstance) {
   app.addHook('onRequest', async (req, reply) => {
     if (isCheck(req)) return
     const path = req.url.split('?')[0]
-    if (same(req.cookies[COOKIE] ?? '', pass) || (req.method === 'POST' && path === '/trial') || /^\/(icon-\d+\.png|[\w-]+\.webmanifest|zalo_verifier[\w-]+\.html)$/.test(path)) return
+    if (same(req.cookies[COOKIE] ?? '', pass) || (req.method === 'POST' && path === '/trial') || /^\/((?:check-|pro-)?icon-\w+\.png|[\w-]+\.webmanifest|zalo_verifier[\w-]+\.html)$/.test(path)) return
     reply.code(401).header('cache-control', 'no-store')
     return path.startsWith('/api/') ? reply.send({ error: 'access_code' }) : reply.type('text/html').send(page(req.method === 'GET' ? req.url : '/'))
   })

@@ -35,7 +35,7 @@ describe('시험용 사이트', () => {
     // 처음 열려던 화면으로 돌아가되 다른 사이트로는 보내지 않는다
     assert.equal((await enter('thu-nghiem-2026', '/pro/bookings')).headers.location, '/pro/bookings')
     assert.match((await app.inject('/expert/apply')).body, /action="\/trial"><input type="hidden" name="next" value="\/expert\/apply"/)
-    assert.equal((await app.inject('/icon-192.png')).statusCode === 401, false, '아이콘은 막지 않는다')
+    for (const f of ['/icon-192.png', '/check-icon-180.png', '/pro-icon-mask.png']) assert.equal((await app.inject(f)).statusCode === 401, false, '아이콘은 막지 않는다')
     const seen = await app.inject('/zalo_verifierN8FY9AsEOpjD-iC_hlOHFrw8YZMo_bzeCJKt.html')
     assert.deepEqual([seen.statusCode, /zalo-platform-site-verification/.test(seen.body)], [existsSync('dist') ? 200 : 404, existsSync('dist')], '잘로가 주소의 주인인지 확인하는 파일은 막지 않는다')
     for (const u of ['/zalo_verifier/../api/bootstrap.html', '/api/zalo_verifierx.html', '/check.html']) assert.equal((await app.inject(u)).statusCode, 401, u)
