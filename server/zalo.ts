@@ -1,6 +1,6 @@
 // MOBIRO CHECK 고객 앱과 전문가 앱의 Zalo 로그인(OAuth v4, PKCE). ZALO_APP_ID와 ZALO_APP_SECRET을 넣기 전에는 꺼져 있다.
 // Zalo는 전화번호를 주지 않는다. 처음 보는 Zalo 계정은 본인이 쓰던 계정으로 로그인해 연결하거나, 이름·연락처·약관 동의를 받아 새로 가입한다.
-import type { FastifyInstance, FastifyReply } from 'fastify'
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { createHash, createHmac } from 'node:crypto'
 import { z } from 'zod'
 import { consents, enroll, normalizePhone, startSession } from './auth.ts'
@@ -14,16 +14,21 @@ export const zaloOn = () => !!cfg.zalo.id && !!cfg.zalo.secret
 const back = () => cfg.checkOrigin + PATH + '/zalo/callback'
 const isAdmin = (role: string) => ['admin', 'super_admin'].includes(role)
 
-/** 코드를 Zalo 계정으로 바꾼다. Zalo는 실패해도 200과 error 번호를 준다 */
-async function whoIs(code: string, verifier: string) {
+/** 코드를 Zalo 계정으로 바꾼다. Zalo는 실패해도 200과 error 번호를 준다. 실패하면 단계와 번호만 기록에 남긴다(토큰은 남기지 않는다) */
+async function whoIs(req: FastifyRequest, code: string, verifier: string) {
+  const failed = (step: string, r: any) => { req.log.warn({ zalo: step, code: r?.error ?? null, detail: String(r?.error_name ?? r?.error_description ?? r?.message ?? 'no answer').slice(0, 160) }, 'zalo login failed'); return null }
   const call = (url: string, init: RequestInit) => fetch(url, { ...init, signal: AbortSignal.timeout(6000) }).then((r) => r.json()).catch(() => null)
-  const t = z.object({ access_token: z.string().min(1) }).safeParse(await call(cfg.zalo.oauth + '/v4/access_token', {
+  const got = await call(cfg.zalo.oauth + '/v4/access_token', {
     method: 'POST', headers: { secret_key: cfg.zalo.secret, 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ app_id: cfg.zalo.id, grant_type: 'authorization_code', code, code_verifier: verifier }) }))
-  if (!t.success) return null
-  const u = z.object({ id: z.coerce.string().regex(/^\d{1,40}$/), name: z.string().trim().catch('') }).safeParse(await call(cfg.zalo.graph + '/v2.0/me?fields=id,name', {
-    headers: { access_token: t.data.access_token, appsecret_proof: createHmac('sha256', cfg.zalo.secret).update(t.data.access_token).digest('hex') } }))
-  return u.success ? { id: u.data.id, name: u.data.name.slice(0, 60) || 'Zalo' } : null
+    body: new URLSearchParams({ app_id: cfg.zalo.id, grant_type: 'authorization_code', code, code_verifier: verifier }) })
+  const t = z.object({ access_token: z.string().min(1) }).safeParse(got)
+  if (!t.success) return failed('token', got)
+  const ask = async (fields: string) => { const r = await call(cfg.zalo.graph + '/v2.0/me?fields=' + fields, {
+    headers: { access_token: t.data.access_token, appsecret_proof: createHmac('sha256', cfg.zalo.secret).update(t.data.access_token).digest('hex') } }); return { r, u: z.object({ id: z.coerce.string().regex(/^\d{1,40}$/), name: z.string().trim().catch('') }).safeParse(r) } }
+  let me = await ask('id,name')
+  // 베트남 밖의 서버에는 이름을 주지 않는다(-501). 로그인에는 번호만 있으면 된다
+  if (!me.u.success) { failed('name', me.r); me = await ask('id') }
+  return me.u.success ? { id: me.u.data.id, name: me.u.data.name.slice(0, 60) || 'Zalo' } : failed('profile', me.r)
 }
 /** 시작한 화면으로 돌려보낸다. from은 전문가 로그인이면 빈 값, 신규 전문가 신청이면 new, 고객이면 to와 보던 주소다 */
 const home = (from: string, result: string) => {
@@ -50,8 +55,10 @@ export default async function (app: FastifyInstance) {
     const [state = '', verifier = '', from = ''] = (req.cookies[STATE] ?? '').split('.')
     drop(reply, STATE)
     // 이 브라우저가 시작한 로그인만 받는다. 남이 보낸 주소로 남의 Zalo 계정이 이어지는 일을 막는다
-    if (!b.success || !state || !safeEq(state, b.data.state)) return reply.redirect(home(from, 'failed'))
-    const who = await whoIs(b.data.code, verifier)
+    const lost = !b.success ? 'no_code' : !state ? 'no_cookie' : !safeEq(state, b.data.state) ? 'state' : ''
+    if (lost) req.log.warn({ zalo: lost, code: Number((req.query as any).error_code ?? (req.query as any).error) || null }, 'zalo login failed')
+    if (!b.success || lost) return reply.redirect(home(from, 'failed'))
+    const who = await whoIs(req, b.data.code, verifier)
     if (!who) return reply.redirect(home(from, 'failed'))
     const u = await one('SELECT * FROM users WHERE zalo_user_id=$1', [who.id])
     if (u) {

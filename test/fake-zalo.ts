@@ -3,7 +3,7 @@ import { createHash, createHmac } from 'node:crypto'
 import { createServer } from 'node:http'
 
 /** 로그인 화면은 묻지 않고 바로 돌려보낸다. who.id가 비면 사용자가 거절한 것으로 친다 */
-export function fakeZalo(secret: string, who: { id: string; name: string }) {
+export function fakeZalo(secret: string, who: { id: string; name: string; limited?: 'name' | 'all' }) {
   const codes = new Map<string, { want: string; id: string }>()
   return createServer(async (req, res) => {
     const u = new URL(req.url!, 'http://zalo'), json = (b: unknown) => res.setHeader('content-type', 'application/json').end(JSON.stringify(b))
@@ -24,7 +24,10 @@ export function fakeZalo(secret: string, who: { id: string; name: string }) {
     }
     const at = String(req.headers.access_token)
     if (req.headers.appsecret_proof !== createHmac('sha256', secret).update(at).digest('hex')) return json({ error: -216, message: 'Access token is invalid' })
-    json({ id: at.slice(3), name: who.name, error: 0, message: 'Success' })
+    const named = u.searchParams.get('fields')!.includes('name')
+    // 실제 Zalo는 베트남 밖의 서버가 이름을 물으면 이렇게 거절한다고 알려져 있다
+    if (who.limited === 'all' || (who.limited === 'name' && named)) return json({ error: -501, message: 'Personal information is limited due to IP address not inside Vietnam' })
+    json({ id: at.slice(3), ...(named && { name: who.name }), error: 0, message: 'Success' })
   })
 }
 if (process.argv[1]?.endsWith('fake-zalo.ts')) fakeZalo('zalo-secret', { id: '777', name: 'Thợ Zalo' }).listen(Number(process.argv[2]), '127.0.0.1')

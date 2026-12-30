@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import type { AddressInfo } from 'node:net'
 import { after, describe, it } from 'node:test'
 import { fakeZalo } from './fake-zalo.ts'
-const who = { id: '9001', name: 'Thợ Zalo' }, zalo = fakeZalo('zalo-secret', who)
+const who: { id: string; name: string; limited?: 'name' | 'all' } = { id: '9001', name: 'Thợ Zalo' }, zalo = fakeZalo('zalo-secret', who)
 await new Promise<void>((ok) => zalo.listen(0, '127.0.0.1', ok))
 const at = 'http://127.0.0.1:' + (zalo.address() as AddressInfo).port
 const { admin, app, cfg, hashPassword, one, pool, q } = await import('./helpers.ts')
@@ -78,6 +78,13 @@ describe('Zalo 로그인', () => {
     await q(`INSERT INTO check_experts (user_id,intro,career_years,career,not_dealer) VALUES ($1,'x',5,'x',true)`, [me.id]); assert.equal(await start(new Browser()), '/check/expert')
     assert.equal((await (await admin()).ok('GET', '/admin/check/experts?q=901555666'))[0].phone, '+84901555666', '관리자는 적은 연락처를 본다')
     who.id = ''; assert.equal(await start(new Browser()), '/check/expert/apply?zalo=failed')
+  })
+  it('Zalo가 베트남 밖이라며 이름을 주지 않으면 번호만으로 이어가고, 번호도 주지 않으면 까닭을 기록에 남긴다', async () => {
+    Object.assign(who, { id: '9020', limited: 'name' }); const b = new Browser(); assert.equal(await b.zalo(), '/check/expert'); assert.equal(await b.waiting(), 'Zalo')
+    who.limited = 'all'; const lines: string[] = [], { build } = await import('../server/app.ts'), logged = await build({ logger: true, stream: { write: (l) => { lines.push(l) } } })
+    const c = new Browser(), url = await c.trip(), r = await logged.inject({ url, headers: { host }, cookies: c.jar }); await logged.close(); who.limited = undefined
+    assert.equal(r.headers.location, '/check/expert?zalo=failed')
+    const line = lines.map((l) => JSON.parse(l)).findLast((l) => l.zalo); assert.deepEqual([line.zalo, line.code], ['profile', -501]); assert.ok(!lines.join('').includes('at-9020'), '토큰은 남기지 않는다')
   })
   it('전화번호로 가입하면서 이메일과 비밀번호를 함께 정한다', async () => {
     const b = new Browser(), join = async (phone: string, more: any) => {
