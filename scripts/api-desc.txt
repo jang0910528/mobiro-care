@@ -4,6 +4,11 @@ POST /api/auth/signup|약관 동의와 함께 가입
 POST /api/auth/login|이메일·비밀번호 로그인
 POST /api/auth/elevate|비밀번호 재확인(10분 유효)
 POST /api/auth/logout|현재 세션 종료
+GET /api/auth/zalo|Zalo 로그인 시작(CHECK 전문가 앱). 설정 전에는 첫 화면으로 돌려보냄
+GET /api/auth/zalo/callback|Zalo에서 돌아오는 주소. 연결된 계정이면 로그인, 처음이면 연결 대기
+GET /api/auth/zalo/link|연결을 기다리는 Zalo 이름
+POST /api/auth/zalo/link|로그인한 계정에 Zalo 연결
+DELETE /api/auth/zalo/link|Zalo 연결 취소
 POST /api/auth/mobiro|MOBIRO 일회용 코드 로그인. 연동 설정 전에는 503
 GET /api/me|내 정보와 연동 상태
 PATCH /api/me|이름·언어·이메일·비밀번호·마케팅 동의 변경

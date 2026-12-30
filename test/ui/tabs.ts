@@ -24,8 +24,8 @@ await Promise.all([
   ...([['chuyengia3@demo.care', 390, 'ko'], ['chuyengia3@demo.care', 320, 'vi'], ['chuyengia3@demo.care', 1280, 'ko'], ['chuyengia1@demo.care', 390, 'ko'], ['khach@demo.care', 390, 'ko']] as const).map(([mail, w, lang]) => run(`탭 구성 ${mail} ${w}`, async () => {
     const p = await open(w, lang); await p.goto(CHECK + '/pro'); need(await login(p, mail), mail + ' 로그인')
     if (mail.startsWith('khach')) { // 전문가가 아닌 계정은 어느 주소에서나 첫 화면을 먼저 본다
-      for (const u of ['', '/working', '/profile/edit']) { await p.goto(CHECK + '/pro' + u); await p.locator('.welcome input[type=tel]').waitFor(); need(await words(p.locator('.welcome .pseg button')) === '로그인 신규 신청' && !(await p.locator('.tabs').count()), `고객 계정 ${u || '/'} 첫 화면이 다름`) }
-      await p.locator('.wnew button').click(); await p.getByText('아직 전문가로 등록되지 않았습니다').waitFor(); if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/w-khach.png', fullPage: true })
+      for (const u of ['', '/working', '/profile/edit']) { await p.goto(CHECK + '/pro' + u); await p.locator('.welcome .wbtn').first().waitFor(); need(await words(p.locator('.welcome .pseg button')) === '로그인 신규 전문가 신청' && !(await p.locator('.tabs').count()), `고객 계정 ${u || '/'} 첫 화면이 다름`) }
+      await p.locator('.welcome .pseg button').nth(1).click(); await p.getByText('아직 전문가로 등록되지 않았습니다').waitFor(); if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/w-khach.png', fullPage: true })
       await p.getByRole('button', { name: '신청서 작성하기' }).click(); await p.locator('.aform').waitFor()
       const m = await p.evaluate(async () => (await fetch((document.querySelector('link[rel=manifest]') as HTMLLinkElement).href)).json()); need(m.start_url === '/pro', '홈 화면 아이콘이 다른 화면을 엶')
     }
@@ -49,15 +49,15 @@ await Promise.all([
   ...([[390, 'ko'], [320, 'vi'], [1280, 'ko']] as const).map(([w, lang]) => run(`첫 화면은 로그인과 신규 신청 ${w}`, async () => {
     const p = await open(w, lang), shot = (n: string) => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/w-${w}-${n}.png`, fullPage: true })
     for (const u of ['', '/working', '/profile/edit']) {
-      await p.goto(CHECK + '/pro' + u); await p.locator('.welcome input[type=tel]').waitFor()
-      const got = await words(p.locator('.welcome .pseg button')); need(got === (lang === 'ko' ? '로그인 신규 신청' : 'Đăng nhập Đăng ký mới'), `${w} ${u || '/'} 첫 화면이 다름: ${got}`); need(!(await p.locator('.tabs').count()), '로그인 전인데 아래 탭이 나옴')
+      await p.goto(CHECK + '/pro' + u); await p.locator('.welcome .wbtn').first().waitFor()
+      const got = await words(p.locator('.welcome .pseg button')); need(got === (lang === 'ko' ? '로그인 신규 전문가 신청' : 'Đăng nhập Đăng ký chuyên gia'), `${w} ${u || '/'} 첫 화면이 다름: ${got}`); need(!(await p.locator('.tabs').count()), '로그인 전인데 아래 탭이 나옴')
     }
-    await shot('login'); await p.locator('.wnew button').click(); need(await p.locator('.welcome .steps li').count() === 3, '신청 방법이 없음'); await shot('new')
+    await shot('login'); await p.locator('.welcome .pseg button').nth(1).click(); need(await p.locator('.welcome .steps li').count() === 3, '신청 방법이 없음'); await shot('new')
     need(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w} 가로 스크롤`)
     if (await p.locator('.note.warn').count()) return p.context().close() // 문자 인증이 꺼진 서버
     await p.locator('input[type=tel]').fill('09' + String(Date.now() + w).slice(-8)); await p.locator('.wform button[type=submit]').click(); await p.locator('.note.warn').waitFor()
     await p.locator('.wform input').fill((await p.locator('.note.warn').innerText()).match(/\d{6}/)![0]); await p.locator('.wform button[type=submit]').click()
-    await p.locator('.wform input[autocomplete=name]').fill('Thợ mới'); for (const n of [0, 1]) await p.locator('.wform input[type=checkbox]').nth(n).check(); await p.locator('.wform button[type=submit]').click()
+    await p.locator('.wform input[autocomplete=name]').fill('Thợ mới'); await p.locator('.wform input[type=email]').fill(`moi${Date.now()}${w}@demo.care`); await p.locator('.wform input[type=password]').fill('mat-khau-1'); for (const n of [0, 1]) await p.locator('.wform input[type=checkbox]').nth(n).check(); await p.locator('.wform button[type=submit]').click()
     await p.locator('.aform').waitFor(); need(/\/pro\/?$/.test(p.url()), '가입 뒤 신청서가 아닌 곳: ' + p.url()); await p.locator('.tabs').waitFor(); await shot('form')
     let asked = 0; p.on('dialog', (d: any) => { asked++; asked === 1 ? d.dismiss() : d.accept() })
     if (w === 390) { await p.locator('.aform textarea').first().fill('소개'); await p.locator('.paccount button').click(); await p.waitForTimeout(300); need(asked === 1 && await p.locator('.aform').count(), '적던 신청서를 묻지 않고 지움') } // 물었을 때 취소하면 그대로 있다

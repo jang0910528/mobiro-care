@@ -21,6 +21,7 @@
 | `APP_SECRET` | 예 | 32자 이상. 짧으면 운영 모드에서 시작하지 않음 |
 | `UPLOAD_DIR` | 예 | 업로드 폴더. 반드시 영구 디스크 |
 | `SMS_WEBHOOK_URL`, `SMS_WEBHOOK_TOKEN` | 고객 가입에 필요 | 아래 참고 |
+| `ZALO_APP_ID`, `ZALO_APP_SECRET` | 전문가 잘로 로그인에 필요 | developers.zalo.me에서 앱을 만들고 Callback URL에 `<CHECK_ORIGIN>/api/auth/zalo/callback`을 등록. 비우면 단추를 눌렀을 때 준비 중으로 안내. 실제 Zalo 서버와는 아직 시험하지 않았으므로 켠 뒤 로그인과 연결을 한 번씩 확인 |
 | `MAP_TILE_URL`, `MAP_ATTRIBUTION` | 권장 | 상용 지도 타일 주소와 출처 표기 |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | AI를 쓸 때 | 비우면 AI 초안과 번역이 보이지 않음. 모델은 기본값이 없음 |
 | `MOBIRO_*` | 아니요 | [연동 안내](MOBIRO_INTEGRATION.md) |

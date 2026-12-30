@@ -32,7 +32,7 @@ const check = async (p: any, name: string, full = false) => {
 }
 const login = async (p: any, email: string) => {
   const byMail = p.getByRole('button', { name: /이메일로 로그인|bằng email/ })
-  await p.locator('input[type=tel], input[type=email]').first().waitFor()
+  await p.locator('input[type=tel], input[type=email], .wbtn').first().waitFor()
   if (await byMail.count()) await byMail.click()
   await p.locator('input[type=email]').fill(email)
   await p.locator('input[type=password]').fill(PW)

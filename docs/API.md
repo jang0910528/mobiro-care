@@ -18,7 +18,7 @@
 |---|---|---|---|
 | `POST /api/auth/otp/request` | 공개 | 인증번호 발송(번호당 45초 간격, 시간당 5회) | `{ phone: text(20, 8), country: z.string().default('VN'), lang: z.enum(['vi', 'ko']).default('vi') }` |
 | `POST /api/auth/otp/verify` | 공개 | 인증번호 확인. 기존 회원이면 로그인, 새 번호면 가입용 임시 확인값 반환 | `{ phone: text(20, 8), country: z.string().default('VN'), code: z.string().regex(/^\d{6}$/) }` |
-| `POST /api/auth/signup` | 공개 | 약관 동의와 함께 가입 | `{ ticket: z.string(), ...profile, terms: z.literal(true), privacy: z.literal(true), marketing: z.boolean(), country: z.string().default('VN'), source: text(60).optional() }` |
+| `POST /api/auth/signup` | 공개 | 약관 동의와 함께 가입 | `{ ticket: z.string(), ...profile, terms: z.literal(true), privacy: z.literal(true), marketing: z.boolean(), country: z.string().default('VN'), source: text(60).optional(), email: z.email().toLowerCase().optional(), password: password.optional() }` |
 | `POST /api/auth/login` | 공개 | 이메일·비밀번호 로그인 | `{ email: z.email().toLowerCase(), password: z.string().max(128) }` |
 | `POST /api/auth/elevate` | 로그인 | 비밀번호 재확인(10분 유효) | `{ password: z.string().max(128) }` |
 | `POST /api/auth/logout` | 공개 | 현재 세션 종료 |  |
@@ -27,6 +27,16 @@
 | `PATCH /api/me` | 로그인 | 이름·언어·이메일·비밀번호·마케팅 동의 변경 | `{ name: profile.name.optional(), lang: profile.lang.optional(), marketing: z.boolean().optional(), email: z.email().toLowerCase().optional(), password: password.optional(), currentPassword: z.string().optional() }` |
 | `GET /api/me/export` | 로그인 | 내 데이터 내려받기(JSON) |  |
 | `DELETE /api/me` | 로그인 | 탈퇴. 진행 중 거래가 있으면 거부 |  |
+
+## 잘로 로그인(CHECK 전문가 앱)
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `GET /api/auth/zalo` | 공개 | Zalo 로그인 시작(CHECK 전문가 앱). 설정 전에는 첫 화면으로 돌려보냄 |  |
+| `GET /api/auth/zalo/callback` | 공개 | Zalo에서 돌아오는 주소. 연결된 계정이면 로그인, 처음이면 연결 대기 | `{ code: z.string().min(1).max(2000), state: z.string().max(200) }` |
+| `GET /api/auth/zalo/link` | 공개 | 연결을 기다리는 Zalo 이름 |  |
+| `DELETE /api/auth/zalo/link` | 공개 | Zalo 연결 취소 |  |
+| `POST /api/auth/zalo/link` | 로그인 | 로그인한 계정에 Zalo 연결 |  |
 
 ## 공개 조회
 

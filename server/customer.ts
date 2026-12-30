@@ -319,5 +319,6 @@ export async function runJobs() {
       await notifyShop(db, c.shop_id, 'shop_commission_overdue', { code: c.code }, '/settlement', `commission:${c.id}`)
     await db.query(`DELETE FROM login_attempts WHERE at<now()-interval '1 day'`)
     await db.query(`DELETE FROM otp_codes WHERE created_at<now()-interval '7 days'`)
+    await db.query('DELETE FROM zalo_links WHERE expires_at<now()')
   })
 }

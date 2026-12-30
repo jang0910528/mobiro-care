@@ -26,7 +26,7 @@ const check = async (p: any, name: string) => {
 const login = async (p: any, url: string, email: string) => {
   await p.goto(url)
   const by = p.getByRole('button', { name: /이메일로 로그인|bằng email/ })
-  await p.locator('input[type=tel], input[type=email]').first().waitFor()
+  await p.locator('input[type=tel], input[type=email], .wbtn').first().waitFor()
   if (await by.count()) await by.click()
   await p.locator('input[type=email]').fill(email); await p.locator('input[type=password]').fill(PW)
   await p.locator('form button[type=submit]').click(); await p.locator('input[type=password]').waitFor({ state: 'detached' })

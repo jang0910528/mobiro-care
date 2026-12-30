@@ -8,6 +8,7 @@
 | API·번역 | `npm test` | 188개 중 188개 통과 |
 | 브라우저 전체 흐름 | `npm run test:ui` | 13단계 모두 통과 |
 | CHECK 전문가 앱의 확정된 탭과 옛 화면 정리 | 서버를 `OTP_DEV_ECHO=true`로 띄운 뒤 `node test/ui/tabs.ts` | 10단계 모두 통과 |
+| CHECK 전문가 첫 화면의 잘로·이메일 로그인 | `node test/fake-zalo.ts 4556`을 띄우고 서버에 `ZALO_APP_ID=1`, `ZALO_APP_SECRET=zalo-secret`, `ZALO_OAUTH_URL`과 `ZALO_GRAPH_URL`(둘 다 `http://127.0.0.1:4556`)을 준 뒤 `node test/ui/welcome.ts` | 7단계 모두 통과. 실제 Zalo는 부르지 않음 |
 | CHECK 브라우저 흐름 | `node test/ui/check.ts` | 7단계 모두 통과 |
 | CHECK 현장 검수 브라우저 흐름 | `node test/ui/inspect.ts` | 9단계 모두 통과 |
 | CHECK 저장·전송 어긋남 | `node test/ui/field.ts` (데모 DB의 `DATABASE_URL` 필요) | 7단계 모두 통과 |

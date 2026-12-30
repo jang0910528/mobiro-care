@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict'
+import type { AddressInfo } from 'node:net'
+import { after, describe, it } from 'node:test'
+import { fakeZalo } from './fake-zalo.ts'
+const who = { id: '9001', name: 'Thợ Zalo' }, zalo = fakeZalo('zalo-secret', who)
+await new Promise<void>((ok) => zalo.listen(0, '127.0.0.1', ok))
+const at = 'http://127.0.0.1:' + (zalo.address() as AddressInfo).port
+const { app, cfg, hashPassword, one, pool, q } = await import('./helpers.ts')
+after(async () => { zalo.close(); await app.close(); await pool.end() })
+const host = new URL(cfg.checkOrigin).host
+/** 쿠키를 모두 기억하는 브라우저 하나 */
+class Browser {
+  jar: Record<string, string> = {}
+  async go(method: string, url: string, body?: any, h = host) {
+    const r = await app.inject({ method: method as any, url, payload: body, headers: { host: h }, cookies: this.jar })
+    for (const c of r.cookies) if (c.value) this.jar[c.name] = c.value; else delete this.jar[c.name]
+    return r
+  }
+  /** Zalo 화면을 다녀온다. 돌아온 주소만 준다 */
+  async trip() { const go = (await this.go('GET', '/api/auth/zalo')).headers.location as string; return (await fetch(go, { redirect: 'manual' })).headers.get('location')!.replace(cfg.checkOrigin, '') }
+  async zalo() { return (await this.go('GET', await this.trip())).headers.location }
+  me = async () => (await this.go('GET', '/api/me')).json().user
+  login = (email: string) => this.go('POST', '/api/auth/login', { email, password: 'mat-khau-1' })
+  waiting = async () => (await this.go('GET', '/api/auth/zalo/link')).json().name
+}
+const user = async (email: string, role = 'customer') => (await one(`INSERT INTO users (name,email,password_hash,role) VALUES ('Tho',$1,$2,$3) RETURNING id`, [email, await hashPassword('mat-khau-1'), role]))!.id
+const on = () => Object.assign(cfg.zalo, { id: '123', secret: 'zalo-secret', oauth: at, graph: at })
+
+describe('Zalo 로그인', () => {
+  it('설정 전에는 꺼져 있고 첫 화면으로 돌려보낸다', async () => {
+    const b = new Browser()
+    assert.equal((await b.go('GET', '/api/bootstrap')).json().zalo, false)
+    assert.equal((await b.go('GET', '/api/auth/zalo')).headers.location, '/pro?zalo=off')
+    on(); assert.equal((await b.go('GET', '/api/bootstrap')).json().zalo, true)
+    assert.equal((await b.go('GET', '/api/auth/zalo', undefined, 'localhost:4000')).headers.location, '/pro?zalo=off', 'Care 주소에서는 켜지지 않는다')
+  })
+  it('처음에는 연결을 기다리고, 쓰던 계정으로 로그인해 연결하면 다음부터 바로 들어간다', async () => {
+    const id = await user('a@zalo.test'), b = new Browser()
+    assert.equal(await b.zalo(), '/pro'); assert.equal(await b.me(), null, '연결 전에는 로그인되지 않는다'); assert.equal(await b.waiting(), 'Thợ Zalo')
+    assert.equal((await b.go('POST', '/api/auth/zalo/link')).statusCode, 401)
+    await b.login('a@zalo.test'); assert.equal((await b.go('POST', '/api/auth/zalo/link')).statusCode, 200); assert.equal(await b.waiting(), null)
+    const other = new Browser(); assert.equal(await other.zalo(), '/pro'); assert.equal((await other.me()).id, id)
+  })
+  it('다른 브라우저가 시작한 로그인, 두 번 쓴 주소, 거절은 받지 않는다', async () => {
+    const mine = new Browser(), victim = new Browser(), url = await mine.trip()
+    assert.equal((await victim.go('GET', url)).headers.location, '/pro?zalo=failed')
+    await victim.trip(); assert.equal((await victim.go('GET', url)).headers.location, '/pro?zalo=failed', '제 로그인을 시작한 브라우저라도 남의 주소는 거절')
+    assert.equal(await victim.me(), null)
+    assert.equal((await mine.go('GET', url)).headers.location, '/pro'); assert.equal((await mine.go('GET', url)).headers.location, '/pro?zalo=failed')
+    const id = who.id; who.id = ''; assert.equal(await new Browser().zalo(), '/pro?zalo=failed'); who.id = id
+  })
+  it('이미 다른 Zalo가 연결된 계정, 관리자, 막힌 계정은 연결하거나 들어갈 수 없다', async () => {
+    who.id = '9002'; const b = new Browser(); await b.zalo(); await b.login('a@zalo.test')
+    assert.equal((await b.go('POST', '/api/auth/zalo/link')).json().error, 'zalo_taken')
+    await user('ad@zalo.test', 'admin'); const c = new Browser(); await c.zalo(); await c.login('ad@zalo.test'); assert.equal((await c.go('POST', '/api/auth/zalo/link')).statusCode, 403)
+    await q(`UPDATE users SET status='blocked' WHERE email='a@zalo.test'`); who.id = '9001'; const d = new Browser(); assert.equal(await d.zalo(), '/pro?zalo=blocked'); assert.equal(await d.me(), null)
+  })
+  it('기다리는 연결을 취소하거나 시간이 지나면 이어지지 않는다', async () => {
+    who.id = '9003'; await user('b@zalo.test'); const b = new Browser(); await b.zalo(); await b.go('DELETE', '/api/auth/zalo/link'); assert.equal(await b.waiting(), null)
+    await b.zalo(); await q(`UPDATE zalo_links SET expires_at=now()-interval '1 second'`); await b.login('b@zalo.test')
+    assert.equal((await b.go('POST', '/api/auth/zalo/link')).json().error, 'ticket_expired')
+  })
+  it('전화번호로 가입하면서 이메일과 비밀번호를 함께 정한다', async () => {
+    const b = new Browser(), join = async (phone: string, more: any) => {
+      const { devCode } = (await b.go('POST', '/api/auth/otp/request', { phone })).json(), { signupTicket: ticket } = (await b.go('POST', '/api/auth/otp/verify', { phone, code: devCode })).json()
+      return (x = more) => b.go('POST', '/api/auth/signup', { ticket, name: 'Moi', lang: 'vi', terms: true, privacy: true, marketing: false, ...x })
+    }
+    const go = await join('0901112233', { email: 'B@zalo.test', password: 'mat-khau-1' })
+    assert.equal((await go()).json().error, 'duplicate'); assert.equal((await go({ email: 'c@zalo.test' })).statusCode, 400)
+    assert.equal((await go({ email: 'c@zalo.test', password: 'mat-khau-1' })).statusCode, 200, '이메일이 겹쳐도 인증을 다시 하지 않는다')
+    const c = new Browser(); assert.equal((await c.login('c@zalo.test')).statusCode, 200); assert.equal((await c.me()).phone, '+84901112233')
+  })
+})

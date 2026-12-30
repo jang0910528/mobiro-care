@@ -11,6 +11,7 @@ import { AppError, cfg, fail, one, q, sha } from './core.ts'
 import type { User } from './bookings.ts'
 import { COOKIE, isCheck } from './http.ts'
 import authRoutes from './auth.ts'
+import zaloRoutes from './zalo.ts'
 import publicRoutes from './public.ts'
 import customerRoutes from './customer.ts'
 import partnerRoutes from './partner.ts'
@@ -31,7 +32,7 @@ import checkStatsRoutes from './check/stats.ts'
 export async function build(opts: { logger?: boolean; stream?: { write: (line: string) => void } } = {}) {
   // 프록시 1단 뒤에서만 X-Forwarded-For를 신뢰
   // 공유 링크의 주소는 그 자체가 열쇠이므로 기록에 남기지 않는다
-  const req = (r: any) => ({ method: r.method, url: r.url.replace(/(\/shared\/|\/s\/)[^/?]+/, '$1***'), host: r.host, remoteAddress: r.ip })
+  const req = (r: any) => ({ method: r.method, url: r.url.replace(/(\/shared\/|\/s\/)[^/?]+/, '$1***').replace(/(\/zalo\/callback)\?.*/, '$1?***'), host: r.host, remoteAddress: r.ip })
   const app = Fastify({ logger: opts.logger ? { serializers: { req }, ...(opts.stream && { stream: opts.stream }) } : false, trustProxy: (cfg.prod ? 1 : false) as any, bodyLimit: 256 * 1024 })
   await app.register(cookie)
   await app.register(multipart, { limits: { fileSize: 50 * 1024 * 1024, files: 1 } })
@@ -72,7 +73,7 @@ export async function build(opts: { logger?: boolean; stream?: { write: (line: s
   })
 
   app.get('/api/health', async () => ({ ok: !!(await one('SELECT 1')) }))
-  for (const r of [authRoutes, publicRoutes, customerRoutes, partnerRoutes, adminRoutes, fileRoutes, checkPublicRoutes, checkCustomerRoutes, checkExpertRoutes, checkInspectionRoutes, checkAfterRoutes, checkChecklistRoutes, checkAdminRoutes, checkPayoutRoutes, checkShareRoutes, checkStatsRoutes, checkConsultRoutes]) await app.register(r)
+  for (const r of [authRoutes, zaloRoutes, publicRoutes, customerRoutes, partnerRoutes, adminRoutes, fileRoutes, checkPublicRoutes, checkCustomerRoutes, checkExpertRoutes, checkInspectionRoutes, checkAfterRoutes, checkChecklistRoutes, checkAdminRoutes, checkPayoutRoutes, checkShareRoutes, checkStatsRoutes, checkConsultRoutes]) await app.register(r)
 
   const dist = resolve(import.meta.dirname, '../dist')
   if (existsSync(dist)) {

@@ -141,7 +141,8 @@ export function Files({ list }: { list: Row[] }) {
 }
 
 /* ── 로그인·가입: 세 화면이 함께 쓴다 ── */
-export function Login({ done, emailOnly, legal }: { done?: () => void; emailOnly?: boolean; legal?: string }) {
+/** phoneOnly: 이메일 로그인으로 바꾸는 단추를 빼고, account: 가입할 때 로그인용 이메일과 비밀번호도 정한다 */
+export function Login({ done, emailOnly, phoneOnly, account, legal }: { done?: () => void; emailOnly?: boolean; phoneOnly?: boolean; account?: boolean; legal?: string }) {
   const { t, lang, boot, refresh } = useApp()
   const [step, setStep] = useState<Row>({ s: emailOnly ? 'email' : 'phone' })
   const finish = async () => { await refresh(); done?.() }
@@ -153,14 +154,14 @@ export function Login({ done, emailOnly, legal }: { done?: () => void; emailOnly
   if (step.s === 'phone') return <>
     {!boot.otp && <p className="note warn">{t('err.otp_unavailable')}</p>}
     <Form key="p" submit={t('login.send_code')} fields={[{ k: 'phone', label: t('f.phone'), type: 'tel', req: true, auto: 'tel', hint: t('login.phone_hint') }]} onSubmit={async (v) => { const r = await api('POST', '/auth/otp/request', { ...v, country, lang }); setStep({ s: 'code', phone: v.phone, dev: r.devCode }) }} />
-    <button type="button" className="link" onClick={() => setStep({ s: 'email' })}>{t('login.use_email')}</button>
+    {!phoneOnly && <button type="button" className="link" onClick={() => setStep({ s: 'email' })}>{t('login.use_email')}</button>}
   </>
   if (step.s === 'code') return <>
     {step.dev && <p className="note warn">{t('login.dev_code', { code: step.dev })}</p>}
     <Form key="c" submit={t('login.verify')} fields={[{ k: 'code', label: t('login.code', { phone: step.phone }), req: true, auto: 'one-time-code', type: 'tel' }]} onSubmit={async (v) => { const r = await api('POST', '/auth/otp/verify', { phone: step.phone, country, code: v.code.trim() }); if (r.signupTicket) setStep({ s: 'signup', ticket: r.signupTicket }); else await finish() }} />
     <button type="button" className="link" onClick={() => setStep({ s: 'phone' })}>{t('login.change_phone')}</button>
   </>
-  return <Form key="s" submit={t('signup')} init={{ lang }} fields={[{ k: 'name', label: t('f.name'), req: true, auto: 'name' }, { k: 'lang', label: t('f.lang'), type: 'select', req: true, opts: [['vi', 'Tiếng Việt'], ['ko', '한국어']] }, { k: 'terms', type: 'check', req: true, label: t('consent.terms') }, { k: 'privacy', type: 'check', req: true, label: t('consent.privacy') }, { k: 'marketing', type: 'check', label: t('consent.marketing') }]}
+  return <Form key="s" submit={t('signup')} init={{ lang }} fields={[{ k: 'name', label: t('f.name'), req: true, auto: 'name' }, ...(account ? [{ k: 'email', label: t('f.email'), type: 'email', req: true, auto: 'username', hint: t('login.account_hint') }, { k: 'password', label: t('f.password'), type: 'password', req: true, auto: 'new-password', hint: t('password_hint') }] as F[] : []), { k: 'lang', label: t('f.lang'), type: 'select', req: true, opts: [['vi', 'Tiếng Việt'], ['ko', '한국어']] }, { k: 'terms', type: 'check', req: true, label: t('consent.terms') }, { k: 'privacy', type: 'check', req: true, label: t('consent.privacy') }, { k: 'marketing', type: 'check', label: t('consent.marketing') }]}
     foot={legal && <a className="link" href={legal} target="_blank" rel="noopener">{t('consent.read')}</a>}
     onSubmit={async (v) => { await api('POST', '/auth/signup', { ...v, ticket: step.ticket, country, source: sessionStorage.getItem('source') || undefined }); await finish() }} />
 }

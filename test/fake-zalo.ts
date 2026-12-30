@@ -1,0 +1,29 @@
+// 시험용 가짜 Zalo. 실제 Zalo 서버는 부르지 않는다
+import { createHash, createHmac } from 'node:crypto'
+import { createServer } from 'node:http'
+
+/** 로그인 화면은 묻지 않고 바로 돌려보낸다. who.id가 비면 사용자가 거절한 것으로 친다 */
+export function fakeZalo(secret: string, who: { id: string; name: string }) {
+  const codes = new Map<string, string>()
+  return createServer(async (req, res) => {
+    const u = new URL(req.url!, 'http://zalo'), json = (b: unknown) => res.setHeader('content-type', 'application/json').end(JSON.stringify(b))
+    if (u.pathname === '/v4/permission') {
+      const to = new URL(u.searchParams.get('redirect_uri')!), code = 'code' + codes.size
+      codes.set(code, u.searchParams.get('code_challenge')!)
+      if (who.id) to.searchParams.set('code', code)
+      to.searchParams.set('state', u.searchParams.get('state')!)
+      return res.writeHead(302, { location: to.href }).end()
+    }
+    if (u.pathname === '/v4/access_token') {
+      let body = ''; for await (const c of req) body += c
+      const b = new URLSearchParams(body), want = codes.get(b.get('code') ?? '')
+      codes.delete(b.get('code') ?? '')
+      if (req.headers.secret_key !== secret || !want || want !== createHash('sha256').update(b.get('code_verifier') ?? '').digest('base64url')) return json({ error: -14003, error_name: 'Invalid' })
+      return json({ access_token: 'at-' + who.id, refresh_token: 'r', expires_in: '3600' })
+    }
+    const at = String(req.headers.access_token)
+    if (req.headers.appsecret_proof !== createHmac('sha256', secret).update(at).digest('hex')) return json({ error: -216, message: 'Access token is invalid' })
+    json({ id: who.id, name: who.name, error: 0, message: 'Success' })
+  })
+}
+if (process.argv[1]?.endsWith('fake-zalo.ts')) fakeZalo('zalo-secret', { id: '777', name: 'Thợ Zalo' }).listen(Number(process.argv[2]), '127.0.0.1')

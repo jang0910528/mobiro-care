@@ -11,7 +11,7 @@ import { ACTIVE } from '../shared/status.ts'
 
 const SESSION_DAYS = 30, CHECK_DAYS = 180
 const sessionCookie = (reply: FastifyReply, t: string, hours: number) => reply.setCookie(COOKIE, t, { httpOnly: true, sameSite: 'lax', secure: cfg.origin.startsWith('https'), path: '/', maxAge: hours * 3600 })
-async function startSession(db: Db, reply: FastifyReply, user: Row) {
+export async function startSession(db: Db, reply: FastifyReply, user: Row) {
   const t = token()
   const hours = ['admin', 'super_admin'].includes(user.role) ? 12 : SESSION_DAYS * 24
   await db.query(`INSERT INTO sessions (token_hash,user_id,expires_at) VALUES ($1,$2,now()+$3*interval '1 hour')`, [sha(t), user.id, hours])
@@ -83,11 +83,12 @@ export default async function (app: FastifyInstance) {
   })
 
   app.post('/api/auth/signup', async (req, reply) => {
-    const b = z.object({ ticket: z.string(), ...profile, terms: z.literal(true), privacy: z.literal(true), marketing: z.boolean(), country: z.string().default('VN'), source: text(60).optional() }).parse(req.body)
+    const b = z.object({ ticket: z.string(), ...profile, terms: z.literal(true), privacy: z.literal(true), marketing: z.boolean(), country: z.string().default('VN'), source: text(60).optional(), email: z.email().toLowerCase().optional(), password: password.optional() }).refine((v) => !v.email === !v.password, { path: ['password'] }).parse(req.body)
+    const hash = b.password ? await hashPassword(b.password) : null
     await tx(async (db) => {
       const otp = await one('UPDATE otp_codes SET used_at=now() WHERE ticket_hash=$1 AND used_at IS NULL AND expires_at>now() RETURNING phone', [sha(b.ticket)], db)
       if (!otp) return fail(400, 'ticket_expired')
-      const u = must(await one('INSERT INTO users (phone,name,lang,country,marketing_consent,source) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *', [otp.phone, b.name, b.lang, b.country, b.marketing, b.source || null], db)) as any
+      const u = must(await one('INSERT INTO users (phone,name,lang,country,marketing_consent,source,email,password_hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *', [otp.phone, b.name, b.lang, b.country, b.marketing, b.source || null, b.email ?? null, hash], db)) as any
       for (const [type, granted] of [['terms', true], ['privacy', true], ['marketing', b.marketing]]) await db.query('INSERT INTO consents (user_id,type,version,granted) VALUES ($1,$2,$3,$4)', [u.id, type, cfg.termsVersion, granted])
       await track(db, 'signup', u, '', { source: b.source })
       await startSession(db, reply, u)
@@ -172,7 +173,7 @@ export default async function (app: FastifyInstance) {
   app.get('/api/me/export', async (req, reply) => {
     const u = need(req)
     const data = {
-      profile: await one('SELECT name,phone,email,lang,country,marketing_consent,created_at FROM users WHERE id=$1', [u.id]),
+      profile: await one('SELECT name,phone,email,lang,country,marketing_consent,zalo_user_id,created_at FROM users WHERE id=$1', [u.id]),
       consents: await q('SELECT type,version,granted,at FROM consents WHERE user_id=$1', [u.id]),
       vehicles: await q('SELECT * FROM vehicles WHERE user_id=$1 AND deleted_at IS NULL', [u.id]),
       quoteRequests: await q('SELECT code,items,symptom,notes,status,created_at FROM quote_requests WHERE user_id=$1', [u.id]),
@@ -196,7 +197,7 @@ export default async function (app: FastifyInstance) {
       if (await one('SELECT 1 FROM check_bookings WHERE user_id=$1 AND (status=ANY($2) OR refund_due>0 OR transfer_reported_at IS NOT NULL)', [u.id, CHECK_ACTIVE], db)) fail(409, 'active_bookings')
       await forgetConsults(db, u.id)
       // 거래·정산 기록은 남기되 개인을 식별하는 값은 지운다
-      await db.query(`UPDATE users SET phone=NULL,email=NULL,password_hash=NULL,name='—',mobiro_user_id=NULL,marketing_consent=false,status='deleted',deleted_at=now() WHERE id=$1`, [u.id])
+      await db.query(`UPDATE users SET phone=NULL,email=NULL,password_hash=NULL,name='—',mobiro_user_id=NULL,zalo_user_id=NULL,marketing_consent=false,status='deleted',deleted_at=now() WHERE id=$1`, [u.id])
       await db.query(`UPDATE vehicles SET plate='—',vin=NULL,mobiro_vehicle_id=NULL,is_primary=false,deleted_at=now() WHERE user_id=$1`, [u.id])
       await db.query(`UPDATE quote_requests SET symptom='',notes='',status=CASE WHEN status='open' THEN 'cancelled' ELSE status END WHERE user_id=$1`, [u.id])
       await db.query(`UPDATE check_bookings SET address='—',seller_name='',seller_phone='',notes='',listing_url=NULL,refund_account='' WHERE user_id=$1`, [u.id])

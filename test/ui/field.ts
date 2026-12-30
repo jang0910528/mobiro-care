@@ -44,7 +44,7 @@ e.on('pageerror', (x: Error) => problems.push('JS 오류: ' + x.message))
 e.on('dialog', (d: any) => d.accept())
 const login = async () => {
   const mail = e.getByRole('button', { name: '이메일로 로그인' })
-  await e.locator('input[type=tel], input[type=email]').first().waitFor()
+  await e.locator('input[type=tel], input[type=email], .wbtn').first().waitFor()
   if (await mail.count()) await mail.click()
   await e.locator('input[type=email]').fill('chuyengia3@demo.care'); await e.locator('input[type=password]').fill(PW)
   await e.locator('form button[type=submit]').click(); await e.locator('input[type=password]').waitFor({ state: 'detached' })

@@ -27,6 +27,8 @@ export const cfg = {
   mapAttribution: env.MAP_ATTRIBUTION || '© OpenStreetMap contributors',
   ssoUrl: env.MOBIRO_SSO_EXCHANGE_URL || '', ssoId: env.MOBIRO_SSO_CLIENT_ID || '', ssoSecret: env.MOBIRO_SSO_CLIENT_SECRET || '',
   returnUrl: env.MOBIRO_RETURN_URL || '',
+  /** CHECK 전문가 앱의 Zalo 로그인. 비우면 꺼진다 */
+  zalo: { id: env.ZALO_APP_ID || '', secret: env.ZALO_APP_SECRET || '', oauth: env.ZALO_OAUTH_URL || 'https://oauth.zaloapp.com', graph: env.ZALO_GRAPH_URL || 'https://graph.zalo.me' },
   /** 의견 초안과 번역. 키나 모델이 없으면 쓰지 않는다 */
   ai: { key: env.OPENAI_API_KEY || '', model: env.OPENAI_MODEL || '', url: env.OPENAI_BASE_URL || 'https://api.openai.com/v1', timeout: 30_000 },
   termsVersion: '2026-12-draft',
