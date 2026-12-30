@@ -218,9 +218,11 @@
 | `GET /api/check/bookings/:id/report.pdf` | 로그인 | 리포트 PDF. 판과 언어 선택 | `{ lang: z.enum(['ko', 'vi']).optional() }` |
 | `GET /api/check/bookings/:id/share-preview` | 로그인 | 공유했을 때 보이는 글과 고를 수 있는 사진 |  |
 | `GET /api/check/bookings/:id/shares` | 로그인 | 열려 있는 공유 링크 |  |
-| `POST /api/check/bookings/:id/shares` | 로그인 | 공유 링크 만들기. 고른 사진만 공개 | `{ days: z.literal([1, 7, 30]), photos: z.array(uuid).max(200) }` |
+| `POST /api/check/bookings/:id/shares` | 로그인 | 공유 링크 만들기. 고른 사진만 공개 | `{ days: z.literal(SHARE_DAYS), photos: z.array(uuid).max(200) }` |
 | `DELETE /api/check/bookings/:id/shares/:share` | 로그인 | 공유 링크 취소 |  |
-| `GET /api/check/shared/:token` | 링크를 가진 누구나 | 공유받은 리포트. 로그인 필요 없음 |  |
+| `POST /api/check/bookings/:id/shares/:share/renew` | 로그인 | 공유 링크 다시 발급. 앞의 주소는 바로 닫힌다 |  |
+| `DELETE /api/admin/check/bookings/:id/shares/:share` | 운영 관리자 | 관리자가 공유 링크를 닫는다. 고객에게 알린다 | `{ reason: z.string().trim().min(2).max(300) }` |
+| `GET /api/check/shared/:token` | 링크를 가진 누구나 | 공유받은 3D 쇼룸과 리포트. 로그인 필요 없음 |  |
 | `GET /api/check/shared/:token/photos/:file` | 링크를 가진 누구나 | 공유받은 리포트의 사진. 고른 사진만 |  |
 
 ## CHECK 상담

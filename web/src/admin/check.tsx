@@ -58,10 +58,10 @@ function Booking({ id, close, reload }: { id: string; close: () => void; reload:
   const { t, L, money, date, toast } = useApp()
   const q = useApi(`/admin/check/bookings/${id}`)
   const [act, setAct] = useState('')
-  const [rev, setRev] = useState<Row | null>(null)
+  const [rev, setRev] = useState<Row | null>(null), [shut, setShut] = useState<Row | null>(null)
   const done = async (p: Promise<unknown>) => { await p; toast(t('ok.saved')); setAct(''); setRev(null); q.reload(); reload() }
   const at = `/admin/check/bookings/${id}`
-  return <Sheet title={t('ck.booking')} onClose={close}><Load q={q}>{({ booking: b, events, money: m, ledger, dispute, review, pay }) => {
+  return <Sheet title={t('ck.booking')} onClose={close}><Load q={q}>{({ booking: b, events, money: m, ledger, dispute, review, pay, shares }) => {
     const net = m.paid - m.refunded, over = ['cancelled', 'no_show'].includes(b.status)
     const can: string[] = [...(b.transfer_reported_at ? ['not_arrived'] : []), ...(b.status !== 'requested' ? ['payment'] : []), ...(b.refund_due > 0 ? ['refund'] : []), ...(b.status === 'confirmed' ? ['no_show'] : []), ...(['requested', 'accepted', 'confirmed'].includes(b.status) ? ['cancel'] : over && net > 0 ? ['adjust'] : [])]
     const now = act || (b.status === 'accepted' || b.transfer_reported_at ? 'payment' : b.refund_due > 0 ? 'refund' : '')
@@ -82,6 +82,8 @@ function Booking({ id, close, reload }: { id: string; close: () => void; reload:
         {(now === 'cancel' || now === 'adjust') && <Form submit={t(`cka.a_${now}`)} init={{ refund: now === 'adjust' ? b.refund_due : net }} fields={[back, why]} onSubmit={(v) => done(secure('POST', `${at}/cancel`, v))} />}</div>}
       <div className="actions">{can.filter((x) => x !== now).map((x) => <button key={x} type="button" className="link" onClick={() => setAct(x)}>{t(`cka.a_${x}`)}</button>)}</div>
       <h3>{t('cka.ledger')}</h3>{ledger.length ? <ol className="entries">{ledger.map((l: Row, i: number) => { const of = ledger.findIndex((x: Row) => x.id === l.reverses_id); return <li key={l.id} className={l.reversed ? 'struck' : ''}><div className="split"><b>{t(l.reverses_id ? 'cka.l_reverse' : `cka.l_${l.kind}`, { n: of + 1 })}</b><b>{money(l.amount)}</b></div><small>{date(l.at, { time: true })}, {l.bank_ref}{l.actor && `, ${l.actor}`}{l.note && `, ${l.note}`}</small>{!l.reversed && !l.reverses_id && l.kind !== 'payout' && <button type="button" className="link" onClick={() => setRev(rev?.id === l.id ? null : l)}>{t('cka.fix')}</button>}{rev?.id === l.id && <Form submit={t('cka.fix')} init={{ bank_ref: l.bank_ref }} fields={[{ k: 'amount', label: t('cka.fix_amount'), type: 'money', hint: t('cka.fix_amount_hint') }, { k: 'bank_ref', label: t('cka.bank_ref'), req: true, show: (v) => !!v.amount }, { k: 'note', label: t('f.reason'), req: true, hint: t('cka.fix_hint') }]} onSubmit={(v) => done(secure('POST', `${at}/reverse`, { ...v, ledger_id: l.id }))} />}</li> })}</ol> : <p className="muted">{t('none')}</p>}
+      <h3>{t('csh.title')}</h3>{shares.length ? <ol className="entries">{shares.map((s: Row) => <li key={s.id} className={s.state === 'open' ? '' : 'struck'}><div className="split"><b>{t(`csh.${s.state}`)}</b><span>{t('sh.seen_n', { n: s.views })}</span></div><small>{date(s.created_at, { time: true })}, {t('sh.until', { at: date(s.expires_at, { time: true }) })}, {t('sh.photo_n', { n: s.photos })}</small>{s.state === 'open' && <button type="button" className="link" onClick={() => setShut(s)}>{t('csh.close')}</button>}</li>)}</ol> : <p className="muted">{t('csh.none')}</p>}
+      {shut && <Sheet title={t('csh.close')} onClose={() => setShut(null)}><p>{t('csh.close_how')}</p><Form submit={t('csh.close')} fields={[{ k: 'reason', label: t('f.reason'), type: 'area', req: true }]} onSubmit={async (v) => { await done(api('DELETE', `${at}/shares/${shut.id}`, v)); setShut(null) }} /></Sheet>}
       <h3>{t('history')}</h3><Timeline events={events} ns="cst" /></>
   }}</Load></Sheet>
 }
@@ -107,6 +109,7 @@ function CheckSettings() {
     { k: 'check_payout_weekday', label: t('cpo.weekday'), type: 'select', req: true, hint: t('cpo.weekday_hint'), opts: [0,1,2,3,4,5,6].map((x) => [x, t(`wd.${x}`)]) },
     { k: 'check_contract_price', label: t('cka.contract_price'), type: 'money', hint: t('cka.contract_hint') },
     { k: 'check_consult_open', label: t('csa.open'), type: 'check', hint: t('csa.open_hint') }, { k: 'check_ai_open', label: t('cai.open'), type: 'check', hint: t('cai.open_hint') }, { k: 'check_ai_monthly', label: t('cai.monthly'), type: 'int', req: true, min: 0, max: 100000, hint: t('cai.monthly_hint') },
+    { k: 'check_share_open', label: t('csh.on'), type: 'check', hint: t('csh.on_hint') }, { k: 'check_share_days', label: t('csh.days'), type: 'select', req: true, hint: t('csh.days_hint'), opts: [1, 7, 30].map((n) => [n, t('sh.day_n', { n })]) },
     { k: 'bin', label: t('cka.bin'), hint: t('cka.bin_hint') }, { k: 'bank', label: t('cka.bank') }, { k: 'account', label: t('cka.account'), half: true }, { k: 'name', label: t('cka.holder'), half: true },
   ]} onSubmit={async ({ bin, bank, account, name, ...v }) => { await secure('PUT', '/admin/settings', { ...v, check_bank: bin || bank || account || name ? { bin, bank, account, name } : null }); toast(t('ok.saved')); q.reload() }} />{me!.role !== 'super_admin' && <p className="note">{t('set.super_only')}</p>}</div>}</Load><AiPanel /><Storage /></>
 }

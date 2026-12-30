@@ -4,6 +4,7 @@ import { day, idOf, money, need, needElevated, sendCsv, text } from './http.ts'
 import { lockBooking, move } from './bookings.ts'
 import { audit, csv, fail, must, notify, notifyShop, one, pool, q, settings, tx, type Row } from './core.ts'
 import { attach, filesOf } from './files.ts'
+import { SHARE_DAYS } from './check/share.ts'
 
 const A = ['admin', 'super_admin']
 const filters = z.object({ q: z.string().max(80).default(''), status: z.string().max(200).default(''), format: z.string().optional() })
@@ -41,6 +42,7 @@ const settingsSchema = z.object({
   commission_on_discount: z.boolean(), commission_tax_percent: z.number().min(0).max(50), overdue_visit_hours: z.number().int().min(1).max(72),
   check_open: z.boolean(), check_commission_rate: z.number().min(0).max(100), check_cancel_fee: money, check_report_hours: z.number().int().min(1).max(240), check_dispute_days: z.number().int().min(1).max(60), check_call_days: z.number().int().min(1).max(60), check_contract_price: money.min(1).nullable(), check_payout_weekday: z.number().int().min(0).max(6),
   check_consult_open: z.boolean(), check_ai_open: z.boolean(), check_ai_monthly: z.number().int().min(0).max(100_000),
+  check_share_open: z.boolean(), check_share_days: z.literal(SHARE_DAYS),
   check_bank: z.object({ bin: z.string().regex(/^\d{6}$/), bank: text(60, 2), account: z.string().regex(/^[0-9A-Za-z]{4,19}$/), name: text(80, 2) }).nullable(),
 }).partial()
 

@@ -323,7 +323,7 @@ export default async function (app: FastifyInstance) {
   })
 }
 /** 쇼룸에만 쓰는 값. 결함의 자리는 전문가가 고른 항목만 담는다 */
-const roomOf = (c: ReportContent, b: Row) => ({
+export const roomOf = (c: ReportContent, b: Row) => ({
   spots: Object.fromEntries(c.sections.flatMap((s) => s.items).flatMap((i) => (i.spots?.length ? [[i.code, i.spots]] : []))) as Record<string, string[]>,
   price: null, gear: c.inspected_vehicle.gear ?? null, color: c.inspected_vehicle.color ?? null, region_ko: b.region_ko, region_vi: b.region_vi,
 })

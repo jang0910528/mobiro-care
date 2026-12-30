@@ -11,6 +11,7 @@ import { aiTodo } from './ai.ts'
 import { consultTodo } from './consult.ts'
 import { expertRegions } from './expert.ts'
 import { guardPaid, payoutTodo, payOf } from './payouts.ts'
+import { sharesOf } from './share.ts'
 
 const A = ['admin', 'super_admin']
 const filters = z.object({ q: z.string().max(80).default(''), status: z.string().max(200).default('') })
@@ -107,7 +108,7 @@ export default async function (app: FastifyInstance) {
     const u = need(req, ...A)
     const b = must(await one(`${CHECK_ROW} WHERE b.id=$1`, [idOf(req)]))
     await audit(pool, u.id, 'pii.read_check_booking', b.id, {}, req.ip)
-    return { booking: viewFor(b, 'admin'), events: await checkEvents(b.id), money: await moneyOf(pool, b.id), pay: await payOf(pool, b.id), ...await afterOf(b.id),
+    return { booking: viewFor(b, 'admin'), events: await checkEvents(b.id), money: await moneyOf(pool, b.id), pay: await payOf(pool, b.id), shares: await sharesOf(b.id), ...await afterOf(b.id),
       ledger: await q('SELECT l.*, u.name AS actor, EXISTS (SELECT 1 FROM check_ledger r WHERE r.reverses_id=l.id) AS reversed FROM check_ledger l LEFT JOIN users u ON u.id=l.created_by WHERE booking_id=$1 ORDER BY l.id', [b.id]) }
   })
 

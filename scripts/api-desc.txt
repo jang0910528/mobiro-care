@@ -189,7 +189,9 @@ GET /api/check/bookings/:id/share-preview|공유했을 때 보이는 글과 고�
 GET /api/check/bookings/:id/shares|열려 있는 공유 링크
 POST /api/check/bookings/:id/shares|공유 링크 만들기. 고른 사진만 공개
 DELETE /api/check/bookings/:id/shares/:share|공유 링크 취소
-GET /api/check/shared/:token|공유받은 리포트. 로그인 필요 없음
+POST /api/check/bookings/:id/shares/:share/renew|공유 링크 다시 발급. 앞의 주소는 바로 닫힌다
+DELETE /api/admin/check/bookings/:id/shares/:share|관리자가 공유 링크를 닫는다. 고객에게 알린다
+GET /api/check/shared/:token|공유받은 3D 쇼룸과 리포트. 로그인 필요 없음
 GET /api/check/shared/:token/photos/:file|공유받은 리포트의 사진. 고른 사진만
 GET /api/admin/check/stats|지역·차종·전문가별 통계
 GET /api/admin/check/stats.csv|통계 CSV

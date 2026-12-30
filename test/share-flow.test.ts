@@ -124,6 +124,32 @@ describe('공유 링크', () => {
     assert.ok(r.text.includes('Đã thay ống mới') && !r.text.includes('0907654321') && !r.text.includes(fresh))
     assert.equal((await list(x))[0].stale, true)
   })
+  it('쇼룸에 필요한 값이 함께 오고, 차가 있는 지역은 오지 않는다', async () => {
+    const x = await make(); await revise(e, x.id); await q(`UPDATE check_inspections SET vehicle=vehicle||'{"color":"red"}' WHERE booking_id=$1`, [x.id]); await publish(e, x.id, { reason: 'Bổ sung màu xe' })
+    const r = await see(x.token); assert.deepEqual(r.json.showroom, { spots: {}, price: null, gear: null, color: 'red' }); assert.ok(!/region|51K/.test(r.text)); assert.equal(r.json.booking, undefined)
+  })
+  it('다시 발급하면 앞의 주소는 바로 닫히고 사진과 기간은 같다', async () => {
+    const x = await make({}, { days: 30 }), at = `/check/bookings/${x.id}/shares/${x.share}/renew`
+    err(await (await customer()).post(at), 404, 'not_found')
+    const both = await Promise.all([x.c.post(at), x.c.post(at)]); assert.deepEqual(both.map((r) => r.status).sort(), [200, 404])
+    const n = both.find((r) => r.status === 200)!.json
+    err(await see(x.token), 404, 'share_closed'); assert.equal((await see(n.token)).status, 200)
+    const l = await list(x); assert.equal(l.length, 1); assert.equal(l[0].photos, x.photos.length); assert.ok(Math.abs(Date.parse(l[0].expires_at) - Date.now() - 30 * 864e5) < 60_000)
+  })
+  it('관리자는 기간의 기본값을 정하고, 링크를 닫고, 공유를 모두 멈출 수 있다', async () => {
+    const x = await make(), at = `/admin/check/bookings/${x.id}`; await see(x.token); await see(x.token)
+    const s = (await adm.ok('GET', at)).shares; assert.deepEqual([s.length, s[0].state, s[0].views, s[0].token], [1, 'open', 2, undefined]); assert.equal((await list(x))[0].views, 2)
+    err(await adm.put('/admin/settings', { check_share_days: 3 }), 400, 'invalid_input')
+    await adm.ok('PUT', '/admin/settings', { check_share_days: 1, check_share_open: false })
+    try {
+      const pre = await x.c.ok('GET', `/check/bookings/${x.id}/share-preview`); assert.deepEqual([pre.days, pre.open], [1, false])
+      err(await see(x.token), 404, 'share_closed'); err(await x.c.post(`/check/bookings/${x.id}/shares`, { days: 7, photos: [] }), 409, 'share_off'); err(await x.c.post(`/check/bookings/${x.id}/shares/${x.share}/renew`), 409, 'share_off')
+    } finally { await adm.ok('PUT', '/admin/settings', { check_share_days: 7, check_share_open: true }) }
+    assert.equal((await see(x.token)).status, 200)
+    err(await x.c.call('DELETE', `${at}/shares/${x.share}`, { reason: '신고' }), 403, 'forbidden'); err(await adm.call('DELETE', `${at}/shares/${x.share}`, { reason: '' }), 400, 'invalid_input')
+    await adm.ok('DELETE', `${at}/shares/${x.share}`, { reason: '신고 접수' }); err(await see(x.token), 404, 'share_closed')
+    assert.equal((await adm.ok('GET', at)).shares[0].state, 'closed'); assert.equal((await one(`SELECT count(*) n FROM notifications WHERE type='check_share_closed' AND params->>'code'=$1`, [x.code]))!.n, 1)
+  })
   it('서버 기록에 링크 주소를 남기지 않는다', async () => {
     const { build } = await import('../server/app.ts'), x = await make(); let log = ''
     const own = await build({ logger: true, stream: { write: (l: string) => { log += l } } })

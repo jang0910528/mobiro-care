@@ -47,13 +47,15 @@ try {
     need(d.suggestedFilename() === 'mobiro-check-K-DEMO7.pdf', 'PDF 이름 ' + d.suggestedFilename()); await d.saveAs(`${OUT}/x1.pdf`)
   })
   await step('고객: 사진을 골라 링크를 만들고, 받은 사람은 로그인 없이 본다', async () => {
-    await c.getByRole('button', { name: 'Zalo·링크 공유' }).click(); const s = c.locator('dialog'); await s.locator('.picks img').first().waitFor()
-    const n = await s.locator('.picks input').count(); await s.locator('.picks input').first().uncheck(); await s.locator('summary').click(); await has(s, '앞 브레이크 패드가 30% 정도 남았습니다.', '받는 사람에게 보이는 번역'); await check(c, 'x2-share')
-    await s.getByRole('button', { name: '링크 만들고 복사하기' }).click(); link = await s.locator('.links input').inputValue(); await check(c, 'x3-links')
+    await c.getByRole('button', { name: 'Zalo·링크 공유' }).click(); const s = c.locator('dialog'); await s.locator('.shpicks img').first().waitFor()
+    const n = await s.locator('.shpicks input').count(); need(!await s.locator('.shpicks input:checked').count(), '고르지 않은 사진이 골라져 있음'); await s.getByRole('button', { name: '모두 고르기' }).click(); await s.locator('.shpicks input').first().uncheck(); await s.locator('summary').click(); await has(s, '앞 브레이크 패드가 30% 정도 남았습니다.', '받는 사람에게 보이는 번역'); await check(c, 'x2-share')
+    await s.getByRole('button', { name: '링크 만들고 복사하기' }).click(); link = await s.locator('.links input').inputValue(); await s.locator('.qrbox img').waitFor(); need(await s.locator('.links .actions .btn').first().evaluate((b: Element) => getComputedStyle(b).color !== getComputedStyle(b).backgroundColor), '버튼 글자가 보이지 않음'); need(await s.locator('.qrbox img').evaluate(async (i: HTMLImageElement) => { await i.decode(); return i.naturalWidth >= 400 }), 'QR이 그려지지 않음'); await check(c, 'x3-links')
     await c.evaluate(() => { Object.defineProperty(navigator, 'share', { configurable: true, value: async (x: any) => { (window as any).sent = x.url } }) }); await s.getByRole('button', { name: 'Zalo로 보내기' }).click()
     need((await c.evaluate(() => (window as any).sent)) === link, 'Zalo로 보낸 주소가 다름')
     await c.context().grantPermissions(['clipboard-read', 'clipboard-write']); await c.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: undefined })); await s.getByRole('button', { name: 'Zalo로 보내기' }).click(); await c.getByText('Zalo 대화창에 붙여 넣으세요').waitFor(); need((await c.evaluate(() => navigator.clipboard.readText())) === link, '복사한 주소가 다름')
-    const g = await open(390); await g.goto(link); await has(g, /검수 리포트를 공유받았습니다/, '공유 안내'); await g.locator('.carshots img').first().waitFor(); await check(g, 'x4-shared')
+    await s.getByRole('button', { name: '새 주소로 바꾸기' }).click(); await check(c, 'x3-renew'); await s.locator('.sure .btn').last().click(); await c.getByText('앞의 주소는 닫혔습니다').waitFor(); await s.locator('.sure').waitFor({ state: 'detached' }); await c.waitForFunction((old: string) => document.querySelector<HTMLInputElement>('.links input')?.value !== old, link); const old = link; link = await s.locator('.links input').inputValue()
+    const g = await open(390); await g.goto(old); await has(g, /닫힌 링크입니다/, '바꾼 뒤의 앞 주소'); await g.goto(link); await g.locator('.showroom').waitFor(); await check(g, 'x4-room'); need(!await g.locator('.showroom a[href*="/bookings/"], .showroom a[href*="/experts"], .chat').count() && !/검수 지역/.test(await g.locator('.showroom').innerText()), '받은 사람에게 보이면 안 되는 것이 있음'); need((await g.locator('.showroom .carshots img').count()) > 5, '쇼룸에 사진이 없음')
+    await g.locator('.shtabs button').last().click(); await has(g, /검수 리포트를 공유받았습니다/, '공유 안내'); await g.locator('.carshots img').first().waitFor(); await check(g, 'x4-shared')
     need((await g.locator('.carshots img').count()) + (await g.locator('.ritems .thumb').count()) >= n - 1, '고른 사진이 안 보임')
     need(await g.evaluate(async () => { for (const i of document.querySelectorAll('img')) { i.loading = 'eager'; await i.decode().catch(() => {}) } return [...document.querySelectorAll('img')].every((i) => i.naturalWidth > 0) }), '공유 사진이 열리지 않음')
     need(!/51K-000|DEMO00000|K-DEMO7|Địa chỉ/.test(await g.content()), '공유 화면에 개인정보')
@@ -89,6 +91,11 @@ try {
     await e.getByRole('checkbox').check(); await e.locator('form button[type=submit]').click(); const s = e.locator('dialog'); await s.locator('.btn').last().click()
     await has(s, /바뀐 곳이 없습니다/, '그대로 발행 경고'); need(await s.locator('.btn').last().isDisabled(), '읽지 않아도 발행 버튼이 눌림'); await check(e, 'x10-unread'); await s.getByRole('checkbox').check(); await s.locator('.btn').last().click(); await e.waitForURL(/bookings/); await e.context().close()
   })
+  await step('관리자: 고객의 공유 링크를 닫으면 바로 열리지 않는다', async () => {
+    const token = await c.evaluate(async (id: string) => { const h = { 'content-type': 'application/json', 'x-requested-with': 'mobiro' }; return (await (await fetch(`/api/check/bookings/${id}/shares`, { method: 'POST', headers: h, body: JSON.stringify({ days: 1, photos: [] }) })).json()).token }, id); need(token, '링크를 만들지 못함')
+    await admin('/bookings?q=K-DEMO7'); await a.locator('.grid tbody .link').first().click(); await sheet.getByRole('button', { name: '링크 닫기' }).click(); const top = a.locator('dialog').last(); await field(top, /사유|이유/).fill('시험으로 닫음'); await check(a, 'x12-close'); await top.getByRole('button', { name: '링크 닫기' }).click(); await a.getByText('관리자가 닫음').first().waitFor(); await check(a, 'x12-shares')
+    const g = await open(390); await g.goto(`${CHECK}/s/${token}`); await has(g, /닫힌 링크입니다/, '관리자가 닫은 링크'); await g.context().close()
+  })
   await step('관리자: 통계와 번역, AI 사용을 본다', async () => {
     await admin('/stats'); await a.getByLabel('시험용만 보기').check(); await a.locator('.stats tbody tr').first().waitFor(); await check(a, 'x11-stats')
     for (const x of ['model', 'expert']) { await a.getByLabel('묶는 기준').selectOption(x); await a.locator('.stats thead th', { hasText: x === 'model' ? '차종' : '전문가' }).first().waitFor(); await check(a, 'x12-' + x) }
@@ -100,7 +107,7 @@ try {
     const [cs, as] = [await c.context().storageState(), await a.context().storageState()]
     await Promise.all(([[320, 'vi'], [390, 'vi'], [768, 'ko'], [1280, 'vi']] as const).map(async ([w, lang]) => {
       const p = await open(w, 800, lang, cs), d = await open(w, 800, lang, as)
-      await p.goto(`${CHECK}/bookings/${id}/report`); await p.locator('.tools .btn').last().click(); await p.locator('dialog .picks img').first().waitFor(); await check(p, `x-${w}-share`)
+      await p.goto(`${CHECK}/bookings/${id}/report`); await p.locator('.tools .btn').last().click(); await p.locator('dialog .shpicks img').first().waitFor(); await check(p, `x-${w}-share`)
       await p.goto(`${CHECK}/bookings/${id}`); await p.locator('.creview').first().waitFor(); await check(p, `x-${w}-booking`)
       await d.goto(CARE + '/admin/check/stats'); await d.locator('.filters .chip input').check(); await d.locator('.stats').waitFor(); await check(d, `x-${w}-stats`)
       await d.goto(CARE + '/admin/check/consults'); await d.locator('.grid tbody .link').first().click(); await d.locator('dialog .info').waitFor(); await check(d, `x-${w}-consult`)

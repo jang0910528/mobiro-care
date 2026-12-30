@@ -38,7 +38,7 @@ export function Said({ text, tr, from }: { text: string; tr?: string; from: stri
   return tr ? <><p className="pre">{tr} <small className="muted">{t('cr.auto')}</small></p><p className="pre small muted orig" lang={from}>{t('cr.original')} {text}</p></> : <p className="pre">{text} <small className="muted">{t(`cr.wrote_${from}`)}</small></p>
 }
 type View = { d: Row; onEdition?: (n: number) => void; src?: (id: string) => string }
-function Report({ d, onEdition, src = fileUrl }: View) {
+export function Report({ d, onEdition, src = fileUrl }: View) {
   const { t, L, lang, date, money } = useApp()
   const r = d.report, c = r.content, v = c.inspected_vehicle, x = digest(c.sections), changed = new Set<string>(d.changed), tr = d.translation?.lang === lang ? d.translation.texts : null
   const range = (c: [number, number] | null) => (c ? (c[0] === c[1] ? money(c[0]) : `${c[0].toLocaleString('vi-VN')} ~ ${money(c[1])}`) : '')
