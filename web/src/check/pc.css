@@ -11,7 +11,7 @@
   .pctop { position: sticky; top: 0; z-index: 20; background: #fff; box-shadow: 0 1px 0 #e3e8f3 } .pctop > div { max-width: 1200px; margin: auto; min-height: 72px; padding: 0 20px; display: flex; align-items: center; gap: 12px } .pctop .logo { font-size: 1.5rem; font-weight: 700; white-space: nowrap; margin-right: 28px } .pctop .logo span { font-size: 1.0625rem }
   .app .pctop .tabs { display: flex; gap: 4px; margin-right: auto } .app .pctop .tabs a { display: flex; align-items: center; height: 44px; padding: 0 16px; border-radius: 12px; font-size: 1.0625rem; font-weight: 600; white-space: nowrap } .pctop .tabs svg { display: none } .app .pctop .tabs a:hover { background: #f4f6fb } .app .pctop .tabs a.active { background: var(--wash); color: var(--navy2); font-weight: 700 }
   .pcacct { display: flex; align-items: center; gap: 8px; max-width: 200px; min-height: 44px; padding: 0 16px; border-radius: 12px; background: var(--wash); color: var(--navy2) } .pcacct.in { background: var(--teal); color: #fff } .pcacct svg { flex: none } .pcacct b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-  .home > :is(.top, .hiacct) { display: none }
+  .home > .top { display: none }
 
   /* 고객: 홈 */
   .home { max-width: 1200px; padding-top: 24px } .home > .intro { margin-top: 0; aspect-ratio: auto; height: 380px; border-radius: 28px; padding-left: 56px } .home > .block + .intro { margin-top: 24px } .home .intro > div { width: 33% } .home .intro h1 { font-size: clamp(1.75rem, 3vw, 2.5rem) } .home .intro p { font-size: clamp(1rem, 1.4vw, 1.1875rem) }

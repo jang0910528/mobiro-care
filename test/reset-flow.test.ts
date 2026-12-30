@@ -11,9 +11,10 @@ const until = async (f: () => unknown) => { for (let i = 0; i < 60 && !await f()
 const ask = async (c: InstanceType<typeof Client>, email: string, lang = 'ko') => { const n = box.length, r = await c.call('POST', '/auth/password/forgot', { email, lang }); await until(() => box.length > n); return { r, code: /\d{6}/.exec(box.at(-1)?.subject ?? '')?.[0] ?? '' } }
 const reset = (c: InstanceType<typeof Client>, email: string, code: string, password = 'mat-khau-moi') => c.call('POST', '/auth/password/reset', { email, code, password })
 const wrong = (code: string) => String((Number(code) + 1) % 1e6).padStart(6, '0')
-await user('an@that.vn'); await user('sep@that.vn', 'super_admin'); await user('khoa@that.vn', 'customer', 'blocked'); await user('hong@that.vn')
+await user('an@that.vn'); await user('sep@that.vn', 'super_admin'); await user('khoa@that.vn', 'customer', 'blocked'); await user('hong@that.vn'); await user('en@that.vn')
 
 describe('비밀번호 찾기', () => {
+  it('영어를 고르면 영어 메일이 온다', async () => { const { code } = await ask(new Client(), 'en@that.vn', 'en'), m = box.pop()!; assert.match(m.subject, new RegExp(`Password reset code ${code}$`)); assert.match(m.text, /valid for 10 minutes/); assert.doesNotMatch(m.subject + m.text, /[가-힣]/); await q('DELETE FROM email_codes') })
   it('메일로 받은 번호로 비밀번호를 바꾸면 로그인되고 다른 기기는 로그아웃된다', async () => {
     const old = new Client(), c = new Client(); assert.equal((await old.call('POST', '/auth/login', { email: 'an@that.vn', password: 'mat-khau-cu' })).status, 200)
     const { r, code } = await ask(c, 'AN@that.vn'); assert.equal(r.status, 200); assert.equal(box.length, 1)

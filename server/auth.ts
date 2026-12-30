@@ -1,3 +1,4 @@
+import { LANGS } from '../shared/lang.ts'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { COOKIE, isCheck, need, text, uuid } from './http.ts'
@@ -44,7 +45,7 @@ export async function throttle(key: string, max: number) {
 }
 export const strike = (key: string) => q('INSERT INTO login_attempts (key) VALUES ($1)', [key])
 
-export const profile = { name: text(60, 1), lang: z.enum(['vi', 'ko']) }
+export const profile = { name: text(60, 1), lang: z.enum(LANGS) }
 export const consents = { ...profile, terms: z.literal(true), privacy: z.literal(true), marketing: z.boolean(), country: z.string().default('VN'), source: text(60).optional() }
 const password = z.string().min(8).max(128)
 const JOIN = 'mobiro_join'
@@ -61,7 +62,7 @@ export async function me(req: FastifyRequest) {
 
 export default async function (app: FastifyInstance) {
   app.post('/api/auth/otp/request', async (req) => {
-    const b = z.object({ phone: text(20, 8), country: z.string().default('VN'), lang: z.enum(['vi', 'ko']).default('vi') }).parse(req.body)
+    const b = z.object({ phone: text(20, 8), country: z.string().default('VN'), lang: z.enum(LANGS).default('vi') }).parse(req.body)
     const phone = await normalizePhone(b.phone, b.country)
     if (!cfg.smsUrl && !cfg.otpEcho) fail(503, 'otp_unavailable')
     const code = digits(6)
@@ -72,7 +73,7 @@ export default async function (app: FastifyInstance) {
       if (n.recent > 0 || n.n >= 5 || n.by_ip >= 100) fail(429, 'too_many_requests')
       await db.query(`INSERT INTO otp_codes (phone,code_hash,ip,expires_at) VALUES ($1,$2,$3,now()+interval '5 minutes')`, [phone, hmac(phone + code), req.ip])
     })
-    if (cfg.smsUrl) await sendSms(phone, b.lang === 'ko' ? `[MOBIRO Care] 인증번호 ${code} (5분 이내 입력)` : `[MOBIRO Care] Ma xac thuc ${code}, hieu luc 5 phut.`)
+    if (cfg.smsUrl) await sendSms(phone, b.lang === 'en' ? `[MOBIRO Care] Your code is ${code}. Valid for 5 minutes.` : b.lang === 'ko' ? `[MOBIRO Care] 인증번호 ${code} (5분 이내 입력)` : `[MOBIRO Care] Ma xac thuc ${code}, hieu luc 5 phut.`)
     return { ok: true, ...(cfg.otpEcho && !cfg.smsUrl ? { devCode: code } : {}) }
   })
 
@@ -212,7 +213,7 @@ export default async function (app: FastifyInstance) {
     const b = z.object({ code: z.string().min(16).max(256) }).parse(req.body)
     const r = await fetch(cfg.ssoUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client_id: cfg.ssoId, client_secret: cfg.ssoSecret, code: b.code }), signal: AbortSignal.timeout(5000) }).catch(() => null)
     if (!r?.ok) return fail(502, 'integration_failed')
-    const id = z.object({ userId: z.string().min(1).max(100), name: text(60, 1), phone: z.string(), phoneVerified: z.boolean(), lang: z.enum(['vi', 'ko']).default('vi'), country: z.string().default('VN') }).parse(await r.json())
+    const id = z.object({ userId: z.string().min(1).max(100), name: text(60, 1), phone: z.string(), phoneVerified: z.boolean(), lang: z.enum(LANGS).default('vi'), country: z.string().default('VN') }).parse(await r.json())
     const phone = id.phoneVerified ? await normalizePhone(id.phone, id.country) : null
     const known = await tx(async (db) => {
       let u = await one('SELECT * FROM users WHERE mobiro_user_id=$1 FOR UPDATE', [id.userId], db)

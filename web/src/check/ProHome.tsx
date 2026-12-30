@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { BellLink } from '../shell.tsx'
-import { CarArt, Lang, Load } from '../ui.tsx'
+import { CarArt, Load } from '../ui.tsx'
 import { usePolling } from './Bookings.tsx'
 import { hasDraft } from './draft.ts'
 import { LocalJobs } from './Inspect.tsx'
@@ -74,7 +74,7 @@ export function ProHome() {
   // 한 번 승인된 전문가는 프로필을 고쳐 다시 심사를 받는 동안에도 홈을 쓴다
   const was = e && (e.approved_at || ['approved', 'suspended'].includes(e.status)), again = e && !was && ['needs_info', 'rejected'].includes(e.status)
   const live = !e ? '' : e.status === 'suspended' ? 'off' : e.status !== 'approved' ? 'wait' : ready(e, q.data.regions) ? 'on' : 'unset'
-  const top = <header className="bar phead"><b className="wordmark">MOBIRO <i>Check</i></b>{none && <Lang short />}<BellLink />{live && <span className={'plive ' + live}>{t(`cp.l_${live}`)}</span>}</header>
+  const top = <header className="bar phead"><b className="wordmark">MOBIRO <i>Check</i></b><BellLink />{live && <span className={'plive ' + live}>{t(`cp.l_${live}`)}</span>}</header>
   if (none || again) return <>{top}<main><div className="headline"><h1>{t('cp.apply_title')}</h1></div><Account /><ApplyForm q={q} /></main></>
   return <>{top}<main>{q.error && <LocalJobs />}<Load q={q}>{(d) => was ? <Dash e={d.expert} regions={d.regions} photo={d.photos.at(-1)?.id} /> : <Waiting e={d.expert} regions={d.regions} />}</Load></main></>
 }

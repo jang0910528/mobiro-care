@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import { api, useApp, type ApiError, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
-import { Form, joinFields, Lang, Login, type F } from '../ui.tsx'
+import { Form, joinFields, LangRow, Login, type F } from '../ui.tsx'
 import { ZaloDone } from './ZaloDone.tsx'
 
 const NOTE: Record<string, string> = { off: 'ck.si_off', failed: 'ck.si_failed', blocked: 'err.account_blocked' }
@@ -12,7 +12,7 @@ const NOTE: Record<string, string> = { off: 'ck.si_off', failed: 'ck.si_failed',
 type Wait = { by: 'zalo' | 'mobiro'; name: string }
 
 export function SignIn() {
-  const { t, lang, boot, toast, refresh } = useApp()
+  const { t, lang, setLang, boot, toast, refresh } = useApp()
   const here = useLocation(), [sp, setSp] = useSearchParams()
   const box = useRef<HTMLDivElement>(null)
   const [on, setOn] = useState<'' | 'mail' | 'join'>(''), [note, setNote] = useState(''), [wait, setWait] = useState<Wait | null>(null)
@@ -34,6 +34,7 @@ export function SignIn() {
       if ((e as ApiError).code !== 'ticket_expired') throw e
       reset(); return setNote('ck.si_expired')
     }
+    setLang(v.lang)
     await refresh()
   }
   /** 쓰던 계정으로 로그인하면 기다리던 잘로를 이어 둔다. 잇지 못해도 로그인은 그대로다 */
@@ -53,8 +54,8 @@ export function SignIn() {
         <button type="button" className="wbtn" onClick={() => { setNote(''); setOn('mail') }}><Mail size={26} strokeWidth={1.8} aria-hidden />{t('cp.wel_mail')}</button>
         <p className="sifirst">{t('ck.si_first')} <button type="button" className="link" onClick={() => { setNote(''); setOn('join') }}>{t('ck.si_join')}</button></p></>}</div>
 }
-/** 로그인해야 보는 화면. 로그인하면 그 자리에서 바로 이어진다 */
-export function Auth({ children }: { children: ReactNode }) {
+/** 로그인해야 보는 화면. 로그인하면 그 자리에서 바로 이어진다. 언어는 마이에서만 바꾼다 */
+export function Auth({ children, lang }: { children: ReactNode; lang?: boolean }) {
   const { me, t } = useApp()
-  return me ? children : <Page title={t('login')}><div className="pad narrow"><p className="lead">{t('ck.login_why')}</p><SignIn /><Lang /></div></Page>
+  return me ? children : <Page title={t('login')}><div className="pad narrow"><p className="lead">{t('ck.login_why')}</p><SignIn />{lang && <LangRow />}</div></Page>
 }

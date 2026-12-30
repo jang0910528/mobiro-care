@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { fileUrl, isoDay, useApi, useApp, type Row } from '../lib.tsx'
 import { Page, BellLink } from '../shell.tsx'
-import { Btn, Lang, Load, Stars } from '../ui.tsx'
+import { Btn, Load, Stars } from '../ui.tsx'
 import { Brands, Face } from './Experts.tsx'
 import { BookingCard, Head } from './Bookings.tsx'
 import hero from './hero.webp'
@@ -132,8 +132,7 @@ export default function Home() {
   document.title = 'MOBIRO CHECK'
   const quick = [['/showroom', 'ck.q_showroom', -1], ['/example', 'ck.q_example', 0], ['/price', 'ck.q_price', 1], ['/guide', 'ck.q_guide', 2], ['/support', 'ck.q_support', 4]] as const
   return <main className="home">
-    <header className="top"><b className="logo">MOBIRO <span>CHECK</span></b><Lang short />{me && <BellLink />}</header>
-    <Link to="/me" className="hiacct"><i aria-hidden><UserRound size={20} strokeWidth={1.9} /></i>{me ? <><b>{t('ck.hi', { name: me.name })}</b><span className="live">{t('ck.signed_in')}</span></> : <><span className="grow">{t('ck.not_in')}</span><b className="go">{t('login')}</b></>}<ChevronRight size={18} aria-hidden /></Link>
+    <header className="top"><b className="logo">MOBIRO <span>CHECK</span></b><Link to="/me" className={'topacct' + (me ? '' : ' in')}>{me ? <><i aria-hidden><UserRound size={18} strokeWidth={2} /></i><span><b>{me.name}</b><small>{t('ck.signed_in')}</small></span></> : <b>{t('login')}</b>}</Link>{me && <BellLink />}</header>
     {me && <Ongoing />}
     <div className="intro"><img src={hero} width={2000} height={667} alt="" /><div><h1>{t('ck.hero')}</h1><p>{t('ck.hero_sub')}</p></div></div>
     <Finder title={t('ck.finder')} />

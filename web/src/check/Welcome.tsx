@@ -3,7 +3,7 @@ import { ArrowLeft, Mail } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { api, useApp, type ApiError, type Row } from '../lib.tsx'
-import { Btn, Form, joinFields, Lang, Login } from '../ui.tsx'
+import { Btn, Form, joinFields, Login } from '../ui.tsx'
 import hero from './pro-hero.webp'
 import { Seg } from './parts.tsx'
 import { ZaloDone } from './ZaloDone.tsx'
@@ -17,7 +17,7 @@ const result = () => {
 const NOTE = { off: 'cp.wel_zalo_off', off_new: 'cp.wel_join_off', failed: 'cp.wel_zalo_failed', failed_new: 'cp.wel_join_failed', blocked: 'err.account_blocked' } as Record<string, string>
 
 export function Welcome({ start }: { start: () => void }) {
-  const { t, lang, me, boot, toast, refresh } = useApp()
+  const { t, lang, setLang, me, boot, toast, refresh } = useApp()
   // 신규 신청은 주소가 따로 있다(/expert/apply)
   const go = useNavigate(), on = useLocation().pathname === '/apply' ? 'new' : 'login', [mail, setMail] = useState(false)
   const [note, setNote] = useState(''), [zalo, setZalo] = useState<string | null>(null)
@@ -37,10 +37,10 @@ export function Welcome({ start }: { start: () => void }) {
   const cancel = () => { setMail(false); if (zalo) { setZalo(null); api('DELETE', '/auth/zalo/link').catch(() => {}) } }
   const join = async (v: Row) => {
     await api('POST', '/auth/zalo/signup', { ...v, country: boot.countries[0].code, source: sessionStorage.getItem('source') || undefined })
-    setZalo(null); await refresh(); start()
+    setLang(v.lang); setZalo(null); await refresh(); start()
   }
   const mark = <span className="zmark" aria-hidden>Zalo</span>
-  return <><header className="bar phead"><b className="wordmark">MOBIRO <i>Check</i></b><Lang short /></header>
+  return <><header className="bar phead"><b className="wordmark">MOBIRO <i>Check</i></b></header>
     <main><div className="welcome"><div className="whero"><img src={hero} width={877} height={441} alt="" /><h1>{t('cp.wel_title')}</h1><p>{t('cp.wel_sub')}</p></div>
       <Seg label={t('cp.wel_title')} on={on} flip={flip} list={[['login', t('login')], ['new', t('cp.wel_new')]]} />
       {on === 'login' ? <div className="wform">

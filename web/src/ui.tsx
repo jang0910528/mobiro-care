@@ -1,6 +1,7 @@
 import { Globe, ChevronRight, Battery, Camera, CircleDot, ClipboardCheck, Disc3, Droplet, FileText, Paintbrush, Search, ShoppingBag, Snowflake, Sparkles, Star, Sun, Truck, Wrench, X, CarFront, Waves, Upload } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { api, ApiError, fileUrl, upload, useAction, useApp, type Row } from './lib.tsx'
+import { LANG_NAME, LANGS } from '../../shared/lang.ts'
 
 const ICONS: Record<string, typeof Wrench> = { droplet: Droplet, 'circle-dot': CircleDot, battery: Battery, snowflake: Snowflake, clipboard: ClipboardCheck, disc: Disc3, wrench: Wrench, paint: Paintbrush, wash: Waves, sparkles: Sparkles, sun: Sun, camera: Camera, bag: ShoppingBag, truck: Truck, search: Search, tow: CarFront }
 export const ICON_NAMES = Object.keys(ICONS)
@@ -49,10 +50,14 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 }
 /** 약관 글. 빈 줄로 나눈 묶음마다 첫 줄이 제목이다 */
 export const LegalText = ({ body }: { body: string }) => { const { t } = useApp(); return <div className="legal"><p className="note warn">{t('legal.draft')}</p>{body.split('\n\n').map((x) => { const [h, ...p] = x.split('\n'); return <section key={h}><h3>{h}</h3>{p.map((l) => <p key={l}>{l}</p>)}</section> })}</div> }
+const langsOf = (service?: 'check') => LANGS.filter((l) => service === 'check' || l !== 'en')
 export const Lang = ({ short }: { short?: boolean }) => {
-  const { lang, setLang } = useApp()
-  return <div className="lang" role="group" aria-label="Ngôn ngữ / 언어">{(['vi', 'ko'] as const).map((l) => <button type="button" key={l} aria-pressed={lang === l} aria-label={l === 'vi' ? 'Tiếng Việt' : '한국어'} onClick={() => setLang(l)}>{short ? l.toUpperCase() : l === 'vi' ? 'Tiếng Việt' : '한국어'}</button>)}</div>
+  const { lang, setLang, service } = useApp()
+  return <div className="lang" role="group" aria-label="Ngôn ngữ / Language / 언어">{langsOf(service).map((l) => <button type="button" key={l} aria-pressed={lang === l} aria-label={LANG_NAME[l]} onClick={() => setLang(l)}>{short ? l.toUpperCase() : LANG_NAME[l]}</button>)}</div>
 }
+
+/** 마이의 언어 설정 한 줄(CHECK) */
+export const LangRow = () => <section className="langrow"><b><Globe size={22} strokeWidth={1.9} aria-hidden />{useApp().t('f.lang')}</b><Lang /></section>
 
 /* ── 선언형 폼 ── */
 export type F = {
@@ -153,7 +158,7 @@ export function Files({ list }: { list: Row[] }) {
 
 /* ── 로그인·가입: 세 화면이 함께 쓴다 ── */
 /** 가입할 때 늘 받는 것: 쓸 언어와 약관 동의. docs면 전체 선택과 약관마다 보기 버튼이 붙는다(CHECK) */
-export const joinFields = (t: (k: string) => string, docs = false): F[] => [{ k: 'lang', label: t('f.lang'), type: 'select', req: true, opts: [['vi', 'Tiếng Việt'], ['ko', '한국어']], icon: docs && <Globe size={22} aria-hidden /> }, ...(['terms', 'privacy', 'marketing'] as const).map((k): F => ({ k, type: 'check', req: k !== 'marketing', label: t((docs ? 'consent.s_' : 'consent.') + k), doc: docs ? k : undefined }))]
+export const joinFields = (t: (k: string) => string, docs = false): F[] => [{ k: 'lang', label: t('f.lang'), type: 'select', req: true, opts: langsOf(docs ? 'check' : undefined).map((l): [string, string] => [l, LANG_NAME[l]]), icon: docs && <Globe size={22} aria-hidden /> }, ...(['terms', 'privacy', 'marketing'] as const).map((k): F => ({ k, type: 'check', req: k !== 'marketing', label: t((docs ? 'consent.s_' : 'consent.') + k), doc: docs ? k : undefined }))]
 export function Login({ done, emailOnly, legal }: { done?: () => void; emailOnly?: boolean; legal?: string }) {
   const { t, lang, boot, refresh } = useApp()
   const [step, setStep] = useState<Row>({ s: emailOnly ? 'email' : 'phone' })

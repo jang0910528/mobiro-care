@@ -85,7 +85,7 @@ function Shell() {
       <Route path="/s/:token" element={<Shared />} />
       <Route path="/showroom" element={<Suspense fallback={<div className="state" />}><Showroom /></Suspense>} />
       <Route path="/example" element={<ExampleReport />} />
-      <Route path="/me" element={<Auth><Me /></Auth>} />
+      <Route path="/me" element={<Auth lang><Me /></Auth>} />
       <Route path="/support" element={<Auth><Support /></Auth>} />
       <Route path="/notifications" element={<Auth><Alerts /></Auth>} />
       <Route path="/legal" element={<Legal />} />

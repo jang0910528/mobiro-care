@@ -3,6 +3,7 @@ import { StrictMode, useEffect, useLayoutEffect, useRef, useState, type ReactNod
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router'
 import { api, AppProvider, useAction, useApi, useApp, type Row } from '../lib.tsx'
+import { LOCALE } from '../../../shared/lang.ts'
 import { Alerts, BellLink, Page } from '../shell.tsx'
 import { Btn, Form, Lang, Load, Sheet } from '../ui.tsx'
 import '../style.css'
@@ -101,7 +102,7 @@ function Booking() {
       <FieldPanel b={b} dispute={dispute} review={review} reload={q.reload} />
       <section><h2>{t('cp.info')}</h2>
         {open ? <><p className="when">{b.address}</p><div className="calls"><a className="btn line" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.lat != null ? `${b.lat},${b.lng}` : `${b.address}, ${b.region_vi}`)}`} target="_blank" rel="noopener"><MapPin size={18} aria-hidden />{t('cp.map')}</a>{b.user_phone && <a className="btn line" href={`tel:${b.user_phone}`}><Phone size={18} aria-hidden />{t('cp.call_customer')}</a>}{b.seller_phone && <a className="btn line" href={`tel:${b.seller_phone}`}><Phone size={18} aria-hidden />{t('cp.call_seller')}</a>}</div></> : ['requested', 'accepted'].includes(b.status) && <p className="note">{t('cp.hidden')}</p>}
-        <dl className="info">{([['actor.customer', b.user_name], ['ck.seller', b.seller_name], ['f.fuel', b.vehicle.fuel && t('fuel.' + b.vehicle.fuel)], ['cp.odo', b.vehicle.mileage && `${b.vehicle.mileage.toLocaleString(lang === 'ko' ? 'ko-KR' : 'vi-VN')}km`], ['ck.listing', b.listing_url && <a className="link" href={b.listing_url} target="_blank" rel="noopener noreferrer">{t('open_detail')}</a>], ['ck.ask', b.notes]] as [string, ReactNode][]).filter(([, x]) => x).map(([k, x]) => <div className="pair" key={k}><dt>{t(k)}</dt><dd>{x}</dd></div>)}</dl></section>
+        <dl className="info">{([['actor.customer', b.user_name], ['ck.seller', b.seller_name], ['f.fuel', b.vehicle.fuel && t('fuel.' + b.vehicle.fuel)], ['cp.odo', b.vehicle.mileage && `${b.vehicle.mileage.toLocaleString(LOCALE[lang])}km`], ['ck.listing', b.listing_url && <a className="link" href={b.listing_url} target="_blank" rel="noopener noreferrer">{t('open_detail')}</a>], ['ck.ask', b.notes]] as [string, ReactNode][]).filter(([, x]) => x).map(([k, x]) => <div className="pair" key={k}><dt>{t(k)}</dt><dd>{x}</dd></div>)}</dl></section>
       <section className="esum"><h2>{t('cp.earn')}</h2>{end ? <><PayLine pay={pay} off /><Fold title={t('cp.earn_show')}><Earn b={b} box={false} /></Fold></> : <><Earn b={b} box={!pay} />{pay && <PayLine pay={pay} />}</>}</section>
       <section className="efoldcard"><Fold title={`${t('history')} (${events.length})`}><Trail events={events} /></Fold></section>
       {['accepted', 'confirmed'].includes(b.status) && <div className="center"><button type="button" className="link bad-text" onClick={() => setSheet('cancel')}>{t('ck.cancel')}</button></div>}

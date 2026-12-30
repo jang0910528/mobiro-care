@@ -16,7 +16,7 @@
 
 | 메서드·경로 | 권한 | 설명 | 입력 |
 |---|---|---|---|
-| `POST /api/auth/otp/request` | 공개 | 인증번호 발송(번호당 45초 간격, 시간당 5회) | `{ phone: text(20, 8), country: z.string().default('VN'), lang: z.enum(['vi', 'ko']).default('vi') }` |
+| `POST /api/auth/otp/request` | 공개 | 인증번호 발송(번호당 45초 간격, 시간당 5회) | `{ phone: text(20, 8), country: z.string().default('VN'), lang: z.enum(LANGS).default('vi') }` |
 | `POST /api/auth/otp/verify` | 공개 | 인증번호 확인. 기존 회원이면 로그인, 새 번호면 가입용 임시 확인값 반환 | `{ phone: text(20, 8), country: z.string().default('VN'), code: z.string().regex(/^\d{6}$/) }` |
 | `POST /api/auth/signup` | 공개 | 약관 동의와 함께 가입 | `{ ticket: z.string(), ...consents, email: z.email().toLowerCase().optional(), password: password.optional() }` |
 | `POST /api/auth/email/signup` | 공개 | CHECK 고객의 이메일 가입. 연락처는 인증하지 않아 로그인에 쓰지 않음 | `{ ...consents, email: z.email().toLowerCase(), password, phone: text(20, 8) }` |
@@ -147,7 +147,7 @@
 | `DELETE /api/admin/content/:kind/:id` | 운영 관리자 | 콘텐츠 삭제 |  |
 | `GET /api/admin/settings` | 운영 관리자 | 운영 설정 조회 |  |
 | `PUT /api/admin/settings` | 최고 관리자 + 비밀번호 재확인 | 운영 설정 변경 |  |
-| `PUT /api/admin/translations` | 운영 관리자 | 화면 문구 수정 | `{ key: text(100, 1), lang: z.enum(['vi', 'ko']), value: text(5000) }` |
+| `PUT /api/admin/translations` | 운영 관리자 | 화면 문구 수정 | `{ key: text(100, 1), lang: z.enum(LANGS), value: text(5000) }` |
 
 ## CHECK 공개 조회
 
@@ -215,7 +215,7 @@
 
 | 메서드·경로 | 권한 | 설명 | 입력 |
 |---|---|---|---|
-| `GET /api/check/bookings/:id/report.pdf` | 로그인 | 리포트 PDF. 판과 언어 선택 | `{ lang: z.enum(['ko', 'vi']).optional() }` |
+| `GET /api/check/bookings/:id/report.pdf` | 로그인 | 리포트 PDF. 판과 언어 선택 | `{ lang: z.enum(LANGS).optional() }` |
 | `GET /api/check/bookings/:id/share-preview` | 로그인 | 공유했을 때 보이는 글과 고를 수 있는 사진 |  |
 | `GET /api/check/bookings/:id/shares` | 로그인 | 열려 있는 공유 링크 |  |
 | `POST /api/check/bookings/:id/shares` | 로그인 | 공유 링크 만들기. 고른 사진만 공개 | `{ days: z.literal(SHARE_DAYS), photos: z.array(uuid).max(200) }` |

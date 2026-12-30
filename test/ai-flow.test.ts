@@ -3,7 +3,7 @@ import { after, before, beforeEach, describe, it } from 'node:test'
 import { fakeAi } from './fake-ai.ts'
 import { admin, app, Client, customer, DEVICE, elevate, expert, one, openCheck, pool, publish, published, q, reporting, revise } from './helpers.ts'
 const { cfg } = await import('../server/core.ts')
-const { runTranslations } = await import('../server/check/ai.ts')
+const { queueTranslation, runTranslations, targetLang } = await import('../server/check/ai.ts')
 
 const ai = await fakeAi(), plain = ai.answer
 after(async () => { await ai.close(); await app.close(); await pool.end() })
@@ -109,6 +109,11 @@ describe('자동 번역', () => {
     const n = ai.seen.length; await runTranslations(); assert.equal(ai.seen.length, n) // 한 번만
     const s = await x.c.ok('POST', `/check/bookings/${x.id}/shares`, { days: 7, photos: [] })
     assert.equal((await new Client().get(`/check/shared/${s.token}`)).json.translation.texts.notes.body1, '번역: Trầy nhẹ')
+  })
+  it('고객이 쓰는 언어로 옮긴다', async () => {
+    const x = await published(adm, e, { answers: BAD }); await q('DELETE FROM check_translations WHERE booking_id=$1', [x.id])
+    await x.c.ok('PATCH', '/me', { lang: 'en' }); assert.equal(await targetLang(pool, x.id, 'vi'), 'en'); assert.equal(await targetLang(pool, x.id, 'en'), 'vi')
+    await queueTranslation(pool, x.id, 1, 'vi'); await runTranslations(); assert.equal((await report(x)).translation.lang, 'en'); assert.equal(ai.seen.at(-1)!.input.to, 'en')
   })
   it('숫자나 등급이 달라진 글만 빼고 보여 준다', async () => {
     const x = await published(adm, e, { answers: { engine9: { answer: 'defect', note: 'Sửa 3.500.000 ₫', cost_min: 1, cost_max: 2 }, body1: { answer: 'caution', note: 'Trầy 2 chỗ' }, body2: { answer: 'caution', note: 'Loại B' }, body3: { answer: 'caution', note: 'Trầy 3 chỗ' } } })

@@ -127,12 +127,12 @@ try {
     await p.goto(CHECK); await p.locator('.finder select[name=model]').selectOption({ index: 1 }); need(await p.evaluate(() => { const v = JSON.parse(sessionStorage.getItem('check-trip')!); return !v.listing_url && !v.address && !v.seller_agreed }), '앞차의 정보가 다른 차에 남음'); await p.context().close()
   })
   await step('고객: 로그아웃이면 로그인을 안내하고, 로그인하면 이름과 예약이 바로 나온다', async () => {
-    const p = await open(390); await p.goto(CHECK + '/'); await p.locator('.hiacct', { hasText: '로그인하지 않았습니다' }).waitFor()
+    const p = await open(390); await p.goto(CHECK + '/'); await p.locator('.top .topacct', { hasText: '로그인' }).waitFor(); need(!await p.locator('.lang').count(), '홈에 언어 버튼이 남음')
     await p.goto(CHECK + '/bookings'); await p.getByText('로그인하면 내 예약을 볼 수 있습니다').waitFor(); await check(p, 'k0-signed-out')
     await p.getByRole('link', { name: '로그인', exact: true }).click(); await p.locator('.wbtn.zalo').waitFor(); need(await p.locator('.signin .wbtn').count() === 2 && !await p.locator('input').count(), '고객 로그인이 잘로와 이메일 둘이 아님'); await check(p, 'k0-login'); await mailLogin(p, 'khach2@demo.care'); await p.locator('.mcard').first().waitFor()
     await p.goto(CHECK + '/bookings'); await p.locator('.mcard').first().waitFor(); need(!await p.locator('input').count(), '로그인했는데 다시 인증을 요구함')
     const name = await p.evaluate(async () => (await (await fetch('/api/me')).json()).user.name)
-    await p.goto(CHECK + '/'); await p.locator('.hiacct', { hasText: name }).getByText('로그인 중').waitFor(); await check(p, 'k0-home-in'); await p.context().close()
+    await p.goto(CHECK + '/'); await p.locator('.top .topacct', { hasText: name }).getByText('로그인 중').waitFor(); await check(p, 'k0-home-in'); await p.context().close()
   })
   await step('고객: 모비로 앱의 코드로 자동 로그인하고, 회원이 아니면 앞사람의 로그인을 끝낸다', async () => {
     const p = await open(390), sent: string[] = []

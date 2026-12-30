@@ -1,3 +1,4 @@
+import { inEnglish } from '../../shared/lang.ts'
 import { mkdir, statfs } from 'node:fs/promises'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
@@ -54,8 +55,10 @@ const example = (list: Checklist, version: number, reviewed: boolean, own: Examp
   const photos = x.findings.flatMap((f) => (f.photo ? [{ item: f.code, file_id: f.photo }] : []))
   const content = buildContent({ list, version, reviewed, vehicle, booked: vehicle, odometer: x.mileage, inspectedAt: at, lang: 'vi', answers, photos, summary: x.summary_vi })
   const translation = { lang: 'ko', texts: { summary: x.summary_ko, notes: Object.fromEntries(x.findings.flatMap((f) => (f.note_ko ? [[f.code, f.note_ko]] : []))) } }
+  // 영어는 적어 둔 문장에만 있다. 관리자가 고친 글은 원문 그대로 보인다
+  const notes = x.findings.flatMap((f) => { const e = inEnglish(f.note_vi); return e ? [[f.code, e]] : [] }), english = { lang: 'en', texts: { summary: inEnglish(x.summary_vi), notes: Object.fromEntries(notes) } }
   const showroom = { spots: Object.fromEntries(x.findings.flatMap((f) => (f.spot ? [[f.code, [f.spot]]] : []))), price: x.price, gear: x.gear, color: x.color, city: 'HCM', photo: x.photo, own: !!own }
-  return { example: true, report: { edition: 1, at, reason: '', signed_name: 'Chuyên gia mẫu', signature: 'M8 40C20 5 30 60 44 28S70 10 78 38 104 44 130 22', content, private: {} }, editions: [{ edition: 1, at, reason: '' }], changed: [], translation, showroom }
+  return { example: true, report: { edition: 1, at, reason: '', signed_name: 'Chuyên gia mẫu', signature: 'M8 40C20 5 30 60 44 28S70 10 78 38 104 44 130 22', content, private: {} }, editions: [{ edition: 1, at, reason: '' }], changed: [], translation, translations: [translation, english], showroom }
 }
 
 export default async function (app: FastifyInstance) {

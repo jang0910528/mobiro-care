@@ -1,3 +1,4 @@
+import { inEnglish } from '../shared/lang.ts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { after, describe, it } from 'node:test'
@@ -38,12 +39,18 @@ describe('두 주소', () => {
     const care = (await c.get('/bootstrap')).json, check = (await c.get('/bootstrap?service=check')).json
     assert.ok(!care.regions.some((r: any) => /Hà Nội/.test(r.name_vi)))
     assert.equal(check.regions.filter((r: any) => /Hà Nội/.test(r.name_vi)).length, 12)
+    for (const r of [...check.regions, ...(await new Client().get('/check/catalog')).json.classes]) assert.ok(inEnglish(r.name_vi), r.name_vi)
     assert.deepEqual(check.check, { url: cfg.checkOrigin, open: false, banner3d: null })
   })
   it('두 주소의 변경 요청만 받는다', async () => {
     const c = await customer()
     assert.equal((await c.call('PATCH', '/me', { name: 'A' }, { origin: cfg.checkOrigin })).status, 200)
     err(await c.call('PATCH', '/me', { name: 'A' }, { origin: 'https://evil.example' }), 403, 'bad_origin')
+  })
+  it('영어를 고를 수 있고 예시 리포트도 영어로 옮겨 있다', async () => {
+    const c = await customer(); assert.equal((await c.call('PATCH', '/me', { lang: 'en' })).status, 200); assert.equal((await c.get('/me')).json.user.lang, 'en'); err(await c.call('PATCH', '/me', { lang: 'fr' }), 400, 'invalid_input')
+    const x = (await new Client().get('/check/example')).json, t = x.translations.find((y: any) => y.lang === 'en').texts, notes = x.report.content.sections.flatMap((s: any) => s.items).filter((i: any) => i.note)
+    assert.match(t.summary, /front tires/); assert.deepEqual(notes.filter((i: any) => !t.notes[i.code]), []); assert.equal(x.translation.lang, 'ko')
   })
   it('CHECK 전용 지역은 Care 신청에 쓸 수 없다', async () => {
     const hn = (await one(`SELECT id FROM regions WHERE city='HN' LIMIT 1`))!.id

@@ -1,3 +1,4 @@
+import { LANGS, type Lang } from '../../shared/lang.ts'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { type AnswerRow, ALL_PHOTOS, ANSWERS, BASE_PHOTOS, checklist, type Checklist, grade, GUIDE, hasDefect, itemsFor, PHOTOS_PER_ITEM, PHOTOS_PER_JOB, PLATE_PHOTOS, problems, RULES, sectionsFor, shotsFor, SKIPS, START_BEFORE } from '../../shared/inspection.ts'
@@ -7,7 +8,7 @@ import type { User } from '../bookings.ts'
 import { audit, fail, must, notify, one, pool, q, settings, track, tx, type Db, type Row } from '../core.ts'
 import { dropFiles, saveImage, unlinkAll } from '../files.ts'
 import { idOf, money, need, text, uuid } from '../http.ts'
-import { aiOpen, aiStatus, customerHere, queueTranslation, reserveDraft, writeDraft } from './ai.ts'
+import { aiOpen, aiStatus, customerHere, queueTranslation, reserveDraft, writeDraft, targetLang } from './ai.ts'
 import { CHECK_ROW, lockCheck, moveCheck } from './bookings.ts'
 import { expertOf } from './expert.ts'
 import { matchModel, modelOf, pinModel, viewModel } from './models3d.ts'
@@ -15,7 +16,7 @@ import { matchModel, modelOf, pinModel, viewModel } from './models3d.ts'
 const DAY = 864e5
 const device = z.string().regex(/^[\w-]{8,64}$/)
 const rev = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
-const lang = z.enum(['ko', 'vi'])
+const lang = z.enum(LANGS)
 const PHOTO_ITEMS: string[] = ALL_PHOTOS.map((p) => 'base:' + p)
 
 export const checklistOf = async (version: number, db: Db = pool): Promise<Checklist> => checklist.parse(must(await one('SELECT content FROM check_checklists WHERE version=$1', [version], db)).content)
@@ -57,7 +58,7 @@ export async function reportFor(bookingId: string, edition?: number) {
   const tr = await one(`SELECT lang,texts FROM check_translations WHERE booking_id=$1 AND edition=$2 AND status='done' AND NOT hidden`, [bookingId, n])
   // 데모 자료의 현장 사진은 '예시'라고 적힌 그림이다. 화면에서 현장 촬영이라고 적지 않는다
   const drawn = !!(await one(`SELECT 1 FROM check_inspections WHERE booking_id=$1 AND device='demo-device'`, [bookingId]))
-  return { report, editions, changed, drawn, translation: (tr ?? null) as { lang: 'ko' | 'vi'; texts: { summary?: string; reason?: string; notes?: Record<string, string> } } | null }
+  return { report, editions, changed, drawn, translation: (tr ?? null) as { lang: Lang; texts: { summary?: string; reason?: string; notes?: Record<string, string> } } | null }
 }
 export const editionOf = (req: FastifyRequest) => z.object({ edition: z.coerce.number().int().min(1).optional() }).parse(req.query).edition
 
@@ -312,7 +313,7 @@ export default async function (app: FastifyInstance) {
     if (x.action === 'retry') {
       if (!(await aiOpen())) fail(409, 'ai_off')
       if (!(await customerHere(id))) fail(409, 'customer_left')
-      await q(`INSERT INTO check_translations (booking_id,edition,lang) VALUES ($1,$2,$3) ON CONFLICT (booking_id,edition) DO UPDATE SET status='waiting',texts='{}',dropped=0,tries=0,next_at=now(),hidden=false,done_at=NULL`, [id, x.edition, r.lang === 'ko' ? 'vi' : 'ko'])
+      await q(`INSERT INTO check_translations (booking_id,edition,lang) VALUES ($1,$2,$3) ON CONFLICT (booking_id,edition) DO UPDATE SET status='waiting',texts='{}',dropped=0,tries=0,next_at=now(),hidden=false,done_at=NULL`, [id, x.edition, await targetLang(pool, id, r.lang)])
     } else must(await one('UPDATE check_translations SET hidden=$3 WHERE booking_id=$1 AND edition=$2 RETURNING edition', [id, x.edition, x.action === 'hide']))
     await audit(pool, u.id, `check_translation.${x.action}`, id, { edition: x.edition }, req.ip)
     return { ok: true }

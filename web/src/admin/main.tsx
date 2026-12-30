@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router'
 import ko from '../../../shared/i18n/ko.json'
 import vi from '../../../shared/i18n/vi.json'
+import en from '../../../shared/i18n/en.json'
 import { api, ApiError, AppProvider, isoDay, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Files, Form, ICON_NAMES, Lang, Load, Login, Sheet, Status, Timeline, type F } from '../ui.tsx'
 import { CheckAdmin } from './check.tsx'
@@ -174,10 +175,10 @@ function Translations() {
   const { t, boot, toast } = useApp()
   const [term, setTerm] = useState('')
   const over = useRef(new Map<string, string>(boot.translations.map((x: Row) => [`${x.lang}:${x.key}`, x.value])))
-  const base: Record<string, Record<string, string>> = { vi, ko }
-  const keys = Object.keys(ko).filter((k) => !term || [k, (ko as Row)[k], (vi as Row)[k]].some((x) => x.toLowerCase().includes(term.toLowerCase()))).slice(0, 60)
+  const base: Record<string, Record<string, string>> = { vi, en, ko }
+  const keys = Object.keys(ko).filter((k) => !term || [k, (ko as Row)[k], (vi as Row)[k], (en as Row)[k] ?? ''].some((x) => x.toLowerCase().includes(term.toLowerCase()))).slice(0, 60)
   const save = (key: string, lang: string, value: string) => { const id = `${lang}:${key}`; const v = value === base[lang][key] ? '' : value; if (v === (over.current.get(id) ?? '')) return; api('PUT', '/admin/translations', { key, lang, value: v }).then(() => { over.current.set(id, v); toast(t('ok.saved')) }, (e) => toast(t('err.' + e.code), true)) }
-  return <><H title={t('an.translations')} /><p className="lead">{t('tr.how')}</p><div className="filters"><input type="search" aria-label={t('search')} placeholder={t('search')} value={term} onChange={(e) => setTerm(e.target.value)} /></div><div className="scroll"><table className="grid tr"><thead><tr><th>Key</th><th>Tiếng Việt</th><th>한국어</th></tr></thead><tbody>{keys.map((k) => <tr key={k}><td><code>{k}</code></td>{['vi', 'ko'].map((l) => <td key={l}><textarea rows={2} aria-label={`${k} ${l}`} defaultValue={over.current.get(`${l}:${k}`) || base[l][k]} onBlur={(e) => save(k, l, e.target.value)} /></td>)}</tr>)}</tbody></table></div></>
+  return <><H title={t('an.translations')} /><p className="lead">{t('tr.how')}</p><div className="filters"><input type="search" aria-label={t('search')} placeholder={t('search')} value={term} onChange={(e) => setTerm(e.target.value)} /></div><div className="scroll"><table className="grid tr"><thead><tr><th>Key</th><th>Tiếng Việt</th><th>English</th><th>한국어</th></tr></thead><tbody>{keys.map((k) => <tr key={k}><td><code>{k}</code></td>{['vi', 'en', 'ko'].map((l) => <td key={l}>{base[l][k] != null && <textarea rows={2} aria-label={`${k} ${l}`} defaultValue={over.current.get(`${l}:${k}`) || base[l][k]} onBlur={(e) => save(k, l, e.target.value)} />}</td>)}</tr>)}</tbody></table></div></>
 }
 function SettingsView() {
   const { t, me, toast } = useApp()

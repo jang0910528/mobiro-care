@@ -2,9 +2,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useUpdate } from './update.ts'
 import ko from '../../shared/i18n/ko.json'
 import vi from '../../shared/i18n/vi.json'
+import en from '../../shared/i18n/en.json'
+import { inEnglish, LANGS, LOCALE, type Lang } from '../../shared/lang.ts'
 
 export type Row = Record<string, any>
-export type Lang = 'vi' | 'ko'
+export type { Lang }
 export class ApiError extends Error {
   code: string
   fields: string[]
@@ -64,12 +66,15 @@ type App = {
 }
 const Ctx = createContext<App>(null!)
 export const useApp = () => useContext(Ctx)
-const DICT: Record<Lang, Record<string, string>> = { ko, vi }
+const DICT: Record<Lang, Record<string, string>> = { ko, vi, en: { ...vi, ...en } }
+
+/** 고르지 않았거나 그 화면에 없는 언어면 베트남어다 */
+const known = (l: unknown, service?: 'check'): Lang => LANGS.find((x) => x === l && (service === 'check' || x !== 'en')) ?? 'vi'
 
 export function AppProvider({ children, service, offline }: { children: ReactNode; service?: 'check'; offline?: boolean }) {
   // 현장처럼 통신이 없는 곳에서도 열리도록 마지막 화면 설정과 로그인한 사람(이름만)을 둔다
   const [kept] = useState<Row | null>(() => { try { return offline ? JSON.parse(localStorage.getItem('check-boot') ?? 'null') : null } catch { return null } })
-  const [lang, setLangState] = useState<Lang>(() => (localStorage.getItem('lang') === 'ko' ? 'ko' : 'vi'))
+  const [lang, setLangState] = useState<Lang>(() => known(localStorage.getItem('lang'), service))
   const [boot, setBoot] = useState<Row | null>(kept?.boot ?? null)
   const [session, setSession] = useState<Row>(kept?.session ?? { user: undefined })
   const [failed, setFailed] = useState(false)
@@ -80,8 +85,8 @@ export function AppProvider({ children, service, offline }: { children: ReactNod
   const refresh = useCallback(async () => {
     const s = await api('GET', '/me')
     setSession(s)
-    if (s.user && !chosen.current) setLangState(s.user.lang)
-  }, [])
+    if (s.user && !chosen.current) setLangState(known(s.user.lang, service))
+  }, [service])
   const load = useCallback(() => {
     setFailed(false)
     Promise.all([api('GET', '/bootstrap' + (service ? `?service=${service}` : '')).then(setBoot), refresh()]).catch(() => { if (!kept) setFailed(true) })
@@ -118,14 +123,14 @@ export function AppProvider({ children, service, offline }: { children: ReactNod
         setLangState(l)
         if (session.user) api('PATCH', '/me', { lang: l }).catch(() => {})
       },
-      L: (row, f) => row?.[`${f}_${lang}`] || row?.[`${f}_${lang === 'ko' ? 'vi' : 'ko'}`] || '',
+      L: (row, f) => (lang === 'en' && row && (row[`${f}_en`] || inEnglish(row[`${f}_vi`]))) || row?.[`${f}_${lang}`] || row?.[`${f}_${lang === 'ko' ? 'vi' : 'ko'}`] || '',
       toast: (text, bad) => setMsg({ text, bad, id: Date.now() }),
       // 통화는 언어가 아니라 서비스 국가를 따른다
       money: (v, c = 'VND') => (v == null ? '-' : new Intl.NumberFormat(c === 'KRW' ? 'ko-KR' : 'vi-VN', { style: 'currency', currency: c, maximumFractionDigits: 0 }).format(v)),
       date: (v, o = {}) => {
         if (!v) return '-'
         const plain = typeof v === 'string' && v.length === 10
-        return new Intl.DateTimeFormat(lang === 'ko' ? 'ko-KR' : 'vi-VN', { timeZone: plain ? 'UTC' : o.tz ?? 'Asia/Ho_Chi_Minh', month: o.long ? 'long' : '2-digit', day: '2-digit', ...(o.long ? { weekday: 'short' } : { year: 'numeric' }), ...(o.time ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}) }).format(new Date(v))
+        return new Intl.DateTimeFormat(LOCALE[lang], { timeZone: plain ? 'UTC' : o.tz ?? 'Asia/Ho_Chi_Minh', month: o.long ? 'long' : '2-digit', day: '2-digit', ...(o.long ? { weekday: 'short' } : { year: 'numeric' }), ...(o.time ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}) }).format(new Date(v))
       },
       cat: (id) => boot?.categories.find((c: Row) => c.id === id),
     }
@@ -176,3 +181,5 @@ export function useAction() {
 }
 export const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''))
 export const isoDay = (offset = 0, tz = 'Asia/Ho_Chi_Minh') => new Date(Date.now() + offset * 864e5).toLocaleDateString('sv-SE', { timeZone: tz })
+/** 그 언어로 옮긴 리포트의 글. 예시는 옮긴 글이 둘이다 */
+export const textsIn = (d: Row, lang: Lang): Row | null => (d.translations ?? [d.translation]).find((x: Row | null) => x?.lang === lang)?.texts ?? null

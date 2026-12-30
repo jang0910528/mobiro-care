@@ -1,16 +1,17 @@
+import { LOCALE, nameIn, say, type Lang } from '../../shared/lang.ts'
 import { Worker } from 'node:worker_threads'
 import ko from '../../shared/i18n/ko.json' with { type: 'json' }
 import vi from '../../shared/i18n/vi.json' with { type: 'json' }
+import en from '../../shared/i18n/en.json' with { type: 'json' }
 import { bookedCar, carTitle, CHECK_TZ } from '../../shared/check.ts'
 import { costOf, digest, SHARES, type ReportItem } from '../../shared/inspection.ts'
 import { cfg, fail, q, type Row } from '../core.ts'
 import { ensure } from '../files.ts'
 
-type Lang = 'ko' | 'vi'
 type Words = (key: string, params?: Row) => string
 /** 화면과 같은 문구. 관리자가 고친 문구도 따른다 */
 export async function wordsFor(lang: Lang): Promise<Words> {
-  const base: Record<string, string> = lang === 'ko' ? ko : vi
+  const base: Record<string, string> = { ko, vi, en: { ...vi, ...en } }[lang]
   const over = new Map((await q(`SELECT key,value FROM translations WHERE lang=$1 AND (starts_with(key,'cr.') OR starts_with(key,'fuel.'))`, [lang])).map((r) => [r.key, r.value as string]))
   return (key, params = {}) => (over.get(key) ?? base[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => String(params[k] ?? ''))
 }
@@ -31,14 +32,14 @@ const range = ([a, b]: [number, number]) => (a === b ? vnd(a) : `${a.toLocaleStr
 export function outline(d: Row, lang: Lang, t: Words): Block[] {
   const r = d.report, c = r.content, v = c.inspected_vehicle, g = c.result.grade as string | null, x = digest(c.sections), out: Block[] = []
   const add = (...b: Block[]) => { out.push(...b) }
-  const day = (at: string | Date, time = false) => new Intl.DateTimeFormat(lang === 'ko' ? 'ko-KR' : 'vi-VN', { timeZone: CHECK_TZ, year: 'numeric', month: '2-digit', day: '2-digit', ...(time ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}) }).format(new Date(at))
+  const day = (at: string | Date, time = false) => new Intl.DateTimeFormat(LOCALE[lang], { timeZone: CHECK_TZ, year: 'numeric', month: '2-digit', day: '2-digit', ...(time ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}) }).format(new Date(at))
   const other = c.lang !== lang, tr = other && d.translation?.lang === lang ? d.translation.texts : null
   /** 다른 언어로 쓴 글: 번역이 있으면 번역 뒤에 원문을 함께 적는다 */
   const said = (text: string, translated?: string) => !other || !text ? text : translated ? `${translated} ${t('cr.auto')}\n${t('cr.original')} ${text}` : `${text} ${t(`cr.wrote_${c.lang}`)}`
-  const name = (i: Row) => i[`name_${lang}`]
+  const name = (i: Row) => nameIn(i as ReportItem, lang)
   const item = (i: ReportItem): Block[] => {
     const cost = costOf(i)
-    return [{ kind: 'item', text: name(i), side: t(`cr.a_${i.answer}`), answer: i.answer, sub: [i.phrases.map((p) => p[lang]).join(', '), i.spots?.length ? t('cr.spots', { v: i.spots.map((p) => t(`sr.p_${p}`)).join(', ') }) : '', i.measure ? t('cr.measure', { v: i.measure }) : '', said(i.note, tr?.notes?.[i.code]), i.recheck ? t('cr.recheck') : '', cost ? t('cr.cost_one', { v: range(cost) }) : ''].filter(Boolean).join('\n') }, ...(i.photos.length ? [{ kind: 'photos' as const, ids: i.photos }] : [])]
+    return [{ kind: 'item', text: name(i), side: t(`cr.a_${i.answer}`), answer: i.answer, sub: [i.phrases.map((p) => say(p, lang)).join(', '), i.spots?.length ? t('cr.spots', { v: i.spots.map((p) => t(`sr.p_${p}`)).join(', ') }) : '', i.measure ? t('cr.measure', { v: i.measure }) : '', said(i.note, tr?.notes?.[i.code]), i.recheck ? t('cr.recheck') : '', cost ? t('cr.cost_one', { v: range(cost) }) : ''].filter(Boolean).join('\n') }, ...(i.photos.length ? [{ kind: 'photos' as const, ids: i.photos }] : [])]
   }
   add({ kind: 'title', text: `${carTitle(v)} ${v.year}` }, { kind: 'text', text: [c.odometer != null && `${c.odometer.toLocaleString('vi-VN')} km`, t('fuel.' + v.fuel), t('cr.inspected', { at: day(c.inspected_at) })].filter(Boolean).join(', ') })
   if (r.private.plate || r.private.vin) add({ kind: 'text', text: [r.private.plate, r.private.vin].filter(Boolean).join(', ') })

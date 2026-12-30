@@ -5,6 +5,7 @@ import { carTitle } from '../../../shared/check.ts'
 import { COLORS, GEARS } from '../../../shared/showroom.ts'
 import ko from '../../../shared/i18n/ko.json'
 import vi from '../../../shared/i18n/vi.json'
+import en from '../../../shared/i18n/en.json'
 import { api, isoDay, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Form, Load, Sheet } from '../ui.tsx'
 import { AiPanel } from './more.tsx'
@@ -79,9 +80,9 @@ function Example() {
 /** 체험 배너, AI 분석 예시, 추천 질문과 답. 번역 화면과 같은 곳에 저장한다 */
 const WORDS: [string, string[]][] = [['sa.w_banner', ['sr.b_title', 'sr.b_d', 'sr.b_go']], ['sa.w_ai', ['sr.ai_lead', ...['good1', 'good2', 'good3', 'before1', 'before2', 'before3', 'bad1', 'bad2', 'bad3', 'safe1', 'after1', 'after2', 'deal1', 'miss1'].map((k) => 'sr.ai_' + k)]], ['sa.w_ask', Array.from({ length: 9 }, (_, n) => [`sr.q${n + 1}`, `sr.a${n + 1}`]).flat()]]
 function Words() {
-  const { t, boot, toast } = useApp(), over = useRef(new Map<string, string>(boot.translations.map((x: Row) => [`${x.lang}:${x.key}`, x.value]))), { run } = useAction(), base = { ko, vi } as Record<string, Record<string, string>>
+  const { t, boot, toast } = useApp(), over = useRef(new Map<string, string>(boot.translations.map((x: Row) => [`${x.lang}:${x.key}`, x.value]))), { run } = useAction(), base = { ko, vi, en } as Record<string, Record<string, string>>
   const save = (key: string, lang: string, text: string) => { const id = `${lang}:${key}`, v = text === base[lang][key] ? '' : text; if (v !== (over.current.get(id) ?? '')) run(async () => { await api('PUT', '/admin/translations', { key, lang, value: v }); over.current.set(id, v); toast(t('ok.saved')) }) }
-  return <><h2>{t('sa.words')}</h2><p className="note">{t('sa.words_how', { v: '{v}' })}</p>{WORDS.map(([k, keys]) => <details key={k} className="panel sawords"><summary>{t(k)}</summary>{keys.map((key) => <fieldset key={key}><legend>{base.ko[key]}</legend>{(['vi', 'ko'] as const).map((l) => <textarea key={l} rows={2} lang={l} aria-label={`${base.ko[key]} (${l.toUpperCase()})`} defaultValue={over.current.get(`${l}:${key}`) || base[l][key]} onBlur={(e) => save(key, l, e.target.value.trim())} />)}</fieldset>)}</details>)}</>
+  return <><h2>{t('sa.words')}</h2><p className="note">{t('sa.words_how', { v: '{v}' })}</p>{WORDS.map(([k, keys]) => <details key={k} className="panel sawords"><summary>{t(k)}</summary>{keys.map((key) => <fieldset key={key}><legend>{base.ko[key]}</legend>{(['vi', 'en', 'ko'] as const).map((l) => <textarea key={l} rows={2} lang={l} aria-label={`${base.ko[key]} (${l.toUpperCase()})`} defaultValue={over.current.get(`${l}:${key}`) || base[l][key]} onBlur={(e) => save(key, l, e.target.value.trim())} />)}</fieldset>)}</details>)}</>
 }
 
 function Usage() {

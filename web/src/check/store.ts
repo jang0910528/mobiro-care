@@ -1,12 +1,13 @@
 // 현장 검수의 휴대전화 저장과 전송. 화면은 여기의 값을 보여 주고, 연결되면 아직 보내지 않은 것만 보낸다.
 // 고객과 판매자의 이름과 전화번호는 저장하지 않는다.
+import type { Lang } from '../../../shared/lang.ts'
 import { dropDraft } from './draft.ts'
 import { GUIDE, itemsFor, PHOTOS_PER_ITEM, PHOTOS_PER_JOB, problems, shotsFor, type AnswerRow, type Checklist, type Item } from '../../../shared/inspection.ts'
 import { api, ApiError, newKey, type Row } from '../lib.tsx'
 
 export type Entry = AnswerRow & { rev: number }
 export type Shot = { id: string; item: string; file?: string; sent: boolean; gone?: boolean; bad?: boolean }
-export type Info = { model_id: number | null; year: number | null; fuel: string | null; color?: string | null; gear?: string | null; odometer: number | null; plate: string; vin: string; summary: string; lang: 'ko' | 'vi'; rev: number; skips?: Record<string, string> }
+export type Info = { model_id: number | null; year: number | null; fuel: string | null; color?: string | null; gear?: string | null; odometer: number | null; plate: string; vin: string; summary: string; lang: Lang; rev: number; skips?: Record<string, string> }
 export type Job = {
   id: string; user: string; version: number; content: Checklist; booking: Row; models: Row[]; edition: number; /** 찍어야 하는 사진의 묶음. 없으면 8방향이 생기기 전에 시작한 검수다 */ guide?: number; readyAt: string; ai?: boolean
   started: string | null; startSent: boolean; finish: boolean; reportDue: string | null; revising: boolean
@@ -138,7 +139,7 @@ export class Field {
     this.edit({ answers: { ...j.answers, ...Object.fromEntries(add.map((i) => [i.code, { answer: 'ok', phrases: [], note: '', cost_min: null, cost_max: null, rev }])) } })
   }
   info(patch: Partial<Info>) { const j = this.view.job!; this.edit({ info: { ...j.info, ...patch, rev: this.rev() } }) }
-  begin(lang: 'ko' | 'vi') { const j = this.view.job!; this.edit({ started: new Date().toISOString(), info: { ...j.info, lang, rev: this.rev() } }) }
+  begin(lang: Lang) { const j = this.view.job!; this.edit({ started: new Date().toISOString(), info: { ...j.info, lang, rev: this.rev() } }) }
   finish() { this.edit({ finish: true }) }
 
   /** 찍지 못한 이유. 빈 값이면 지운다 */

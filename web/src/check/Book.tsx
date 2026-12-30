@@ -2,6 +2,7 @@ import { CalendarCheck, CarFront, ChevronLeft, ChevronRight, MapPin } from 'luci
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, ApiError, isoDay, newKey, useAction, useApi, useApp, type Row } from '../lib.tsx'
+import { LOCALE } from '../../../shared/lang.ts'
 import { Page } from '../shell.tsx'
 import { SignIn } from './SignIn.tsx'
 import { Btn, Load, Login } from '../ui.tsx'
@@ -27,7 +28,7 @@ function Month({ days, value, onPick }: { days: string[]; value: string; onPick:
   const count = new Date(Date.parse(at(1) + '-01') - 864e5).getUTCDate(), today = isoDay()
   return <div className="bcal">
     <header><button type="button" className="icon" aria-label={t('ck.month_prev')} disabled={m <= first} onClick={() => setM(at(-1))}><ChevronLeft size={22} aria-hidden /></button>
-      <b aria-live="polite">{new Intl.DateTimeFormat(lang === 'ko' ? 'ko-KR' : 'vi-VN', { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(m + '-01'))}</b>
+      <b aria-live="polite">{new Intl.DateTimeFormat(LOCALE[lang], { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(m + '-01'))}</b>
       <button type="button" className="icon" aria-label={t('ck.month_next')} disabled={m >= last} onClick={() => setM(at(1))}><ChevronRight size={22} aria-hidden /></button></header>
     <div className="week" aria-hidden>{Array.from({ length: 7 }, (_, i) => (i + from) % 7).map((w) => <span key={w} className={w === 0 ? 'sun' : undefined}>{t(`day.${w}`)}</span>)}</div>
     <div className="dates" role="group" aria-label={t('choose_date')}>{Array.from({ length: count }, (_, i) => {

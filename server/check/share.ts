@@ -1,3 +1,4 @@
+import { LANGS } from '../../shared/lang.ts'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { scrub } from '../../shared/guard.ts'
@@ -52,7 +53,7 @@ export default async function (app: FastifyInstance) {
   const own = async (req: FastifyRequest) => { const u = need(req); return { u, b: must(await one('SELECT id,code FROM check_bookings WHERE id=$1 AND user_id=$2', [idOf(req), u.id])) } }
   const quiet = (reply: FastifyReply) => reply.header('x-robots-tag', 'noindex, nofollow').header('cache-control', 'private, no-store').header('referrer-policy', 'no-referrer')
   app.get('/api/check/bookings/:id/report.pdf', async (req, reply) => {
-    const { lang } = z.object({ lang: z.enum(['ko', 'vi']).optional() }).parse(req.query)
+    const { lang } = z.object({ lang: z.enum(LANGS).optional() }).parse(req.query)
     const { u, b } = await own(req)
     const pdf = await reportPdf(await reportFor(b.id, editionOf(req)), lang ?? u.lang, b.code)
     await track(pool, 'check_report_pdf', u, b.id)

@@ -2,7 +2,7 @@ import { Bell, ChevronRight, Download, FileCheck, FileText, Headset, LockKeyhole
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, fileUrl, useAction, useApi, useApp, type Row } from '../lib.tsx'
-import { Btn, Form, Lang, LegalText, Load, Sheet, Status } from '../ui.tsx'
+import { Btn, Form, Lang, LangRow, LegalText, Load, Sheet, Status } from '../ui.tsx'
 import { Page } from '../shell.tsx'
 import { PhotoPick } from '../check/PhotoPick.tsx'
 import { leaveSafely } from '../check/store.ts'
@@ -20,7 +20,7 @@ export function Me() {
   }
   const face = <span className="meface" aria-hidden><UserRound size={34} strokeWidth={1.8} /></span>
   return <Page title={t('nav.me')} back={false}><div className="mine">
-    <section className="mecard">{care ? face : <PhotoPick kind="user_photo" has={!!me!.photo} save={async (photo) => { await api('PATCH', '/me', { photo }); await refresh() }}>{me!.photo ? <img src={fileUrl(me!.photo)} alt="" /> : face}</PhotoPick>}<div><h2>{me!.name}</h2><p className="muted">{me!.phone ?? me!.email ?? me!.contactPhone}</p>{!care && me!.photo && <button type="button" className="link" disabled={busy} onClick={() => run(async () => { await api('PATCH', '/me', { photo: null }); await refresh() })}>{t('me.photo_del')}</button>}</div><Lang /></section>
+    <section className="mecard">{care ? face : <PhotoPick kind="user_photo" has={!!me!.photo} save={async (photo) => { await api('PATCH', '/me', { photo }); await refresh() }}>{me!.photo ? <img src={fileUrl(me!.photo)} alt="" /> : face}</PhotoPick>}<div><h2>{me!.name}</h2><p className="muted">{me!.phone ?? me!.email ?? me!.contactPhone}</p>{!care && me!.photo && <button type="button" className="link" disabled={busy} onClick={() => run(async () => { await api('PATCH', '/me', { photo: null }); await refresh() })}>{t('me.photo_del')}</button>}</div>{care && <Lang />}</section>{!care && <LangRow />}
     <h2>{t('me.g_account')}</h2>
     <div className="menu icons">{!care && item(FileCheck, t('ck.reports'), '/reports')}{item(UserRoundCog, t('me.profile'), () => setSheet('name'))}{item(LockKeyhole, t(me!.hasPassword ? 'me.password' : 'me.email_login'), () => setSheet('email'))}{item(Bell, t('notifications'), '/notifications')}{item(Download, t('me.export'), '/api/me/export', 'file')}</div>
     <h2>{t('me.g_help')}</h2>

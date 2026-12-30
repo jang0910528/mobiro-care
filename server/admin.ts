@@ -1,3 +1,4 @@
+import { LANGS } from '../shared/lang.ts'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { day, idOf, money, need, needElevated, sendCsv, text } from './http.ts'
@@ -267,7 +268,7 @@ export default async function (app: FastifyInstance) {
   })
   app.put('/api/admin/translations', async (req) => {
     const u = need(req, ...A)
-    const b = z.object({ key: text(100, 1), lang: z.enum(['vi', 'ko']), value: text(5000) }).parse(req.body)
+    const b = z.object({ key: text(100, 1), lang: z.enum(LANGS), value: text(5000) }).parse(req.body)
     if (b.value) await q('INSERT INTO translations VALUES ($1,$2,$3) ON CONFLICT (key,lang) DO UPDATE SET value=EXCLUDED.value', [b.key, b.lang, b.value])
     else await q('DELETE FROM translations WHERE key=$1 AND lang=$2', [b.key, b.lang]) // 비우면 기본 문구로 복귀
     await audit(pool, u.id, 'translation.update', `${b.lang}:${b.key}`, { value: b.value }, req.ip)

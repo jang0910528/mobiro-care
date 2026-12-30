@@ -17,7 +17,7 @@ const BAD = { engine9: { answer: 'defect', note: NOTE, cost_min: 3_000_000, cost
 describe('PDF', () => {
   it('고객만 자기 리포트를 받는다', async () => {
     const x = await published(adm, e, { answers: BAD }), url = `/check/bookings/${x.id}/report.pdf`
-    for (const lang of ['ko', 'vi']) {
+    for (const lang of ['ko', 'vi', 'en']) {
       const r = await raw(x.c, `${url}?lang=${lang}`)
       assert.equal(r.statusCode, 200)
       assert.equal(r.headers['content-type'], 'application/pdf')
@@ -29,18 +29,20 @@ describe('PDF', () => {
     err(await (await customer()).get(url), 404, 'not_found')
     err(await new Client().get(url), 401, 'login_required')
     err(await x.c.get(url + '?edition=2'), 404, 'not_found')
-    err(await x.c.get(url + '?lang=en'), 400, 'invalid_input')
+    err(await x.c.get(url + '?lang=fr'), 400, 'invalid_input')
   })
   it('심각한 문제부터 적고, 번호판과 책임 범위를 넣고, 정한 언어로 쓴다', async () => {
     const x = await published(adm, e, { answers: BAD })
-    const text = async (lang: 'ko' | 'vi') => outline(await reportFor(x.id), lang, await wordsFor(lang)).map((b: any) => [b.text, b.side, b.sub, ...(b.rows ?? []).map((r: any) => `${r.name} ${r.side}`)].filter(Boolean).join(' ')).join('\n')
-    const ko = await text('ko'), vi = await text('vi')
+    const text = async (lang: 'ko' | 'vi' | 'en') => outline(await reportFor(x.id), lang, await wordsFor(lang)).map((b: any) => [b.text, b.side, b.sub, ...(b.rows ?? []).map((r: any) => `${r.name} ${r.side}`)].filter(Boolean).join(' ')).join('\n')
+    const ko = await text('ko'), vi = await text('vi'), en = await text('en')
     const order = ['Toyota Vios 2022', '중요 항목 이상으로 B등급 제한', '\n예상 수리비\n', '사고·침수 흔적', '이상 및 주의 항목', '냉각수 누수', '앞 범퍼', '미확인 1건', '엔진 온도', '전문가 종합 의견', '차량 사진', '전체 검수 항목 120개', '검수 책임 범위', '검수 전문가 확인'].map((s) => ko.indexOf(s))
     assert.ok(order.every((n, i) => n >= 0 && (!i || n > order[i - 1])), order.join())
     for (const s of ['51K-123.45', 'RLA1234567ABCDEFG', '품질 보증이 아닙니다', '3.000.000', '전문가가 베트남어로 작성', 'Lê Minh']) assert.ok(ko.includes(s), s)
     for (const s of ['Rò nước làm mát', 'không phải bảo hành', 'Chuyên gia xác nhận']) assert.ok(vi.includes(s), s)
     assert.ok(!/[가-힣]/.test(vi), vi.match(/.*[가-힣].*/)?.[0])
-    for (const t of [ko, vi]) assert.ok(!/\bcr\.|undefined|NaN|\{\w+\}/.test(t))
+    for (const s of ['Coolant leak', 'not a guarantee', 'written by the expert in Vietnamese']) assert.ok(en.includes(s), s)
+    assert.ok(!/[가-힣]/.test(en) && !/Rò nước|không phải/.test(en))
+    for (const t of [ko, vi, en]) assert.ok(!/\bcr\.|undefined|NaN|\{\w+\}/.test(t))
   })
   it('사진이 100장이어도 10MB를 넘지 않고, 지워진 사진과 그림글자가 있어도 만든다', async () => {
     const image = () => sharp({ create: { width: 1600, height: 1200, channels: 3, background: '#888', noise: { type: 'gaussian', mean: 128, sigma: 40 } } as any }).png().toBuffer()

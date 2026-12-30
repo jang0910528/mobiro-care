@@ -5,7 +5,8 @@ import { Link, useParams } from 'react-router'
 import { carTitle } from '../../../../shared/check.ts'
 import { costOf, digest, type ReportItem } from '../../../../shared/inspection.ts'
 import { adviceOf, LEVELS, showroomOf, tally, VIEW_PARTS, VIEWS, type Found, type Level, type Part, type Spot, type View } from '../../../../shared/showroom.ts'
-import { fileUrl, useApi, useApp, type Row } from '../../lib.tsx'
+import { fileUrl, useApi, useApp, type Row, textsIn } from '../../lib.tsx'
+import { LOCALE, say } from '../../../../shared/lang.ts'
 import { Page } from '../../shell.tsx'
 import { Load } from '../../ui.tsx'
 import { PartImage } from '../parts.tsx'
@@ -71,11 +72,11 @@ function Car({ model, onLoad, w, still, spots, shown, mode, part, tint, color, s
 /** 누른 부위의 결과: 휴대폰은 아래, PC는 차 오른쪽 */
 function Detail({ s, d, w, src, onClose, onAsk }: { src: (id: string) => string; s: Spot; d: Row; w: Words; onClose: () => void; onAsk?: () => void }) {
   const { t, lang } = useApp(), c = d.report.content, head = useRef<HTMLHeadingElement>(null)
-  const notes = d.translation?.lang === lang ? d.translation.texts.notes : null, look = s.items.filter((x) => x.level !== 'ok'), ok = s.items.filter((x) => x.level === 'ok')
+  const notes = textsIn(d, lang)?.notes ?? null, look = s.items.filter((x) => x.level !== 'ok'), ok = s.items.filter((x) => x.level === 'ok')
   useEffect(() => { head.current?.focus({ preventScroll: true }) }, [s.part])
   useEffect(() => { const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); onClose() } }; addEventListener('keydown', esc, true); return () => removeEventListener('keydown', esc, true) }, [onClose])
   return <aside className="spot" aria-label={w.part(s.part)}><header><Dot l={s.level} size={18} /><h2 ref={head} tabIndex={-1}>{w.part(s.part)}</h2><b className={'lvname ' + s.level}>{t(`sr.l_${s.level}`)}</b><button type="button" className="icon" aria-label={t('sr.close')} onClick={onClose}><X size={22} /></button></header>
-    <div className="sbody">{look.map(({ item: i, section, level }) => <article key={i.code}><figure><PartImage item={i.code} group={section} /><figcaption>{t('sr.pic')}</figcaption></figure><div><p className="between"><b>{w.name(i)}</b><span className={'lvname ' + level}>{t(`sr.l_${level}`)}</span></p>{i.phrases.length > 0 && <p>{i.phrases.map((p) => (p as Row)[lang]).join(', ')}</p>}<Facts i={i} /><Said text={i.note} tr={notes?.[i.code]} from={c.lang} />{w.range(i) && <p className="worth">{t('cr.cost_one', { v: w.range(i) })}</p>}<ReportPics ids={i.photos} src={src} /></div></article>)}
+    <div className="sbody">{look.map(({ item: i, section, level }) => <article key={i.code}><figure><PartImage item={i.code} group={section} /><figcaption>{t('sr.pic')}</figcaption></figure><div><p className="between"><b>{w.name(i)}</b><span className={'lvname ' + level}>{t(`sr.l_${level}`)}</span></p>{i.phrases.length > 0 && <p>{i.phrases.map((p) => say(p, lang)).join(', ')}</p>}<Facts i={i} /><Said text={i.note} tr={notes?.[i.code]} from={c.lang} />{w.range(i) && <p className="worth">{t('cr.cost_one', { v: w.range(i) })}</p>}<ReportPics ids={i.photos} src={src} /></div></article>)}
       {look.length > 0 && d.example && <p className="small muted">{t('cr.shot_example')}</p>}
       {ok.length > 0 && <details open={!look.length}><summary><Dot l="ok" /> {t('sr.oks', { n: ok.length })}</summary><p className="small">{ok.map((x) => w.name(x.item)).join(', ')}</p></details>}</div>
     {onAsk && <button type="button" className="btn alt" onClick={onAsk}><Sparkles size={18} aria-hidden /> {t('sr.ask')}</button>}</aside>
@@ -94,7 +95,7 @@ function Chat({ w, talk, ask, go, sum }: { w: Words; sum: string; talk: Talk[]; 
 
 /** 실제 차량: 검수 결과를 정해진 기준으로 정리한다. AI가 쓴 글이 아니므로 AI라고 적지 않는다 */
 function Guide({ d, spots, w, sum, advice, go }: { d: Row; spots: Spot[]; w: Words; sum: string; advice: number; go: (p: Part) => void }) {
-  const { t, lang } = useApp(), c = d.report.content, tr = d.translation?.lang === lang ? d.translation.texts : null
+  const { t, lang } = useApp(), c = d.report.content, tr = textsIn(d, lang)
   const fine = spots.filter((s) => s.level === 'ok'), miss = spots.filter((s) => s.items.some((x) => x.level === 'unknown'))
   const jump = (list: Spot[]) => <div className="jump">{list.map((s) => <button key={s.part} type="button" onClick={() => go(s.part)}><Rotate3d size={16} aria-hidden /> {w.part(s.part)}</button>)}</div>
   return <section className="ai"><h2><ClipboardCheck size={24} aria-hidden /> {t('sr.guide')}</h2><p className="advice">{t(`sr.adv_${advice}`)}</p>
@@ -106,7 +107,7 @@ type Shared = { src: (id: string) => string; onReport: () => void }
 /** shared: 링크를 받은 사람의 화면. 전문가와 예약으로 가는 길이 없고 사진은 그 링크의 주소로만 연다 */
 function Room({ d, shared }: { d: Row; shared?: Shared }) {
   const { t, L, lang, money, date } = useApp()
-  const r = d.report, c = r.content, room = d.showroom, v = c.inspected_vehicle, b = d.booking as Row | undefined, src = shared?.src ?? fileUrl, ev = v.fuel === 'ev', notes = d.translation?.lang === lang ? d.translation.texts.notes : null
+  const r = d.report, c = r.content, room = d.showroom, v = c.inspected_vehicle, b = d.booking as Row | undefined, src = shared?.src ?? fileUrl, ev = v.fuel === 'ev', notes = textsIn(d, lang)?.notes ?? null
   const spots = useMemo(() => showroomOf(c.sections, room.spots), [c, room]), n = useMemo(() => tally(c.sections), [c]), at = useMemo(() => new Map(spots.map((s) => [s.part, s])), [spots])
   const [mode, setMode] = useState<Mode>('all'), [part, setPart] = useState<Part | null>(null), [level, setLevel] = useState<Level | null>(null), [color, setColor] = useState<string>(room.color ?? room.model?.color ?? 'silver'), [talk, setTalk] = useState<Talk[]>([]), [all, setAll] = useState(false), [full, setFull] = useState(false), [aim, setAim] = useState(0)
   const top = useRef<HTMLDivElement>(null), model = (room.model ?? null) as Row | null
@@ -120,7 +121,7 @@ function Room({ d, shared }: { d: Row; shared?: Shared }) {
   }, [note, off, place])
   useEffect(() => { if (part) note('part', { part }) }, [part, note])
   const both = (x: [number, number] | null) => (x ? (x[0] === x[1] ? money(x[0]) : `${x[0].toLocaleString('vi-VN')} ~ ${money(x[1])}`) : '')
-  const w: Words = { part: (p) => t(ev && p === 'engine' ? 'sr.v_ev' : ev && p === 'transmission' ? 'sr.p_reducer' : `sr.p_${p}`), name: (i) => L(i, 'name'), brief: (i) => [i.phrases.map((p) => (p as Row)[lang]).join(', '), (c.lang !== lang && notes?.[i.code]) || i.note].filter(Boolean).join(' · '), range: (i) => both(costOf(i)) }
+  const w: Words = { part: (p) => t(ev && p === 'engine' ? 'sr.v_ev' : ev && p === 'transmission' ? 'sr.p_reducer' : `sr.p_${p}`), name: (i) => L(i, 'name'), brief: (i) => [i.phrases.map((p) => say(p, lang)).join(', '), (c.lang !== lang && notes?.[i.code]) || i.note].filter(Boolean).join(' · '), range: (i) => both(costOf(i)) }
   const hero = ['cover', 'front', 'left', 'right', 'rear'].map((k) => c.base_photos.find((p: Row) => p.item === k)?.file).find(Boolean) as string | undefined
   const still = { src: d.example ? (room.photo ? src(room.photo) : v.model === 'Vios' ? vios : undefined) : hero && src(hero), note: t(d.example ? 'sr.photos_d' : hero ? 'sr.photos_real' : 'sr.photos_none'), sample: !!d.example }
   const sum = both(digest(c.sections).cost)
@@ -146,7 +147,7 @@ function Room({ d, shared }: { d: Row; shared?: Shared }) {
   const list = all ? found : found.slice(0, 8), advice = adviceOf(c.result.grade, n), now = part ? at.get(part) : undefined
   const points = (k: string, items: [string, Part?][]) => <div className={'pts ' + k}><h3>{t(`sr.ai_${k}`)}</h3><ul>{items.map(([x, p]) => <li key={x}><span>{t(`sr.ai_${x}`, { v: sum })}</span>{p && <button type="button" className="link" onClick={() => go(p)}>{t('sr.in3d')}</button>}</li>)}</ul></div>
   return <div className="showroom">
-    <div className="sleft"><header className="carhead"><h2>{carTitle(v)} {v.year}</h2><p>{[c.odometer != null && `${c.odometer.toLocaleString(lang === 'ko' ? 'ko-KR' : 'vi-VN')} km`, t(`fuel.${v.fuel}`), room.gear && t(`sr.gear_${room.gear}`), room.color && t(`sr.c_${room.color}`)].filter(Boolean).join(' · ')}</p>
+    <div className="sleft"><header className="carhead"><h2>{carTitle(v)} {v.year}</h2><p>{[c.odometer != null && `${c.odometer.toLocaleString(LOCALE[lang])} km`, t(`fuel.${v.fuel}`), room.gear && t(`sr.gear_${room.gear}`), room.color && t(`sr.c_${room.color}`)].filter(Boolean).join(' · ')}</p>
       <dl><div><dt><Check size={16} strokeWidth={2.6} aria-hidden /> {t('sr.done')}</dt><dd>{date(c.inspected_at)}</dd></div>{!shared && <div><dt>{t('sr.city')}</dt><dd>{room.city ? t(`ck.city_${room.city.toLowerCase()}`) : L(room, 'region')}</dd></div>}{room.price && <div><dt>{t('sr.price')}</dt><dd>{money(room.price)}</dd></div>}</dl></header>
       <div className="stagebox" ref={top}><div className="views" role="group" aria-label={t('sr.views')}>{([...VIEWS, 'photos'] as Mode[]).map((m) => <button key={m} type="button" aria-pressed={mode === m && !level} onClick={() => view(m)}>{t(`sr.v_${m === 'engine' && ev ? 'ev' : m}`)}</button>)}</div>
         <Car model={model} onLoad={(ok, ms) => note(ok ? 'ready' : 'failed', ok ? { ms } : {})} w={w} still={still} aim={aim} full={full} setFull={setFull} spots={spots} shown={shown} mode={mode} part={part} tint={part ? null : tint} color={color} setColor={setColor} onPick={pick} onReset={() => view('all')} sheet={now && <Detail src={src} s={now} d={d} w={w} onClose={close} onAsk={d.example ? () => { setPart(null); askPart(now) } : undefined} />} />

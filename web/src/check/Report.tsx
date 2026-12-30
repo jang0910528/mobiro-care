@@ -2,7 +2,8 @@ import { Camera, ChevronRight, CircleAlert, CircleCheck, CircleQuestionMark, Fil
 import { useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { costOf, digest, SHARES, type ReportItem, type Result } from '../../../shared/inspection.ts'
-import { fileUrl, useApi, useApp, type Row } from '../lib.tsx'
+import { fileUrl, useApi, useApp, type Row, textsIn } from '../lib.tsx'
+import { LOCALE, say } from '../../../shared/lang.ts'
 import { Page } from '../shell.tsx'
 import { Load } from '../ui.tsx'
 import { GroupIcon, PartImage } from './parts.tsx'
@@ -15,7 +16,7 @@ import { bookedCar, carTitle } from '../../../shared/check.ts'
 export function GradeMark({ r, brief }: { r: Result; brief?: boolean }) {
   const { t, lang } = useApp()
   const g = r.grade, sum = SHARES.reduce((n, k) => n + r.counts[k], 0), fine = (r.counts.ok / (sum || 1)) * 100
-  const num = (n: number) => n.toLocaleString(lang === 'ko' ? 'ko-KR' : 'vi-VN', { maximumFractionDigits: 1 })
+  const num = (n: number) => n.toLocaleString(LOCALE[lang], { maximumFractionDigits: 1 })
   const why = [...(g ? [] : [t('cr.hold_why', { n: r.counts.unknown })]), ...r.caps.map((c) => t(`cr.cap_${c}`, { g: g ?? '' }))]
   return <div className={'grade g-' + (g ?? 'none').toLowerCase()}>
     <div className="gtop"><svg viewBox="0 0 120 120" aria-hidden><circle className="rail" cx="60" cy="60" r="52" />{g && <circle className="arc" cx="60" cy="60" r="52" pathLength={100} strokeDasharray={`${r.score} 100`} transform="rotate(-90 60 60)" />}<text x="60" y="80">{g ?? '?'}</text></svg><b className="verdict">{t(g ? `cr.g_${g.toLowerCase()}` : 'cr.g_hold')}</b>{g && <p className="points"><strong>{num(r.score)}</strong> {t('cr.of100')}</p>}</div>
@@ -40,12 +41,12 @@ export function Said({ text, tr, from }: { text: string; tr?: string; from: stri
 type View = { d: Row; onEdition?: (n: number) => void; src?: (id: string) => string }
 export function Report({ d, onEdition, src = fileUrl }: View) {
   const { t, L, lang, date, money } = useApp()
-  const r = d.report, c = r.content, v = c.inspected_vehicle, x = digest(c.sections), changed = new Set<string>(d.changed), tr = d.translation?.lang === lang ? d.translation.texts : null
+  const r = d.report, c = r.content, v = c.inspected_vehicle, x = digest(c.sections), changed = new Set<string>(d.changed), tr = textsIn(d, lang)
   const range = (c: [number, number] | null) => (c ? (c[0] === c[1] ? money(c[0]) : `${c[0].toLocaleString('vi-VN')} ~ ${money(c[1])}`) : '')
   /** 접힌 줄에 보일 한 줄 설명. 번역이 있으면 번역을 쓴다 */
-  const brief = (i: ReportItem) => [i.phrases.map((p) => p[lang]).join(', '), (c.lang !== lang && tr?.notes?.[i.code]) || i.note].filter(Boolean).join(' · ')
+  const brief = (i: ReportItem) => [i.phrases.map((p) => say(p, lang)).join(', '), (c.lang !== lang && tr?.notes?.[i.code]) || i.note].filter(Boolean).join(' · ')
   const mark = (i: ReportItem) => changed.has(i.code) && <span className="mark">{t('cr.changed')}</span>
-  const more = (i: ReportItem) => <>{i.phrases.length > 0 && <p>{i.phrases.map((p) => p[lang]).join(', ')}</p>}<Facts i={i} spots /><Said text={i.note} tr={tr?.notes?.[i.code]} from={c.lang} />{costOf(i) && <p className="small">{t('cr.cost_one', { v: range(costOf(i)) })}</p>}<Pics ids={i.photos} src={src} /></>
+  const more = (i: ReportItem) => <>{i.phrases.length > 0 && <p>{i.phrases.map((p) => say(p, lang)).join(', ')}</p>}<Facts i={i} spots /><Said text={i.note} tr={tr?.notes?.[i.code]} from={c.lang} />{costOf(i) && <p className="small">{t('cr.cost_one', { v: range(costOf(i)) })}</p>}<Pics ids={i.photos} src={src} /></>
   const item = (i: ReportItem) => <li key={i.code} className={'ritem ' + i.answer}><div className="between"><b>{L(i, 'name')}{mark(i)}</b><span className="ans">{t(`cr.a_${i.answer}`)}</span></div>{more(i)}</li>
   const group = new Map<string, string>(c.sections.flatMap((s: Row) => s.items.map((i: Row) => [i.code, s.code])))
   const issue = (i: ReportItem) => <details key={i.code} className={'issue ' + i.answer}><summary><PartImage item={i.code} group={group.get(i.code) ?? ''} />
@@ -56,7 +57,7 @@ export function Report({ d, onEdition, src = fileUrl }: View) {
     return <div key={code} className={s.found ? 'caution' : s.miss ? 'unknown' : 'ok'}><dt>{t(`cr.trace_${code}`)}</dt><dd><I size={20} aria-hidden /><span>{[s.found ? t('cr.trace_found', { n: s.found }) : t('cr.trace_none'), s.miss > 0 && t('cr.trace_miss', { n: s.miss })].filter(Boolean).join(', ')}</span></dd></div> }
   // 전문가가 현장에서 찍은 대표 사진. 이 칸이 생기기 전 리포트와 번호판을 뺀 공유본은 다른 겉모습 사진을 쓴다
   const hero = ['cover', 'front', 'left', 'right', 'rear'].map((k) => c.base_photos.find((p: Row) => p.item === k)?.file).find(Boolean)
-  const km = (n: number) => n.toLocaleString(lang === 'ko' ? 'ko-KR' : 'vi-VN')
+  const km = (n: number) => n.toLocaleString(LOCALE[lang])
   const other = bookedCar(c.vehicle, v, (f) => t('fuel.' + f))
   return <article className="report">
     <div className="hero-car">{(hero || (d.example && (d.showroom?.photo || v.model === 'Vios'))) && <div className="shot">{hero ? <a href={src(hero)} target="_blank" rel="noopener"><img src={src(hero)} alt={t('cr.p_cover')} /></a> : <img src={d.showroom?.photo ? src(d.showroom.photo) : vios} alt="" />}<span>{t(hero && !d.drawn ? 'cr.on_site' : 'cr.car_example')}</span></div>}
@@ -73,7 +74,7 @@ export function Report({ d, onEdition, src = fileUrl }: View) {
     {c.base_photos.length > 0 && <section><h2>{t('cr.photos')}</h2><div className="carshots">{c.base_photos.map((p: Row) => <a key={p.file} href={src(p.file)} target="_blank" rel="noopener"><img src={src(p.file)} alt="" loading="lazy" /><span>{t(p.item === 'engine' && v.fuel === 'ev' ? 'cr.p_frunk' : `cr.p_${p.item}`)}</span></a>)}</div><Missed list={c.skipped} /></section>}
     <div className="rblock"><h2><Layers size={26} aria-hidden /> {t('cr.all', { n: x.all.length })}</h2><div className="groups">{c.sections.map((s: Row) => { const bad = s.items.filter((i: Row) => ['defect', 'caution', 'unknown'].includes(i.answer)).length; return <details key={s.code}><summary><GroupIcon code={s.code} /><span>{L(s, 'name')}</span>{bad > 0 && <em>{t('cr.look_n', { n: bad })}</em>}<b>{s.items.length}</b><ChevronRight className="go" size={20} aria-hidden /></summary><ul className="ritems">{s.items.map(item)}</ul></details> })}</div></div>
     <section className="opinion"><h2><MessageCircle size={24} aria-hidden /> {t('cr.opinion')}</h2><Said text={c.summary} tr={tr?.summary} from={c.lang} />{tr && <p className="small muted">{t('cr.auto_note')}</p>}</section>
-    {r.signature && <section className="signed"><h2><UserRound size={24} aria-hidden /> {t('cr.signature')}</h2><div className="ink"><svg viewBox="0 0 320 130" role="img" aria-label={t('cr.signature')}><path d={r.signature} /></svg><p><b>{r.signed_name}</b> · {date(r.at, { time: true })}</p></div><p className="small muted">{t('cr.signed')}</p><p className="small muted">{t('cr.edition', { n: r.edition })}, {t('cr.checklist_v', { n: c.checklist.version })}</p>
+    {r.signature && <section className="signed"><h2><UserRound size={24} aria-hidden /> {t('cr.signature')}</h2><div className="ink"><svg viewBox="0 0 320 130" role="img" aria-label={t('cr.signature')}><path d={r.signature} /></svg><p><b>{d.example ? t('sr.pro_name') : r.signed_name}</b> · {date(r.at, { time: true })}</p></div><p className="small muted">{t('cr.signed')}</p><p className="small muted">{t('cr.edition', { n: r.edition })}, {t('cr.checklist_v', { n: c.checklist.version })}</p>
       {d.editions.length > 1 && onEdition && <label className="field">{t('cr.editions')}<select value={r.edition} onChange={(e) => onEdition(Number(e.target.value))}>{d.editions.map((e: Row) => <option key={e.edition} value={e.edition}>{t('cr.edition', { n: e.edition })}, {date(e.at)}</option>)}</select></label>}</section>}
     <div className="limits"><Info size={22} aria-hidden /><div><h2>{t('cr.limits')}</h2><p>{t('cr.limits_d')}</p>{!c.checklist.reviewed && <p>{t('cr.unreviewed')}</p>}</div></div>
   </article>

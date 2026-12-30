@@ -2534,5 +2534,6 @@
  "err.glb_too_large": "Tệp lớn hơn 4,4MB. Hãy giảm số mặt và kích thước ảnh.",
  "err.model3d_license": "Hãy điền tên giấy phép, xác nhận dùng thương mại và hạn sử dụng rồi lưu.",
  "err.model3d_locked": "Không sửa được phiên bản đã dùng. Hãy tạo phiên bản mới.",
- "err.example_ev": "Không chọn xe điện làm mẫu được."
+ "err.example_ev": "Không chọn xe điện làm mẫu được.",
+ "cr.wrote_en": "(chuyên gia viết bằng tiếng Anh)"
 }
