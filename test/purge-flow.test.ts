@@ -41,6 +41,11 @@ describe('데모 자료 지우기', () => {
     assert.deepEqual(await count(), before)
     assert.equal((await one(`SELECT value FROM settings WHERE key='check_open'`))!.value, true)
   })
+  it('다른 연결이 표를 잡고 있으면 오래 기다리지 않고 그만둔다', async () => {
+    const c = await pool.connect(), before = await count(), at = Date.now()
+    try { await c.query('BEGIN'); await c.query('LOCK TABLE check_ledger IN ROW EXCLUSIVE MODE'); await assert.rejects(purgeDemo(true), /다른 연결.*idle in transaction/) } finally { await c.query('ROLLBACK'); c.release() }
+    assert.ok(Date.now() - at < 8000); assert.deepEqual(await count(), before)
+  })
   it('데모는 모두 지우고 실제 회원과 예약, 장부는 남긴다', async () => {
     await purgeDemo(true)
     assert.deepEqual((await q('SELECT name FROM users ORDER BY name')).map((r) => r.name), ['chu', 'khach', 'tho'])

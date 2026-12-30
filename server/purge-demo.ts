@@ -30,6 +30,8 @@ export async function purgeDemo(yes: boolean): Promise<Record<string, number>> {
   let paths: string[] = []
   try {
     await c.query('BEGIN')
+    // 다른 연결이 표를 잡고 있으면 오래 기다리지 않고 그만둔다. 기다리는 동안 사이트의 저장이 막히기 때문이다
+    await c.query(`SET LOCAL lock_timeout='4s'`); await c.query(`SET LOCAL statement_timeout='20s'`)
     const demo = (await c.query(`SELECT 1 FROM users WHERE is_test LIMIT 1`)).rowCount
     if (yes && !(await c.query(`SELECT 1 FROM users WHERE NOT is_test AND role='super_admin' AND status='active' AND password_hash IS NOT NULL`)).rowCount) throw new Error('실제 최고 관리자 계정을 먼저 만들어야 합니다')
     await c.query(`CREATE TEMP TABLE demo_checks ON COMMIT DROP AS SELECT id FROM check_bookings WHERE is_test OR user_id IN (${U}) OR expert_id IN (${E})`)
@@ -44,7 +46,14 @@ export async function purgeDemo(yes: boolean): Promise<Record<string, number>> {
     if (demo) for (const [k, v] of Object.entries(OFF)) await c.query('UPDATE settings SET value=$2 WHERE key=$1', [k, JSON.stringify(v)])
     for (const t of LOCKED) await c.query(`ALTER TABLE ${t} ENABLE TRIGGER USER`)
     await c.query(yes ? 'COMMIT' : 'ROLLBACK')
-  } catch (e) { await c.query('ROLLBACK'); throw e } finally { c.release() }
+  } catch (e) {
+    await c.query('ROLLBACK')
+    if ((e as { code?: string }).code === '55P03') {
+      const who = (await c.query(`SELECT state,wait_event,application_name AS app,round(extract(epoch FROM now()-xact_start))::int AS seconds,left(query,60) AS query FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() AND xact_start IS NOT NULL ORDER BY xact_start LIMIT 5`)).rows
+      throw new Error('다른 연결이 표를 쓰고 있어 그만두었습니다. 바뀐 것은 없습니다 ' + JSON.stringify(who))
+    }
+    throw e
+  } finally { c.release() }
   if (yes) await unlinkAll(paths)
   return n
 }
