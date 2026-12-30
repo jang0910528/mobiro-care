@@ -55,7 +55,7 @@ function Report({ d, onEdition, src = fileUrl }: View) {
   const km = (n: number) => n.toLocaleString(lang === 'ko' ? 'ko-KR' : 'vi-VN')
   const other = bookedCar(c.vehicle, v, (f) => t('fuel.' + f))
   return <article className="report">
-    <div className="hero-car">{(hero || d.example) && <div className="shot">{hero ? <a href={src(hero)} target="_blank" rel="noopener"><img src={src(hero)} alt={t('cr.p_cover')} /></a> : <img className="fit" src={vios} alt="" />}<span>{t(hero && !d.drawn ? 'cr.on_site' : 'cr.car_example')}</span></div>}
+    <div className="hero-car">{(hero || d.example) && <div className="shot">{hero ? <a href={src(hero)} target="_blank" rel="noopener"><img src={src(hero)} alt={t('cr.p_cover')} /></a> : <img src={vios} alt="" />}<span>{t(hero && !d.drawn ? 'cr.on_site' : 'cr.car_example')}</span></div>}
       <h2 className="carname">{carTitle(v)} {v.year}</h2><p>{[c.odometer != null && `${km(c.odometer)} km`, t('fuel.' + v.fuel), t('cr.inspected', { at: date(c.inspected_at) })].filter(Boolean).join(' · ')}</p>
       {(r.private?.plate || r.private?.vin) && <p className="muted">{[r.private.plate, r.private.vin].filter(Boolean).join(' · ')}</p>}</div>
     {c.vehicle.mileage != null && c.odometer != null && c.vehicle.mileage !== c.odometer && <div className="differs"><Info size={30} aria-hidden /><div><b>{t('cr.km_gap', { n: km(Math.abs(c.odometer - c.vehicle.mileage)) })}</b><p><span>{t('cr.km_said', { n: km(c.vehicle.mileage) })}</span> <span>{t('cr.km_seen', { n: km(c.odometer) })}</span></p></div></div>}
