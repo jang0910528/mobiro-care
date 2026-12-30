@@ -64,7 +64,7 @@ describe('두 주소', () => {
     const h = new URL(cfg.checkOrigin).host
     assert.equal(await page(h, '/'), 'MOBIRO CHECK')
     assert.equal(await page(h, '/experts'), 'MOBIRO CHECK')
-    assert.equal(await page(h, '/expert/x'), 'MOBIRO CHECK Pro')
+    assert.equal(await page(h, '/expert/x'), 'MOBIRO CHECK Partners')
     assert.equal(await page(h, '/admin'), 'MOBIRO Admin')
     assert.equal(await page('localhost:4000', '/'), 'MOBIRO Care')
     assert.equal(await page('localhost:4000', '/admin'), 'MOBIRO Admin')

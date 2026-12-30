@@ -36,7 +36,7 @@ describe('CHECK 주소', () => {
   const skip = !existsSync('dist/check.html') && '빌드가 필요', CARE = { host: new URL(cfg.origin).host }
   it('주소마다 제 화면이 열리고, 부르는 파일이 모두 있다', { skip }, async () => {
     const b = new Browser()
-    for (const [url, name, h] of [['/', 'MOBIRO CHECK'], ['/?utm_source=x', 'MOBIRO CHECK'], ['/bookings', 'MOBIRO CHECK'], ['/reports', 'MOBIRO CHECK'], ['/experts', 'MOBIRO CHECK'], ['/profile', 'MOBIRO CHECK'], ['/expert', 'MOBIRO CHECK Pro'], ['/expert/apply', 'MOBIRO CHECK Pro'], ['/admin/check', 'MOBIRO Admin'],
+    for (const [url, name, h] of [['/', 'MOBIRO CHECK'], ['/?utm_source=x', 'MOBIRO CHECK'], ['/bookings', 'MOBIRO CHECK'], ['/reports', 'MOBIRO CHECK'], ['/experts', 'MOBIRO CHECK'], ['/profile', 'MOBIRO CHECK'], ['/expert', 'MOBIRO CHECK Partners'], ['/expert/apply', 'MOBIRO CHECK Partners'], ['/admin/check', 'MOBIRO Admin'],
       ['/', 'MOBIRO Care', CARE], ['/bookings', 'MOBIRO Care', CARE], ['/partner/settings', 'MOBIRO Care Partner', CARE], ['/admin', 'MOBIRO Admin', CARE]] as [string, string, any?][]) {
       const r = await b.go('GET', url, undefined, h); assert.equal(title(r), name, url)
       const files = [...r.body.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]!); assert.ok(files.length > 3)
@@ -45,7 +45,7 @@ describe('CHECK 주소', () => {
     assert.match((await b.go('GET', '/sw.js')).body, /check-v/); assert.match((await b.go('GET', '/sw.js', undefined, CARE)).body, /care-v/)
     for (const u of ['/none.js', '/partner']) assert.equal((await b.go('GET', u)).statusCode, 404)
     assert.equal((await b.go('GET', '/s/abc')).headers['referrer-policy'], 'no-referrer')
-    for (const f of ['/check.webmanifest', '/pro.webmanifest']) { const m = (await b.go('GET', f)).json(); for (const x of [m.scope, m.start_url]) assert.match(title(await b.go('GET', x))!, /CHECK/); const k = f.slice(1).split('.')[0]!; assert.ok(m.icons.some((i: any) => i.purpose === 'maskable')); assert.match((await b.go('GET', m.start_url)).body, new RegExp(`apple-touch-icon" sizes="180x180" href="/${k}-icon-180.png`))
+    for (const f of ['/check.webmanifest', '/pro.webmanifest']) { const m = (await b.go('GET', f)).json(); for (const x of [m.scope, m.start_url]) assert.match(title(await b.go('GET', x))!, /CHECK/); const k = f.slice(1).split('.')[0]!; assert.equal(m.short_name, k === 'pro' ? 'CHECK Partners' : 'MOBIRO CHECK'); assert.ok((await b.go('GET', m.start_url)).body.includes(`apple-mobile-web-app-title" content="${m.short_name}"`)); assert.ok(m.icons.some((i: any) => i.purpose === 'maskable')); assert.match((await b.go('GET', m.start_url)).body, new RegExp(`apple-touch-icon" sizes="180x180" href="/${k}-icon-180.png`))
       for (const i of m.icons) { assert.ok(i.src.startsWith(`/${k}-icon-`), i.src); const r = await b.go('GET', i.src); assert.equal(r.statusCode, 200); assert.equal(`${r.rawPayload.readUInt32BE(16)}x${r.rawPayload.readUInt32BE(20)}`, i.sizes) } }
   })
   it('CHECK 주소로 온 요청은 CHECK으로 보고, 다른 사이트의 요청은 막는다', async () => {

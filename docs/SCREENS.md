@@ -100,7 +100,7 @@
 
 ## 앱 아이콘
 
-홈 화면에 추가할 때 고객 앱은 MOBIRO CHECK 아이콘, 전문가 앱은 PARTNERS 띠가 있는 아이콘을 쓴다(`web/public/check-icon-*`, `pro-icon-*`). 둥글게 잘리는 기기에는 글자가 잘리지 않게 줄인 `pro-icon-mask.png`를 쓴다. 관리자와 MOBIRO Care의 아이콘은 따로다.
+홈 화면에 추가할 때 고객 앱은 MOBIRO CHECK 아이콘, 전문가 앱은 PARTNERS 띠가 있는 아이콘을 쓴다. 아이콘 아래 이름은 고객 앱이 MOBIRO CHECK, 전문가 앱이 CHECK Partners다(`web/public/check-icon-*`, `pro-icon-*`). 둥글게 잘리는 기기에는 글자가 잘리지 않게 줄인 `pro-icon-mask.png`를 쓴다. 관리자와 MOBIRO Care의 아이콘은 따로다.
 
 ## 언어와 로그인 표시
 
