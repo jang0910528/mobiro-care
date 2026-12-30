@@ -3,11 +3,12 @@ import { useState, type ReactNode } from 'react'
 import { BANKS } from '../../../shared/banks.ts'
 import { api, useApi, useApp, type Row } from '../lib.tsx'
 import { BellLink, Page } from '../shell.tsx'
-import { CarTile, Form, Load } from '../ui.tsx'
-import { Banknote, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Clock, Download, Landmark, Lock, ReceiptText, Wallet } from 'lucide-react'
+import { Form, Load } from '../ui.tsx'
+import { Banknote, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Clock, Download, Landmark, Lock, Wallet } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { readDraft, saveDraft } from './draft.ts'
 import { carName } from './Bookings.tsx'
+import { MakeLogo } from './Brand.tsx'
 import { Seg } from './parts.tsx'
 
 function BankForm({ prev, save }: { prev: Row; save: (v: { bin: string; account: string; holder: string }) => Promise<unknown> }) {
@@ -39,12 +40,13 @@ export function Payouts() {
     const list = jobs.filter((j) => kind === 'all' || j.kind === kind).sort((a, b) => b.slot_start.localeCompare(a.slot_start))
     const b = d.bank
     return <>
-      <section className="payday"><div className="pcard"><div className="pnext"><i className="pico"><Wallet size={24} aria-hidden /></i><div><p>{t('cpo.next', { date: date(d.next.date, { long: true }) })}</p><strong>{money(d.next.amount)}</strong>{d.debit > 0 && <p className="small muted">{t('cpo.debit_left', { v: money(d.debit) })}</p>}</div></div>
-        {b.account && <Link className="pacct" to="/profile/bank"><Landmark size={19} aria-hidden /><span>{BANKS[b.bin]} ****{b.account.slice(-4)}</span><small className={b.state === 'ok' ? 'ok-text' : 'warn-text'}>{t(`cpo.b_${b.state}`)}</small><ChevronRight size={18} aria-hidden /></Link>}</div></section>
-      {b.state !== 'ok' && <div className={'next' + (b.state === 'waiting' ? ' calm' : '')}><b>{t(`cpo.my_${b.state}`)}</b>{b.note && <span>{b.note}</span>}{b.state !== 'waiting' && <Link className="btn" to="/profile/bank">{t('cpo.bank_set')}</Link>}</div>}
+      <section className="payday"><div className="pcard"><div className="pnext"><i className="pico"><Wallet size={24} aria-hidden /></i><div><p>{t('cp.pay_due')}</p><strong>{money(d.next.amount)}</strong><p>{t('cp.pay_day')} <b>{date(d.next.date, { long: true })}</b></p>{d.debit > 0 && <p className="small muted">{t('cpo.debit_left', { v: money(d.debit) })}</p>}</div></div>
+        {b.account && <Link className="pacct" to="/profile/bank"><Landmark size={19} aria-hidden /><span>{BANKS[b.bin]} ****{b.account.slice(-4)}</span><small className={`acct ${b.state}`}>{t(`cp.acct_${b.state}`)}</small><ChevronRight size={18} aria-hidden /></Link>}</div></section>
+      {/* 인증 대기는 계좌 옆 이름표로 충분하다. 전문가가 할 일이 있을 때만 따로 알린다 */}
+      {['none', 'rejected'].includes(b.state) && <div className="next"><b>{t(`cpo.my_${b.state}`)}</b>{b.note && <span>{b.note}</span>}<Link className="btn" to="/profile/bank">{t('cpo.bank_set')}</Link></div>}
       <section><h2>{t('cpo.jobs')}</h2><Seg label={t('cpo.jobs')} on={kind} flip={(k) => setSp(k === 'all' ? {} : { tab: k }, { replace: true })} list={KINDS.map((k) => [k, t(k === 'all' ? 'all' : `cpo.f_${k}`), k === 'all' ? jobs.length : jobs.filter((j) => j.kind === k).length])} />
         {list.length ? <><p className="psum"><span>{t('cpo.f_sum', { n: list.length })}</span><b>{money(list.reduce((n, j) => n + j.amount, 0))}</b></p>
-          <div className="prows">{list.map((j) => <PayCard key={j.id} j={j} />)}</div></> : <div className="pempty pnone"><i className="pico"><ReceiptText size={30} aria-hidden /></i><b>{t('cpo.f_none')}</b><p>{t('cpo.f_none_d')}</p></div>}</section>
+          <div className="prows">{list.map((j) => <PayCard key={j.id} j={j} />)}</div></> : <div className="pempty pnone"><ReceiptArt /><b>{t('cpo.f_none')}</b><p>{t('cpo.f_none_d')}</p></div>}</section>
       {['all', 'paid'].includes(kind) && <section><h2>{t('cpo.batches')}</h2>{d.history.length ? <><ul className="prows pdeps">{d.history.map((p: Row) => <li key={p.id} className={p.reversed_at ? 'back' : ''}><div className="pdep"><i className="pico"><Banknote size={22} aria-hidden /></i><div><span className="split"><span>{date(p.at)}</span><b className="pmoney">{money(p.net)}</b></span>{p.bank_ref && <small className="muted">{t('cka.bank_ref')} {p.bank_ref}</small>}</div></div>
         {p.net !== p.gross && <dl><div><dt>{t('cpo.gross')}</dt><dd>{money(p.gross)}</dd></div>{p.offset_amount > 0 && <div><dt>{t('cpo.debit')}</dt><dd>-{money(p.offset_amount)}</dd></div>}{p.deduction > 0 && <div><dt>{t('cpo.deduction')} ({p.deduction_reason})</dt><dd>-{money(p.deduction)}</dd></div>}</dl>}
         {p.reversed_at && <p className="wnote hot"><CircleAlert size={19} aria-hidden /><span>{t('cpo.reversed', { at: date(p.reversed_at) })} {p.unreturned && `${t('cpo.unreturned')} `}{p.reverse_reason}</span></p>}<details><summary>{t('cpo.included', { n: p.items.length })}<ChevronDown size={19} aria-hidden /></summary><ul className="plain">{p.items.map((i: Row) => <li key={i.id} className="split"><Link className="link" to={`/bookings/${i.id}`}>{carName(i)} · {i.code}</Link><span>{money(i.amount)}</span></li>)}</ul></details></li>)}</ul>
@@ -57,12 +59,19 @@ const ICON = { before: Clock, hold: CircleAlert, paid: CircleCheck }
 function PayCard({ j }: { j: Row }) {
   const { t, money, date } = useApp()
   const I = ICON[j.kind as keyof typeof ICON]
-  return <Link className="job pjob" to={`/bookings/${j.id}`}><CarTile /><span className="grow"><span className="split"><i className={`paytag ${j.kind}`}>{t(`cpo.f_${j.kind}`)}</i><b className="pmoney">{money(j.amount)}</b></span><b>{carName(j)}</b><span className="small muted">{date(j.slot_start)} · {j.code}</span>{j.reason && <span className="small muted">{t('cpo.custom')} {j.reason}</span>}</span>
+  return <Link className="job pjob" to={`/bookings/${j.id}`}><span className="mpic"><MakeLogo make={j.vehicle.make} /></span><span className="grow"><span className="split"><i className={`paytag ${j.kind}`}>{t(`cpo.f_${j.kind}`)}</i><b className="pmoney">{money(j.amount)}</b></span><b>{carName(j)}</b><span className="small muted">{date(j.slot_start)} · {j.code}</span>{j.reason && <span className="small muted">{t('cpo.custom')} {j.reason}</span>}</span>
     <span className={`wnote ${j.kind}`}><I size={19} aria-hidden /><span>{t(`cpo.s_${j.state}`, { at: date(j.paid_at ?? j.ready_at) })}{j.payday && <b>{t('cpo.on', { at: date(j.payday) })}</b>}</span><ChevronRight size={18} aria-hidden /></span></Link>
 }
-/** 예약 상세의 지급 상태 */
-export function PayLine({ pay }: { pay: Row | null }) {
+/** 정산 건이 없을 때의 영수증과 동전 그림. 장식이라 읽지 않는다 */
+const ReceiptArt = () => <svg className="receiptart" viewBox="0 0 200 140" aria-hidden>
+  <circle cx="100" cy="74" r="62" fill="#eef3ff" /><path d="M64 22h66v92l-8.250-6-8.250 6-8.250-6-8.250 6-8.250-6-8.250 6-8.250-6-8.250 6z" fill="#fff" stroke="#8fabfa" strokeWidth="3" strokeLinejoin="round" />
+  <path d="M77 42h26M77 56h40M77 70h40M77 84h22" stroke="#c3d2fd" strokeWidth="5" strokeLinecap="round" /><circle cx="134" cy="98" r="22" fill="#315ff5" stroke="#fff" strokeWidth="4" /><path d="m125 98 6.500 6.500 12-13" fill="none" stroke="#fff" strokeWidth="4.500" strokeLinecap="round" strokeLinejoin="round" />
+  <ellipse cx="54" cy="116" rx="17" ry="6" fill="#ffd58a" stroke="#f2ae3c" strokeWidth="2" /><ellipse cx="54" cy="108" rx="17" ry="6" fill="#ffe3b0" stroke="#f2ae3c" strokeWidth="2" /><path d="M160 34v10M155 39h10M38 46v8M34 50h8" stroke="#8fabfa" strokeWidth="3" strokeLinecap="round" />
+</svg>
+/** 예약 상세의 최종 지급금액. off는 취소되어 끝난 예약이고, 확인이 끝나지 않은 금액은 숫자로 보이지 않는다 */
+export function PayLine({ pay, off }: { pay: Row | null; off?: boolean }) {
   const { t, money, date } = useApp()
-  if (!pay) return null
-  return <p className="note"><b>{t('cpo.box')} {money(pay.amount)}</b><br />{pay.payout ? t('cpo.s_paid', { at: date(pay.payout.at) }) : t(`cpo.s_${pay.state}`, { at: date(pay.ready_at) })}{pay.custom && <><br />{t('cpo.custom')} {pay.reason}</>}</p>
+  const open = !pay || ['disputed', 'revising'].includes(pay.state)
+  const line = off && pay?.amount === 0 ? t('cp.off_zero') : pay ? pay.payout ? t('cpo.s_paid', { at: date(pay.payout.at) }) : t(`cpo.s_${pay.state}`, { at: date(pay.ready_at) }) : ''
+  return <><p className="paybox"><span>{t('cp.final')}</span><b>{open ? t('cp.pay_checking') : money(pay.amount)}</b></p>{line && <p className="ehint">{line}{pay?.payday && ` · ${t('cpo.on', { at: date(pay.payday) })}`}</p>}{pay?.custom && <p className="ehint">{t('cpo.custom')} {pay.reason}</p>}</>
 }

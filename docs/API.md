@@ -161,7 +161,7 @@
 | `GET /api/check/pro/profile` | 로그인 | 내 전문가 정보 |  |
 | `PUT /api/check/pro/profile` | 로그인 | 내 정보 수정. 경력·자격이 바뀌면 다시 심사 |  |
 | `PUT /api/check/pro/schedule` | 로그인 | 요일별 시간, 쉬는 날, 지역별 출장비 |  |
-| `GET /api/check/pro/bookings` | 로그인 | 받은 예약 |  |
+| `GET /api/check/pro/bookings` | 로그인 | 받은 예약. 끝난 예약에는 지급 상태와 금액(pay)을 함께 준다 |  |
 | `GET /api/check/pro/history` | 로그인 | 진행 이력. 달과 검색어로 찾고 예약마다 상태가 바뀐 기록을 함께 준다(최근 100건) | `{ month: z.union([z.literal(''), z.string().regex(/^20\d{2}-(0[1-9]\|1[0-2])$/)]).default(''), q: text(60).default('') }` |
 | `GET /api/check/pro/bookings/:id` | 로그인 | 예약 상세. 확정 전에는 주소와 연락처가 없음 |  |
 | `POST /api/check/pro/bookings/:id/accept` | 로그인 | 수락 |  |

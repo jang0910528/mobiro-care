@@ -640,12 +640,18 @@ describe('전문가 진행 이력', () => {
     const [r] = await find('')
     assert.equal(r.id, a.id)
     assert.deepEqual(r.events.map((v: any) => v.to_status), ['requested', 'accepted'])
+    assert.equal(r.pay, null)
     // 확정 전에는 이력에서도 주소와 연락처가 보이지 않는다
     assert.deepEqual([r.address, r.user_phone, r.seller_phone], [undefined, null, undefined])
     assert.equal((await find('')).length, 1); assert.equal((await find('', other)).length, 0)
     const month = new Date(Date.parse(r.slot_start) + 7 * 3600e3).toISOString().slice(0, 7)
     assert.equal((await find('month=' + month)).length, 1); assert.equal((await find('month=2020-01')).length, 0)
     assert.equal((await find('q=' + r.code.toLowerCase())).length, 1); assert.equal((await find('q=%25')).length, 0)
+    // 끝난 예약에는 상세와 같은 지급 상태와 금액이 붙고, 다른 전문가의 것은 섞이지 않는다
+    await e.ok('POST', `/check/pro/bookings/${a.id}/cancel`, { reason: '차가 고장났습니다' })
+    const off = (await find(''))[0], one = await e.ok('GET', `/check/pro/bookings/${a.id}`), list = await e.ok('GET', '/check/pro/bookings')
+    assert.deepEqual([off.pay, off.cancelled_by, off.cancel_reason], [{ state: 'none', amount: 0 }, 'expert', '차가 고장났습니다'])
+    assert.deepEqual([one.pay.state, one.pay.amount], ['none', 0]); assert.deepEqual(list[0].pay, off.pay)
     err(await e.get('/check/pro/history?month=2026-13'), 400, 'invalid_input')
     err(await (await customer()).get('/check/pro/history'), 404, 'no_expert')
   })

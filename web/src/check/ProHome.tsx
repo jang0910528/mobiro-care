@@ -1,5 +1,5 @@
 // 전문가 앱의 첫 화면. 신청 전에는 가입 양식, 심사 중에는 진행 상태, 승인되면 홈이 나온다
-import { Bell, CalendarClock, ChevronRight, Landmark } from 'lucide-react'
+import { Bell, CalendarClock, ChevronRight, CircleCheck, CircleX, ClipboardList, Hourglass, Landmark } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, useAction, useApi, useApp, type Row } from '../lib.tsx'
@@ -8,7 +8,8 @@ import { CarArt, Lang, Load } from '../ui.tsx'
 import { usePolling } from './Bookings.tsx'
 import { hasDraft } from './draft.ts'
 import { LocalJobs } from './Inspect.tsx'
-import { ApplyForm, Banner, GROUPS, groupOf, JobList, openGroup, Renew, Who } from './pro-parts.tsx'
+import { ApplyForm, Banner, GROUPS, JobList, openGroup, Renew, Who } from './pro-parts.tsx'
+import { groupOf } from './ProCard.tsx'
 import { leaveSafely } from './store.ts'
 
 const SORTS = { due: (a: Row, b: Row) => a.accept_by.localeCompare(b.accept_by), date: (a: Row, b: Row) => a.slot_start.localeCompare(b.slot_start), price: (a: Row, b: Row) => b.share - a.share }
@@ -32,21 +33,24 @@ function Waiting({ e, regions }: { e: Row; regions: Row[] }) {
     <nav className="menu icons" aria-label={t('cp.v_ready')}>{([['/profile/schedule', CalendarClock, 'cp.st_schedule', set], ['/profile/bank', Landmark, 'cp.st_bank', !!e.bank_account]] as const).map(([to, I, k, ok]) => <Link key={to} to={to}><i><I size={21} aria-hidden /></i><span><b>{t(k)}</b><small className={ok ? 'ok-text' : 'muted'}>{t(ok ? 'cp.st_done' : 'cp.m_unset')}</small></span><ChevronRight size={20} aria-hidden /></Link>)}</nav></div>
 }
 
+const BOX = { new: ClipboardList, work: Hourglass, done: CircleCheck, off: CircleX }
 function Dash({ e, regions, photo }: { e: Row; regions: Row[]; photo?: string }) {
   const { t } = useApp()
   const list = useApi<Row[]>('/check/pro/bookings')
   const [sort, setSort] = useState<Sort>('due')
   usePolling(list.reload)
   const [sp, setSp] = useSearchParams(), on = openGroup(list.data ?? [], sp.get('tab'))
+  // 고를 순서가 없는 0건이나 1건일 때는 정렬 단추를 숨긴다
+  const asks = list.data?.filter((b) => b.status === 'requested').length ?? 0
   return <><section className="phero"><div className="pcard"><Who e={e} photo={photo} regions={regions.length} /></div>
-    <div className="pcount" role="tablist" aria-label={t('cp.h_steps')}>{GROUPS.map((k) => <button key={k} type="button" role="tab" className={k} aria-selected={on === k} onClick={() => setSp({ tab: k }, { replace: true })}><span>{t(`cp.b_${k}`)}</span><b>{list.data?.filter((b) => groupOf(b) === k).length ?? '-'}</b></button>)}</div></section>
+    <div className="pcount" role="tablist" aria-label={t('cp.h_steps')}>{GROUPS.map((k) => { const I = BOX[k]; return <button key={k} type="button" role="tab" className={k} aria-selected={on === k} onClick={() => setSp({ tab: k }, { replace: true })}><I size={20} strokeWidth={2} aria-hidden /><span>{t(`cp.b_${k}`)}</span><b>{list.data?.filter((b) => groupOf(b) === k).length ?? '-'}</b></button> })}</div></section>
     <Banner e={e} />
     {['needs_info', 'rejected'].includes(e.status) && <div className="apply"><Link className="btn wide" to="/profile/edit">{t('cp.fix')}</Link></div>}
     {e.status !== 'suspended' && !ready(e, regions) && <div className="next"><b>{t('cp.need_schedule')}</b><Link className="btn" to="/profile/schedule">{t('cp.schedule')}</Link></div>}
     {/* 진행은 아래 목록이 '확인할 업무'와 '다가오는 검수'로 나뉘어 제목이 따로 있다 */}
     {on !== 'work' && <section className="pnew"><div className="between"><h2>{t(`cp.h_${on}`)}</h2><Renew go={list.reload} label={t('renew_do')} /></div>
-      {on === 'new' && <div className="psort" role="group" aria-label={t('cp.h_sort')}>{(Object.keys(SORTS) as Sort[]).map((k) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{t(`cp.s_${k}`)}</button>)}</div>}</section>}
-    <Load q={list}>{(d: Row[]) => <JobList d={d} on={on} sort={SORTS[sort]} empty={on !== 'new' ? <p className="state">{t(`cp.none_${on}`)}</p>
+      {on === 'new' && asks > 1 && <div className="psort" role="group" aria-label={t('cp.h_sort')}>{(Object.keys(SORTS) as Sort[]).map((k) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{t(`cp.s_${k}`)}</button>)}</div>}</section>}
+    <Load q={list}>{(d: Row[]) => <JobList d={d} on={on} sort={SORTS[sort]} reload={list.reload} empty={on !== 'new' ? <p className="state">{t(`cp.none_${on}`)}</p>
       : <section className="pempty"><EmptyArt /><b>{t('cp.h_empty')}</b><p>{t('cp.h_empty_d')}</p><p className="ptip"><Bell size={19} aria-hidden />{t('cp.h_tip')}</p></section>} />}</Load>
     <LocalJobs /></>
 }

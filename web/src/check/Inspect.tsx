@@ -4,7 +4,8 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { ANSWERS, BASE_PHOTOS, grade, itemsFor, sectionsFor, START_BEFORE, type Item } from '../../../shared/inspection.ts'
 import { api, ApiError, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
-import { Btn, CarTile, Form, Sheet, Stars } from '../ui.tsx'
+import { Btn, Form, Sheet, Stars } from '../ui.tsx'
+import { MakeLogo } from './Brand.tsx'
 import { DisputeView, GradeMark, ReportView } from './Report.tsx'
 import { badOf, field, fuelOf, keepApp, lackOf, localJobs, pendingOf, shotsOf, syncAll, type Field, type Job, type Shot, type View } from './store.ts'
 import { carTitle } from '../../../shared/check.ts'
@@ -211,7 +212,7 @@ export function LocalJobs() {
   const { t, me, date } = useApp()
   const [list, setList] = useState<Job[]>([])
   useEffect(() => { let live = true; const f = () => localJobs(me!.id).then((x) => live && setList(x)); f(); const id = setInterval(f, 3000); return () => { live = false; clearInterval(id) } }, [me])
-  return list.length ? <section><h2>{t('ci.on_phone')}</h2><div className="prows">{list.map((j) => <Link key={j.id} className="job plocal" to={`/inspect/${j.id}`}><CarTile /><span className="grow"><b>{car(j)}</b><span>{date(j.booking.slot_start, { time: true })}</span></span><span className={'end small' + (pendingOf(j) ? ' warn-text' : ' muted')}>{pendingOf(j) ? t('ci.unsent', { n: pendingOf(j) }) : t(j.started ? 'ci.sent_all' : 'ci.ready')}</span><ChevronRight size={20} aria-hidden /></Link>)}</div></section> : null
+  return list.length ? <section><h2>{t('ci.on_phone')}</h2><div className="prows">{list.map((j) => <Link key={j.id} className="job plocal" to={`/inspect/${j.id}`}><span className="mpic"><MakeLogo make={(j.models.find((x) => x.id === j.info.model_id) ?? j.booking.vehicle).make} /></span><span className="grow"><b>{car(j)}</b><span>{date(j.booking.slot_start, { time: true })}</span></span><span className={'end small' + (pendingOf(j) ? ' warn-text' : ' muted')}>{pendingOf(j) ? t('ci.unsent', { n: pendingOf(j) }) : t(j.started ? 'ci.sent_all' : 'ci.ready')}</span><ChevronRight size={20} aria-hidden /></Link>)}</div></section> : null
 }
 /** 예약 상세의 검수 부분: 현장 준비, 이어 하기, 리포트, 문제 제기와 후기 */
 export function FieldPanel({ b, dispute, review, reload }: { b: Row; dispute: Row | null; review: Row | null; reload: () => void }) {

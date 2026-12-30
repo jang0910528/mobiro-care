@@ -155,7 +155,7 @@ try {
     const bid = new URL(link).pathname.split('/').pop()
     await q(`UPDATE check_disputes SET outcome=NULL,resolved_at=NULL,unsolved_at=NULL,replied_at=now() WHERE booking_id=$1`, [bid]); await q(`UPDATE check_bookings SET status='disputed' WHERE id=$1`, [bid])
     await c.goto(link); await c.getByRole('button', { name: '해결됐어요' }).click(); await check(c, 'r9-solved'); await c.getByRole('button', { name: '해결로 끝내기' }).click(); await toast(c); await c.getByText('고객이 해결됐다고 확인함').waitFor(); await check(c, 'r10-solved', true)
-    await e.goto(CHECK + '/pro/working?tab=done'); await e.locator('.pjob', { hasText: 'Vios' }).first().waitFor()
+    await e.goto(CHECK + '/pro/working?tab=done'); await e.locator('.ecard', { hasText: 'Vios' }).first().waitFor()
   })
   await step('두 언어와 화면 크기', async () => {
     const [cs, es] = [await c.context().storageState(), await e.context().storageState()], B = new URL(link).pathname

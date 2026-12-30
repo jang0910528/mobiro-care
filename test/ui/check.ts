@@ -194,7 +194,7 @@ try {
   })
   await step('전문가: 새 예약을 수락하고 일정을 저장한다', async () => {
     const e = await open(360); await e.goto(CHECK + '/pro'); await mailLogin(e, 'chuyengia1@demo.care')
-    await e.locator('.job').first().waitFor(); await e.getByText('활동 중', { exact: true }).waitFor(); await check(e, 'e3-home', true); for (const [x, w] of [['진행', '진행 중인 예약이 없습니다'], ['완료', '완료한 예약이 없습니다'], ['취소', '취소된 예약이 없습니다']]) { await e.getByRole('tab', { name: x }).click(); await e.getByText(w).waitFor() } await e.getByRole('tab', { name: '접수' }).click(); await e.getByRole('button', { name: '금액 높은순', pressed: false }).click(); await e.getByRole('button', { name: '금액 높은순', pressed: true }).waitFor(); await e.locator('.job').first().click()
+    await e.locator('.job').first().waitFor(); await e.getByText('활동 중', { exact: true }).waitFor(); await check(e, 'e3-home', true); for (const [x, w] of [['진행', '진행 중인 예약이 없습니다'], ['완료', '완료한 예약이 없습니다'], ['취소', '취소된 예약이 없습니다']]) { await e.getByRole('tab', { name: x }).click(); await e.getByText(w).waitFor() } await e.getByRole('tab', { name: '접수' }).click(); need(!await e.locator('.psort').count(), '예약이 하나인데 정렬 단추가 보임'); await e.locator('.job').first().click()
     await e.getByText('확정되면 주소와 연락처가 보입니다').waitFor(); await check(e, 'e4-request', true)
     if ((await e.locator('body').innerText()).includes('99 Nguyễn')) problems.push('확정 전에 주소가 보임')
     await e.getByRole('button', { name: '수락하기' }).click(); await e.getByText('입금 대기').first().waitFor(); await check(e, 'e5-accepted')

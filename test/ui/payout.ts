@@ -44,7 +44,7 @@ try {
     await e.goto(CHECK + '/pro/payouts'); await has(e, '정산받을 계좌를 등록하세요', '계좌 안내'); await check(e, 'p1-empty')
     await e.getByRole('link', { name: '계좌 등록하기' }).click()
     await field(e, /은행 이름/).selectOption({ label: 'Techcombank' }); await field(e, /계좌번호/).fill('1903 5566 77'); await field(e, /예금주/).fill('CHUYEN GIA 1'); await check(e, 'p2-bank')
-    await e.getByRole('button', { name: '저장' }).click(); await has(e, /계좌를 확인하고 있습니다/, '확인 대기'); await has(e, /Techcombank, 1903556677/, '등록한 계좌')
+    await e.getByRole('button', { name: '저장' }).click(); await has(e, /계좌 인증을 기다리고 있습니다/, '확인 대기'); await has(e, /Techcombank, 1903556677/, '등록한 계좌')
   })
   await step('관리자: 할 일에서 계좌를 확인한다', async () => {
     await login(a, CARE + '/admin', 'admin@demo.care'); await admin('')
@@ -53,7 +53,7 @@ try {
     await row('Chuyên gia Demo 1').getByRole('button').click(); await sheet.getByRole('button', { name: '계좌 확인' }).click()
     await a.locator('input[type=password]').fill(PW); await a.getByRole('button', { name: /^확인$/ }).click()
     await has(sheet, '확인됨', '계좌 확인 결과')
-    await e.reload(); await has(e, /확인된 계좌입니다/, '확인된 계좌'); if (await e.getByText('계좌를 확인하고 있습니다').count()) problems.push('확인 뒤에도 전문가 화면이 대기 중')
+    await e.reload(); await has(e, /인증된 계좌입니다/, '확인된 계좌'); if (await e.getByText('계좌 인증을 기다리고 있습니다').count()) problems.push('확인 뒤에도 전문가 화면이 대기 중')
   })
   await step('관리자: QR로 송금하고 지급을 등록한다', async () => {
     await admin('/payouts'); await row('Chuyên gia Demo 3').getByRole('button').click()
@@ -79,10 +79,10 @@ try {
     // 진행 관리와 이력
     await e.goto(CHECK + '/pro'); await e.getByRole('tab', { name: '진행', selected: true }).waitFor(); await check(e, 'p7-home'); await e.getByRole('tab', { name: '완료' }).click(); await e.getByRole('heading', { name: '완료 내역' }).waitFor(); if (await e.locator('.job').count() !== Number(await e.locator('.pcount [aria-selected=true] b').innerText())) problems.push('홈 완료 건수가 맞지 않음'); await check(e, 'p7-done'); await e.getByRole('tab', { name: '접수' }).click(); await e.getByText('새로운 예약 신청이 없습니다').waitFor(); await check(e, 'p7-new'); await e.goto(CHECK + '/pro/bookings'); await e.getByText('새로 접수된 예약이 없습니다').waitFor(); need(!await e.locator('.job').count(), '예약 탭에 접수 말고 다른 예약이 보임'); await check(e, 'p7-jobs')
     await e.goto(CHECK + '/pro/working'); for (const x of ['완료', '취소']) { await e.getByRole('tab', { name: x }).click(); await e.waitForFunction((x: string) => { const b = document.querySelector('.pseg [aria-selected=true]') as HTMLElement | null, n = document.querySelectorAll('.job').length; return b?.innerText.includes(x) && n > 0 && n === Number(b.querySelector('small')?.textContent) }, x).catch(() => problems.push(x + ' 건수가 맞지 않음')) } await check(e, 'p7-off')
-    await e.goto(CHECK + '/pro/working'); await e.locator('.wcard').first().waitFor(); await check(e, 'p7-work'); await e.getByRole('tab', { name: '전체 이력' }).click(); await e.locator('.hist details').first().waitFor()
-    await e.getByLabel('검색').fill('없는차'); await e.getByText('조건에 맞는 이력이 없습니다').waitFor(); await e.getByLabel('검색').fill('K-DEMO'); await e.locator('.hist summary').first().click(); await e.locator('.hist .events li').first().waitFor(); await check(e, 'p7-history'); await e.goto(CHECK + '/pro/payouts')
+    await e.goto(CHECK + '/pro/working'); await e.locator('.wcard').first().waitFor(); await check(e, 'p7-work'); await e.getByRole('tab', { name: '전체 이력' }).click(); await e.locator('.hist .ecard').first().waitFor()
+    await e.getByLabel('검색').fill('없는차'); await e.getByText('조건에 맞는 이력이 없습니다').waitFor(); await e.getByLabel('검색').fill('K-DEMO'); await e.waitForURL(/q=K-DEMO/); await e.locator('.hist .ecard').first().waitFor(); await check(e, 'p7-history'); await e.locator('.hist .ecard').first().click(); await e.locator('.efoldcard summary').click(); await e.locator('.efoldcard li').first().waitFor(); await e.goto(CHECK + '/pro/payouts')
     await e.locator('details summary').first().click(); await check(e, 'p7-pro')
-    await e.locator('details .link').first().click(); await has(e, /에 지급했습니다/, '예약의 지급 상태'); await has(e, '모비로 이용료 40%', '이용료 이름과 비율'); await check(e, 'p8-booking')
+    await e.locator('details .link').first().click(); await has(e, /에 지급했습니다/, '예약의 지급 상태'); await has(e, '모비로 이용료 (40%)', '이용료 이름과 비율'); await check(e, 'p8-booking')
     await e.goto(CHECK + '/pro/notifications'); await has(e, /정산이 등록되었습니다. 보낸 금액 406\.500/, '지급 알림')
   })
   await step('관리자: 문제 제기를 결정할 때 전문가 지급액을 함께 본다', async () => {

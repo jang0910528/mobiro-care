@@ -44,6 +44,11 @@ export async function payOf(db: Db, id: string): Promise<Row | null> {
   const j = jobOf(b), p = b.payout_id && await one('SELECT id,at,bank_ref FROM check_payouts WHERE id=$1', [b.payout_id], db)
   return { state: j.state, amount: j.amount, kept: j.kept, reason: j.reason, custom: j.custom, ready_at: j.ready_at, payday: j.state === 'window' || j.state === 'ready' ? payday(j.ready_at, (await settings(db)).check_payout_weekday) : null, payout: p || null }
 }
+/** 끝난 예약들의 지급 상태를 한꺼번에. 목록 카드에 쓴다 */
+export async function paysOf(db: Db, ids: string[]): Promise<Map<string, Row>> {
+  const rows = await q(`${JOBS} WHERE b.id=ANY($1) AND b.status=ANY($2)`, [ids, ENDED], db)
+  return new Map(rows.map((b) => { const j = jobOf(b); return [b.id, { state: j.state, amount: j.amount }] }))
+}
 /** 이미 지급한 예약의 돈이 달라지면 막는다. 예약의 돈을 바꾸는 모든 길의 끝에서 부른다 */
 export async function guardPaid(db: Db, id: string): Promise<void> {
   const b = must(await one(`${JOBS} WHERE b.id=$1`, [id], db))

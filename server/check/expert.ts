@@ -2,10 +2,10 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { CHECK_ROW, checkEvents, lockCheck, moveCheck, refundFor, viewFor } from './bookings.ts'
 import { CHECK_ACTIVE, CHECK_CLASSES, CHECK_EQUIPMENT, CHECK_TZ, EXPERT_MIN_YEARS } from '../../shared/check.ts'
-import { addDays, audit, fail, localToUtc, must, one, pool, q, track, tx, type Db } from '../core.ts'
+import { addDays, audit, fail, localToUtc, must, one, pool, q, track, tx, type Db, type Row } from '../core.ts'
 import { attach, fileIds, filesOf } from '../files.ts'
 import { afterOf } from './after.ts'
-import { bank, payOf, saveBank } from './payouts.ts'
+import { bank, payOf, paysOf, saveBank } from './payouts.ts'
 import { day, idOf, money, need, regionFor, text, uuid } from '../http.ts'
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
@@ -85,11 +85,12 @@ export default async function (app: FastifyInstance) {
     return { ok: true }
   })
 
-  // 예약함
+  // 예약함. 끝난 예약에는 지급 상태를 함께 준다
+  const cards = async (rows: Row[]): Promise<Row[]> => { const pays = await paysOf(pool, rows.map((b) => b.id)); return rows.map((b) => ({ ...viewFor(b, 'expert'), pay: pays.get(b.id) ?? null })) }
   app.get('/api/check/pro/bookings', async (req) => {
     const { expert } = await expertOf(req)
     // 끝난 예약이 많아도 진행 중인 예약은 빠지지 않는다. 오래된 것은 진행 이력에서 찾는다
-    return (await q(`${CHECK_ROW} WHERE b.expert_id=$1 ORDER BY (b.status=ANY($2)) DESC, b.slot_start DESC LIMIT 200`, [expert.id, CHECK_ACTIVE])).map((b) => viewFor(b, 'expert'))
+    return cards(await q(`${CHECK_ROW} WHERE b.expert_id=$1 ORDER BY (b.status=ANY($2)) DESC, b.slot_start DESC LIMIT 200`, [expert.id, CHECK_ACTIVE]))
   })
   // 진행 이력: 달과 검색어로 찾고, 예약마다 언제 무엇이 바뀌었는지 함께 준다
   app.get('/api/check/pro/history', async (req) => {
@@ -99,7 +100,7 @@ export default async function (app: FastifyInstance) {
     const rows = await q(`${CHECK_ROW} WHERE b.expert_id=$1 AND ($2::timestamptz IS NULL OR (b.slot_start>=$2 AND b.slot_start<$3))
       AND ($4='' OR strpos(lower(concat_ws(' ', b.code, b.vehicle->>'make', b.vehicle->>'model', b.vehicle->>'year', cu.name)), lower($4))>0) ORDER BY b.slot_start DESC LIMIT 101`, [expert.id, from, to, f.q])
     const events = await q('SELECT booking_id,from_status,to_status,actor_role,note,at FROM check_booking_events WHERE booking_id=ANY($1) ORDER BY id', [rows.map((b) => b.id)])
-    return { more: rows.length > 100, rows: rows.slice(0, 100).map((b) => ({ ...viewFor(b, 'expert'), events: events.filter((e) => e.booking_id === b.id) })) }
+    return { more: rows.length > 100, rows: (await cards(rows.slice(0, 100))).map((b) => ({ ...b, events: events.filter((e) => e.booking_id === b.id) })) }
   })
   app.get('/api/check/pro/bookings/:id', async (req) => {
     const { expert } = await expertOf(req)
