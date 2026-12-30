@@ -24,6 +24,15 @@ describe('mobiro.co에서 넘어온 요청', () => {
     for (const p of ['/check', '/check/bookings', '/check/expert/apply']) { const r = await visit(p); assert.equal(r.status, 200, p); assert.match(await r.text(), /MOBIRO CHECK/) }
     assert.match((await visit('/check/sw.js')).headers.get('content-type')!, /javascript/)
   })
+  it('경로 /check*, /care*에 함께 걸리는 모비로의 주소는 손대지 않고 모비로로 보낸다', { skip }, async (t) => {
+    for (const p of ['/check?utm_source=pwa', '/care?x=1']) assert.match(await (await visit(p)).text(), /MOBIRO C(HECK|are)/, p)
+    const sent: Request[] = []
+    t.mock.method(globalThis, 'fetch', async (r: Request) => { sent.push(r); return new Response('모비로') })
+    for (const p of ['/checkin?a=1', '/careers', '/check-up/x']) {
+      const req = new Request(SITE + p, { headers: { cookie: 'mobiro_session=1' } })
+      assert.equal(await (await worker.fetch(req, { APP, PROXY_KEY: KEY })).text(), '모비로'); assert.equal(sent.at(-1), req, p)
+    }
+  })
   it('관리자와 정비예약도 mobiro.co에서 열리고, 부르는 파일이 모두 그 아래에 있다', { skip }, async () => {
     for (const [p, name, at] of [['/check/admin', 'MOBIRO Admin', '/check/'], ['/check/admin/bookings', 'MOBIRO Admin', '/check/'], ['/care', 'MOBIRO Care', '/care/'], ['/care/gara?category=1', 'MOBIRO Care', '/care/'], ['/care/partner/settings', 'MOBIRO Care Partner', '/care/']]) {
       const r = await visit(p!), html = await r.text(); assert.equal(r.status, 200, p); assert.equal(/<title>(.*?)</.exec(html)?.[1], name, p)

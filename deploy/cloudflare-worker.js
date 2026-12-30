@@ -3,7 +3,10 @@
 const OURS = /^(care_|zalo_|mobiro_join$)/
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url), headers = new Headers(request.headers)
+    const url = new URL(request.url)
+    // 경로 /check*, /care*는 /check?…도 받으려고 넓게 잡은 것이다. /checkin처럼 우리 것이 아닌 주소는 그대로 모비로로 보낸다
+    if (!/^\/(check|care)(\/|$)/.test(url.pathname)) return fetch(request)
+    const headers = new Headers(request.headers)
     // 모비로 앱의 쿠키는 넘기지 않는다
     const cookies = (headers.get('cookie') ?? '').split(/;\s*/).filter((c) => OURS.test(c.split('=')[0]))
     if (cookies.length) headers.set('cookie', cookies.join('; ')); else headers.delete('cookie')
