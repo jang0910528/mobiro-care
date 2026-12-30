@@ -1,4 +1,4 @@
-import { Check, ChevronRight, CloudOff, ImagePlus, RefreshCw, X } from 'lucide-react'
+import { CalendarDays, Camera, Check, ChevronRight, CircleHelp, ClipboardCheck, CloudOff, ImagePlus, List, MessageCircle, Minus, RefreshCw, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { ANSWERS, BASE_PHOTOS, grade, itemsFor, sectionsFor, START_BEFORE, type Item } from '../../../shared/inspection.ts'
@@ -6,6 +6,8 @@ import { api, ApiError, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { Btn, Form, Sheet, Stars } from '../ui.tsx'
 import { MakeLogo } from './Brand.tsx'
+import { GroupIcon } from './parts.tsx'
+import { useLeft } from './ProCard.tsx'
 import { DisputeView, GradeMark, ReportView } from './Report.tsx'
 import { badOf, field, fuelOf, keepApp, lackOf, localJobs, pendingOf, shotsOf, syncAll, type Field, type Job, type Shot, type View } from './store.ts'
 import { carTitle } from '../../../shared/check.ts'
@@ -50,13 +52,25 @@ function SyncLine({ f, v }: { f: Field; v: View }) {
             : <><RefreshCw size={16} aria-hidden /><span>{t('ci.sending', { n })}</span></>}
   </div>
 }
+const ICONS = { ok: Check, caution: TriangleAlert, defect: X, unknown: CircleHelp, na: Minus }
+const RowIcon = ({ code }: { code: string }) => <span className="itile" aria-hidden>{code === 'car' ? <ClipboardCheck size={22} strokeWidth={1.7} /> : code === 'photos' ? <Camera size={22} strokeWidth={1.7} /> : code === 'opinion' ? <MessageCircle size={22} strokeWidth={1.7} /> : <GroupIcon code={code} size={22} />}</span>
+/** 검수할 차. 시작 전 화면과 목록 맨 위에 보인다 */
+function CarHead({ j }: { j: Job }) {
+  const { date } = useApp()
+  return <div className="icar"><span className="mpic"><MakeLogo make={(j.models.find((x) => x.id === j.info.model_id) ?? j.booking.vehicle).make} /></span><span><b>{car(j)}</b><span><CalendarDays size={17} strokeWidth={1.8} aria-hidden />{date(j.booking.slot_start, { time: true, long: true })}</span></span></div>
+}
+/** 리포트를 발행해야 하는 때와 남은 시간 */
+function Due({ at }: { at: string }) {
+  const { t, date } = useApp(), m = useLeft(at)
+  return <div className="next idue"><b>{t('ci.due', { at: date(at, { time: true }) })}</b><span className={'duechip' + (m ? m <= 120 ? ' soon' : '' : ' over')}>{t(m ? 'ci.due_left' : 'ci.due_over', { h: Math.floor(m / 60), m: m % 60 })}</span></div>
+}
 function Thumb({ f, s, onDrop }: { f: Field; s: Shot; onDrop?: () => void }) {
   const { t } = useApp()
   const [u, setU] = useState('')
   useEffect(() => { let live = true; f.url(s).then((x) => live && setU(x)); return () => { live = false } }, [f, s])
   return <span className={'thumb' + (s.bad ? ' failed' : '')}>{u ? <img src={u} alt="" /> : <span />}{onDrop && <button type="button" aria-label={t('remove')} onClick={onDrop}><X size={16} /></button>}</span>
 }
-function Shoot({ f, j, item, label }: { f: Field; j: Job; item: string; label: string }) {
+function Shoot({ f, j, item, label, slim }: { f: Field; j: Job; item: string; label: string; slim?: boolean }) {
   const { t, toast } = useApp()
   const [busy, setBusy] = useState(false)
   const list = shotsOf(j, item)
@@ -64,7 +78,7 @@ function Shoot({ f, j, item, label }: { f: Field; j: Job; item: string; label: s
     setBusy(true)
     try { for (const x of Array.from(files ?? [])) await f.shoot(item, x) } catch (e) { toast(t('err.' + (e instanceof ApiError ? e.code : 'server_error')), true) } finally { setBusy(false) }
   }
-  return <div className="files">{list.map((s) => <Thumb key={s.id} f={f} s={s} onDrop={() => f.drop(s.id)} />)}
+  return <div className={'files' + (slim && !list.length ? ' slim' : '')}>{list.map((s) => <Thumb key={s.id} f={f} s={s} onDrop={() => f.drop(s.id)} />)}
     {list.length < 6 && <label className="pick">{busy ? <span className="spinner small" /> : <ImagePlus size={20} aria-hidden />}<span>{t('ci.photo')}</span><input type="file" accept="image/*" multiple aria-label={`${label} ${t('ci.photo')}`} onChange={(e) => { add(e.target.files); e.target.value = '' }} /></label>}
     {list.some((s) => s.bad) && <p className="error">{t('ci.photo_bad')}</p>}</div>
 }
@@ -88,18 +102,20 @@ function Text({ value, onSave, area, ...p }: { value: string; onSave: (v: string
 const Money = ({ label, value, onSave }: { label: string; value: number | null; onSave: (v: number | null) => void }) =>
   <label className="field">{label}<input inputMode="numeric" value={value == null ? '' : value.toLocaleString('vi-VN')} onChange={(e) => { const d = e.target.value.replace(/\D/g, '').slice(0, 11); onSave(d ? Number(d) : null) }} /></label>
 
-function Card({ f, j, item, lack, show }: { f: Field; j: Job; item: Item; lack?: string[]; show: boolean }) {
+const AnswerIcon = ({ x }: { x: keyof typeof ICONS }) => { const I = ICONS[x]; return <I size={20} strokeWidth={2.2} aria-hidden /> }
+function Card({ f, j, item, n, lack, show }: { f: Field; j: Job; item: Item; n: number; lack?: string[]; show: boolean }) {
   const { t, L, lang } = useApp()
   const a = j.answers[item.code], sec = j.content.sections.find((s) => s.code === item.section)!
   const bad = a?.answer === 'caution' || a?.answer === 'defect'
-  return <article className="icard" id={item.code}>
-    <h3>{L(item, 'name')}<span className={'weight ' + item.weight}>{t(`cr.w_${item.weight}`)}</span></h3><p className="small muted">{L(item, 'how')}</p>
-    <div className={'answers' + (item.na ? ' five' : '')} role="group" aria-label={L(item, 'name')}>{ANSWERS.filter((x) => x !== 'na' || item.na).map((x) => <button type="button" key={x} className={x} aria-pressed={a?.answer === x} onClick={() => f.answer(item, { answer: x })}>{t(`cr.a_${x}`)}</button>)}</div>
+  const said = show || (a?.answer && !lack?.includes('unanswered'))
+  return <article className={'icard' + (said && lack ? ' short' : '')} id={item.code}>
+    <h3><span><i>{n}</i>{L(item, 'name')}</span><span className={'weight ' + item.weight}>{t(`cr.w_${item.weight}`)}</span></h3><p className="small muted">{L(item, 'how')}</p>
+    <div className={'answers' + (item.na ? ' five' : '')} role="group" aria-label={L(item, 'name')}>{ANSWERS.filter((x) => x !== 'na' || item.na).map((x) => <button type="button" key={x} className={x} aria-pressed={a?.answer === x} onClick={() => f.answer(item, { answer: x })}><AnswerIcon x={x} />{t(`cr.a_${x}`)}</button>)}</div>
     {bad && <div className="chips">{sec.phrases.map((p) => <label key={p.code} className="chip"><input type="checkbox" checked={a.phrases.includes(p.code)} onChange={(e) => f.answer(item, { phrases: e.target.checked ? [...a.phrases, p.code] : a.phrases.filter((x) => x !== p.code) })} />{p[lang]}</label>)}</div>}
     {a?.answer && a.answer !== 'na' && (a.answer !== 'ok' || a.note) && <label className="field">{t(a.answer === 'unknown' ? 'ci.reason' : 'ci.memo')}<Text area maxLength={1000} value={a.note} onSave={(note) => f.answer(item, { note })} /><small className="muted">{t('ci.no_names')}</small></label>}
     {bad && <div className="two"><Money label={t('ci.cost_min')} value={a.cost_min} onSave={(cost_min) => f.answer(item, { cost_min })} /><Money label={t('ci.cost_max')} value={a.cost_max} onSave={(cost_max) => f.answer(item, { cost_max })} /></div>}
-    {(a?.answer || shotsOf(j, item.code).length > 0) && <Shoot f={f} j={j} item={item.code} label={L(item, 'name')} />}
-    {(show || (a?.answer && !lack?.includes('unanswered'))) && lack?.map((x) => <p key={x} className="lack">{t(`ci.lack_${x}`)}</p>)}
+    {(a?.answer || shotsOf(j, item.code).length > 0) && <Shoot f={f} j={j} item={item.code} label={L(item, 'name')} slim={!bad} />}
+    {said && lack?.map((x) => <p key={x} className="lack">{t(`ci.lack_${x}`)}</p>)}
   </article>
 }
 function CarForm({ f, j }: { f: Field; j: Job }) {
@@ -133,7 +149,7 @@ function Publish({ f, v }: { f: Field; v: View }) {
   const [ask, setAsk] = useState<Row | null>(null)
   const { busy, run } = useAction()
   const again = j.edition > 0
-  return <section><h2>{t(again ? 'ci.publish_again' : 'ci.publish')}</h2>{n > 0 && <p className="note warn">{t('ci.publish_wait', { n })}</p>}
+  return <section className="ipublish"><h2>{t(again ? 'ci.publish_again' : 'ci.publish')}</h2>{n > 0 && <p className="note warn">{t('ci.publish_wait', { n })}</p>}
     <Form submit={t(again ? 'ci.publish_again' : 'ci.publish')} init={{ name: me!.name }} fields={[...(again ? [{ k: 'reason', label: t('ci.revise_reason'), type: 'area' as const, req: true, hint: t('ci.revise_hint') }] : []), { k: 'name', label: t('ci.sign_name'), req: true }, { k: 'agree', type: 'check', req: true, label: t('ci.sign_agree') }]}
       onSubmit={async (x) => { if (!path) throw new ApiError('sign_required'); setAsk({ name: x.name, agree: true, reason: x.reason ?? '', signature: path }) }}>{() => <Sign onChange={setPath} />}</Form>
     {ask && <Sheet title={t('ci.publish_ask')} onClose={() => setAsk(null)}><p>{t('ci.publish_note')}</p>{ask.draft_read != null && <><p className="note warn">{t('ci.draft_same')}</p><p className="pre">{j.info.summary}</p><label className="check"><input type="checkbox" checked={ask.draft_read} onChange={(e) => setAsk({ ...ask, draft_read: e.target.checked })} /><span>{t('ci.draft_read')}</span></label></>}<Btn busy={busy} disabled={ask.draft_read === false} className="wide" onClick={() => run(async () => { try { await f.publish(ask as any) } catch (e) { if (e instanceof ApiError && e.code === 'draft_unread') return setAsk({ ...ask, draft_read: false }); setAsk(null); throw e } toast(t('ci.published')); nav(`/bookings/${j.id}`, { replace: true }) })}>{t('ci.publish')}</Btn></Sheet>}
@@ -145,22 +161,26 @@ function Overview({ f, v }: { f: Field; v: View }) {
   const [ask, setAsk] = useState(false)
   if (!j.started) {
     const from = Date.parse(j.booking.slot_start) - START_BEFORE, early = Date.now() < from
-    return <><section><h2>{t('ci.before')}</h2><CarForm f={f} j={j} /></section><div className="dock">{early ? <Btn disabled>{t('ci.start_from', { at: date(new Date(from), { time: true }) })}</Btn> : <Btn onClick={() => f.begin(lang)}>{t('ci.start')}</Btn>}</div></>
+    return <><section className="ihead"><CarHead j={j} /></section><section><h2>{t('ci.before')}</h2><CarForm f={f} j={j} /></section><div className="dock">{early ? <Btn disabled>{t('ci.start_from', { at: date(new Date(from), { time: true }) })}</Btn> : <Btn onClick={() => f.begin(lang)}>{t('ci.start')}</Btn>}</div></>
   }
   const lack = lackOf(j), writing = st === 'reporting' || j.revising || j.finish
-  const row = (to: string, name: string, done: number, all: number, left: number) => <Link key={to} className="job" to={`/inspect/${j.id}/${to}`}><span className="grow"><b>{name}</b><span className="small muted">{done}/{all}</span></span>{left > 0 ? <span className="left">{t('ci.left', { n: left })}</span> : <Check size={20} className="teal" aria-label={t('ci.done')} />}<ChevronRight size={18} aria-hidden /></Link>
+  const all = lack.items.length, seen = all - lack.unanswered, pct = Math.floor((seen / all) * 100)
+  const count = (x: string) => lack.items.filter((i) => j.answers[i.code]?.answer === x).length
+  const secs = sectionsFor(j.content, fuelOf(j)).map((s) => ({ to: s.code, name: L(s, 'name'), done: s.items.filter((i) => j.answers[i.code]?.answer).length, all: s.items.length, left: s.items.filter((i) => lack.byItem.has(i.code)).length, bad: s.items.filter((i) => ['caution', 'defect'].includes(j.answers[i.code]?.answer ?? '')).length }))
+  const base = [{ to: 'car', name: t('ci.car'), done: 3 - lack.car, all: 3, left: lack.car, bad: 0 }, { to: 'photos', name: t('ci.photos'), done: BASE_PHOTOS.length - lack.base.length, all: BASE_PHOTOS.length, left: lack.base.length, bad: 0 }]
+  const last = [{ to: 'opinion', name: t('cr.opinion'), done: lack.summary ? 0 : 1, all: 1, left: lack.summary ? 1 : 0, bad: 0 }]
+  // 바로 이어서 할 곳. 현장에서는 답하지 않은 곳만, 리포트를 쓸 때는 빠진 것이 있는 곳을 고른다
+  const go = writing ? [...base, ...secs, ...last].find((x) => x.left) : [...base, ...secs].find((x) => x.done < x.all)
+  const list = (head: string, rows: typeof secs) => <div className="igroup"><h2>{head}</h2><div className="rows">{rows.map((x) => <Link key={x.to} className={'job' + (x.left ? '' : ' full')} to={`/inspect/${j.id}/${x.to}`}><RowIcon code={x.to} /><span className="grow"><b>{x.name}</b><span className="small muted">{x.done}/{x.all}{x.bad > 0 && <em>{t('ci.found', { n: x.bad })}</em>}</span></span>{x.left > 0 ? <span className={'left' + (x.done ? '' : ' idle')}>{t('ci.left', { n: x.left })}</span> : <Check size={16} strokeWidth={3} className="fine" aria-label={t('ci.done')} />}<ChevronRight size={18} aria-hidden /></Link>)}</div></div>
+  const onward = go && <Link className="btn" to={`/inspect/${j.id}/${go.to}`}>{t('ci.go_on', { v: go.name })}</Link>
   return <>
-    {j.reportDue && !j.revising && <div className="next"><b>{t('ci.due', { at: date(j.reportDue, { time: true }) })}</b></div>}
-    <section><p className="when">{t('ci.progress', { n: lack.items.length - lack.unanswered, all: lack.items.length })}</p><progress max={lack.items.length} value={lack.items.length - lack.unanswered} aria-label={t('ci.items')} /></section>
-    <div className="rows">
-      {row('car', t('ci.car'), 3 - lack.car, 3, lack.car)}
-      {row('photos', t('ci.photos'), BASE_PHOTOS.length - lack.base.length, BASE_PHOTOS.length, lack.base.length)}
-      {sectionsFor(j.content, fuelOf(j)).map((s) => row(s.code, L(s, 'name'), s.items.filter((i) => j.answers[i.code]?.answer).length, s.items.length, s.items.filter((i) => lack.byItem.has(i.code)).length))}
-      {row('opinion', t('cr.opinion'), lack.summary ? 0 : 1, 1, lack.summary ? 1 : 0)}
-    </div>
+    {j.reportDue && !j.revising && <Due at={j.reportDue} />}
+    <section className="ihead"><CarHead j={j} /><div className="ipct"><p className="when">{t('ci.progress', { n: seen, all })}</p><b>{pct}%</b></div><progress max={all} value={seen} aria-label={t('ci.items')} />
+      <dl className="ifound">{(['defect', 'caution', 'unknown'] as const).map((x) => <div key={x} className={x + (count(x) ? '' : ' none')}><dt>{t(`cr.a_${x}`)}</dt><dd>{count(x)}</dd></div>)}</dl></section>
+    {list(t('ci.g_base'), base)}{list(t('ci.g_items'), secs)}{list(t('ci.g_last'), last)}
     <section><h2>{t('ci.preview')}</h2>{lack.unanswered ? <p className="muted">{t('ci.preview_later')}</p> : <><GradeMark r={grade(lack.items.map((i) => ({ weight: i.weight, answer: j.answers[i.code].answer! })))} /><p className="note">{t('ci.preview_note')}</p></>}</section>
-    {!writing ? <div className="dock"><Btn disabled={lack.onsite > 0} onClick={() => setAsk(true)}>{lack.onsite ? t('ci.finish_left', { n: lack.onsite }) : t('ci.finish')}</Btn></div>
-      : lack.all ? <p className="state">{t('ci.publish_left', { n: lack.all })}</p> : j.finish ? <p className="state">{t('ci.finish_wait')}</p> : <Publish f={f} v={v} />}
+    {!writing ? <div className="dock idock">{lack.onsite ? <><p>{t('ci.finish_left', { n: lack.onsite })}</p>{onward}</> : <Btn onClick={() => setAsk(true)}>{t('ci.finish')}</Btn>}</div>
+      : lack.all ? <div className="dock idock"><p>{t('ci.publish_left', { n: lack.all })}</p>{onward}</div> : j.finish ? <p className="state">{t('ci.finish_wait')}</p> : <Publish f={f} v={v} />}
     {ask && <Sheet title={t('ci.finish')} onClose={() => setAsk(false)}><p>{t('ci.finish_note')}</p><Btn className="wide" onClick={() => { f.finish(); setAsk(false) }}>{t('ci.finish')}</Btn></Sheet>}
   </>
 }
@@ -183,12 +203,15 @@ function Part({ f, j, part }: { f: Field; j: Job; part: string }) {
     const first = items.find((i) => lack.byItem.has(i.code))
     if (first && !show) { setShow(true); document.getElementById(first.code)?.scrollIntoView({ block: 'center' }) } else nav(next ? `/inspect/${j.id}/${next}` : `/inspect/${j.id}`, { replace: true })
   }
+  const at = order.indexOf(part) + 1, told = items.filter((i) => j.answers[i.code]?.answer).length
+  const [n, of] = s ? [told, items.length] : part === 'photos' ? [BASE_PHOTOS.length - lack.base.length, BASE_PHOTOS.length] : part === 'car' ? [3 - lack.car, 3] : [lack.summary ? 0 : 1, 1]
   return <>
+    <div className="ipos"><span>{t('ci.step', { n: at, all: order.length })}</span><progress max={of} value={n} aria-label={t('ci.items')} /><b>{n}/{of}</b></div>
     {part === 'car' && <section><CarForm f={f} j={j} /></section>}
-    {part === 'photos' && <section><p className="note">{t('ci.photos_note')}</p>{BASE_PHOTOS.map((b) => { const name = t(b === 'engine' && fuelOf(j) === 'ev' ? 'cr.p_frunk' : `cr.p_${b}`); return <div className="icard" key={b}><h3>{name}</h3>{b === 'cover' && <p className="small muted">{t('ci.cover_how')}</p>}<Shoot f={f} j={j} item={'base:' + b} label={name} /></div> })}</section>}
-    {part === 'opinion' && <section><p className="note">{t('ci.opinion_note')}</p><label className="field">{t('cr.opinion')}<Text area maxLength={4000} name="summary" readOnly={drafting} value={j.info.summary} onSave={(summary) => f.info({ summary })} /></label>{j.ai && <Draft f={f} j={j} lock={setDrafting} />}<label className="field">{t('ci.opinion_lang')}<select value={j.info.lang} onChange={(e) => f.info({ lang: e.target.value as 'ko' })}><option value="vi">Tiếng Việt</option><option value="ko">한국어</option></select></label></section>}
-    {s && <section>{items.map((i) => <Card key={i.code} f={f} j={j} item={i} lack={lack.byItem.get(i.code)} show={show} />)}{rest > 0 && <Btn kind="line" className="wide" onClick={() => f.restOk(items)}>{t('ci.rest_ok', { n: rest })}</Btn>}</section>}
-    <div className="dock"><Btn onClick={go}>{next ? t('ci.next', { v: secs.find((x) => x.code === next) ? L(secs.find((x) => x.code === next), 'name') : t(`ci.${next}`) }) : t('ci.to_list')}</Btn></div>
+    {part === 'photos' && <section className="iphotos"><p className="note">{t('ci.photos_note')}</p>{BASE_PHOTOS.map((b) => { const name = t(b === 'engine' && fuelOf(j) === 'ev' ? 'cr.p_frunk' : `cr.p_${b}`); return <div className={'icard' + (lack.base.includes(b) ? '' : ' full')} key={b}><h3>{name}{!lack.base.includes(b) && <Check size={16} strokeWidth={3} className="fine" aria-label={t('ci.done')} />}</h3>{b === 'cover' && <p className="small muted">{t('ci.cover_how')}</p>}<Shoot f={f} j={j} item={'base:' + b} label={name} /></div> })}</section>}
+    {part === 'opinion' && <section className="iopinion"><p className="note">{t('ci.opinion_note')}</p><label className="field">{t('cr.opinion')}<Text area maxLength={4000} name="summary" readOnly={drafting} value={j.info.summary} onSave={(summary) => f.info({ summary })} /><small className={lack.summary ? 'short' : ''}>{t('ci.count', { n: j.info.summary.trim().length })}</small></label>{j.ai && <Draft f={f} j={j} lock={setDrafting} />}<label className="field">{t('ci.opinion_lang')}<select value={j.info.lang} onChange={(e) => f.info({ lang: e.target.value as 'ko' })}><option value="vi">Tiếng Việt</option><option value="ko">한국어</option></select></label></section>}
+    {s && <section className="icards">{items.map((i, k) => <Card key={i.code} n={k + 1} f={f} j={j} item={i} lack={lack.byItem.get(i.code)} show={show} />)}{rest > 0 && <Btn kind="line" className="wide" onClick={() => f.restOk(items)}>{t('ci.rest_ok', { n: rest })}</Btn>}</section>}
+    <div className="dock">{next && <Link className="ilist" to={`/inspect/${j.id}`} replace aria-label={t('ci.to_list')}><List size={22} aria-hidden /></Link>}<Btn onClick={go}>{next ? t('ci.next', { v: secs.find((x) => x.code === next) ? L(secs.find((x) => x.code === next), 'name') : t(`ci.${next}`) }) : t('ci.to_list')}</Btn></div>
   </>
 }
 export function Inspect() {
@@ -197,7 +220,7 @@ export function Inspect() {
   const { f, v, tried, error } = useField(id!)
   const { busy, run } = useAction()
   const j = v.job
-  const title = !j ? t('ci.title') : part && j.content.sections.some((s) => s.code === part) ? L(j.content.sections.find((s) => s.code === part), 'name') : part === 'photos' || part === 'car' ? t(`ci.${part}`) : part === 'opinion' ? t('cr.opinion') : car(j)
+  const title = !j ? t('ci.title') : part && j.content.sections.some((s) => s.code === part) ? L(j.content.sections.find((s) => s.code === part), 'name') : part === 'photos' || part === 'car' ? t(`ci.${part}`) : part === 'opinion' ? t('cr.opinion') : t('ci.title')
   let body: ReactNode
   if (v.block === 'other_tab') body = <p className="state">{t('ci.other_tab')}</p>
   else if (v.block === 'closed') body = <div className="state"><p>{t('ci.closed')}</p>{j && <><p className="bad-text">{t('ci.lost', { n: pendingOf(j) })}</p><Btn kind="line" onClick={() => f.forget()}>{t('ci.erase')}</Btn></>}<Link className="btn" to={`/bookings/${id}`}>{t('ck.booking')}</Link></div>

@@ -39,6 +39,22 @@ const login = async (p: any, email: string) => {
   await p.locator('form button[type=submit]').click()
   await p.locator('input[type=password]').waitFor({ state: 'detached' })
 }
+/** 휴대전화 폭과 두 언어에서 글자가 잘리거나 겹치지 않고, 저장·전송 상태가 제목 줄에 가리지 않는다 */
+const look = async (p: any, name: string) => {
+  const was = p.viewportSize()
+  for (const [w, lang] of [[320, 'vi'], [390, 'ko'], [768, 'ko']] as const) {
+    await p.evaluate((l: string) => localStorage.setItem('lang', l), lang); await p.setViewportSize({ width: w, height: 844 }); await p.reload(); await p.locator('.syncline').waitFor(); await p.waitForTimeout(150)
+    await p.evaluate(() => scrollTo(0, 500)); await check(p, `v-${name}-${w}`)
+    const bad = await p.evaluate(() => {
+      const r = (q: string) => document.querySelector(q)!.getBoundingClientRect(), out: string[] = []
+      if (r('.syncline').top < r('.bar').bottom - 1) out.push('저장 상태가 제목 줄에 가림')
+      for (const e of document.querySelectorAll('.answers button, .left, .weight, .ifound div, .dock .btn, .igroup .grow, .ipos')) if (e.scrollWidth > e.clientWidth + 1) out.push('글자가 넘침: ' + e.className + ' ' + e.textContent)
+      return out
+    })
+    problems.push(...bad.map((x: string) => `${name} ${w}: ${x}`)); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(100); await p.screenshot({ path: `${OUT}/v-${name}-${w}-top.png`, fullPage: true })
+  }
+  await p.evaluate(() => localStorage.setItem('lang', 'ko')); await p.setViewportSize(was); await p.reload(); await p.locator('.syncline').waitFor()
+}
 const step = async (n: string, f: () => Promise<void>) => { const t = Date.now(); await f(); console.log('✔', n, Date.now() - t + 'ms') }
 const jpg = async (i: number) => ({ name: `p${i}.jpg`, mimeType: 'image/jpeg', buffer: await sharp({ create: { width: 1200, height: 900, channels: 3, background: { r: 40 + i * 20, g: 110, b: 140 } } }).jpeg().toBuffer() })
 const toast = (p: any) => p.locator('.toast:not(.bad)').first().waitFor()
@@ -87,7 +103,8 @@ try {
     need(p.inspection.vehicle.year === 2021 && p.inspection.vehicle.fuel === 'gasoline', '연식이나 연료가 전송되지 않음'); need(p.inspection.odometer === 61500 && p.booking.status === 'inspecting', '시작이나 주행거리가 전송되지 않음')
   })
   await step('응답을 잃어도 두 번 저장되지 않는다', async () => {
-    await e.goto(`${CHECK}/pro/inspect/${id}/photos`); await e.locator('.icard').first().waitFor()
+    await e.goto(`${CHECK}/pro/inspect/${id}`); await look(e, 'list'); await e.locator('.dock .btn', { hasText: '이어서 확인: ' }).click(); await e.locator('.answers').first().waitFor(); need(await e.locator('.answers:not(:has([aria-pressed=true]))').count(), '이어서 할 곳이 아닌 데로 감'); await e.locator('.ilist').click(); await e.locator('.when').first().waitFor()
+    await e.goto(`${CHECK}/pro/inspect/${id}/photos`); await look(e, 'photos'); await e.locator('.icard').first().waitFor()
     // 요청은 서버에 도착하고 첫 응답만 잃는다
     await e.evaluate(() => { const w = window as any, real = window.fetch; w.lost = 0; window.fetch = async (u, o) => { const r = await real(u, o); if (o?.method === 'POST' && String(u).includes('/photos/') && !w.lost++) throw new TypeError('Failed to fetch'); return r } })
     await e.locator('input[type=file]').first().setInputFiles([await jpg(11)]); await e.getByText(/전송 안 됨 1건/).waitFor(); need((await pack()).photos.length === 11, '응답을 잃은 요청이 서버에 도착하지 않음'); await e.getByRole('button', { name: '다시 시도' }).click(); await e.getByText('모두 저장하고 보냈습니다').waitFor()
@@ -106,11 +123,11 @@ try {
     const left = () => e.locator('.rows .job:has(.left)')
     await e.locator('.job', { hasText: '브레이크' }).click(); const card = e.locator('.icard').first()
     await card.locator('button.defect').click(); await card.getByText('사진을 1장 이상').waitFor(); await card.locator('.chip').first().click(); await card.locator('textarea').fill('앞쪽 패드가 거의 닳았습니다'); await card.locator('.two input').first().fill('900000'); await card.locator('.two input').last().fill('1300000')
-    await card.locator('input[type=file]').setInputFiles([await jpg(3)]); await card.locator('.thumb img').waitFor(); await check(e, 'i8-defect'); await e.goBack()
+    await card.locator('input[type=file]').setInputFiles([await jpg(3)]); await card.locator('.thumb img').waitFor(); await check(e, 'i8-defect'); await look(e, 'items'); await e.goBack()
     await e.locator('.when').first().waitFor()
     while (await left().filter({ hasNotText: '종합 의견' }).count()) { await left().filter({ hasNotText: '종합 의견' }).first().click(); await e.locator('.answers').first().waitFor(); await fill(); await e.goBack(); await e.locator('.when').first().waitFor() }
-    await e.getByRole('button', { name: '현장 검수 끝내기' }).click(); await e.locator('dialog .btn').click(); await e.getByText('리포트 발행 기한').waitFor(); await check(e, 'i9-reporting', true)
-    await e.locator('.job', { hasText: '종합 의견' }).click(); await e.locator('textarea').fill('제동 부품을 바꾸면 무난하게 탈 수 있는 차입니다. 가격을 협의하세요.'); await e.locator('.dock .btn').click()
+    await e.getByRole('button', { name: '현장 검수 끝내기' }).click(); await e.locator('dialog .btn').click(); await e.getByText('리포트 발행 기한').waitFor(); await e.getByText(/\d+시간 \d+분 남음/).waitFor(); need((await e.locator('.ifound').innerText()).replace(/\s+/g, ' ') === '이상 1 주의 0 미확인 0', '찾은 문제 수가 다름'); await check(e, 'i9-reporting', true)
+    await e.locator('.job', { hasText: '종합 의견' }).click(); await look(e, 'opinion'); await e.locator('textarea').fill('제동 부품을 바꾸면 무난하게 탈 수 있는 차입니다. 가격을 협의하세요.'); await e.locator('.dock .btn').click()
     const pad = e.locator('.sign svg'); await pad.scrollIntoViewIfNeeded(); const b = (await pad.boundingBox())!
     await e.mouse.move(b.x + 40, b.y + 60); await e.mouse.down(); for (let i = 0; i < 14; i++) await e.mouse.move(b.x + 40 + i * 14, b.y + 60 + (i % 2 ? 25 : -20)); await e.mouse.up()
     await e.locator('.form input[type=checkbox]').check(); await check(e, 'i10-sign', true); await e.locator('form button[type=submit]').click(); await e.locator('dialog .btn').click(); await e.waitForURL(/bookings/); await e.getByRole('link', { name: '리포트 보기' }).waitFor()
