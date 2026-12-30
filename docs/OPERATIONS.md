@@ -52,6 +52,7 @@ Authorization: Bearer <SMS_WEBHOOK_TOKEN>
 - 로그인은 주소마다 따로입니다. 회원 계정은 함께 씁니다.
 - `/check/…`, `/pro/…` 아래에 있던 옛 화면 주소는 CHECK 주소에서 지금 주소로 넘깁니다.
 - Zalo 앱의 Callback URL은 `https://check.mobiro.co/api/auth/zalo/callback`입니다.
+- `web/public/zalo_verifier….html`은 Zalo가 `check.mobiro.co`의 주인인지 확인하는 파일입니다. 지우면 인증이 풀릴 수 있으니 그대로 둡니다. 입장 암호가 켜져 있어도 열립니다.
 
 이메일 가입은 메일 주소의 주인인지 확인하지 않고, 비밀번호를 잊었을 때 다시 정하는 기능도 아직 없습니다. 둘 다 메일 발송이 필요하므로 정식 운영 전에 붙입니다.
 

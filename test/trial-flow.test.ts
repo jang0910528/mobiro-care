@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { rm } from 'node:fs/promises'
 import { after, describe, it } from 'node:test'
@@ -34,6 +35,9 @@ describe('시험용 사이트', () => {
     assert.equal((await enter('thu-nghiem-2026', '/pro/bookings')).headers.location, '/pro/bookings')
     assert.match((await app.inject('/expert/apply')).body, /action="\/trial"><input type="hidden" name="next" value="\/expert\/apply"/)
     assert.equal((await app.inject('/icon-192.png')).statusCode === 401, false, '아이콘은 막지 않는다')
+    const seen = await app.inject('/zalo_verifierN8FY9AsEOpjD-iC_hlOHFrw8YZMo_bzeCJKt.html')
+    assert.deepEqual([seen.statusCode, /zalo-platform-site-verification/.test(seen.body)], [existsSync('dist') ? 200 : 404, existsSync('dist')], '잘로가 주소의 주인인지 확인하는 파일은 막지 않는다')
+    for (const u of ['/zalo_verifier/../api/bootstrap.html', '/api/zalo_verifierx.html', '/check.html']) assert.equal((await app.inject(u)).statusCode, 401, u)
     for (const x of ['//evil.example', 'https://evil.example', '/\\evil.example']) assert.equal((await enter('thu-nghiem-2026', x)).headers.location, '/')
   })
   it('계속 틀리면 맞는 암호도 잠시 막는다', async () => {
