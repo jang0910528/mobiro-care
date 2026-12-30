@@ -40,6 +40,17 @@ describe('시험용 사이트', () => {
     for (const u of ['/zalo_verifier/../api/bootstrap.html', '/api/zalo_verifierx.html', '/check.html']) assert.equal((await app.inject(u)).statusCode, 401, u)
     for (const x of ['//evil.example', 'https://evil.example', '/\\evil.example']) assert.equal((await enter('thu-nghiem-2026', x)).headers.location, '/')
   })
+  it('링크를 공유하면 암호 없이도 그림과 문구만 보인다', async () => {
+    const look = (url: string, headers = {}) => app.inject({ url, headers: { host: 'check.localhost:4000', 'user-agent': 'facebookexternalhit/1.1; kakaotalk-scrap/1.0', ...headers } })
+    const og = (body: string, k: string) => new RegExp(`<meta property="og:${k}" content="([^"]+)"`).exec(body)?.[1] ?? ''
+    for (const [u, title] of [['/', /Kiểm tra xe cũ cùng chuyên gia/], ['/experts?x=1', /Kiểm tra xe cũ/], ['/expert', /Dành cho chuyên gia/], ['/expert/apply', /Dành cho chuyên gia/]] as const) {
+      const r = await look(u); assert.equal(r.statusCode, 200, u); assert.match(og(r.body, 'title'), title); assert.ok(og(r.body, 'description')); assert.equal(og(r.body, 'image'), 'https://check.mobiro.co/og-check.jpg'); assert.match(r.body, /action="\/trial"/)
+    }
+    assert.equal((await look('/', { 'user-agent': 'x' })).statusCode, 200, '이름을 모르는 미리보기 프로그램')
+    const seen = await look('/', { 'user-agent': 'Mozilla/5.0', 'sec-fetch-mode': 'navigate' }); assert.equal(seen.statusCode, 401, '브라우저는 이 화면을 저장하면 안 된다')
+    for (const r of [await look('/admin'), await look('/', { host: 'localhost:4000' }), await look('/check.html')]) assert.deepEqual([r.statusCode, og(r.body, 'image')], [401, ''])
+    assert.equal((await look('/api/me')).statusCode, 401); assert.notEqual((await look('/og-check.jpg')).statusCode, 401)
+  })
   it('계속 틀리면 맞는 암호도 잠시 막는다', async () => {
     for (let i = 0; i < 12; i++) await enter('0000')
     const r = await enter('thu-nghiem-2026')

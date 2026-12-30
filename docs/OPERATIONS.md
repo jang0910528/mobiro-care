@@ -170,3 +170,7 @@ Resend로 보냅니다. `RESEND_API_KEY`와 `MAIL_FROM`(Resend에서 확인한 �
 ## 데모 자료
 
 `DEMO_PASSWORD`가 있으면 배포할 때 데모를 넣습니다. 실제 자료가 있는 곳에서는 이 변수를 넣지 않습니다. 지울 때는 `node server/purge-demo.ts`로 먼저 세고, `--yes`를 붙여 지웁니다.
+
+## 링크를 공유할 때 보이는 그림
+
+그림은 `web/public/og-check.jpg`(1200×630), 제목과 설명은 `web/check.html`(고객)과 `web/check-pro.html`(전문가)에 있습니다. 카카오톡, 잘로, 페이스북은 그림을 오래 기억하므로 바꿀 때는 파일 이름도 바꾸고 `server/trial.ts`에서 막지 않는 이름도 함께 고칩니다. 접속 암호가 켜져 있어도 그림과 문구는 보입니다.
