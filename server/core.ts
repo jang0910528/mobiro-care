@@ -29,6 +29,8 @@ export const cfg = {
   mapAttribution: env.MAP_ATTRIBUTION || '© OpenStreetMap contributors',
   ssoUrl: env.MOBIRO_SSO_EXCHANGE_URL || '', ssoId: env.MOBIRO_SSO_CLIENT_ID || '', ssoSecret: env.MOBIRO_SSO_CLIENT_SECRET || '',
   returnUrl: env.MOBIRO_RETURN_URL || '',
+  /** 비밀번호 찾기 메일. from은 Resend에서 확인한 도메인의 주소여야 한다 */
+  mail: { key: env.RESEND_API_KEY || '', from: env.MAIL_FROM || '', url: env.MAIL_API_URL || 'https://api.resend.com/emails' },
   /** CHECK 전문가 앱의 Zalo 로그인. 비우면 꺼진다 */
   zalo: { id: env.ZALO_APP_ID || '', secret: env.ZALO_APP_SECRET || '', oauth: env.ZALO_OAUTH_URL || 'https://oauth.zaloapp.com', graph: env.ZALO_GRAPH_URL || 'https://graph.zalo.me' },
   /** 의견 초안과 번역. 키나 모델이 없으면 쓰지 않는다 */

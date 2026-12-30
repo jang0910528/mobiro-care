@@ -162,3 +162,11 @@ DATABASE_URL=<빈 새 DB> UPLOAD_DIR=<빈 새 폴더> scripts/restore.sh /백업
 - 빌드 명령은 `bash deploy/vercel-build.sh`입니다. DB를 준비하고 데모 데이터를 한 번만 넣습니다. 다시 배포해도 시험하며 넣은 데이터는 남습니다.
 - 정기 작업(기한이 지난 예약 처리 등)은 누군가 사이트를 쓸 때 1분에 한 번까지 돕니다.
 - 한 번에 올릴 수 있는 파일은 4.5MB까지입니다. 사진은 보내기 전에 자동으로 줄입니다.
+
+## 비밀번호 찾기 메일
+
+Resend로 보냅니다. `RESEND_API_KEY`와 `MAIL_FROM`(Resend에서 확인한 도메인의 주소)이 모두 있어야 켜지고, 없으면 버튼이 나오지 않습니다. 기존 모비로와 섞이지 않도록 `mail.mobiro.co`를 따로 씁니다. 보내지 못하면 서버 기록에 `reset mail failed`가 남습니다.
+
+## 데모 자료
+
+`DEMO_PASSWORD`가 있으면 배포할 때 데모를 넣습니다. 실제 자료가 있는 곳에서는 이 변수를 넣지 않습니다. 지울 때는 `node server/purge-demo.ts`로 먼저 세고, `--yes`를 붙여 지웁니다.

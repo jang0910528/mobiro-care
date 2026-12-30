@@ -162,7 +162,14 @@ export function Login({ done, emailOnly, legal }: { done?: () => void; emailOnly
   if (step.s === 'email') return <>
     <Form key="e" submit={t('login')} fields={[{ k: 'email', label: t('f.email'), type: 'email', req: true, auto: 'username' }, { k: 'password', label: t('f.password'), type: 'password', req: true, auto: 'current-password' }]} onSubmit={async (v) => { await api('POST', '/auth/login', v); await finish() }} />
     {!emailOnly && <button type="button" className="link" onClick={() => setStep({ s: 'phone' })}>{t('login.use_phone')}</button>}
+    {emailOnly && boot.mail && <button type="button" className="link" onClick={() => setStep({ s: 'forgot' })}>{t('reset.link')}</button>}
   </>
+  const back = <button type="button" className="link" onClick={() => setStep({ s: 'email' })}>{t('reset.back')}</button>
+  if (step.s === 'forgot') return <><h2>{t('reset.title')}</h2><p className="lead">{t('reset.lead')}</p>
+    <Form key="f" submit={t('login.send_code')} fields={[{ k: 'email', label: t('f.email'), type: 'email', req: true, auto: 'username' }]} onSubmit={async (v) => { await api('POST', '/auth/password/forgot', { ...v, lang }); setStep({ s: 'reset', email: v.email }) }} />{back}</>
+  if (step.s === 'reset') return <><h2>{t('reset.title')}</h2><p className="note">{t('reset.sent', { email: step.email })}</p>
+    <Form key="r" submit={t('reset.do')} fields={[{ k: 'code', label: t('reset.code'), type: 'tel', req: true, auto: 'one-time-code' }, { k: 'password', label: t('reset.new'), type: 'password', req: true, auto: 'new-password', hint: t(location.pathname.startsWith('/admin') ? 'setup.pw_hint' : 'password_hint') }]} onSubmit={async (v) => { await api('POST', '/auth/password/reset', { ...v, code: v.code.trim(), email: step.email }); await finish() }} />
+    <button type="button" className="link" onClick={() => setStep({ s: 'forgot' })}>{t('reset.again')}</button>{back}</>
   if (step.s === 'phone') return <>
     {!boot.otp && <p className="note warn">{t('err.otp_unavailable')}</p>}
     <Form key="p" submit={t('login.send_code')} fields={[{ k: 'phone', label: t('f.phone'), type: 'tel', req: true, auto: 'tel', hint: t('login.phone_hint') }]} onSubmit={async (v) => { const r = await api('POST', '/auth/otp/request', { ...v, country, lang }); setStep({ s: 'code', phone: v.phone, dev: r.devCode }) }} />

@@ -6,6 +6,8 @@ import { forgetConsults } from './check/consult.ts'
 import { closeShares } from './check/share.ts'
 import { attach, dropFiles, filesOf, unlinkAll } from './files.ts'
 import { AppError, audit, cfg, checkPassword, digits, fail, hashPassword, hmac, must, one, pool, q, safeEq, sha, token, track, tx, type Db, type Row, NOTICE_HERE } from './core.ts'
+import { keepAlive } from './keep-alive.ts'
+import { mailOn, resetMail, sendMail } from './mail.ts'
 import { CHECK_ACTIVE } from '../shared/check.ts'
 import { ACTIVE } from '../shared/status.ts'
 
@@ -115,6 +117,46 @@ export default async function (app: FastifyInstance) {
     return { ok: true }
   })
 
+  // 비밀번호 찾기. 가입한 이메일인지 알 수 없도록 언제나 같은 답을 하고, 메일은 답한 뒤에 보낸다
+  app.post('/api/auth/password/forgot', async (req) => {
+    const b = z.object({ email: z.email().toLowerCase(), lang: profile.lang.default('vi') }).parse(req.body)
+    if (!mailOn()) fail(503, 'mail_unavailable')
+    await throttle('forgot:' + b.email, 3)
+    await throttle('forgot-ip:' + req.ip, 20)
+    await Promise.all([strike('forgot:' + b.email), strike('forgot-ip:' + req.ip)])
+    const brand = isCheck(req) ? 'MOBIRO CHECK' : 'MOBIRO Care'
+    keepAlive((async () => {
+      const u = await one(`SELECT id FROM users WHERE email=$1 AND status='active'`, [b.email])
+      if (!u) return
+      const code = digits(6)
+      await q(`DELETE FROM email_codes WHERE created_at<now()-interval '1 day'`)
+      await q(`INSERT INTO email_codes (user_id,email,code_hash,expires_at) VALUES ($1,$2,$3,now()+interval '10 minutes')`, [u.id, b.email, hmac('reset:' + b.email + code)])
+      await sendMail(brand, b.email, ...resetMail(brand, b.lang, code))
+    })().catch((e) => req.log.error(e, 'reset mail failed')))
+    return { ok: true }
+  })
+  app.post('/api/auth/password/reset', async (req, reply) => {
+    const b = z.object({ email: z.email().toLowerCase(), code: z.string().trim().regex(/^\d{6}$/), password }).parse(req.body)
+    await throttle('reset-ip:' + req.ip, 40)
+    // 시도 횟수를 먼저 올리고 커밋한다. 다섯 번 틀리면 그 번호는 쓸 수 없다
+    const c = await one(`UPDATE email_codes SET attempts=attempts+1 WHERE id=(SELECT id FROM email_codes WHERE email=$1 ORDER BY created_at DESC LIMIT 1) AND expires_at>now() AND used_at IS NULL AND attempts<5 RETURNING *`, [b.email])
+    if (!c || !safeEq(c.code_hash, hmac('reset:' + b.email + b.code))) { await strike('reset-ip:' + req.ip); return fail(400, 'reset_wrong') }
+    const hash = await hashPassword(b.password)
+    await tx(async (db) => {
+      const u = await one(`SELECT * FROM users WHERE id=$1 AND email=$2 AND status='active' FOR UPDATE`, [c.user_id, b.email], db)
+      if (!u) return fail(400, 'reset_wrong')
+      const admin = ['admin', 'super_admin'].includes(u.role)
+      if (admin && b.password.length < 12) fail(400, 'password_short')
+      if (!await one('UPDATE email_codes SET used_at=now() WHERE id=$1 AND used_at IS NULL RETURNING id', [c.id], db)) fail(400, 'reset_wrong')
+      await db.query('UPDATE users SET password_hash=$2 WHERE id=$1', [u.id, hash])
+      // 다른 기기는 모두 로그아웃시킨다
+      await db.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL', [u.id])
+      if (admin) await audit(db, u.id, 'password.reset', u.id, {}, req.ip)
+      await startSession(db, reply, u)
+    })
+    await q('DELETE FROM login_attempts WHERE key=$1', ['login:' + b.email])
+    return { ok: true }
+  })
   // 관리자 첫 가입. 열쇠가 맞고 실제 최고 관리자가 아직 없을 때만 열린다
   const setupOpen = async (key: unknown, db: Db = pool) => cfg.adminSetupKey.length >= 32 && typeof key === 'string' && safeEq(sha(key), sha(cfg.adminSetupKey))
     && !await one(`SELECT 1 FROM users WHERE NOT is_test AND role='super_admin' AND status='active' AND password_hash IS NOT NULL`, [], db)

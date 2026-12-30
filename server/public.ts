@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { mailOn } from './mail.ts'
 import { zaloOn } from './zalo.ts'
 import { z } from 'zod'
 import { idOf, uuid } from './http.ts'
@@ -25,7 +26,7 @@ export default async function (app: FastifyInstance) {
     categories: await q('SELECT id,slug,name_ko,name_vi,icon,mode,interval_km,interval_months FROM categories WHERE active AND deleted_at IS NULL ORDER BY sort'),
     translations: await q('SELECT key,lang,value FROM translations'),
     map: { tiles: cfg.mapTiles, attribution: cfg.mapAttribution },
-    otp: !!cfg.smsUrl || cfg.otpEcho, zalo: zaloOn(), mobiro: { sso: !!cfg.ssoUrl, returnUrl: cfg.returnUrl },
+    otp: !!cfg.smsUrl || cfg.otpEcho, zalo: zaloOn(), mail: mailOn(), mobiro: { sso: !!cfg.ssoUrl, returnUrl: cfg.returnUrl },
     check: { url: cfg.checkOrigin, open: checkOpen(s) },
     }
   })

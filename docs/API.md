@@ -20,6 +20,8 @@
 | `POST /api/auth/otp/verify` | 공개 | 인증번호 확인. 기존 회원이면 로그인, 새 번호면 가입용 임시 확인값 반환 | `{ phone: text(20, 8), country: z.string().default('VN'), code: z.string().regex(/^\d{6}$/) }` |
 | `POST /api/auth/signup` | 공개 | 약관 동의와 함께 가입 | `{ ticket: z.string(), ...consents, email: z.email().toLowerCase().optional(), password: password.optional() }` |
 | `POST /api/auth/email/signup` | 공개 | CHECK 고객의 이메일 가입. 연락처는 인증하지 않아 로그인에 쓰지 않음 | `{ ...consents, email: z.email().toLowerCase(), password, phone: text(20, 8) }` |
+| `POST /api/auth/password/forgot` | 공개 | 비밀번호 찾기. 가입한 이메일이면 6자리 번호를 보냄. 답은 언제나 같음 | `{ email: z.email().toLowerCase(), lang: profile.lang.default('vi') }` |
+| `POST /api/auth/password/reset` | 공개 | 번호를 확인하고 새 비밀번호로 바꾼 뒤 로그인. 다른 기기는 로그아웃 | `{ email: z.email().toLowerCase(), code: z.string().trim().regex(/^\d{6}$/), password }` |
 | `GET /api/auth/admin/setup` | 공개 | 관리자 첫 가입 링크가 아직 쓸 수 있는지 |  |
 | `POST /api/auth/admin/setup` | 공개 | 관리자 첫 가입. 링크의 열쇠가 맞고 실제 최고 관리자가 없을 때 한 번만 | `{ name: profile.name, lang: profile.lang.default('ko'), email: z.email().toLowerCase(), password: z.string().min(12).max(128) }` |
 | `POST /api/auth/login` | 공개 | 이메일·비밀번호 로그인 | `{ email: z.email().toLowerCase(), password: z.string().max(128) }` |

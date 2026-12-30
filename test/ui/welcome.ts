@@ -29,7 +29,7 @@ await Promise.all([
     await shot(p, `${w}-login`)
     await p.locator('.wbtn.zalo').click(); await p.locator('.note.warn').waitFor(); need(/\/expert\/?$/.test(p.url()), '연결 전인데 다른 곳으로 감'); await shot(p, `${w}-off`)
     await p.locator('.wbtn').nth(1).click(); await p.locator('input[type=email]').waitFor(); need(!(await p.locator('.note.warn').count()) && !(await p.locator('input[type=tel]').count()), '이메일 화면에 다른 것이 섞임'); await shot(p, `${w}-mail`)
-    await p.locator('.wform > .link').click(); await p.locator('.wbtn').first().waitFor()
+    await p.locator('.wform > .link:last-child').click(); await p.locator('.wbtn').first().waitFor()
     await p.locator('.welcome .pseg button').nth(1).click(); await p.locator('.steps').waitFor(); need(await p.locator('.wbtn').count() === 1 && !(await p.locator('.welcome input').count()), '신규 신청에 잘로가 아닌 방법이 있음'); await p.locator('.wbtn.zalo').click(); await p.locator('.note.warn').waitFor(); await shot(p, `${w}-new`)
     await p.locator('.wback').click(); await p.waitForURL((u: URL) => !u.pathname.startsWith('/expert')); await p.context().close()
   })),
@@ -45,7 +45,7 @@ const p = await open(390)
 await p.goto(CHECK + '/expert')
 if (boot.zalo) await run('처음 한 번 연결하면 다음부터 잘로로 바로 들어간다', async () => {
   await p.locator('.wbtn.zalo').click(); await p.getByText('잘로 계정 Thợ Zalo을(를) 처음').waitFor(); await shot(p, 'link')
-  await p.locator('.wform > .link').click(); await p.locator('.wbtn.zalo').waitFor(); await p.reload(); await p.locator('.wbtn.zalo').click()
+  await p.locator('.wform > .link:last-child').click(); await p.locator('.wbtn.zalo').waitFor(); await p.reload(); await p.locator('.wbtn.zalo').click()
   await p.locator('.welcome .pseg button').nth(1).click(); await p.locator('.zdone', { hasText: '잘로 연결 완료' }).waitFor(); need((await p.locator('.zdone b').innerText()).includes('Thợ Zalo'), '잘로 이름이 없음'); await shot(p, 'done'); need(await p.locator('.wform input[autocomplete=name]').inputValue() === 'Thợ Zalo', '잘로 이름이 채워지지 않음'); await p.locator('.welcome .pseg button').first().click()
   await mail(p, 'chuyengia2@demo.care'); await p.locator('.pcount').waitFor(); await p.getByText('잘로 계정을 연결했습니다').waitFor()
   const n = await open(390); await n.goto(CHECK + '/expert'); await n.locator('.wbtn.zalo').click(); await n.locator('.pcount').waitFor(); await n.context().close()
