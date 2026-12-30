@@ -1,0 +1,55 @@
+/* PC 화면(1024px 이상). 휴대폰과 태블릿 화면은 이 파일의 영향을 받지 않는다 */
+/* 묶음은 PC에서만 자리를 갖는다 */
+.pfolds, .bmain, .bside { display: contents }
+@media (min-width: 1024px) {
+  .app { --w: 1200px } .app > main:not(.home), .app > .bar { max-width: var(--w) } .app:not(.pro), .app.focus { padding-bottom: 56px } .toasts { bottom: 32px }
+  .app > .bar, .app:has(.finds) .bar { position: static; background: none; backdrop-filter: none; max-width: var(--w); padding: 22px 16px 6px; min-height: 0 } .app > .bar:has(.icon) { padding-left: 8px } .app > .bar h1, .app .bar .icon + h1, .app .bar:has(.barlogo) h1 { font-size: 1.625rem; text-align: left; padding: 8px 4px } .app .barlogo { display: none }
+  .app .tabs { position: static; translate: none; width: auto; max-width: none; padding: 0; border-radius: 0; background: none; backdrop-filter: none; box-shadow: none }
+  :is(.app .menu, .menu.icons) > :is(a, button):hover, .app .job.card:hover, .app .expert:hover, .app .xcard:hover, .app.pro .ecard:hover, .app .quick a:hover { background: #f7f9ff }
+
+  /* 고객: 위쪽 줄 */
+  .pctop { position: sticky; top: 0; z-index: 20; background: #fff; box-shadow: 0 1px 0 #e3e8f3 } .pctop > div { max-width: 1200px; margin: auto; min-height: 72px; padding: 0 20px; display: flex; align-items: center; gap: 12px } .pctop .logo { font-size: 1.5rem; font-weight: 700; white-space: nowrap; margin-right: 28px } .pctop .logo span { font-size: 1.0625rem }
+  .app .pctop .tabs { display: flex; gap: 4px; margin-right: auto } .app .pctop .tabs a { display: flex; align-items: center; height: 44px; padding: 0 16px; border-radius: 12px; font-size: 1.0625rem; font-weight: 600; white-space: nowrap } .pctop .tabs svg { display: none } .app .pctop .tabs a:hover { background: #f4f6fb } .app .pctop .tabs a.active { background: var(--wash); color: var(--navy2); font-weight: 700 }
+  .pcacct { display: flex; align-items: center; gap: 8px; max-width: 200px; min-height: 44px; padding: 0 16px; border-radius: 12px; background: var(--wash); color: var(--navy2) } .pcacct.in { background: var(--teal); color: #fff } .pcacct svg { flex: none } .pcacct b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .home > :is(.top, .hiacct) { display: none }
+
+  /* 고객: 홈 */
+  .home { max-width: 1200px; padding-top: 24px } .home > .intro { margin-top: 0; aspect-ratio: auto; height: 380px; border-radius: 28px; padding-left: 56px } .home > .block + .intro { margin-top: 24px } .home .intro > div { width: 33% } .home .intro h1 { font-size: clamp(1.75rem, 3vw, 2.5rem) } .home .intro p { font-size: clamp(1rem, 1.4vw, 1.1875rem) }
+  .home > .finder { position: relative; z-index: 1; margin: -52px 48px 0; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 24px 28px; box-shadow: 0 0 0 1px #e3e9f6, 0 14px 40px rgb(30 60 140 / .12) } .home > .finder .nearby { align-content: start }
+  .home > .quick { gap: 16px; padding-top: 28px } .home > .quick a { font-size: 1rem; border-radius: 18px } .home .block { margin-top: 36px } .home > .ways { margin-top: 28px; padding: 24px 28px } .home .cards { gap: 24px; margin-top: 20px } .home .cards > section { padding: 28px } .home :is(.blockhead h2, .cards h2) { font-size: 1.5rem }
+  .home .xstrip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; overflow: visible } .home > .block:has(> .mpic, > .job.card) { margin-top: 0 }
+  .home .faq section { display: grid; grid-template-columns: 1fr 1fr; column-gap: 48px; align-items: start; padding: 8px 28px } .home .faq details:nth-last-child(2):nth-child(odd) { border-bottom: 0 }
+
+  /* 고객: 전문가 찾기와 프로필 */
+  .finds { padding-top: 8px; gap: 18px } .finds .elist { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px } .finds .expert { align-content: start }
+  .app:has(.profile) { --w: 1120px } .app.focus main { min-height: 0; display: block } .profile { grid-template-columns: minmax(0, 1fr) 380px; column-gap: 8px; grid-template-rows: auto auto 1fr; align-items: start }
+  .profile .who { grid-column: 1 / -1; grid-row: 1; margin: 0 16px; border-radius: 24px; padding: 28px 412px 28px 32px; background: linear-gradient(115deg, #dbe8ff, #f1f6ff); min-height: 210px } .profile .facts { justify-content: start } .profile .skill { grid-column: 1; grid-row: 2 } .profile .heard { grid-column: 1; grid-row: 3 } .srow.gear ul:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)) } .srow.gear ul:has(> :nth-child(4)) > li:nth-child(4n) { border-left: 1px solid var(--line) } .pfolds { display: block; grid-column: 2; grid-row: 2 / 4; margin-top: 12px } .pfolds .fold { margin: 0 16px 12px 0 }
+  .app .profile .dock { grid-column: 2; grid-row: 1; align-self: center; position: static; margin: 0 40px 0 0; padding: 20px; border-radius: 18px; background: #fff; box-shadow: var(--card) }
+
+  /* 고객: 예약 신청은 한 줄로 좁게 읽는다 */
+  .app:has(.stepper) { --w: 860px } .app:has(.stepper) .dock { position: sticky; bottom: 16px; margin: 16px; border-radius: 20px; box-shadow: 0 0 0 1px #dfe4f1, 0 10px 30px rgb(30 45 90 / .12) }
+
+  /* 고객: 예약과 리포트 목록, 예약 상세 */
+  .howto:has(.mgroup, .replist) { gap: 28px } .mgroup > :not(.mhead, .ih) { min-width: 0 } .mgroup, .replist { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px } .mgroup > :is(.mhead, .ih) { grid-column: 1 / -1 }
+  .app:not(.pro) > main:has(> .bside) { display: grid; grid-template-columns: minmax(0, 1fr) 400px; align-items: start } .bmain, .bside { display: block; min-width: 0 } .bside > * { margin-left: 4px !important } .bside > .foot { padding-top: 12px }
+
+  /* 고객: 안내, 가격, 환불, 마이 */
+  .app:has(.gmodes, .refunds) { --w: 960px } .gmodes img { height: 150px } .app:not(.pro):has(main > .pad) { --w: 720px } .app:not(.pro):has(.report) { --w: 960px } .app:not(.pro):has(main > .pad .signin) { --w: 520px } .app main > .pad.narrow { max-width: none } .app:has(main > .rows) { --w: 860px }
+  .app main:has(> .classcars) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(3, auto) 1fr; align-items: start } .app main > .classcars { grid-column: 2; grid-row: 1 / -1; margin-left: 4px }
+  .app:has(.mecard) { --w: 1040px } .mine { display: grid; grid-template-columns: 340px minmax(0, 1fr); column-gap: 28px; grid-template-rows: repeat(4, auto) 1fr; align-items: start } .mine > * { grid-column: 2 } .mine > .mecard { grid-column: 1; grid-row: 1 / -1; padding: 28px } .mine > .mecard + h2 { margin-top: 4px }
+
+  /* 전문가: 왼쪽 메뉴 */
+  .app.pro:has(> .pcside) { --w: 1160px; padding-left: 240px; padding-bottom: 48px } .pcside { position: fixed; inset: 0 auto 0 0; z-index: 20; width: 240px; padding: 26px 16px; background: #fff; box-shadow: 1px 0 0 #e3e8f3; overflow-y: auto } .pcside .wordmark { display: block; text-align: left; padding: 0 12px 24px; font-size: 1.375rem; white-space: nowrap }
+  .app.pro .pcside .tabs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px } .app.pro .pcside .tabs a { display: flex; align-items: center; justify-content: flex-start; gap: 14px; height: 50px; padding: 0 14px; border-radius: 13px; font-size: 1.0625rem; font-weight: 600; text-align: left } .app.pro .pcside .tabs a:hover { background: #f4f6fb } .app.pro .pcside .tabs a.active { background: #eef3ff }
+  .app.pro:has(> .pcside) .phead .wordmark { visibility: hidden } .app.pro > .bar { padding-inline: 16px } .app.pro > .bar:has(> .icon:first-child) { padding-left: 8px }
+
+  /* 전문가: 홈과 목록 */
+  .pro .phero { display: grid; gap: 16px } .pro .phero .pcount { margin: 0 } .pro .phero .pcount button { padding: 16px } .pro .phero .pcard { display: grid; align-content: center; padding: 20px }
+  .pro .pseg { max-width: 640px } .pro :is(.prows, .wlist) { gap: 16px } .pro .hfind { max-width: 720px }
+  /* 전문가: 예약 상세는 정산 내역을, 내 정보는 설정을 오른쪽에 둔다 */
+  .app.pro .bdetail { grid-template-columns: minmax(0, 1fr) 380px; gap: 0 20px; grid-template-rows: repeat(11, auto) 1fr; align-items: start } .app.pro .bdetail > * { grid-column: 1; margin-bottom: 16px !important } .app.pro .bdetail > .esum { grid-column: 2; grid-row: 1 / -1; padding: 22px }
+  .app.pro > main:has(> .apply + .apply) { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start } .app.pro:has(> main > .apply:only-child) { --w: 860px } .app.pro:has(.aform) { --w: 860px }
+  /* 전문가: 첫 화면은 배너 옆에 로그인을 둔다 */
+  .app .welcome { max-width: 1080px; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; column-gap: 56px; align-items: start; padding-top: 56px } .welcome > * { grid-column: 2 } .welcome > .whero { grid-column: 1; grid-row: 1 / -1; text-align: left } .whero h1 { font-size: 2rem } .whero p { font-size: 1.125rem }
+}
+@media (min-width: 1280px) { .pro .phero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) } }

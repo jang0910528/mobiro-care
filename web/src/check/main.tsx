@@ -18,6 +18,7 @@ import { Legal, Me, Support } from '../customer/Me.tsx'
 import { Safe } from './Safe.tsx'
 import { tidyWorker } from './store.ts'
 import { dropTrip } from './trip.ts'
+import { PcTop, usePc } from './Pc.tsx'
 
 const from = new URLSearchParams(location.search)
 if (from.get('utm_source') && !sessionStorage.getItem('source')) sessionStorage.setItem('source', from.get('utm_source')!.slice(0, 60))
@@ -54,7 +55,7 @@ function Own({ of, children }: { of: 'mine' | 'reports'; children: ReactNode }) 
 function Shell() {
   const { t, me } = useApp()
   const loc = useLocation()
-  const joining = useMobiroLogin()
+  const joining = useMobiroLogin(), pc = usePc()
   useEffect(() => { scrollTo(0, 0) }, [loc.pathname])
   // 로그아웃하거나 다른 사람으로 바뀌면 앞사람이 넣던 차와 판매자 정보를 지운다
   const last = useRef(me?.id)
@@ -63,7 +64,9 @@ function Shell() {
   // 예약을 고르고 적는 동안에는 아래 메뉴 대신 진행 단추만 둔다
   const focus = /^\/(book|experts)\/./.test(loc.pathname)
   if (joining) return <div className="fullpage" role="status"><div className="spinner" /><p>{t('ck.mobiro_login')}</p></div>
+  const menu = <nav className="tabs" aria-label="Menu">{tabs.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={23} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav>
   return <div className={'app' + (focus ? ' focus' : '')}>
+    {pc && <PcTop>{menu}</PcTop>}
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/guide" element={<Guide />} />
@@ -84,7 +87,7 @@ function Shell() {
       <Route path="/legal" element={<Legal />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
-    {!focus && <nav className="tabs" aria-label="Menu">{tabs.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={23} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav>}
+    {!pc && !focus && menu}
   </div>
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><Safe><AppProvider service="check"><BrowserRouter><Shell /></BrowserRouter></AppProvider></Safe></StrictMode>)

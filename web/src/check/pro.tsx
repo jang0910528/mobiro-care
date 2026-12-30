@@ -21,6 +21,7 @@ import { ApplyForm, Banner, by, JobList, Renew, Who } from './pro-parts.tsx'
 import { Badge, DueChip, groupOf, JobCard, Trail, useLeft, useOff } from './ProCard.tsx'
 import { ProHome } from './ProHome.tsx'
 import { Safe } from './Safe.tsx'
+import { PcSide, usePc } from './Pc.tsx'
 
 /** 접수된 예약만 본다: 답을 기다리는 신청과 입금 대기. 입금이 확인되면 진행 탭으로 넘어간다 */
 function Jobs() {
@@ -157,14 +158,15 @@ function useScroll() {
 function Shell() {
   const { t, me, expert } = useApp()
   const go = useNavigate(), [chose, setChose] = useState(false)
-  const loc = useLocation()
+  const loc = useLocation(), pc = usePc()
   useScroll()
   useSync()
   useEffect(() => { if (!me) setChose(false) }, [me])
   // 전문가로 등록되지 않은 사람에게는 신규 신청을 고르기 전까지 어느 주소에서나 첫 화면을 보인다
   if (!me || (expert === null && !chose && !applying(me.id))) return <div className="app pro flat"><Welcome start={() => { startApply(); setChose(true); go('/apply', { replace: true }) }} /></div>
   const tabs = [['/', House, 'nav.home'], ['/bookings', ClipboardList, 'cp.jobs'], ['/working', ListChecks, 'cp.tab_work'], ['/payouts', Banknote, 'cpo.title'], ['/profile', IdCard, 'cp.profile']] as const
-  return <div className={'app pro' + (/^\/inspect\/|\/report$/.test(loc.pathname) ? '' : ' flat')}><Routes>
+  const menu = !loc.pathname.startsWith('/inspect/') && <nav className="tabs" aria-label="Menu">{tabs.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={23} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav>
+  return <div className={'app pro' + (/^\/inspect\/|\/report$/.test(loc.pathname) ? '' : ' flat')}>{pc && menu && <PcSide>{menu}</PcSide>}<Routes>
     <Route path="/" element={<ProHome />} />
     <Route path="/apply" element={expert && !['needs_info', 'rejected'].includes(expert.status) ? <Navigate to="/" replace /> : <ProHome />} />
     <Route path="/bookings" element={<Jobs />} />
@@ -180,7 +182,7 @@ function Shell() {
     <Route path="/profile/bank" element={<BankPage />} />
     <Route path="/notifications" element={<Alerts />} />
     <Route path="*" element={<Navigate to="/" replace />} />
-  </Routes>{!loc.pathname.startsWith('/inspect/') && <nav className="tabs" aria-label="Menu">{tabs.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={23} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav>}</div>
+  </Routes>{!pc && menu}</div>
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><Safe><AppProvider service="check" offline><BrowserRouter basename="/expert"><Shell /></BrowserRouter></AppProvider></Safe></StrictMode>)
 tidyWorker()

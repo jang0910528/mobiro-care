@@ -89,7 +89,7 @@ await Promise.all([
     const { p } = await open(w, l)
     for (const [u, s] of [['/?tab=new', '.ecard'], ['/bookings', '.ecard'], ['/working', '.ecard'], ['/working?tab=done', '.ecard'], ['/working?tab=off', '.ecard'], ['/working?tab=history', '.ecard'], ['/payouts', '.payday'], ['/profile', '.pid'], ['/bookings/' + data.of('K-WORK1').id, '.earn'], ['/bookings/' + data.of('K-OFF1').id, '.offbox'], ['/bookings/' + data.of('K-NEW1').id, '.duerow']]) {
       await p.goto(CHECK + '/expert' + u); await p.locator(s).first().waitFor(); await look(p, `${w}-${l}${u.replace(/\W+/g, '_').slice(0, 22)}`)
-      need(await p.evaluate(() => { scrollTo(0, 1e6); const bar = document.querySelector('.tabs')!.getBoundingClientRect().top, last = [...document.querySelectorAll('main *')].filter((x) => x.checkVisibility({ contentVisibilityAuto: true })).reduce((y, x) => Math.max(y, x.getBoundingClientRect().bottom), 0); return last <= bar }), `${w} ${l} ${u} 내용이 아래 메뉴에 가림`)
+      need(await p.evaluate(() => { scrollTo(0, 1e6); const bar = innerWidth < 1024 ? document.querySelector('.tabs')!.getBoundingClientRect().top : innerHeight, last = [...document.querySelectorAll('main *')].filter((x) => x.checkVisibility({ contentVisibilityAuto: true })).reduce((y, x) => Math.max(y, x.getBoundingClientRect().bottom), 0); return last <= bar }), `${w} ${l} ${u} 내용이 아래 메뉴에 가림`)
     }
     await p.context().close()
   })),
