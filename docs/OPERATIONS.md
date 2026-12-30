@@ -165,7 +165,7 @@ DATABASE_URL=<빈 새 DB> UPLOAD_DIR=<빈 새 폴더> scripts/restore.sh /백업
 
 ## 비밀번호 찾기 메일
 
-Resend로 보냅니다. `RESEND_API_KEY`와 `MAIL_FROM`(Resend에서 확인한 도메인의 주소)이 모두 있어야 켜지고, 없으면 버튼이 나오지 않습니다. 기존 모비로와 섞이지 않도록 `mail.mobiro.co`를 따로 씁니다. 보내지 못하면 서버 기록에 `reset mail failed`가 남습니다.
+Resend로 보냅니다. `RESEND_API_KEY`와 `MAIL_FROM`(Resend에서 확인한 도메인의 주소)이 모두 있어야 켜지고, 없으면 버튼이 나오지 않습니다. 기존 모비로와 섞이지 않도록 `mail.mobiro.co`를 따로 씁니다. 보내지 못하면 서버 기록에 `reset mail failed`가 남습니다. 배포할 때마다 Resend 시험 주소로 한 통 보내고, 배포 기록에 `메일 확인됨`이나 `메일 실패`를 남깁니다.
 
 ## 데모 자료
 

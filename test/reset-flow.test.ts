@@ -45,6 +45,10 @@ describe('비밀번호 찾기', () => {
     assert.equal((await reset(c, 'sep@that.vn', code, 'ngan-12345')).json.error, 'password_short'); assert.equal((await reset(c, 'sep@that.vn', code, 'mat-khau-dai-12')).status, 200)
     assert.equal((await one(`SELECT count(*)::int AS n FROM audit_logs WHERE action='password.reset'`))!.n, 1)
   })
+  it('배포할 때 시험 주소로 한 통 보내 설정을 확인한다', async () => {
+    const { checkMail } = await import('../server/check-mail.ts')
+    assert.equal(await checkMail(), '메일 확인됨'); assert.deepEqual(box.at(-1)!.to, ['delivered@resend.dev'])
+  })
   it('메일 키가 없으면 꺼지고 버튼도 숨긴다', async () => {
     assert.equal((await new Client().call('GET', '/bootstrap')).json.mail, true); const was = cfg.mail.key; (cfg.mail as any).key = ''
     assert.equal((await new Client().call('GET', '/bootstrap')).json.mail, false); assert.equal((await new Client().call('POST', '/auth/password/forgot', { email: 'an@that.vn' })).status, 503); (cfg.mail as any).key = was
