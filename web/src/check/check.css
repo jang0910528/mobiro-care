@@ -118,3 +118,9 @@
 @media (min-width: 720px) { .mgroup, .elist { grid-template-columns: repeat(2, minmax(0, 1fr)) } .mgroup .ih, .elist > .note { grid-column: 1/-1 } }
 @media (min-width: 820px) { .home > .finder > .nearby, .home > .finder > .field:has(.datebox) { grid-column: auto } }
 @media (max-width: 350px) { .mcar { gap: 10px } .mpic { width: 72px; height: 56px } .mpic img { width: 66px } .mact { flex: 1 1 100%; max-width: none } .xcard { padding-inline: 8px } }
+
+/* 예약 이력과 문의하기 */
+.bsteps { list-style: none; margin: 0 18px; padding: 16px 0 18px; border-top: 1px solid var(--line) } .bsteps li { position: relative; display: grid; gap: 2px; padding: 0 0 20px 30px } .bsteps li:last-child { padding-bottom: 0 }
+.bsteps li::before { content: ''; position: absolute; left: 4px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--teal) } .bsteps .over::before { background: #a9b1c0 } .bsteps li:not(:last-child)::after { content: ''; position: absolute; left: 9px; top: 22px; bottom: -2px; width: 2px; background: #dfe4f1 }
+.bsteps b { color: #0b1b45; line-height: 1.5 } .bsteps :is(time, span) { font-size: .9375rem; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere }
+.app main > section.bfoot { justify-content: center; padding-block: 14px } .ask { display: inline-flex; align-items: center; gap: 9px; min-height: 48px; padding: 0 14px; color: var(--teal); font-size: 1.0625rem; font-weight: 600; text-decoration: none }

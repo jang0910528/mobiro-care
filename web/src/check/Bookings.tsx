@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck, ClipboardList, Clock, History, MapPin, MessageSquareText, Phone, Star, Store, UserRound, Wallet, type LucideIcon } from 'lucide-react'
+import { ArrowRight, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck, ClipboardList, Clock, History, MapPin, MessageCircleMore, MessageSquareText, Phone, Star, Store, UserRound, Wallet, type LucideIcon } from 'lucide-react'
 import QR from 'qrcode'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
@@ -6,7 +6,7 @@ import { api, ApiError, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { CarPic } from './Brand.tsx'
 import { Face } from './Experts.tsx'
-import { Btn, CarTile, Form, Load, Sheet, Stars, Timeline } from '../ui.tsx'
+import { Btn, CarTile, Form, Load, Sheet, Stars } from '../ui.tsx'
 import { REVIEW_KEYWORDS } from '../../../shared/inspection.ts'
 import { Breakdown } from './Book.tsx'
 import { Consults } from './Consult.tsx'
@@ -109,6 +109,15 @@ function After({ b, dispute, review, reload }: { b: Row; dispute: Row | null; re
     {sheet === 'review' && <Sheet title={t('cv.write')} onClose={() => setSheet('')}><fieldset className="starpick"><legend>{t('cv.stars')}</legend>{[1, 2, 3, 4, 5].map((n) => <label key={n}><input type="radio" name="stars" checked={stars === n} onChange={() => setStars(n)} aria-label={t('cv.star_n', { n })} /><Star size={34} fill={n <= stars ? 'currentColor' : 'none'} aria-hidden /></label>)}</fieldset><Form submit={t('cv.send')} fields={[{ k: 'keywords', label: t('cv.keywords'), type: 'multi', opts: REVIEW_KEYWORDS.map((k) => [k, t(`cv.k_${k}`)]) }, { k: 'body', label: t('cv.body'), type: 'area' }, { k: 'share_result', label: t('cv.share'), type: 'check' }]} onSubmit={(v) => { if (!stars) throw new ApiError('stars_required'); return send('review', { ...v, rating: stars }, t('cv.sent')) }}></Form></Sheet>}
   </>
 }
+/** 예약이 지나온 단계. 취소와 불참은 회색 점이고, 저절로 취소됐으면 이유를, 사람이 취소했으면 누가 했는지 보인다 */
+function Steps({ events }: { events: Row[] }) {
+  const { t, date } = useApp()
+  return <ol className="bsteps">{events.map((e, i) => {
+    const over = ['cancelled', 'no_show'].includes(e.to_status), auto = e.actor_role === 'system' && e.to_status === 'cancelled'
+    const why = ['accept_timeout', 'pay_timeout', 'slot_passed'].includes(e.note) ? t(`ck.why_${e.note}`) : [over && !auto && t(`actor.${e.actor_role}`), e.note].filter(Boolean).join(' · ')
+    return <li key={i} className={over ? 'over' : ''}><b>{t(auto ? 'ck.auto_cancelled' : `csm.${e.to_status}`)}</b><time>{date(e.at, { time: true })}</time>{why && <span>{why}</span>}</li>
+  })}</ol>
+}
 /** 전문가 사정으로 끝난 예약의 차와 판매자 정보. 다른 전문가를 찾을 때 다시 넣지 않게 한다 */
 const tripOf = (b: Row, r: Row) => ({ model: String(r.model), region: String(r.region), date: r.date, listing_url: b.listing_url ?? '', address: b.address, seller_agreed: true, mode: b.mode, contract: b.contract, notes: b.notes ?? '' })
 export function Booking() {
@@ -130,8 +139,8 @@ export function Booking() {
     {b.published_at && <Consults id={b.id} open={consult_open} list={consults} reload={q.reload} />}
     <section><Head icon={ClipboardList}>{t('ck.details')}</Head><dl className="brows">{([['ck.expert', UserRound, <Link className="link withface" to={`/experts/${b.expert_id}`}><Face e={{ photo: b.expert_photo }} />{b.expert_name}</Link>], ['f.phone', Phone, b.expert_phone ? <a className="link" href={`tel:${b.expert_phone}`}>{b.expert_phone}</a> : ['requested', 'accepted'].includes(b.status) ? t('ck.phone_later') : b.published_at && t('ck.phone_closed')], ['ck.s_place', MapPin, `${b.address}, ${L(b, 'region')}`], ['ck.modes', ClipboardCheck, t(`ck.mode_${b.mode}`)], ['ck.seller', Store, [b.seller_name, b.seller_phone].filter(Boolean).join(', ')], ['ck.ask', MessageSquareText, b.notes]] as [string, LucideIcon, ReactNode][]).filter(([, , x]) => x).map(([k, I, x]) => <div key={k}><dt><I size={22} strokeWidth={1.8} aria-hidden />{t(k)}</dt><dd>{x}</dd></div>)}</dl></section>
     <section><Head icon={Wallet}>{t('ck.amounts')}</Head><Breakdown inspection={b.price_inspection} contract={b.price_contract} travel={b.travel_fee} total={b.total} />{m.paid > 0 && <p className="note">{t('ck.paid_sum', { v: money(m.paid) })}{m.refunded > 0 && ` ${t('ck.refunded_sum', { v: money(m.refunded) })}`}</p>}</section>
-    <details className="fold"><summary><History size={24} aria-hidden /><b>{t('history')}</b><ChevronDown className="go" size={24} aria-hidden /></summary><Timeline events={events} ns="csm" /></details>
-    <section className="foot"><Link className="btn line" to={`/support?ref=${b.code}`}>{t('ask_support')}</Link>{['requested', 'accepted', 'confirmed'].includes(b.status) && <button type="button" className="link" onClick={() => setCancel(true)}>{t('ck.cancel')}</button>}</section>
+    <details className="fold"><summary><History size={24} aria-hidden /><b>{t('ck.history')}</b><ChevronDown className="go" size={24} aria-hidden /></summary><Steps events={events} /></details>
+    <section className="foot bfoot"><Link className="ask" to={`/support?ref=${b.code}`}><MessageCircleMore size={24} strokeWidth={1.9} aria-hidden />{t('ask_support')}</Link>{['requested', 'accepted', 'confirmed'].includes(b.status) && <button type="button" className="link" onClick={() => setCancel(true)}>{t('ck.cancel')}</button>}</section>
     {cancel && <Cancel b={b} account={last_account} onClose={() => setCancel(false)} done={() => { setCancel(false); toast(t('ck.cancelled')); q.reload() }} />}
   </>}</Load></Page>
 }

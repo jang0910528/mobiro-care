@@ -32,7 +32,7 @@ const fits = async (p: any, name: string) => {
   const bad = await p.evaluate(() => {
     const out: string[] = []
     if (document.documentElement.scrollWidth > innerWidth) out.push('가로 스크롤')
-    for (const e of document.querySelectorAll<HTMLElement>('.mcard *, .xcard *, .expert *, .finder *, .job.card *')) if (!/^(SELECT|OPTION|OPTGROUP|INPUT)$/.test(e.tagName) && !(e instanceof SVGElement) && e.clientWidth && e.scrollWidth > e.clientWidth + 1) out.push(`${e.className || e.tagName} 넘침: ${e.innerText?.slice(0, 40)}`)
+    for (const e of document.querySelectorAll<HTMLElement>('.mcard *, .fold *, .bfoot *, .xcard *, .expert *, .finder *, .job.card *')) if (!/^(SELECT|OPTION|OPTGROUP|INPUT)$/.test(e.tagName) && !(e instanceof SVGElement) && e.clientWidth && e.scrollWidth > e.clientWidth + 1) out.push(`${e.className || e.tagName} 넘침: ${e.innerText?.slice(0, 40)}`)
     for (const c of document.querySelectorAll('.mfoot')) { const [a, b] = [c.querySelector('b')!, c.querySelector('.mact')].map((x) => x?.getBoundingClientRect()); if (a && b && a.right > b.left && a.bottom > b.top) out.push('금액과 단추가 겹침') }
     return out
   })
@@ -50,6 +50,12 @@ try {
     await p.goto(CHECK + '/experts?all=1'); await p.locator('.expert').first().waitFor(); await fits(p, `n-experts-${n}`)
     const first = p.locator('.expert').first(); need(await first.locator('.brands i').count() === 5 && await first.locator('.rest').innerText() === '+5', `${n}: 제조사가 넷과 +5로 보이지 않음`)
     await p.goto(CHECK + '/bookings'); await p.locator('.mcard').first().waitFor(); await fits(p, `n-mine-${n}`)
+    // 예약 이력: 접힌 채로 열리고, 펼치면 단계가 세로로 이어진다
+    const past = (await db.query(`SELECT b.id FROM check_bookings b JOIN users u ON u.id=b.user_id WHERE u.email='khach2@demo.care' AND b.status='cancelled'`)).rows[0]
+    await p.route(`**/api/check/bookings/${past.id}`, async (r: any) => { const d = await real(r), at = new Date().toISOString(); d.events = [{ to_status: 'requested', actor_role: 'customer', note: '', at }, { to_status: 'cancelled', actor_role: 'system', note: 'accept_timeout', at }]; await r.fulfill({ json: d }) })
+    await p.goto(`${CHECK}/bookings/${past.id}`); await p.locator('.fold summary').waitFor(); need(!await p.locator('.bsteps').isVisible(), `${n}: 예약 이력이 펼쳐진 채로 열림`)
+    await p.locator('.fold summary').click(); await p.locator('.bsteps').waitFor(); await p.locator('.ask svg').waitFor(); await fits(p, `n-steps-${n}`)
+    const steps = await p.locator('.fold').innerText(); if (lang === 'ko') for (const x of ['예약 이력', '전문가 응답 대기', '예약 자동 취소', '전문가 응답 기한 초과']) need(steps.includes(x), `${n}: 예약 이력에 없음 ${x}`)
     if (n !== 'ko-390') return
     for (const c of await p.locator('.mcard').all()) { const code = await c.locator('.mcode').innerText(), a = (await c.locator('.mact').allInnerTexts()).join(); need(a === (ACT[code] ?? ''), `${code}: 단추가 다름 "${a}"`) }
     // 글자와 바탕의 대비
@@ -61,7 +67,7 @@ try {
     if (!own) throw new Error('입금 대기인 데모 예약이 없음')
     await db.query('UPDATE check_bookings SET transfer_reported_at=NULL WHERE id=$1', [own.id]) // 데모는 이미 입금을 알린 예약이다
     const card = p.locator('.mcard', { has: p.locator(`a[href="/bookings/${own.id}"]`) })
-    await p.reload(); await card.click({ position: { x: 60, y: 90 } }); await p.waitForURL(`**/bookings/${own.id}`)
+    await p.goto(CHECK + '/bookings'); await card.click({ position: { x: 60, y: 90 } }); await p.waitForURL(`**/bookings/${own.id}`)
     await p.goto(CHECK + '/bookings'); await card.locator('.mact.pay').click(); await p.locator('#pay').waitFor(); await p.waitForFunction(() => { const t = document.querySelector('#pay')!.getBoundingClientRect().top; return t >= 0 && t < innerHeight / 2 })
     await p.goto(CHECK + '/bookings'); await p.locator('.mact.report').first().click(); await p.waitForURL('**/report')
   }))
