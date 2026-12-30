@@ -156,7 +156,7 @@ DATABASE_URL=<빈 새 DB> UPLOAD_DIR=<빈 새 폴더> scripts/restore.sh /백업
 
 실제 운영 서버가 아니라 화면을 눌러 보며 검토하는 곳입니다. 데모 데이터만 넣고, 실제 고객 정보와 돈은 쓰지 마세요.
 
-- `ACCESS_CODE`를 넣으면 접속 암호를 물어보고, 문자 업체 없이도 인증번호를 화면에 보여 줍니다. **실제 운영에서는 비워 두세요.**
+- `ACCESS_CODE`를 넣으면 MOBIRO Care 주소에서만 접속 암호를 물어봅니다. MOBIRO CHECK은 바로 열립니다. 이 값이 있는 동안은 두 주소 모두 검색에 나오지 않습니다. 인증번호를 화면에 보이는 `OTP_DEV_ECHO`는 실제 사이트에서 켜지지 않습니다.
 - 데모 계정은 배포할 때 `1@mobiro.care`(고객), `2@`(전문가), `3@`(관리자), `4@`(정비업체) 순서로 바뀌고, 비밀번호는 `DEMO_PASSWORD`에 맞춰집니다.
 - `FILE_STORE=db`면 올린 파일을 DB에 보관합니다. 디스크가 남지 않는 서버에서만 씁니다.
 - 빌드 명령은 `bash deploy/vercel-build.sh`입니다. DB를 준비하고 데모 데이터를 한 번만 넣습니다. 다시 배포해도 시험하며 넣은 데이터는 남습니다.
@@ -173,4 +173,4 @@ Resend로 보냅니다. `RESEND_API_KEY`와 `MAIL_FROM`(Resend에서 확인한 �
 
 ## 링크를 공유할 때 보이는 그림
 
-그림은 `web/public/og-check.jpg`(1200×630), 제목과 설명은 `web/check.html`(고객)과 `web/check-pro.html`(전문가)에 있습니다. 카카오톡, 잘로, 페이스북은 그림을 오래 기억하므로 바꿀 때는 파일 이름도 바꾸고 `server/trial.ts`에서 막지 않는 이름도 함께 고칩니다. 접속 암호가 켜져 있어도 그림과 문구는 보입니다.
+그림은 `web/public/og-check.jpg`(1200×630), 제목과 설명은 `web/check.html`(고객)과 `web/check-pro.html`(전문가)에 있습니다. 카카오톡, 잘로, 페이스북은 그림을 오래 기억하므로 바꿀 때는 파일 이름도 바꿉니다.

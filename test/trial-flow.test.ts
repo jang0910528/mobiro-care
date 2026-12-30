@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { rm } from 'node:fs/promises'
 import { after, describe, it } from 'node:test'
@@ -40,16 +41,15 @@ describe('시험용 사이트', () => {
     for (const u of ['/zalo_verifier/../api/bootstrap.html', '/api/zalo_verifierx.html', '/check.html']) assert.equal((await app.inject(u)).statusCode, 401, u)
     for (const x of ['//evil.example', 'https://evil.example', '/\\evil.example']) assert.equal((await enter('thu-nghiem-2026', x)).headers.location, '/')
   })
-  it('링크를 공유하면 암호 없이도 그림과 문구만 보인다', async () => {
-    const look = (url: string, headers = {}) => app.inject({ url, headers: { host: 'check.localhost:4000', 'user-agent': 'facebookexternalhit/1.1; kakaotalk-scrap/1.0', ...headers } })
-    const og = (body: string, k: string) => new RegExp(`<meta property="og:${k}" content="([^"]+)"`).exec(body)?.[1] ?? ''
-    for (const [u, title] of [['/', /Kiểm tra xe cũ cùng chuyên gia/], ['/experts?x=1', /Kiểm tra xe cũ/], ['/expert', /Dành cho chuyên gia/], ['/expert/apply', /Dành cho chuyên gia/]] as const) {
-      const r = await look(u); assert.equal(r.statusCode, 200, u); assert.match(og(r.body, 'title'), title); assert.ok(og(r.body, 'description')); assert.equal(og(r.body, 'image'), 'https://check.mobiro.co/og-check.jpg'); assert.match(r.body, /action="\/trial"/)
-    }
-    assert.equal((await look('/', { 'user-agent': 'x' })).statusCode, 200, '이름을 모르는 미리보기 프로그램')
-    const seen = await look('/', { 'user-agent': 'Mozilla/5.0', 'sec-fetch-mode': 'navigate' }); assert.equal(seen.statusCode, 401, '브라우저는 이 화면을 저장하면 안 된다')
-    for (const r of [await look('/admin'), await look('/', { host: 'localhost:4000' }), await look('/check.html')]) assert.deepEqual([r.statusCode, og(r.body, 'image')], [401, ''])
-    assert.equal((await look('/api/me')).statusCode, 401); assert.notEqual((await look('/og-check.jpg')).statusCode, 401)
+  it('MOBIRO CHECK은 암호 없이 열리고, 공유 그림과 문구가 보인다', async () => {
+    const look = (url: string) => app.inject({ url, headers: { host: 'check.localhost:4000' } })
+    assert.equal((await look('/api/bootstrap?service=check')).statusCode, 200); assert.equal((await look('/')).headers['x-robots-tag'], 'noindex, nofollow')
+    for (const u of ['/', '/expert', '/admin', '/og-check.jpg']) { const r = await look(u); assert.equal(r.statusCode, existsSync('dist') ? 200 : 404, u); assert.ok(!r.body.includes('action="/trial"')) }
+    for (const [f, title] of [['check', 'MOBIRO CHECK | Kiểm tra xe cũ'], ['check-pro', 'MOBIRO CHECK | Dành cho chuyên gia kiểm tra xe']]) { const s = readFileSync(`web/${f}.html`, 'utf8'); for (const t of [`og:title" content="${title}"`, 'og:description" content="', 'og:image" content="https://check.mobiro.co/og-check.jpg"']) assert.ok(s.includes(t), t) }
+  })
+  it('실제 사이트에서는 인증번호를 화면에 보이지 않는다', () => {
+    const on = (NODE_ENV: string) => execFileSync(process.execPath, ['-e', "import('./server/core.ts').then((m) => { console.log(m.cfg.otpEcho); process.exit(0) })"], { env: { ...process.env, NODE_ENV, OTP_DEV_ECHO: 'true', APP_SECRET: 'x'.repeat(40) }, encoding: 'utf8' }).trim()
+    assert.deepEqual([on('production'), on('development')], ['false', 'true'])
   })
   it('계속 틀리면 맞는 암호도 잠시 막는다', async () => {
     for (let i = 0; i < 12; i++) await enter('0000')

@@ -18,13 +18,14 @@ export const cfg = {
   uploads: env.UPLOAD_DIR || './uploads',
   secret: env.APP_SECRET || '',
   smsUrl: env.SMS_WEBHOOK_URL || '', smsToken: env.SMS_WEBHOOK_TOKEN || '',
-  /** 시험용 사이트의 접속 암호. 실제 운영에서는 비운다 */
+  /** 아직 열지 않은 Care의 접속 암호. CHECK에는 걸리지 않는다 */
   accessCode: env.ACCESS_CODE || '',
   /** 관리자 첫 가입 링크의 열쇠. 실제 최고 관리자가 생기면 더는 통하지 않는다. 쓴 뒤에는 비운다 */
   adminSetupKey: env.ADMIN_SETUP_KEY || '',
   /** 디스크가 남지 않는 서버에서는 파일을 DB에 보관하고 디스크는 임시로만 쓴다 */
   filesInDb: env.FILE_STORE === 'db',
-  otpEcho: (env.NODE_ENV !== 'production' || !!env.ACCESS_CODE) && env.OTP_DEV_ECHO === 'true',
+  /** 인증번호를 화면에 보인다. 실제 사이트에서는 남의 번호로 들어올 수 있으므로 절대 켜지지 않는다 */
+  otpEcho: env.NODE_ENV !== 'production' && env.OTP_DEV_ECHO === 'true',
   mapTiles: env.MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   mapAttribution: env.MAP_ATTRIBUTION || '© OpenStreetMap contributors',
   ssoUrl: env.MOBIRO_SSO_EXCHANGE_URL || '', ssoId: env.MOBIRO_SSO_CLIENT_ID || '', ssoSecret: env.MOBIRO_SSO_CLIENT_SECRET || '',
