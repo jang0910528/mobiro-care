@@ -5,7 +5,7 @@ import { forgetCustomer } from './check/inspection.ts'
 import { forgetConsults } from './check/consult.ts'
 import { closeShares } from './check/share.ts'
 import { attach, dropFiles, filesOf, unlinkAll } from './files.ts'
-import { AppError, audit, cfg, checkPassword, digits, fail, hashPassword, hmac, must, one, q, safeEq, sha, token, track, tx, type Db, type Row, NOTICE_HERE } from './core.ts'
+import { AppError, audit, cfg, checkPassword, digits, fail, hashPassword, hmac, must, one, pool, q, safeEq, sha, token, track, tx, type Db, type Row, NOTICE_HERE } from './core.ts'
 import { CHECK_ACTIVE } from '../shared/check.ts'
 import { ACTIVE } from '../shared/status.ts'
 
@@ -115,6 +115,25 @@ export default async function (app: FastifyInstance) {
     return { ok: true }
   })
 
+  // 관리자 첫 가입. 열쇠가 맞고 실제 최고 관리자가 아직 없을 때만 열린다
+  const setupOpen = async (key: unknown, db: Db = pool) => cfg.adminSetupKey.length >= 32 && typeof key === 'string' && safeEq(sha(key), sha(cfg.adminSetupKey))
+    && !await one(`SELECT 1 FROM users WHERE NOT is_test AND role='super_admin' AND status='active' AND password_hash IS NOT NULL`, [], db)
+  app.get('/api/auth/admin/setup', async (req, reply) => { reply.header('cache-control', 'no-store'); return { open: await setupOpen((req.query as Row).key) } })
+  app.post('/api/auth/admin/setup', async (req, reply) => {
+    const { key } = (req.body ?? {}) as Row
+    await throttle('setup:' + req.ip, 10)
+    if (!await setupOpen(key)) { await strike('setup:' + req.ip); return fail(404, 'setup_closed') }
+    const b = z.object({ name: profile.name, lang: profile.lang.default('ko'), email: z.email().toLowerCase(), password: z.string().min(12).max(128) }).parse(req.body)
+    const hash = await hashPassword(b.password)
+    await tx(async (db) => {
+      await db.query('SELECT pg_advisory_xact_lock(7003)')
+      if (!await setupOpen(key, db)) fail(404, 'setup_closed')
+      const u = must(await one(`INSERT INTO users (email,password_hash,name,lang,role) VALUES ($1,$2,$3,$4,'super_admin') RETURNING *`, [b.email, hash, b.name, b.lang], db))
+      await audit(db, u.id, 'admin.setup', u.id, {}, req.ip)
+      await startSession(db, reply, u)
+    }).catch((e) => e.code === '23505' ? fail(409, 'email_taken') : Promise.reject(e))
+    return { ok: true }
+  })
   app.post('/api/auth/login', async (req, reply) => {
     const b = z.object({ email: z.email().toLowerCase(), password: z.string().max(128) }).parse(req.body)
     await throttle('login:' + b.email, 8)

@@ -2,6 +2,8 @@ POST /api/auth/otp/request|인증번호 발송(번호당 45초 간격, 시간당
 POST /api/auth/otp/verify|인증번호 확인. 기존 회원이면 로그인, 새 번호면 가입용 임시 확인값 반환
 POST /api/auth/signup|약관 동의와 함께 가입
 POST /api/auth/email/signup|CHECK 고객의 이메일 가입. 연락처는 인증하지 않아 로그인에 쓰지 않음
+GET /api/auth/admin/setup|관리자 첫 가입 링크가 아직 쓸 수 있는지
+POST /api/auth/admin/setup|관리자 첫 가입. 링크의 열쇠가 맞고 실제 최고 관리자가 없을 때 한 번만
 POST /api/auth/login|이메일·비밀번호 로그인
 POST /api/auth/elevate|비밀번호 재확인(10분 유효)
 POST /api/auth/logout|현재 세션 종료

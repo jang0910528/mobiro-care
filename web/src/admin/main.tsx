@@ -186,12 +186,22 @@ function SettingsView() {
 }
 
 function Shell() {
-  const { t, me, boot, refresh } = useApp()
+  const { t, lang, me, boot, refresh } = useApp()
   const { run } = useAction()
   const loc = useLocation()
   useEffect(() => { scrollTo(0, 0); document.querySelector('.desk aside nav .active')?.scrollIntoView({ block: 'nearest', inline: 'center' }) }, [loc.pathname])
   const out = <button type="button" onClick={() => run(async () => { await api('POST', '/auth/logout'); await refresh() })}><LogOut size={20} aria-hidden /><span>{t('logout')}</span></button>
-  if (!me || !['admin', 'super_admin'].includes(me.role)) return <div className="gate"><header><span className="logo">MOBIRO<span>Admin</span></span><Lang /></header><div className="panel narrow"><h1>{t('admin.login')}</h1>{me ? <><p>{t('err.forbidden')}</p><nav className="inline">{out}</nav></> : <Login emailOnly />}</div></div>
+  const [params, setParams] = useSearchParams(), key = params.get('setup')
+  const setup = useApi<{ open: boolean }>(key ? '/auth/admin/setup?key=' + encodeURIComponent(key) : null)
+  if (key && setup.data?.open) return <div className="gate"><header><span className="logo">MOBIRO<span>Admin</span></span><Lang /></header><div className="panel narrow"><h1>{t('setup.title')}</h1><p>{t('setup.lead')}</p>
+    <Form submit={t('setup.do')} fields={[{ k: 'name', label: t('f.name'), req: true, auto: 'name' }, { k: 'email', label: t('f.email'), type: 'email', req: true, auto: 'username' }, { k: 'password', label: t('f.password'), type: 'password', req: true, auto: 'new-password', hint: t('setup.pw_hint') }, { k: 'again', label: t('setup.again'), type: 'password', req: true, auto: 'new-password' }]}
+      onSubmit={async ({ again, ...v }) => {
+        if (v.password.length < 12) throw new ApiError('password_short', ['password'])
+        if (v.password !== again) throw new ApiError('password_mismatch', ['again'])
+        await api('POST', '/auth/admin/setup', { ...v, key, lang }); await refresh(); setParams({}, { replace: true })
+      }} /></div></div>
+  const closed = key && setup.data && <p className="note warn">{t('err.setup_closed')}</p>
+  if (!me || !['admin', 'super_admin'].includes(me.role)) return <div className="gate"><header><span className="logo">MOBIRO<span>Admin</span></span><Lang /></header><div className="panel narrow"><h1>{t('admin.login')}</h1>{closed}{me ? <><p>{t('err.forbidden')}</p><nav className="inline">{out}</nav></> : <Login emailOnly />}</div></div>
   return <div className="desk adm"><aside><span className="logo">MOBIRO<span>Admin</span></span><Menu /><div className="side"><Lang short />{out}</div></aside><main><GroupSwitch /><Routes><Route path="/" element={<Dashboard />} />{Object.keys(LIST).map((k) => <Route key={k} path={'/' + k} element={<ListView key={k} name={k} />} />)}<Route path="/check/*" element={<CheckAdmin />} /><Route path="/policies" element={<Policies />} />{['banners', 'notices', 'categories', 'regions'].map((k) => <Route key={k} path={'/' + k} element={<Content key={k} kind={k} />} />)}<Route path="/translations" element={<Translations />} /><Route path="/settings" element={<SettingsView />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></main><Elevate /></div>
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><AppProvider><BrowserRouter basename="/admin"><Shell /></BrowserRouter></AppProvider></StrictMode>)
