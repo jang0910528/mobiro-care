@@ -2,6 +2,9 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { AppError, cfg, fail, must, one, type Db } from './core.ts'
 import type { User } from './bookings.ts'
+import { timingSafeEqual } from 'node:crypto'
+import type { IncomingHttpHeaders } from 'node:http'
+import { BASE } from '../shared/path.ts'
 export { BASE, rewriteUrl } from '../shared/path.ts'
 
 declare module 'fastify' {
@@ -32,6 +35,13 @@ export async function shopOf(req: FastifyRequest, ownerOnly = false) {
   return { u, shop }
 }
 export const underCheck = (req: FastifyRequest) => /^\/check(\/|\?|$)/.test(req.originalUrl)
+/** mobiro.co 서버가 넘겨준 요청인지 */
+export const forwarded = (h: IncomingHttpHeaders) => {
+  const a = Buffer.from(String(h['x-mobiro-key'] ?? '')), b = Buffer.from(cfg.proxyKey)
+  return !!b.length && a.length === b.length && timingSafeEqual(a, b)
+}
+/** 옛 주소의 경로를 /check 아래의 새 경로로 */
+export const moved = (url: string) => { const r = url.replace(/^\/pro(?=\/|\?|$)/, '/expert'); return BASE + (/^\/(\?|$)/.test(r) ? r.slice(1) : r) }
 /** /check를 쓰기 전의 CHECK 주소. 새 주소로 넘기고, 열어 둔 옛 창의 요청은 그대로 받는다 */
 export const oldCheck = (req: FastifyRequest) => !underCheck(req) && !!cfg.checkOrigin && cfg.checkOrigin !== cfg.origin && req.host === new URL(cfg.checkOrigin).host
 /** CHECK에서 온 요청인지. 알림처럼 함께 쓰는 데이터를 서비스별로 나눌 때 쓴다 */

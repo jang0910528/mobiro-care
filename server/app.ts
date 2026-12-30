@@ -9,7 +9,7 @@ import { ZodError } from 'zod'
 import { trialGate } from './trial.ts'
 import { AppError, cfg, fail, one, q, sha } from './core.ts'
 import type { User } from './bookings.ts'
-import { BASE, COOKIE, oldCheck, rewriteUrl, underCheck } from './http.ts'
+import { forwarded, moved, COOKIE, oldCheck, rewriteUrl, underCheck } from './http.ts'
 import authRoutes from './auth.ts'
 import zaloRoutes from './zalo.ts'
 import publicRoutes from './public.ts'
@@ -33,7 +33,10 @@ export async function build(opts: { logger?: boolean; stream?: { write: (line: s
   // 프록시 1단 뒤에서만 X-Forwarded-For를 신뢰
   // 공유 링크의 주소는 그 자체가 열쇠이므로 기록에 남기지 않는다
   const req = (r: any) => ({ method: r.method, url: r.url.replace(/(\/shared\/|\/s\/)[^/?]+/, '$1***').replace(/(\/zalo\/callback)\?.*/, '$1?***'), host: r.host, remoteAddress: r.ip })
-  const app = Fastify({ rewriteUrl, logger: opts.logger ? { serializers: { req }, ...(opts.stream && { stream: opts.stream }) } : false, trustProxy: (cfg.prod ? 1 : false) as any, bodyLimit: 256 * 1024 })
+  // 넘겨준 서버를 확인한 때에만 그 서버가 알려 준 접속자 IP를 쓴다. 로그인 횟수 제한이 사람마다 따로 걸리게 한다
+  const incoming = (r: any) => { if (forwarded(r.headers) && r.headers['x-mobiro-ip']) r.headers['x-forwarded-for'] = r.headers['x-mobiro-ip']; return rewriteUrl(r) }
+  const app = Fastify({ rewriteUrl: incoming, logger: opts.logger ? { serializers: { req }, ...(opts.stream && { stream: opts.stream }) } : false, // 숫자 1은 이 버전에서 아무도 믿지 않는 것과 같으므로 함수로 적는다. 바로 앞 서버가 적은 마지막 IP만 쓴다
+    trustProxy: cfg.prod || cfg.proxyKey ? (_ip: string, hop: number) => hop < 1 : false, bodyLimit: 256 * 1024 })
   await app.register(cookie)
   await app.register(multipart, { limits: { fileSize: 50 * 1024 * 1024, files: 1 } })
   const tileHost = new URL(cfg.mapTiles.replace('{s}', 'a').replace(/\{.\}/g, '0')).origin
@@ -43,6 +46,12 @@ export async function build(opts: { logger?: boolean; stream?: { write: (line: s
     hsts: cfg.prod,
   })
 
+  if (cfg.proxyKey && cfg.checkOrigin) app.addHook('onRequest', async (req, reply) => {
+    // 앱 주소로 바로 들어온 화면은 mobiro.co/check로 보낸다. Care와 관리자는 제 주소에서 그대로 연다
+    const check = underCheck(req), url = req.originalUrl
+    if (forwarded(req.headers) || (!check && req.host === new URL(cfg.origin).host) || req.method !== 'GET' || /^(\/check)?\/(api|assets)\/|^[^?]*\.\w+(\?|$)/.test(url)) return
+    return reply.header('cache-control', 'no-store').redirect(cfg.checkOrigin + (check ? url : moved(url)))
+  })
   trialGate(app)
   const origins = [cfg.origin, cfg.checkOrigin].filter(Boolean)
   app.decorateRequest('user', null)
@@ -86,8 +95,7 @@ export async function build(opts: { logger?: boolean; stream?: { write: (line: s
       if (old) {
         // 열어 둔 옛 창이 새 버전을 살피는 요청이다. 모르는 파일을 하나 보여 주면 그 창이 스스로 다시 열려 새 주소로 온다
         if ((req.headers['sec-fetch-mode'] ?? 'navigate') !== 'navigate') return reply.type('text/html').send('<script src="/assets/moved.js"></script>')
-        const rest = url.replace(/^\/pro(?=\/|\?|$)/, '/expert')
-        return reply.redirect(BASE + (/^\/(\?|$)/.test(rest) ? rest.slice(1) : rest))
+        return reply.redirect(moved(url))
       }
       return reply.sendFile(check ? (/^\/check\/expert(\/|\?|$)/.test(url) ? 'check-pro.html' : 'check.html') : `${area ?? 'index'}.html`)
     }

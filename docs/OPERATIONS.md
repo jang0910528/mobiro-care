@@ -41,15 +41,21 @@ Authorization: Bearer <SMS_WEBHOOK_TOKEN>
 
 ## mobiro.co 뒤에 붙이기
 
-CHECK의 화면, 서버 요청, 파일은 모두 `/check` 아래에 있습니다. mobiro.co를 운영하는 서버에서 `/check`와 `/check/*`만 이 앱으로 넘기면 되고, 기존 모비로 화면은 건드리지 않습니다.
+mobiro.co는 Cloudflare Pages(`mobiro-app-live`)에서 열립니다. `/check`만 Worker `mobiro-check`(`deploy/cloudflare-worker.js`)가 받아 이 앱으로 넘깁니다. 모비로 앱과 DNS는 바꾸지 않습니다.
 
-1. 이 앱에 `CHECK_ORIGIN=https://mobiro.co`를 넣습니다. 변경 요청의 출처를 이 값으로 확인하므로 정확해야 합니다.
-2. mobiro.co에서 주소를 바꾸지 않고 넘깁니다(이동이 아니라 전달). 경로의 `/check`를 떼지 말고 그대로 보냅니다.
-   - Vercel: `vercel.json`의 `rewrites`에 `{"source":"/check","destination":"https://<이 앱>/check"}`와 `{"source":"/check/:path*","destination":"https://<이 앱>/check/:path*"}`
-   - Nginx: `location ~ ^/check(/|$) { proxy_pass https://<이 앱>; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; client_max_body_size 60m; }`
-3. 접속자의 IP가 그대로 전달되는지 확인합니다. 모두 같은 IP로 보이면 로그인과 가입의 횟수 제한에 여러 사람이 함께 걸립니다.
-4. 모비로에 서비스 워커가 있으면 `/check`는 저장하거나 가로채지 않게 합니다.
-5. Zalo 앱의 Callback URL을 `https://mobiro.co/check/api/auth/zalo/callback`으로 등록합니다.
+| 곳 | 값 |
+|---|---|
+| Worker 경로(Routes) | `mobiro.co/check`, `mobiro.co/check/*` |
+| Worker 변수 `APP` | 이 앱의 주소(`https://mobiro-check.vercel.app`) |
+| Worker 비밀값 `PROXY_KEY` | 앱의 `PROXY_KEY`와 같은 긴 임의 값 |
+| 앱의 `CHECK_ORIGIN` | `https://mobiro.co`. 변경 요청의 출처를 이 값으로 확인한다 |
+
+- `PROXY_KEY`를 넣으면 앱 주소로 바로 들어온 사람은 `mobiro.co/check`의 같은 화면으로 갑니다. Care와 관리자는 `PUBLIC_ORIGIN`에서 그대로 엽니다.
+- 접속자의 IP는 열쇠가 맞을 때만 Worker가 알려 준 값을 씁니다. 로그인 횟수 제한과 감사 기록에 쓰입니다.
+- 모비로 앱의 쿠키는 이 앱으로 넘기지 않습니다. 다만 같은 주소라서 두 앱의 화면 코드는 서로의 브라우저 저장소를 읽을 수 있습니다.
+- **되돌리기**: Worker 경로 두 개를 지우면 `mobiro.co/check`는 바로 예전처럼 모비로 앱이 받습니다. 이 앱은 `PROXY_KEY`를 비우고 `CHECK_ORIGIN`을 앱 주소로 되돌려 다시 배포합니다.
+- Cloudflare 무료 요금제의 Worker는 하루 10만 요청까지입니다. 화면 하나를 처음 열 때 파일 여러 개를 부르므로 이용자가 늘면 유료로 바꿉니다.
+- Zalo 앱의 Callback URL은 `https://mobiro.co/check/api/auth/zalo/callback`입니다.
 
 이메일 가입은 메일 주소의 주인인지 확인하지 않고, 비밀번호를 잊었을 때 다시 정하는 기능도 아직 없습니다. 둘 다 메일 발송이 필요하므로 정식 운영 전에 붙입니다.
 
