@@ -265,7 +265,7 @@
 
 | 메서드·경로 | 권한 | 설명 | 입력 |
 |---|---|---|---|
-| `GET /api/check/example` | 공개 | 홈에 보여 주는 예시 리포트 |  |
+| `GET /api/check/example` | 공개 | 예시 리포트와 AI 3D 쇼룸이 함께 쓰는 가상의 차량 |  |
 | `GET /api/admin/check/checklists` | 운영 관리자 | 체크리스트 판 목록 |  |
 | `GET /api/admin/check/checklists/:version` | 운영 관리자 | 체크리스트 한 판 |  |
 | `POST /api/admin/check/checklists` | 운영 관리자 | 지금 판을 복사해 초안 만들기 |  |

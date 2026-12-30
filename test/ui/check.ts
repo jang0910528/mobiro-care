@@ -52,7 +52,8 @@ try {
       seen.add(byTab.split('|')[3]!); await c.locator('.cards').screenshot({ path: `${OUT}/part-${i + 1}.png` })
     }
     if (seen.size !== 5) throw new Error('부품 사진이 항목마다 다르지 않음')
-    await c.locator('.quick a[href="/refund"]').click(); await c.locator('.rrules').nth(1).waitFor(); const rf = await c.locator('.rrules dd').allInnerTexts(); if (rf.join('|').replace(/\s/g, ' ') !== '100% 환불|200.000 ₫ 빼고 환불|환불 없음|100% 환불') problems.push('환불 금액 안내가 다름: ' + rf); await check(c, 'k1-refund'); await c.goBack(); await c.locator('.finder').waitFor()
+    if ((await c.locator('.quick a').evaluateAll((a: Element[]) => a.map((x) => x.getAttribute('href')))).join() !== '/showroom,/example,/price,/guide,/support') problems.push('바로가기 메뉴가 다름')
+    await c.locator('.quick a[href="/guide"]').click(); await c.locator('.howto .rrules dd').first().waitFor(); if (await c.locator('.howto .rrules dd').count() !== 3) problems.push('이용 안내에 환불 규정이 없음'); await c.locator('.howto a[href="/refund"]').click(); await c.locator('.refunds .rrules').nth(1).waitFor(); const rf = await c.locator('.rrules dd').allInnerTexts(); if (rf.join('|').replace(/\s/g, ' ') !== '100% 환불|200.000 ₫ 빼고 환불|환불 없음|100% 환불') problems.push('환불 금액 안내가 다름: ' + rf); await check(c, 'k1-refund'); await c.goBack(); await c.goBack(); await c.locator('.finder').waitFor()
     await c.locator('.finder select[name=make]').selectOption('Toyota')
     await c.locator('.finder select[name=model]').selectOption({ label: 'Vios' })
     if (!(await c.locator('.finder .carprice').innerText()).includes('790.000')) throw new Error('모델을 골라도 검수비가 나오지 않음')
@@ -160,7 +161,7 @@ try {
     bookingPath = new URL(c.url()).pathname
   })
   await step('화면 크기와 두 언어', async () => {
-    await c.goto(CHECK + '/guide'); await c.locator('.gprep').waitFor(); if (await c.locator('.glooks > div').count() !== 5 || await c.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('.gmodes img')].some((i) => !i.naturalWidth))) problems.push('이용 안내의 그림이나 검수 항목이 빠짐')
+    await c.goto(CHECK + '/guide'); await c.locator('.gprep').first().waitFor(); if (await c.locator('.glooks > div').count() !== 5 || await c.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('.gmodes img')].some((i) => !i.naturalWidth))) problems.push('이용 안내의 그림이나 검수 항목이 빠짐')
     await c.goto(CHECK + '/bookings'); await c.locator('.mcard').first().waitFor(); const mc = await c.locator('.mgroup').first().innerText(); if (!mc.includes('진행 중인 검수') || !mc.includes('Toyota Vios') || !mc.includes('1.090.000')) problems.push('내 예약 카드 내용이 다름: ' + mc); await check(c, 'k8-mine', true)
     const urls = ['/', '/guide', '/refund', '/price', '/experts', expertPath, '/bookings', '/me', '/support', '/notifications', '/legal', bookingPath]
     const state = await c.context().storageState()

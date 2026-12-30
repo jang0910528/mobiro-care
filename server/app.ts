@@ -78,7 +78,7 @@ export async function build(opts: { logger?: boolean; stream?: { write: (line: s
 
   const dist = resolve(import.meta.dirname, '../dist')
   if (existsSync(dist)) {
-    await app.register(statics, { root: dist, index: false, setHeaders: (res: any, path) => void (res.setHeader ?? res.header).call(res, 'cache-control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache') })
+    await app.register(statics, { root: dist, index: false, preCompressed: true, setHeaders: (res: any, path) => void (res.setHeader ?? res.header).call(res, 'cache-control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache') })
     const page = (req: FastifyRequest, reply: FastifyReply) => {
       // 관리자는 CHECK과 Care를 함께 보므로 두 주소에서 모두 열린다
       const url = req.url, check = isCheck(req), area = /^\/(partner|admin|expert)(?=\/|\?|$)/.exec(url)?.[1]

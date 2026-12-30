@@ -26,7 +26,7 @@ const look = async (p: any, w: number, lang: 'ko' | 'vi', u: string) => {
 await Promise.all([
   ...([[390, 'ko'], [1023, 'vi'], [1024, 'vi'], [1440, 'ko'], [1920, 'ko']] as const).map(([w, l]) => run(`고객 ${w} ${l}`, async () => {
     const p = await open(w, l, 'khach2@demo.care'), mine = await get(p, '/check/bookings'), experts = await get(p, '/check/experts'), list = experts.rows ?? experts.experts ?? experts, done = mine.find((b: any) => b.published_at)
-    for (const u of ['/', '/experts', '/experts/' + list[0].id, '/book/' + list[0].id, '/bookings', '/reports', '/price', '/guide', '/refund', '/example', '/me', '/support', '/notifications', '/legal', ...mine.map((b: any) => '/bookings/' + b.id), `/bookings/${done.id}/report`]) await look(p, w, l, u)
+    for (const u of ['/', '/experts', '/experts/' + list[0].id, '/book/' + list[0].id, '/bookings', '/reports', '/price', '/guide', '/refund', '/example', '/showroom', '/me', '/support', '/notifications', '/legal', ...mine.map((b: any) => '/bookings/' + b.id), `/bookings/${done.id}/report`]) await look(p, w, l, u)
     await p.context().close()
   })),
   ...([[390, 'vi'], [1023, 'ko'], [1024, 'vi'], [1440, 'ko'], [1920, 'vi']] as const).map(([w, l]) => run(`전문가 ${w} ${l}`, async () => {

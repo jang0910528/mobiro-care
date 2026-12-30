@@ -26,6 +26,11 @@
   .profile .who { grid-column: 1 / -1; grid-row: 1; margin: 0 16px; border-radius: 24px; padding: 28px 412px 28px 32px; background: linear-gradient(115deg, #dbe8ff, #f1f6ff); min-height: 210px } .profile .facts { justify-content: start } .profile .skill { grid-column: 1; grid-row: 2 } .profile .heard { grid-column: 1; grid-row: 3 } .srow.gear ul:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)) } .srow.gear ul:has(> :nth-child(4)) > li:nth-child(4n) { border-left: 1px solid var(--line) } .pfolds { display: block; grid-column: 2; grid-row: 2 / 4; margin-top: 12px } .pfolds .fold { margin: 0 16px 12px 0 }
   .app .profile .dock { grid-column: 2; grid-row: 1; align-self: center; position: static; margin: 0 40px 0 0; padding: 20px; border-radius: 18px; background: #fff; box-shadow: var(--card) }
 
+  /* 고객: 3D 쇼룸은 차를 왼쪽에 붙여 두고 결과만 움직인다 */
+  .app:has(.showroom) { --w: 1280px } .showroom { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); column-gap: 12px; align-items: start } .showroom .sleft { position: sticky; top: 80px } .showroom .sright > :first-child { margin-top: 0 }
+  .showroom .carhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px } .showroom .carhead dl { width: 100% } .showroom .views { flex-wrap: wrap } .showcar:not(.full) { height: clamp(380px, calc(100vh - 400px), 600px) }
+  .showcar .spot { position: absolute; animation: none; inset: 14px 14px 14px auto; width: 332px; max-height: none; border-radius: 18px } .home > .try3d { margin-top: 28px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); padding: 0 0 0 44px; min-height: 320px } .try3d h2 { font-size: 1.875rem } .try3d p { font-size: 1.0625rem }
+
   /* 고객: 예약 신청은 한 줄로 좁게 읽는다 */
   .app:has(.stepper) { --w: 860px } .app:has(.stepper) .dock { position: sticky; bottom: 16px; margin: 16px; border-radius: 20px; box-shadow: 0 0 0 1px #dfe4f1, 0 10px 30px rgb(30 45 90 / .12) }
 

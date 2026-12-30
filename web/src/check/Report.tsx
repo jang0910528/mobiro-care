@@ -12,7 +12,7 @@ import './report.css'
 import { bookedCar, carTitle } from '../../../shared/check.ts'
 
 /** 등급과 점수, 항목 수, 정상 항목 비율. 등급을 낮춘 이유를 항상 함께 적는다 */
-export function GradeMark({ r }: { r: Result }) {
+export function GradeMark({ r, brief }: { r: Result; brief?: boolean }) {
   const { t, lang } = useApp()
   const g = r.grade, sum = SHARES.reduce((n, k) => n + r.counts[k], 0), fine = (r.counts.ok / (sum || 1)) * 100
   const num = (n: number) => n.toLocaleString(lang === 'ko' ? 'ko-KR' : 'vi-VN', { maximumFractionDigits: 1 })
@@ -20,14 +20,14 @@ export function GradeMark({ r }: { r: Result }) {
   return <div className={'grade g-' + (g ?? 'none').toLowerCase()}>
     <div className="gtop"><svg viewBox="0 0 120 120" aria-hidden><circle className="rail" cx="60" cy="60" r="52" />{g && <circle className="arc" cx="60" cy="60" r="52" pathLength={100} strokeDasharray={`${r.score} 100`} transform="rotate(-90 60 60)" />}<text x="60" y="80">{g ?? '?'}</text></svg><b className="verdict">{t(g ? `cr.g_${g.toLowerCase()}` : 'cr.g_hold')}</b>{g && <p className="points"><strong>{num(r.score)}</strong> {t('cr.of100')}</p>}</div>
     {why.length > 0 && <div className="gwhy">{why.map((x) => <p key={x}>{x}</p>)}</div>}
-    <h3>{t('cr.result')} <small>{t('cr.total_n', { n: sum })}</small></h3>
+    {!brief && <><h3>{t('cr.result')} <small>{t('cr.total_n', { n: sum })}</small></h3>
     <dl>{(['defect', 'caution', 'unknown', 'ok', 'na'] as const).map((k) => <div key={k} className={k !== 'ok' && k !== 'na' && r.counts[k] ? 'some' : ''}><dt>{t(`cr.a_${k}`)}</dt><dd>{r.counts[k]}</dd></div>)}</dl>
-    <p className="rate"><b>{t('cr.ok_rate')}</b><strong>{num(fine)}%</strong></p><div className="rail" aria-hidden><i style={{ width: `${fine}%` }} /></div></div>
+    <p className="rate"><b>{t('cr.ok_rate')}</b><strong>{num(fine)}%</strong></p><div className="rail" aria-hidden><i style={{ width: `${fine}%` }} /></div></>}</div>
 }
 const Pics = ({ ids, src }: { ids: string[]; src: (id: string) => string }) => ids.length > 0 && <div className="files">{ids.map((x) => <a key={x} className="thumb" href={src(x)} target="_blank" rel="noopener"><img src={src(x)} alt="" loading="lazy" /></a>)}</div>
 
 /** 언어가 다른 글: 자동 번역이 있으면 원문과 함께, 없으면 어느 언어로 썼는지 알린다 */
-function Said({ text, tr, from }: { text: string; tr?: string; from: string }) {
+export function Said({ text, tr, from }: { text: string; tr?: string; from: string }) {
   const { t, lang } = useApp()
   if (!text) return null
   if (from === lang) return <p className="pre">{text}</p>

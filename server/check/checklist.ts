@@ -14,25 +14,31 @@ const parse = (x: unknown): Checklist => {
 }
 const versionOf = (req: FastifyRequest) => z.coerce.number().int().parse((req.params as any).version)
 
-/** 홈에서 보여 주는 가상의 차량 리포트. 실제 고객의 자료를 쓰지 않는다 */
+/** 예시 리포트와 3D 쇼룸이 함께 쓰는 가상의 차량. 실제 고객의 자료를 쓰지 않는다 */
+const LIFT = 'Không có cầu nâng nên chưa xem được gầm xe.'
 const EXAMPLE: Record<string, Partial<AnswerRow>> = {
-  brake6: { answer: 'caution', phrases: ['p1'], note: 'Má phanh còn khoảng 30%, nên thay trong 5.000 km tới.', cost_min: 900_000, cost_max: 1_300_000 },
-  body4: { answer: 'defect', phrases: ['p3'], note: 'Cửa sau trái dày 230 µm, các tấm khác 110 đến 130 µm.' },
-  body1: { answer: 'caution', phrases: ['p1'] }, engine11: { answer: 'caution', phrases: ['p5'], cost_min: 400_000, cost_max: 700_000 },
-  under6: { answer: 'defect', phrases: ['p1'], note: 'Cao su thanh cân bằng trước bị nứt.', cost_min: 500_000, cost_max: 800_000 },
-  cabin7: { answer: 'caution', phrases: ['p1'], note: 'Loa cửa sau phải lúc được lúc không.' }, doc8: { answer: 'unknown', note: 'Người bán hẹn đưa sổ bảo dưỡng sau.' },
+  brake1: { answer: 'caution', phrases: ['p1'], note: 'Gai lốp trước còn 2,5 mm, nên thay cả hai lốp.', cost_min: 1_800_000, cost_max: 2_600_000 },
+  body4: { answer: 'caution', phrases: ['p3'], note: 'Cửa trước trái dày 230 µm, các tấm khác 110 đến 130 µm.' },
+  body5: { answer: 'caution', phrases: ['p1'], note: 'Cửa sau phải có vết xước nhẹ dài khoảng 6 cm.', cost_min: 400_000, cost_max: 700_000 },
+  body1: { answer: 'caution', phrases: ['p1'], note: 'Góc trái cản trước bị xước nhẹ.', cost_min: 500_000, cost_max: 900_000 },
+  body8: { answer: 'caution', phrases: ['p5'], note: 'Có một vết đá văng nhỏ khoảng 3 mm, ngoài tầm nhìn người lái.' },
+  elec5: { answer: 'caution', note: 'Ắc quy 12,1 V khi tắt máy, hơi thấp.' },
+  frame5: { answer: 'unknown', note: LIFT }, flood9: { answer: 'unknown', note: LIFT }, under10: { answer: 'unknown', note: LIFT },
   engine14: { answer: 'na' }, drive5: { answer: 'na' }, drive7: { answer: 'na' }, drive9: { answer: 'na' }, cabin8: { answer: 'na' },
 }
 /** 자동 번역이 어떻게 보이는지 함께 보여 준다 */
+const LIFT_KO = '리프트가 없어 하부를 확인하지 못함'
 const EXAMPLE_KO = { lang: 'ko', texts: {
-  summary: '차량 관리 상태가 양호하고 엔진과 변속기는 정상 작동합니다. 왼쪽 뒷문이 재도장되어 있어 판매자에게 사유를 확인하고 가격을 협의하는 것이 좋습니다. 브레이크 패드와 스태빌라이저 부싱 교체 비용을 고려하세요.',
-  notes: { brake6: '패드 잔량 약 30%, 5,000km 안에 교체 권장', body4: '왼쪽 뒷문 230 µm, 다른 패널 110~130 µm', under6: '앞 스태빌라이저 고무 균열', cabin7: '오른쪽 뒷문 스피커 간헐적 작동', doc8: '판매자가 정비 기록을 나중에 보내기로 함' },
+  summary: '엔진과 변속기는 정상 작동하고 사고 흔적은 확인한 범위에서 보이지 않습니다. 앞 타이어 두 개는 교체가 필요하고, 왼쪽 앞문은 재도장되어 있어 판매자에게 사유를 물어보는 것이 좋습니다. 하부는 리프트가 있는 곳에서 한 번 더 확인하세요.',
+  notes: { brake1: '앞 타이어 트레드 2.5mm 남음, 두 개 모두 교체 권장', body4: '왼쪽 앞문 230 µm, 다른 패널 110~130 µm', body5: '오른쪽 뒷문에 약 6cm의 가벼운 긁힘', body1: '앞 범퍼 왼쪽 모서리 가벼운 긁힘', body8: '운전자 시야 밖에 약 3mm의 돌 튐 자국', elec5: '시동 끈 상태 12.1V로 조금 낮음', frame5: LIFT_KO, flood9: LIFT_KO, under10: LIFT_KO },
 } }
+/** 쇼룸에만 쓰는 것: 자세한 자리, 판매 희망가격, 색 */
+const EXAMPLE_ROOM = { spots: { body4: ['door_fl'], body5: ['door_rr'] }, price: 385_000_000, gear: 'auto', color: 'white', city: 'HCM' }
 const example = (list: Checklist, version: number, reviewed: boolean) => {
   const at = new Date('2026-12-15T02:00:00Z'), vehicle = { make: 'Toyota', model: 'Vios', year: 2022, fuel: 'gasoline', mileage: 58_320 }
   const answers = new Map(itemsFor(list, 'gasoline').map((i) => [i.code, { answer: 'ok', phrases: [], note: '', cost_min: null, cost_max: null, ...EXAMPLE[i.code] } as AnswerRow]))
-  const content = buildContent({ list, version, reviewed, vehicle, booked: vehicle, odometer: 58_320, inspectedAt: at, lang: 'vi', answers, photos: [], summary: 'Xe được giữ gìn khá tốt, máy và hộp số hoạt động bình thường. Cửa sau trái đã sơn lại, nên hỏi rõ người bán và thương lượng giá. Cần dự trù chi phí thay má phanh và cao su thanh cân bằng.' })
-  return { example: true, report: { edition: 1, at, reason: '', signed_name: 'Chuyên gia mẫu', signature: 'M8 40C20 5 30 60 44 28S70 10 78 38 104 44 130 22', content, private: {} }, editions: [{ edition: 1, at, reason: '' }], changed: [], translation: EXAMPLE_KO }
+  const content = buildContent({ list, version, reviewed, vehicle, booked: vehicle, odometer: 58_320, inspectedAt: at, lang: 'vi', answers, photos: [], summary: 'Máy và hộp số hoạt động bình thường, chưa thấy dấu hiệu va chạm ở phần đã kiểm tra. Hai lốp trước cần thay. Cửa trước trái đã sơn lại, nên hỏi rõ người bán. Nên kiểm tra thêm gầm xe ở nơi có cầu nâng.' })
+  return { example: true, report: { edition: 1, at, reason: '', signed_name: 'Chuyên gia mẫu', signature: 'M8 40C20 5 30 60 44 28S70 10 78 38 104 44 130 22', content, private: {} }, editions: [{ edition: 1, at, reason: '' }], changed: [], translation: EXAMPLE_KO, showroom: EXAMPLE_ROOM }
 }
 
 export default async function (app: FastifyInstance) {

@@ -1,4 +1,4 @@
-import { Calendar, CalendarDays, CarFront, Check, ChevronDown, ChevronRight, ClipboardCheck, Engine, UserRound, UsersRound, Wallet, Zap } from 'lucide-react'
+import { ArrowRight, Calendar, CalendarDays, CarFront, Check, ChevronDown, ChevronRight, ClipboardCheck, Engine, TriangleAlert, UserRound, UsersRound, Wallet, Wrench, Zap } from 'lucide-react'
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { isoDay, useApi, useApp, type Row } from '../lib.tsx'
@@ -8,6 +8,9 @@ import { Brands, Face } from './Experts.tsx'
 import { BookingCard, Head } from './Bookings.tsx'
 import hero from './hero.webp'
 import icons from './quick.webp'
+import carIcon from './showroom/icon.webp'
+import car3d from './showroom/banner.webp'
+import './showroom/banner.css'
 import { Brand } from './Brand.tsx'
 import car from './parts/car.webp'
 import engine from './parts/engine.webp'
@@ -124,15 +127,16 @@ function ExpertStrip() {
 export default function Home() {
   const { t, me } = useApp()
   document.title = 'MOBIRO CHECK'
-  const quick = [['/example', 'ck.q_example'], ['/price', 'ck.q_price'], ['/guide', 'ck.q_guide'], ['/refund', 'ck.q_refund'], ['/support', 'ck.q_support']] as const
+  const quick = [['/showroom', 'ck.q_showroom', -1], ['/example', 'ck.q_example', 0], ['/price', 'ck.q_price', 1], ['/guide', 'ck.q_guide', 2], ['/support', 'ck.q_support', 4]] as const
   return <main className="home">
     <header className="top"><b className="logo">MOBIRO <span>CHECK</span></b><Lang short />{me && <BellLink />}</header>
     <Link to="/me" className="hiacct"><i aria-hidden><UserRound size={20} strokeWidth={1.9} /></i>{me ? <><b>{t('ck.hi', { name: me.name })}</b><span className="live">{t('ck.signed_in')}</span></> : <><span className="grow">{t('ck.not_in')}</span><b className="go">{t('login')}</b></>}<ChevronRight size={18} aria-hidden /></Link>
     {me && <Ongoing />}
     <div className="intro"><img src={hero} width={2000} height={667} alt="" /><div><h1>{t('ck.hero')}</h1><p>{t('ck.hero_sub')}</p></div></div>
     <Finder title={t('ck.finder')} />
-    <nav className="quick" aria-label={t('ck.quick')}>{quick.map(([to, k], i) => <Link key={k} to={to}><i style={{ backgroundImage: `url(${icons})`, backgroundPositionX: `${i * 25}%` }} aria-hidden /><span>{t(k)}</span></Link>)}</nav>
+    <nav className="quick" aria-label={t('ck.quick')}>{quick.map(([to, k, i]) => <Link key={k} to={to}>{i < 0 ? <><i className="car3d" style={{ backgroundImage: `url(${carIcon})` }} aria-hidden /><em>{t('sr.new')}</em></> : <i style={{ backgroundImage: `url(${icons})`, backgroundPositionX: `${i * 25}%` }} aria-hidden />}<span>{t(k)}</span></Link>)}</nav>
     <section className="ways"><h2>{t('ck.modes')}</h2>{([['accompany', UsersRound], ['proxy', ClipboardCheck]] as const).map(([m, I]) => <div key={m}><i aria-hidden><I size={24} strokeWidth={1.8} /></i><span><b>{t(`ck.mode_${m}`)}</b><span className="small muted">{t(`ck.mode_${m}_d`)}</span></span></div>)}</section>
+    <Link className="try3d" to="/showroom"><div><h2>{t('sr.b_title')}</h2><p>{t('sr.b_d')}</p><span className="btn">{t('sr.b_go')} <ArrowRight size={18} aria-hidden /></span></div><span className="shot" aria-hidden><img src={car3d} width={1100} height={620} alt="" loading="lazy" />{([['ok', 44.5, 33], ['caution', 57.5, 52], ['repair', 41, 74]] as const).map(([l, x, y]) => <i key={l} className={'lv ' + l} style={{ left: x + '%', top: y + '%' }}>{l === 'ok' ? <Check size={13} strokeWidth={3} /> : l === 'caution' ? <TriangleAlert size={13} strokeWidth={2.4} /> : <Wrench size={13} strokeWidth={2.4} />}</i>)}</span></Link>
     <ExpertStrip />
     <div className="cards">
       <section><h2>{t('ck.how')}</h2><Steps /></section>
@@ -179,6 +183,8 @@ export function Guide() {
     <h2>{t('ck.looks')}</h2>
     <dl className="glooks">{POINTS.map(([k]) => <div key={k}><dt>{k === 'engine' ? <Engine strokeWidth={1.7} aria-hidden /> : k === 'paint' ? <CarFront strokeWidth={1.7} aria-hidden /> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={LINES[k]} /></svg>}{t(`ck.pt_${k}`)}</dt><dd>{t(`ck.gd_${k}`)}</dd></div>)}</dl>
     <div className="gprep"><h2>{t('ck.prepare')}</h2><ul>{[1, 2, 3].map((n) => <li key={n}><Check size={22} strokeWidth={3} aria-hidden />{t(`ck.prep${n}`)}</li>)}</ul></div>
+    <h2>{t('ck.refund_rules')}</h2>
+    <div className="gprep"><RefundRules /><Link className="link" to="/refund">{t('ck.refund_more')}</Link></div>
     <Link className="btn wide" to="/experts">{t('ck.find')}</Link>
   </div></Page>
 }

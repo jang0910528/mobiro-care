@@ -1,0 +1,56 @@
+// 검수 결과를 3D 차의 부위에 붙이는 규칙. 전문가가 따로 적지 않아도 검수 항목에서 바로 나온다.
+import type { Answer, Grade, ReportItem, Weight } from './inspection.ts'
+
+/** 부위의 고유 ID. 3D 모델의 노드 이름과 같다. 왼쪽·오른쪽은 운전석에 앉아 앞을 볼 때 기준 */
+export const PARTS = ['hood', 'front_bumper', 'rear_bumper', 'door_fl', 'door_fr', 'door_rl', 'door_rr', 'trunk', 'roof', 'frame', 'windshield', 'glass', 'headlight', 'taillight', 'mirror', 'engine', 'transmission', 'battery', 'tire_fl', 'tire_fr', 'tire_rl', 'tire_rr', 'underbody', 'interior', 'aircon'] as const
+export type Part = (typeof PARTS)[number]
+/** 위험한 순서 */
+export const LEVELS = ['danger', 'repair', 'caution', 'unknown', 'ok'] as const
+export type Level = (typeof LEVELS)[number]
+export const VIEWS = ['all', 'outside', 'inside', 'engine', 'under', 'tires', 'faults'] as const
+export type View = (typeof VIEWS)[number]
+
+/** 전문가가 고른 답과 항목의 중요도로만 정한다. 점수와 등급은 건드리지 않는다 */
+export const levelOf = (i: { answer: Answer; weight: Weight }): Level | null =>
+  i.answer === 'na' ? null : i.answer === 'ok' || i.answer === 'unknown' ? i.answer : i.answer === 'defect' ? (i.weight === 'safety' ? 'danger' : 'repair') : i.weight === 'safety' ? 'repair' : 'caution'
+
+const DOORS: Part[] = ['door_fl', 'door_fr', 'door_rl', 'door_rr'], TIRES: Part[] = ['tire_fl', 'tire_fr', 'tire_rl', 'tire_rr'], FRONT = TIRES.slice(0, 2), REAR = TIRES.slice(2)
+/** 묶음의 기본 부위. 서류는 차의 자리가 없다 */
+const BASE: Record<string, Part[]> = { doc: [], frame: ['frame'], body: ['frame'], flood: ['interior'], engine: ['engine'], drive: ['transmission'], ev: ['battery'], hybrid: ['battery'], under: ['underbody'], brake: ['underbody'], elec: ['interior'], cabin: ['interior'], road: ['underbody'] }
+const AT: Record<string, Part[]> = {
+  frame5: ['underbody'], frame10: ['roof'], frame11: ['trunk'], frame13: DOORS, frame14: ['hood'],
+  body1: ['front_bumper'], body2: ['rear_bumper'], body3: ['hood'], body4: ['door_fl', 'door_rl'], body5: ['door_fr', 'door_rr'], body6: ['trunk', 'roof'], body8: ['windshield'], body9: ['glass'], body10: ['headlight'], body11: ['taillight'], body12: ['mirror'], body14: ['glass'],
+  flood4: ['battery'], flood6: ['trunk'], flood8: ['headlight'], flood9: ['underbody'], flood10: ['frame'],
+  engine15: ['underbody'], drive6: ['underbody'], drive7: ['underbody'], drive8: ['underbody'],
+  ev4: ['underbody'], ev11: ['frame'], ev12: ['trunk'], ev14: ['engine'], ev15: ['engine'], ev16: ['transmission'], ev17: ['engine'], ev18: ['engine'], ev19: ['engine'], ev20: ['underbody'], ev21: ['engine'], ev23: ['interior'], ev24: ['interior'], ev25: ['interior'],
+  under7: TIRES, brake1: FRONT, brake2: REAR, brake3: TIRES, brake4: TIRES, brake5: ['trunk'], brake6: FRONT, brake7: REAR,
+  elec5: ['battery'], elec6: ['battery'], elec7: ['headlight'], elec8: ['taillight'], elec9: ['windshield'], elec10: ['front_bumper'], elec11: ['rear_bumper'], elec12: ['windshield'],
+  cabin2: ['aircon'], cabin3: ['aircon'], cabin4: ['glass'], cabin5: ['door_fl'], cabin8: ['roof'], cabin9: ['mirror'], road1: ['engine'], road5: ['engine'],
+}
+export const partsOf = (code: string, section: string): Part[] => AT[code] ?? BASE[section] ?? []
+/** 메뉴를 고르면 보이는 부위 */
+export const VIEW_PARTS: Record<Exclude<View, 'all' | 'faults'>, Part[]> = {
+  outside: ['hood', 'front_bumper', 'rear_bumper', ...DOORS, 'trunk', 'roof', 'frame', 'windshield', 'glass', 'headlight', 'taillight', 'mirror'],
+  inside: ['interior', 'aircon'], engine: ['engine', 'transmission', 'battery'], under: ['underbody'], tires: TIRES,
+}
+type Sections = { code: string; items: ReportItem[] }[]
+export type Found = { item: ReportItem; section: string; level: Level }
+export type Spot = { part: Part; level: Level; items: Found[] }
+/** spots는 전문가가 자세한 자리를 고른 항목만 담는다. 없으면 항목이 다루는 부위 모두에 붙인다 */
+export function showroomOf(sections: Sections, spots: Record<string, string[]> = {}): Spot[] {
+  const by = new Map<Part, Found[]>()
+  for (const s of sections) for (const item of s.items) {
+    const level = levelOf(item), own = (spots[item.code] ?? []).filter((p): p is Part => (PARTS as readonly string[]).includes(p))
+    if (level) for (const p of own.length ? own : partsOf(item.code, s.code)) by.set(p, [...(by.get(p) ?? []), { item, section: s.code, level }])
+  }
+  const rank = (l: Level) => LEVELS.indexOf(l)
+  return PARTS.flatMap((part) => { const items = by.get(part)?.sort((a, b) => rank(a.level) - rank(b.level)); return items ? [{ part, level: items[0]!.level, items }] : [] })
+}
+export type Tally = Record<Level, number>
+export function tally(sections: Sections): Tally {
+  const n: Tally = { danger: 0, repair: 0, caution: 0, unknown: 0, ok: 0 }
+  for (const i of sections.flatMap((s) => s.items)) { const l = levelOf(i); if (l) n[l]++ }
+  return n
+}
+/** 구매 참고 의견 1~5. 글을 쓰는 AI가 고르지 않고 검수 결과로만 정한다: 1 검토 가능, 2 정비 비용 확인, 3 추가 검수, 4 신중, 5 보류 */
+export const adviceOf = (grade: Grade | null, n: Tally): 1 | 2 | 3 | 4 | 5 => (n.danger ? 5 : !grade ? 3 : grade === 'C' || grade === 'D' ? 4 : n.repair ? 2 : n.unknown ? 3 : 1)

@@ -1,0 +1,46 @@
+// AI 3D 쇼룸: 비회원이 예시 차를 돌려 보고, 부위와 결과와 AI 답변이 서로 이어지는지 보는 시험
+import { createRequire } from 'node:module'
+const { chromium } = createRequire(import.meta.url)('playwright')
+const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000'
+const problems: string[] = [], need = (ok: unknown, m: string) => { if (!ok) problems.push(m) }
+const gl = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), flat = await chromium.launch({ args: ['--disable-gpu', '--disable-3d-apis'] })
+const run = async (n: string, f: () => Promise<void>) => { try { await f() } catch (e) { problems.push(n + ': ' + (e as Error).message.slice(0, 300)) } console.log('✔', n) }
+const open = async (b: any, width: number, lang: string, path = '/showroom') => {
+  const c = await b.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' }); await c.addInitScript((l: string) => localStorage.setItem('lang', l), lang)
+  const p = await c.newPage(); p.setDefaultTimeout(30_000); p.on('pageerror', (e: Error) => problems.push('JS 오류: ' + e.message)); await p.goto(CHECK + path); return p
+}
+const ready = (p: any) => p.locator('.showcar[data-state=ready]').waitFor()
+const where = (p: any, name: string) => p.locator(`.mark3d[aria-label^="${name},"]`).evaluate((e: HTMLElement) => e.style.transform)
+const moved = async (p: any, name: string, go: () => Promise<unknown>) => { const a = await where(p, name); await go(); await p.waitForFunction(([n, a]: string[]) => (document.querySelector(`.mark3d[aria-label^="${n},"]`) as HTMLElement)?.style.transform !== a, [name, a]); await p.waitForTimeout(300) }
+const wide = (p: any) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+
+await run('홈에서 비회원이 연다', async () => {
+  const p = await open(gl, 390, 'ko', '/'); await p.locator('.try3d').waitFor(); need(await p.locator('.quick a').first().innerText().then((x: string) => x.includes('NEW') && x.includes('AI 3D 쇼룸')), '바로가기에 쇼룸이 없음')
+  need(await p.evaluate(() => !performance.getEntriesByType('resource').some((r) => /\.glb|stage-/.test(r.name))), '홈에서 3D를 미리 받음')
+  await p.locator('.try3d').click(); await ready(p); need(p.url().endsWith('/showroom'), '배너가 쇼룸으로 가지 않음')
+})
+await Promise.all([run('휴대폰: 돌리기, 부위, 목록, 상담', async () => {
+  const p = await open(gl, 390, 'ko'); await ready(p)
+  need((await p.locator('.scorebox').innerText()).replace(/\s+/g, ' ').includes('90.8'), '점수가 다름'); need((await p.locator('.counts b').allInnerTexts()).join() === '106,5,1,0,3', '항목 수가 다름: ' + await p.locator('.counts b').allInnerTexts())
+  need((await p.locator('.showroom').innerText()).includes('세단 공통 3D 모델'), '모델 구분이 없음')
+  const box = (await p.locator('.showcar canvas').boundingBox())!
+  await moved(p, '왼쪽 앞 타이어', async () => { await p.mouse.move(box.x + 120, box.y + 60); await p.mouse.down(); await p.mouse.move(box.x + 220, box.y + 62, { steps: 5 }); await p.mouse.up() }); need(await p.locator('.spot').count() === 0, '돌렸는데 부위가 열림')
+  await moved(p, '왼쪽 앞 타이어', () => p.getByRole('button', { name: '확대', exact: true }).click()); await moved(p, '왼쪽 앞 타이어', () => p.getByRole('button', { name: '처음 화면' }).click())
+  await p.locator('.mark3d[aria-label="왼쪽 앞 타이어, 정비 권장"]').click(); let s = await p.locator('.spot').innerText(); need(/왼쪽 앞 타이어/.test(s) && /2\.5mm/.test(s) && /1\.800\.000/.test(s), '타이어 결과가 다름: ' + s); need(await wide(p) <= 0, '가로로 넘침')
+  await p.keyboard.press('Escape'); need(await p.locator('.spot').count() === 0, 'Esc로 닫히지 않음')
+  await p.locator('.views button', { hasText: '결함만 보기' }).click(); need((await p.locator('.mark3d').count()) === 7, '결함만 보기의 표시 수가 다름: ' + await p.locator('.mark3d').count())
+  await p.locator('.counts button.unknown').click(); need(/바닥 패널/.test(await p.locator('.founds').innerText()) && await p.locator('.mark3d').count() === 1, '미확인으로 거르지 못함'); await p.locator('.counts button.unknown').click()
+  await p.locator('.founds li button', { hasText: '오른쪽 펜더' }).click(); await p.locator('.spot h2', { hasText: '오른쪽 뒷문' }).waitFor(); need((await p.locator('.showcar').boundingBox())!.y < 200, '차가 보이는 곳으로 가지 않음')
+  await p.locator('.spot .btn').click(); await p.locator('.reply', { hasText: '6cm' }).waitFor(); await p.locator('.asks button', { hasText: '가장 문제가' }).click(); await p.locator('.reply').nth(1).locator('.jump button', { hasText: '왼쪽 앞문' }).click(); await p.locator('.spot h2', { hasText: '왼쪽 앞문' }).waitFor()
+  await p.locator('.spot .icon').click(); await p.getByRole('button', { name: '전체 화면' }).click(); need((await p.locator('.showcar').boundingBox())!.height === 844, '전체 화면이 아님'); await p.keyboard.press('Escape'); need((await p.locator('.showcar').boundingBox())!.height < 600, '전체 화면이 닫히지 않음')
+  await p.locator('.views button', { hasText: '실제 사진' }).click(); await p.locator('.still img').waitFor(); await p.locator('a.btn[href="/example"]').click(); await p.locator('.report').waitFor(); need((await p.locator('.report').innerText()).includes('90.8'), '리포트와 점수가 다름')
+}), run('PC: 결과는 차 오른쪽, 베트남어', async () => {
+  const p = await open(gl, 1440, 'vi'); await ready(p); const car = (await p.locator('.showcar').boundingBox())!, side = (await p.locator('.counts').boundingBox())!; need(side.x > car.x + car.width, '두 줄로 나뉘지 않음')
+  await p.locator('.views button', { hasText: 'Khoang động cơ' }).click(); await p.locator('.mark3d[aria-label="Động cơ, Tốt"]').click(); const d = (await p.locator('.spot').boundingBox())!; need(d.x > car.x && d.x + d.width <= car.x + car.width && d.y >= 0, '상세가 차 안에 있지 않음'); need(await wide(p) <= 0, '가로로 넘침')
+  need(!/[가-힣]/.test(await p.locator('.showroom').innerText()), '베트남어 화면에 한국어가 섞임')
+}), run('좁은 화면과 언어별 넘침', async () => { for (const [w, l] of [[320, 'vi'], [360, 'ko'], [768, 'vi']] as const) { const p = await open(gl, w, l); await ready(p); need(await wide(p) <= 0, `${w} ${l} 가로로 넘침`); const cut = await p.evaluate(() => [...document.querySelectorAll('.showroom :is(button, h2, h3, dd, p)')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && !e.closest('.canvas, .sr')).map((e) => (e as HTMLElement).innerText.slice(0, 30))); need(!cut.length, `${w} ${l} 글자가 잘림: ${cut}`); await p.close() } }),
+run('3D를 못 여는 기기와 모델을 못 받은 때', async () => {
+  for (const cut of [false, true]) { const p = await open(cut ? gl : flat, 390, 'ko', '/legal'); if (cut) await p.route('**/*.glb', (r: any) => r.abort()); await p.goto(CHECK + '/showroom'); await p.locator('.showcar[data-state=failed] .still img').waitFor(); await p.locator('.founds li button').first().click(); await p.locator('.spot h2', { hasText: '왼쪽 앞 타이어' }).waitFor() }
+})])
+await gl.close(); await flat.close()
+if (problems.length) { console.log('문제:\n' + problems.join('\n')); process.exit(1) } console.log('문제 없음')

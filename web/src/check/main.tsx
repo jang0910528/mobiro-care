@@ -1,5 +1,5 @@
 import { CalendarCheck, House, UserRound, UsersRound } from 'lucide-react'
-import { StrictMode, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, StrictMode, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, AppProvider, useApp } from '../lib.tsx'
@@ -19,6 +19,8 @@ import { Safe } from './Safe.tsx'
 import { tidyWorker } from './store.ts'
 import { dropTrip } from './trip.ts'
 import { PcTop, usePc } from './Pc.tsx'
+// 3D 엔진은 무거워서 쇼룸을 열 때만 받는다
+const Showroom = lazy(() => import('./showroom/Showroom.tsx'))
 
 const from = new URLSearchParams(location.search)
 if (from.get('utm_source') && !sessionStorage.getItem('source')) sessionStorage.setItem('source', from.get('utm_source')!.slice(0, 60))
@@ -80,6 +82,7 @@ function Shell() {
       <Route path="/bookings/:id" element={<Auth><Booking /></Auth>} />
       <Route path="/bookings/:id/report" element={<Auth><CustomerReport /></Auth>} />
       <Route path="/s/:token" element={<Shared />} />
+      <Route path="/showroom" element={<Suspense fallback={<div className="state" />}><Showroom /></Suspense>} />
       <Route path="/example" element={<ExampleReport />} />
       <Route path="/me" element={<Auth><Me /></Auth>} />
       <Route path="/support" element={<Auth><Support /></Auth>} />

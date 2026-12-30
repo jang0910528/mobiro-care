@@ -3,6 +3,7 @@ import { bookedCar } from '../shared/check.ts'
 import { after, before, describe, it } from 'node:test'
 import { admin, app, cfg, checkBooking, Client, customer, elevate, expert, key, model, one, openCheck, png, pool, q } from './helpers.ts'
 import { BASE_PHOTOS, itemsFor, type Checklist } from '../shared/inspection.ts'
+import { showroomOf } from '../shared/showroom.ts'
 const { runCheckJobs } = await import('../server/check/jobs.ts')
 
 after(async () => { await app.close(); await pool.end() })
@@ -427,7 +428,10 @@ describe('체크리스트 관리', () => {
     const all = await adm.ok('GET', '/admin/check/checklists')
     assert.deepEqual(all.map((v: any) => [v.version, v.status, v.reviewed_by]), [[d.version, 'active', 'Trần Kỹ'], [version, 'retired', '']])
     const ex = (await new Client().get('/check/example')).json
-    assert.equal(ex.report.content.result.grade, 'B')
+    // 대표가 정한 예시: 90.8점 B등급
+    assert.deepEqual([ex.report.content.result.grade, ex.report.content.result.score, ex.report.content.result.caps], ['B', 90.8, ['safety_unknown']])
+    const levels = Object.fromEntries(showroomOf(ex.report.content.sections, ex.showroom.spots).map((x) => [x.part, x.level]))
+    assert.deepEqual(['engine', 'transmission', 'hood', 'aircon', 'door_fl', 'door_rr', 'door_rl', 'front_bumper', 'tire_fl', 'tire_fr', 'underbody'].map((x) => levels[x]), ['ok', 'ok', 'ok', 'ok', 'caution', 'caution', 'ok', 'caution', 'repair', 'repair', 'unknown'])
     assert.ok(ex.example)
   })
   it('관리자는 저장 공간을 본다', async () => {
