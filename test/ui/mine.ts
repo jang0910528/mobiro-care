@@ -20,7 +20,7 @@ const page = async (width: number, lang: string) => {
     const d = await real(r), b = d[0]
     const make = (status: string, x = {}) => ({ ...b, status, code: `K-${status}`, dispute_step: null, transfer_reported_at: null, published_at: null, ...x })
     const now = new Date().toISOString()
-    await r.fulfill({ json: [make('requested'), make('accepted'), make('accepted', { code: 'K-paid', transfer_reported_at: now, vehicle: { make: 'Mercedes-Benz', model: 'GLC 300 4MATIC AMG Line', year: null } }), make('confirmed'), make('inspecting'), make('reporting'), make('disputed', { dispute_step: 'customer', published_at: now }), make('disputed', { code: 'K-wait', dispute_step: 'expert', published_at: now }), make('completed', { published_at: now }), make('cancelled'), make('no_show')] })
+    await r.fulfill({ json: [make('requested'), make('accepted'), make('accepted', { code: 'K-paid', transfer_reported_at: now, vehicle: { make: 'Mercedes-Benz', model: 'GLC 300 4MATIC AMG Line', year: null } }), make('confirmed', { vehicle: { make: 'Isuzu', model: 'D-Max', year: null } }), make('inspecting'), make('reporting'), make('disputed', { dispute_step: 'customer', published_at: now }), make('disputed', { code: 'K-wait', dispute_step: 'expert', published_at: now }), make('completed', { published_at: now }), make('cancelled'), make('no_show')] })
   })
   await p.route(/api\/check\/experts(\?|$)/, async (r: any) => {
     const d = await real(r); d.experts[0].brands = ['Mercedes-Benz', 'Mitsubishi', 'Volkswagen', 'Land Rover', 'Toyota', 'Honda', 'Ford', 'Kia', 'BMW']; await r.fulfill({ json: d })
@@ -49,7 +49,7 @@ try {
     if ((w as number) < 500) { need(box.region[0]! > box.make[0]! * 2 && box.region[0] === box.date[0], `${n}: 소재지와 희망일이 전체 폭이 아님 ${JSON.stringify(box)}`); need(box.two, `${n}: 전문가 카드가 두 장씩 보이지 않음`) }
     await p.goto(CHECK + '/experts?all=1'); await p.locator('.expert').first().waitFor(); await fits(p, `n-experts-${n}`)
     const first = p.locator('.expert').first(); need(await first.locator('.brands i').count() === 5 && await first.locator('.rest').innerText() === '+5', `${n}: 제조사가 넷과 +5로 보이지 않음`)
-    await p.goto(CHECK + '/bookings'); await p.locator('.mcard').first().waitFor(); await fits(p, `n-mine-${n}`)
+    await p.goto(CHECK + '/bookings'); await p.locator('.mcard').first().waitFor(); await fits(p, `n-mine-${n}`); need(await p.locator('.mpic .rlogo').count() === await p.locator('.mcard').count(), `${n}: 로고가 아닌 차 그림이 있음`)
     // 예약 이력: 접힌 채로 열리고, 펼치면 단계가 세로로 이어진다
     const past = (await db.query(`SELECT b.id FROM check_bookings b JOIN users u ON u.id=b.user_id WHERE u.email='khach2@demo.care' AND b.status='cancelled'`)).rows[0]
     await p.route(`**/api/check/bookings/${past.id}`, async (r: any) => { const d = await real(r), at = new Date().toISOString(); d.events = [{ to_status: 'requested', actor_role: 'customer', note: '', at }, { to_status: 'cancelled', actor_role: 'system', note: 'accept_timeout', at }]; await r.fulfill({ json: d }) })

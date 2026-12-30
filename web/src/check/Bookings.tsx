@@ -4,9 +4,9 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, ApiError, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
-import { CarPic } from './Brand.tsx'
+import { MakeLogo } from './Brand.tsx'
 import { Face } from './Experts.tsx'
-import { Btn, CarTile, Form, Load, Sheet, Stars } from '../ui.tsx'
+import { Btn, Form, Load, Sheet, Stars } from '../ui.tsx'
 import { REVIEW_KEYWORDS } from '../../../shared/inspection.ts'
 import { Breakdown } from './Book.tsx'
 import { Consults } from './Consult.tsx'
@@ -39,7 +39,7 @@ function Hint({ b }: { b: Row }) {
 /** 홈에 보이는 진행 중인 예약. 다음 단계도 보여 준다 */
 export function BookingCard({ b }: { b: Row }) {
   const { date } = useApp()
-  return <Link to={`/bookings/${b.id}`} className="job card"><CarTile /><span className="grow"><State s={b.status} /><b className="name">{carName(b)}</b>
+  return <Link to={`/bookings/${b.id}`} className="job card"><span className="mpic"><MakeLogo make={b.vehicle.make} /></span><span className="grow"><State s={b.status} /><b className="name">{carName(b)}</b>
     <span className="small muted withicon"><CalendarDays size={17} aria-hidden />{date(b.slot_start, { time: true })}</span><Hint b={b} /></span><ChevronRight size={22} className="muted" aria-hidden /></Link>
 }
 const OVER = ['completed', 'cancelled', 'no_show']
@@ -49,7 +49,7 @@ function MineCard({ b }: { b: Row }) {
   const act = actionOf(b)
   return <article className="mcard">
     <div className="mhead"><State s={b.status} /><span className="mcode">{b.code}<ChevronRight size={18} aria-hidden /></span></div>
-    <div className="mcar"><span className="mpic"><CarPic make={b.vehicle.make} name={carTitle(b.vehicle)} /></span><div><h3><Link to={`/bookings/${b.id}`}>{carName(b)}</Link></h3>
+    <div className="mcar"><span className="mpic"><MakeLogo make={b.vehicle.make} /></span><div><h3><Link to={`/bookings/${b.id}`}>{carName(b)}</Link></h3>
       <p className="mrow"><CalendarDays size={17} aria-hidden />{date(b.slot_start, { time: true })}</p><p className="mrow"><MapPin size={17} aria-hidden />{L(b, 'region')}</p></div></div>
     {(!act || act[0] === 'paid') && <Hint b={b} />}
     <div className="mfoot"><Face e={{ photo: b.expert_photo }} /><span><small>{b.expert_name}</small><b>{money(b.total)}</b></span>{act && <Link className={`mact ${act[0]}`} to={`/bookings/${b.id}${act[1]}`}>{t(`ck.act_${act[0]}`)}</Link>}</div></article>
@@ -130,7 +130,7 @@ export function Booking() {
   const ready = !!q.data
   useEffect(() => { if (ready && location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView() }, [ready])
   return <Page title={t('ck.booking')}><Load q={q}>{({ booking: b, events, payment, money: m, retry, dispute, review, consult_open, consults, last_account }) => <>
-    <section className="btop"><p className="mhead"><State s={b.status} /><span className="small muted">{b.code}</span></p><div className="rcar"><CarPic make={b.vehicle.make} name={carTitle(b.vehicle)} /><h2>{carName(b)}</h2></div><p className="mrow when"><CalendarDays size={22} aria-hidden />{date(b.slot_start, { time: true, long: true })}</p></section>
+    <section className="btop"><p className="mhead"><State s={b.status} /><span className="small muted">{b.code}</span></p><div className="rcar"><MakeLogo make={b.vehicle.make} /><h2>{carName(b)}</h2></div><p className="mrow when"><CalendarDays size={22} aria-hidden />{date(b.slot_start, { time: true, long: true })}</p></section>
     {!payment && <div className={'next' + (['requested', 'confirmed'].includes(b.status) ? '' : ' calm')}><b>{t(b.dispute_step ? `ck.now_disputed_${b.dispute_step}` : `ck.now_${b.status}`)}</b>{b.status === 'requested' && <span><Left until={b.accept_by} /></span>}{b.started_at && b.status === 'inspecting' && <span>{t('ck.started', { at: date(b.started_at, { time: true }) })}</span>}{b.status === 'reporting' && <span>{t('ck.report_by', { at: date(b.report_due, { time: true }) })}</span>}{b.published_at && <Link className="btn" to={`/bookings/${b.id}/report`}>{t('cr.open')}</Link>}{retry && <Link className="btn" to={`/experts?${tripQuery(retry)}`} onClick={() => { dropTrip(); saveTrip(tripOf(b, retry)) }}>{t('ck.find_other')}</Link>}</div>}
     {payment && <Pay b={b} p={payment} paid={m.paid - m.refunded} reload={q.reload} />}
     {b.refund_due === 0 && m.refunded > 0 && <div className="next calm"><b>{t('ck.refund_done')}</b><span>{money(m.refunded)}</span></div>}

@@ -4,7 +4,7 @@ import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 import { fileUrl, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { Btn, Load, Stars } from '../ui.tsx'
-import { Brand, CarPic } from './Brand.tsx'
+import { Brand, MakeLogo } from './Brand.tsx'
 import { RegionSelect, useCatalog } from './Home.tsx'
 import paintGauge from './parts/paint_gauge.webp'
 import scanner from './parts/scanner.webp'
@@ -69,7 +69,7 @@ function Gear({ code }: { code: string }) {
 function Review({ r }: { r: Row }) {
   const { t, date } = useApp()
   return <article className="creview"><div className="rline"><span className="five" role="img" aria-label={`${r.rating}/5`}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={24} className={n <= r.rating ? 'on' : ''} aria-hidden />)}</span><time className="muted">{date(r.created_at)}</time></div>
-    <p className="rcar"><CarPic make={r.make ?? ''} name={r.model} /><b>{r.model}</b></p>
+    <p className="rcar"><MakeLogo make={r.make ?? ''} /><b>{r.model}</b></p>
     <p className="pre">{r.body}</p>{r.keywords.length > 0 && <ul className="tags">{r.keywords.map((k: string) => <li key={k}>{t(`cv.k_${k}`)}</li>)}</ul>}<p className="small muted">{[r.author, r.grade && t('cv.result', { g: r.grade, n: r.defects })].filter(Boolean).join(' • ')}</p>{r.reply && <p className="note pre"><b>{t('cv.expert_said')}</b> {r.reply}</p>}</article>
 }
 /** 시간이 같은 요일끼리 묶는다. 월요일부터 시작한다 */
