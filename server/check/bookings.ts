@@ -86,7 +86,8 @@ export const ANSWERED = `greatest(d.replied_at, (SELECT max(r.at) FROM check_rep
 export const DISPUTE_STEP = `CASE WHEN d.unsolved_at IS NOT NULL OR coalesce(${ANSWERED},d.created_at)<now()-interval '${CONFIRM_DAYS} days' THEN 'admin' WHEN ${ANSWERED} IS NOT NULL THEN 'customer' ELSE 'expert' END`
 export const CHECK_ROW = `SELECT b.*, cu.name AS user_name, coalesce(cu.phone,cu.contact_phone) AS user_phone, eu.name AS expert_name, (SELECT f.id FROM files f WHERE f.kind='expert_photo' AND f.ref_id=b.expert_id ORDER BY f.created_at DESC LIMIT 1) AS expert_photo, coalesce(eu.phone,eu.contact_phone) AS expert_phone, e.status AS expert_status, g.name_ko AS region_ko, g.name_vi AS region_vi,
     i.started_at, i.finished_at, i.report_due, i.published_at, i.dispute_until, i.call_until, i.revising_at, i.revise_requested_at, i.revise_note, CASE WHEN i.published_at IS NOT NULL THEN (i.vehicle->>'year')::int END AS seen_year,
-    CASE WHEN b.status='disputed' THEN ${DISPUTE_STEP} END AS dispute_step, b.status='disputed' AND ${ANSWERED} IS NOT NULL AS dispute_answered
+    CASE WHEN b.status='disputed' THEN ${DISPUTE_STEP} END AS dispute_step, b.status='disputed' AND ${ANSWERED} IS NOT NULL AS dispute_answered,
+    EXISTS (SELECT 1 FROM check_reviews v WHERE v.booking_id=b.id) AS reviewed
   FROM check_bookings b JOIN users cu ON cu.id=b.user_id JOIN check_experts e ON e.id=b.expert_id JOIN users eu ON eu.id=e.user_id JOIN regions g ON g.id=b.region_id LEFT JOIN check_inspections i ON i.booking_id=b.id LEFT JOIN check_disputes d ON d.booking_id=b.id`
 export const checkEvents = (id: string) => q('SELECT from_status,to_status,actor_role,note,at FROM check_booking_events WHERE booking_id=$1 ORDER BY id', [id])
 

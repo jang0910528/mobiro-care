@@ -39,7 +39,7 @@ const fits = async (p: any, name: string) => {
   for (const x of bad) problems.push(`${name}: ${x}`)
   await p.screenshot({ path: `${OUT}/${name}.png`, fullPage: true })
 }
-const ACT: Record<string, string> = { 'K-accepted': '결제하기', 'K-paid': '입금 안내 보기', 'K-disputed': '답변 확인하기', 'K-completed': '리포트 보기' }
+const ACT: Record<string, string> = { 'K-accepted': '결제하기', 'K-paid': '입금 안내 보기', 'K-disputed': '답변 확인하기', 'K-completed': 'AI 3D 쇼룸 보기' }
 try {
   await Promise.all([[320, 'ko'], [320, 'vi'], [390, 'ko'], [390, 'vi'], [768, 'vi'], [1280, 'ko']].map(async ([w, lang]) => {
     const p = await page(w as number, lang as string), n = `${lang}-${w}`
@@ -70,7 +70,7 @@ try {
     const card = p.locator('.mcard', { has: p.locator(`a[href="/bookings/${own.id}"]`) })
     await p.goto(CHECK + '/bookings'); await card.click({ position: { x: 60, y: 90 } }); await p.waitForURL(`**/bookings/${own.id}`)
     await p.goto(CHECK + '/bookings'); await card.locator('.mact.pay').click(); await p.locator('#pay').waitFor(); await p.waitForFunction(() => { const t = document.querySelector('#pay')!.getBoundingClientRect().top; return t >= 0 && t < innerHeight / 2 })
-    await p.goto(CHECK + '/bookings'); await p.locator('.mact.report').first().click(); await p.waitForURL('**/report')
+    await p.goto(CHECK + '/bookings'); await p.locator('.mact.report').first().click(); await p.waitForURL('**/showroom'); await p.goto(CHECK + '/bookings'); await p.locator('.mlinks a', { hasText: '상세 검수 리포트' }).first().click(); await p.waitForURL('**/report')
   }))
   // 열어 두기만 한 화면도 새 버전이 올라오면 1분 안에, 누르면 바로 다시 열린다
   for (const how of ['기다림', '누름', '단추를 누른 뒤']) {

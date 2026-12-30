@@ -1,6 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { type AnswerRow, ANSWERS, BASE_PHOTOS, checklist, type Checklist, grade, hasDefect, itemsFor, PHOTOS_PER_ITEM, PHOTOS_PER_JOB, problems, RULES, sectionsFor, START_BEFORE } from '../../shared/inspection.ts'
+import { COLORS, GEARS } from '../../shared/showroom.ts'
+import { carTitle } from '../../shared/check.ts'
 import type { User } from '../bookings.ts'
 import { audit, fail, must, notify, one, pool, q, settings, track, tx, type Db, type Row } from '../core.ts'
 import { dropFiles, saveImage, unlinkAll } from '../files.ts'
@@ -120,12 +122,14 @@ export default async function (app: FastifyInstance) {
     return { ok: true }
   })
   app.put(P, async (req) => {
-    const x = z.object({ device, rev, model_id: z.number().int().nullish(), year: z.number().int().min(1980).max(2100).nullable(), fuel: z.enum(['gasoline', 'diesel', 'hybrid', 'ev', 'lpg']).nullable(), odometer: z.number().int().min(0).max(3_000_000).nullable(), plate: text(20), vin: text(30), summary: text(4000), lang }).parse(req.body)
+    const x = z.object({ device, rev, model_id: z.number().int().nullish(), year: z.number().int().min(1980).max(2100).nullable(), fuel: z.enum(['gasoline', 'diesel', 'hybrid', 'ev', 'lpg']).nullable(), color: z.enum(COLORS).nullish(), gear: z.enum(GEARS).nullish(), odometer: z.number().int().min(0).max(3_000_000).nullable(), plate: text(20), vin: text(30), summary: text(4000), lang }).parse(req.body)
     await edit(req, x.device, async ({ db, b, i }) => {
       if (x.rev <= i.rev) return
       const same = x.model_id == null || x.model_id === i.vehicle.model_id
       const m = same ? i.vehicle : must(await one('SELECT id AS model_id,make,model,class,ev FROM check_models WHERE id=$1', [x.model_id], db), 'model_not_found')
       const vehicle = { ...i.vehicle, model_id: m.model_id, make: m.make, model: m.model, class: m.class, ev: m.ev, year: x.year, fuel: m.ev ? 'ev' : x.fuel }
+      // 없으면 색 칸이 생기기 전의 앱이 보낸 것이라 적어 둔 것을 지우지 않는다
+      for (const k of ['color', 'gear'] as const) if (x[k] !== undefined) vehicle[k] = x[k]
       await db.query('UPDATE check_inspections SET rev=$2,vehicle=$3,odometer=$4,plate=$5,vin=$6,summary=$7,lang=$8 WHERE booking_id=$1', [b.id, x.rev, vehicle, x.odometer, x.plate, x.vin, x.summary, x.lang])
     })
     return { ok: true }
@@ -245,7 +249,8 @@ export default async function (app: FastifyInstance) {
       }
       const set = await settings(db)
       await db.query(`UPDATE check_inspections SET published_at=now(), dispute_until=now()+$2*interval '1 day', call_until=now()+$3*interval '1 day' WHERE booking_id=$1`, [b.id, set.check_dispute_days, set.check_call_days])
-      await moveCheck(db, b, 'completed', 'expert', u)
+      await moveCheck(db, b, 'completed', 'expert', u, {}, '', true)
+      await notify(db, b.user_id, 'check_showroom_ready', { code: b.code, car: carTitle(i.vehicle) }, `/bookings/${b.id}/showroom`)
     })
     return { ok: true }
   })
@@ -269,6 +274,17 @@ export default async function (app: FastifyInstance) {
     const r = await reportFor(b.id, editionOf(req))
     await track(pool, 'check_report_viewed', u, b.id)
     return r
+  })
+  /** AI 3D 쇼룸. 발행한 리포트를 그대로 읽는다. 번호판과 서명은 넣지 않는다 */
+  app.get('/api/check/bookings/:id/showroom', async (req) => {
+    const u = need(req), b = must(await one(`${CHECK_ROW} WHERE b.id=$1 AND b.user_id=$2`, [idOf(req), u.id]))
+    const { report, translation, drawn } = await reportFor(b.id), v = report!.content.inspected_vehicle
+    await track(pool, 'check_showroom_viewed', u, b.id)
+    return {
+      report: { edition: report!.edition, at: report!.at, content: report!.content }, translation, drawn,
+      showroom: { spots: {}, price: null, gear: v.gear ?? null, color: v.color ?? null, region_ko: b.region_ko, region_vi: b.region_vi },
+      booking: { id: b.id, expert_id: b.expert_id, expert_name: b.expert_name, expert_photo: b.expert_photo, reviewed: b.reviewed, can_review: b.status === 'completed' && !b.reviewed },
+    }
   })
   app.get('/api/admin/check/bookings/:id/report', async (req) => {
     const u = need(req, 'admin', 'super_admin')

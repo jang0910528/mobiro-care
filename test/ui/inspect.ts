@@ -84,7 +84,7 @@ try {
     const saved = await e.evaluate(() => new Promise<string>((ok) => { const r = indexedDB.open('check-field'); r.onsuccess = () => { const g = r.result.transaction('jobs').objectStore('jobs').getAll(); g.onsuccess = () => ok(JSON.stringify(g.result.map((j: any) => j.booking)) + JSON.stringify({ ...localStorage })) } }))
     const leak = /.{40}(?:\+84\d|데모 고객|khach).{20}/.exec(saved); need(!leak, '휴대전화에 고객 연락처가 저장됨: ' + leak?.[0])
     await e.getByRole('button', { name: '검수 시작' }).click(); await e.getByText('120개 중 0개 확인').waitFor(); await check(e, 'i4-list', true)
-    await e.locator('.job', { hasText: '차량 확인' }).click(); await check(e, 'i4-car', true); await e.locator('input[name=year]').fill('2021'); await e.locator('select[name=fuel]').selectOption('gasoline'); await e.locator('input[name=odometer]').fill('61500'); await e.locator('input[name=plate]').fill('51K-123.45'); await e.locator('.dock .btn').click()
+    await e.locator('.job', { hasText: '차량 확인' }).click(); await check(e, 'i4-car', true); await e.locator('input[name=year]').fill('2021'); await e.locator('select[name=fuel]').selectOption('gasoline'); await e.locator('select[name=color]').selectOption('brown'); await e.locator('select[name=gear]').selectOption('auto'); await e.locator('input[name=odometer]').fill('61500'); await e.locator('input[name=plate]').fill('51K-123.45'); await e.locator('.dock .btn').click()
     const files = e.locator('input[type=file]')
     for (let i = 0; i < 10; i++) { await files.nth(i).setInputFiles([await jpg(i)]); await e.locator('.icard').nth(i).locator('.thumb img').waitFor() }
     await check(e, 'i5-photos', true); await e.locator('.dock .btn').click()
@@ -141,6 +141,11 @@ try {
     const text = await c.locator('.report').innerText()
     for (const x of ['안전 항목 이상으로', '앞쪽 패드가 거의', '900.000', '확인 범위 내 흔적 미발견', '품질 보증이 아닙니다', '검토를 받기 전']) need(text.includes(x), '리포트에 없음: ' + x)
     need(!text.includes('무사고'), '무사고라고 단정함'); need(text.includes('전문가 현장 촬영'), '현장 대표 사진 표시가 없음')
+    // 같은 검수가 쇼룸에도 나온다: 전문가가 고른 색, 현장 사진, AI가 쓰지 않은 글
+    await c.goto(link); await c.getByRole('link', { name: 'AI 3D 쇼룸 보기' }).click(); await c.locator('.showroom').waitFor(); const room = await c.locator('.showroom').innerText()
+    for (const x of ['갈색', '자동변속기', '61,500 km', '현장 사진', '구매 참고', '앞쪽 패드가 거의', 'AI가 쓴 글이 아니며']) need(room.includes(x), '쇼룸에 없음: ' + x)
+    need(!/AI 분석|예시|AI에게/.test(room.replace('AI가 쓴 글이 아니며', '')), '실제 쇼룸에 예시나 AI 글이 나옴'); await c.waitForLoadState('networkidle'); await check(c, 'r2-showroom', true)
+    await c.locator('.founds li button', { hasText: '앞쪽 패드가 거의' }).click(); await c.locator('.spot .files img').first().waitFor(); await c.locator('.spot .icon').click()
     await c.goto(link); await c.getByRole('button', { name: '후기 쓰기' }).click(); await c.locator('.starpick input').nth(4).check(); await c.locator('dialog .chip').first().click(); await c.locator('dialog textarea').fill('꼼꼼하게 봐 주셨습니다'); await c.locator('dialog .check input').check(); await check(c, 'r3-review'); await c.locator('dialog button[type=submit]').click(); await toast(c)
     await c.getByRole('button', { name: '리포트에 문제가 있어요' }).click(); await c.locator('dialog textarea').fill('타이어가 리포트와 다릅니다'); await c.locator('dialog button[type=submit]').click(); await c.getByText('타이어가 리포트와 다릅니다').waitFor(); await check(c, 'r4-dispute', true)
     await c.goto(CHECK + '/example'); await c.getByText('실제 차량 검수 결과가 아닙니다').waitFor(); await c.waitForLoadState('networkidle'); await check(c, 'r5-example', true)

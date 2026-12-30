@@ -141,6 +141,7 @@ POST /api/admin/check/bookings/:id/cancel|취소 또는 환불 대상 금액 수
 POST /api/admin/check/bookings/:id/no-show|전문가 불참 처리
 GET /api/check/pro/bookings/:id/report|담당 전문가가 보는 리포트
 GET /api/check/bookings/:id/report|고객이 보는 리포트와 지난 판
+GET /api/check/bookings/:id/showroom|발행한 리포트로 여는 고객의 AI 3D 쇼룸. 번호판과 서명은 뺀다
 GET /api/admin/check/bookings/:id/report|관리자가 보는 리포트
 POST /api/admin/check/bookings/:id/request-revision|전문가에게 리포트 보완 요청
 POST /api/check/bookings/:id/dispute|문제 제기. 리포트 발행 뒤 정해진 기간 안에 한 번

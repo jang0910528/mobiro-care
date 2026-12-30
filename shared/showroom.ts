@@ -4,6 +4,9 @@ import type { Answer, Grade, ReportItem, Weight } from './inspection.ts'
 /** 부위의 고유 ID. 3D 모델의 노드 이름과 같다. 왼쪽·오른쪽은 운전석에 앉아 앞을 볼 때 기준 */
 export const PARTS = ['hood', 'front_bumper', 'rear_bumper', 'door_fl', 'door_fr', 'door_rl', 'door_rr', 'trunk', 'roof', 'frame', 'windshield', 'glass', 'headlight', 'taillight', 'mirror', 'engine', 'transmission', 'battery', 'tire_fl', 'tire_fr', 'tire_rl', 'tire_rr', 'underbody', 'interior', 'aircon'] as const
 export type Part = (typeof PARTS)[number]
+/** 전문가가 고르는 차 색. 3D 차에 그대로 입힌다 */
+export const COLORS = ['white', 'silver', 'gray', 'black', 'red', 'blue', 'brown', 'green', 'gold'] as const
+export const GEARS = ['auto', 'manual'] as const
 /** 위험한 순서 */
 export const LEVELS = ['danger', 'repair', 'caution', 'unknown', 'ok'] as const
 export type Level = (typeof LEVELS)[number]

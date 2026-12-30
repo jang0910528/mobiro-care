@@ -405,6 +405,28 @@ describe('후기와 추천', () => {
     assert.deepEqual(ids, [top, low, none, kia])
   })
 })
+describe('쇼룸: 발행한 리포트로 연다', () => {
+  it('발행하면 고객이 쇼룸 알림을 받고, 본인만 열 수 있다', async () => {
+    const x = await ready(); await start(x.id); await fill(x.id)
+    assert.equal((await info(x.id, { rev: 5, color: 'red', gear: 'auto' })).status, 200)
+    err(await info(x.id, { rev: 6, color: 'pink' }), 400, 'invalid_input')
+    const url = `/check/bookings/${x.id}/showroom`
+    err(await x.c.get(url), 404, 'not_found') // 발행 전
+    await e.ok('POST', at(x.id, '/finish'), { device: D }); err(await x.c.get(url), 404, 'not_found')
+    // 색과 변속기를 모르는 예전 앱이 다시 보내도 적어 둔 것은 남는다
+    assert.equal((await info(x.id, { rev: 7 })).status, 200)
+    await e.ok('POST', at(x.id, '/publish'), SIGN)
+    const r = (await x.c.get(url)).json
+    assert.deepEqual([r.showroom.color, r.showroom.gear, r.booking.expert_id, r.booking.reviewed, r.report.edition], ['red', 'auto', e.expertId, false, 1])
+    assert.ok(r.report.content.base_photos.length > 5 && r.showroom.region_ko)
+    assert.ok(!('private' in r.report) && !JSON.stringify(r).includes('RLA1234567') && !JSON.stringify(r).includes('51K-123.45'), '번호판과 차대번호가 섞임')
+    err(await new Client().get(url), 401, 'login_required'); err(await e.get(url), 404, 'not_found')
+    const n = (await q(`SELECT type FROM notifications WHERE link LIKE $1`, [`/bookings/${x.id}%`])).map((k) => k.type)
+    assert.ok(n.includes('check_showroom_ready') && !n.includes('check_booking_completed'), n.join())
+    const mine = (await x.c.get('/check/bookings')).json.find((b: any) => b.id === x.id); assert.equal(mine.reviewed, false)
+    assert.ok(await one(`SELECT 1 FROM events WHERE name='check_showroom_viewed' AND ref_id=$1`, [x.id]))
+  })
+})
 describe('체크리스트 관리', () => {
   it('초안을 적용하면 새 판이 되고 시작한 검수는 이전 판을 쓴다', async () => {
     const x = await ready(); await start(x.id)

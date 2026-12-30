@@ -80,6 +80,7 @@ function Shell() {
       <Route path="/bookings" element={<Own of="mine"><Mine /></Own>} />
       <Route path="/reports" element={<Own of="reports"><Reports /></Own>} />
       <Route path="/bookings/:id" element={<Auth><Booking /></Auth>} />
+      <Route path="/bookings/:id/showroom" element={<Auth><Suspense fallback={<div className="state" />}><Showroom /></Suspense></Auth>} />
       <Route path="/bookings/:id/report" element={<Auth><CustomerReport /></Auth>} />
       <Route path="/s/:token" element={<Shared />} />
       <Route path="/showroom" element={<Suspense fallback={<div className="state" />}><Showroom /></Suspense>} />

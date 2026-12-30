@@ -194,7 +194,7 @@
 | `GET /api/check/pro/bookings/:id/inspection` | 로그인 | 현장 준비에 필요한 체크리스트와 지금까지의 기록 |  |
 | `POST /api/check/pro/bookings/:id/inspection/start` | 로그인 | 검수 시작 | `{ device, version: z.number().int(), at: z.iso.datetime(), lang }` |
 | `POST /api/check/pro/bookings/:id/inspection/take-over` | 로그인 | 이 기기에서 이어서 하기 | `{ device }` |
-| `PUT /api/check/pro/bookings/:id/inspection` | 로그인 | 차량 정보와 종합 의견 저장 | `{ device, rev, model_id: z.number().int().nullish(), year: z.number().int().min(1980).max(2100).nullable(), fuel: z.enum(['gasoline', 'diesel', 'hybrid', 'ev', 'lpg']).nullable(), odometer: z.number().int().min(0).max(3_000_000).nullable(), plate: text(20), vin: text(30), summary: text(4000), lang }` |
+| `PUT /api/check/pro/bookings/:id/inspection` | 로그인 | 차량 정보와 종합 의견 저장 | `{ device, rev, model_id: z.number().int().nullish(), year: z.number().int().min(1980).max(2100).nullable(), fuel: z.enum(['gasoline', 'diesel', 'hybrid', 'ev', 'lpg']).nullable(), color: z.enum(COLORS).nullish(), gear: z.enum(GEARS).nullish(), odometer: z.number().int().min(0).max(3_000_000).nullable(), plate: text(20), vin: text(30), summary: text(4000), lang }` |
 | `PUT /api/check/pro/bookings/:id/inspection/answers` | 로그인 | 항목별 답 저장. 순번이 더 큰 것만 반영 | `{ device, answers: z.array(entry).min(1).max(30) }` |
 | `POST /api/check/pro/bookings/:id/inspection/photos/:photo` | 로그인 | 사진 전송 | `{ device, item: z.string().max(40) }` |
 | `DELETE /api/check/pro/bookings/:id/inspection/photos/:photo` | 로그인 | 사진 지우기 | `{ device }` |
@@ -204,6 +204,7 @@
 | `POST /api/check/pro/bookings/:id/inspection/revise` | 로그인 | 발행한 리포트 고치기 시작 | `{ device }` |
 | `GET /api/check/pro/bookings/:id/report` | 로그인 | 담당 전문가가 보는 리포트 |  |
 | `GET /api/check/bookings/:id/report` | 로그인 | 고객이 보는 리포트와 지난 판 |  |
+| `GET /api/check/bookings/:id/showroom` | 로그인 | 발행한 리포트로 여는 고객의 AI 3D 쇼룸. 번호판과 서명은 뺀다 |  |
 | `GET /api/admin/check/bookings/:id/report` | 운영 관리자 | 관리자가 보는 리포트 |  |
 | `GET /api/admin/check/ai` | 운영 관리자 | AI 사용 가능 여부와 이번 달 사용량 |  |
 | `POST /api/admin/check/bookings/:id/translation` | 운영 관리자 | 번역 만들기, 숨기기, 다시 보이기 | `{ edition: z.number().int().min(1), action: z.enum(['retry', 'hide', 'show']) }` |

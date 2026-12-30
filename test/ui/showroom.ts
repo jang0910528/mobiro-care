@@ -42,5 +42,18 @@ await Promise.all([run('휴대폰: 돌리기, 부위, 목록, 상담', async () 
 run('3D를 못 여는 기기와 모델을 못 받은 때', async () => {
   for (const cut of [false, true]) { const p = await open(cut ? gl : flat, 390, 'ko', '/legal'); if (cut) await p.route('**/*.glb', (r: any) => r.abort()); await p.goto(CHECK + '/showroom'); await p.locator('.showcar[data-state=failed] .still img').waitFor(); await p.locator('.founds li button').first().click(); await p.locator('.spot h2', { hasText: '왼쪽 앞 타이어' }).waitFor() }
 })])
+// 실제 예약: 데모 서버에서만. 고객이 내 예약에서 열고, 다른 고객에게는 열리지 않는다
+if (process.env.DEMO_PASSWORD) await run('실제 예약의 쇼룸', async () => {
+  const into = async (p: any, email: string) => need(await p.evaluate(async ([email, password]: string[]) => (await fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }) })).ok, [email, process.env.DEMO_PASSWORD!]), email + ' 로그인 실패')
+  let url = ''
+  for (const [w, l] of [[390, 'ko'], [1440, 'vi'], [320, 'vi']] as const) {
+    const p = await open(gl, w, l, '/legal'); await into(p, 'khach2@demo.care'); await p.goto(CHECK + '/bookings'); await p.locator('.mcard .mact.report').first().waitFor(); need(await wide(p) <= 0, `${w} ${l} 내 예약이 가로로 넘침`)
+    await p.locator('.mcard .mact.report').first().click(); await ready(p); url = p.url(); need(await wide(p) <= 0, `${w} ${l} 쇼룸이 가로로 넘침`)
+    need(await p.locator('.carshots img').count() === 10 && !await p.locator('.chat, .paints, .flag').count(), `${w} ${l} 사진이 없거나 예시의 것이 보임`)
+    await p.locator('.founds li button').last().click(); await p.locator('.spot .files img').first().waitFor(); need(await wide(p) <= 0, `${w} ${l} 상세가 가로로 넘침`)
+    if (l === 'ko') { await p.keyboard.press('Escape'); await p.locator('.views button', { hasText: '실제 사진' }).click(); await p.waitForFunction(() => document.querySelector<HTMLImageElement>('.still img')!.naturalWidth > 0); need((await p.locator('.kind').innerText()).includes('은색으로'), '색을 모른다고 알리지 않음') }
+  }
+  const p = await open(gl, 390, 'ko', '/legal'); await into(p, 'khach@demo.care'); await p.goto(url); await p.locator('main .state').waitFor(); need(!await p.locator('.showroom').count(), '다른 고객의 쇼룸이 열림')
+})
 await gl.close(); await flat.close()
 if (problems.length) { console.log('문제:\n' + problems.join('\n')); process.exit(1) } console.log('문제 없음')

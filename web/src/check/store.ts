@@ -6,7 +6,7 @@ import { api, ApiError, newKey, type Row } from '../lib.tsx'
 
 export type Entry = AnswerRow & { rev: number }
 export type Shot = { id: string; item: string; file?: string; sent: boolean; gone?: boolean; bad?: boolean }
-export type Info = { model_id: number | null; year: number | null; fuel: string | null; odometer: number | null; plate: string; vin: string; summary: string; lang: 'ko' | 'vi'; rev: number }
+export type Info = { model_id: number | null; year: number | null; fuel: string | null; color?: string | null; gear?: string | null; odometer: number | null; plate: string; vin: string; summary: string; lang: 'ko' | 'vi'; rev: number }
 export type Job = {
   id: string; user: string; version: number; content: Checklist; booking: Row; models: Row[]; edition: number; readyAt: string; ai?: boolean
   started: string | null; startSent: boolean; finish: boolean; reportDue: string | null; revising: boolean
@@ -189,7 +189,7 @@ export class Field {
     const [p, cat] = got, old = this.view.job, i = p.inspection, st = p.booking.status
     const models = old?.models.length ? old.models : (cat?.models ?? []).map(({ id, make, model, ev }: Row) => ({ id, make, model, ev }))
     const v = i?.vehicle ?? p.booking.vehicle
-    const mine: Info = i ? { model_id: v.model_id, year: v.year, fuel: v.fuel, odometer: i.odometer, plate: i.plate, vin: i.vin, summary: i.summary, lang: i.lang, rev: i.rev } : { model_id: v.model_id, year: v.year, fuel: v.fuel, odometer: null, plate: '', vin: '', summary: '', lang: 'vi', rev: 0 }
+    const mine: Info = i ? { model_id: v.model_id, year: v.year, fuel: v.fuel, color: v.color ?? null, gear: v.gear ?? null, odometer: i.odometer, plate: i.plate, vin: i.vin, summary: i.summary, lang: i.lang, rev: i.rev } : { model_id: v.model_id, year: v.year, fuel: v.fuel, color: null, gear: null, odometer: null, plate: '', vin: '', summary: '', lang: 'vi', rev: 0 }
     const answers = { ...old?.answers }, sent: Record<string, number> = {}
     for (const { item, rev, ...a } of p.answers) { sent[item] = rev; if (rev >= (answers[item]?.rev ?? 0)) answers[item] = { ...a, rev } }
     const there = new Map<string, Row>(p.photos.map((x: Row) => [x.id, x]))

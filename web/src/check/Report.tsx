@@ -74,6 +74,8 @@ function Report({ d, onEdition, src = fileUrl }: View) {
     <div className="limits"><Info size={22} aria-hidden /><div><h2>{t('cr.limits')}</h2><p>{t('cr.limits_d')}</p>{!c.checklist.reviewed && <p>{t('cr.unreviewed')}</p>}</div></div>
   </article>
 }
+/** 부위별 사진. 누르면 원본이 열린다 */
+export const ReportPics = Pics
 export const ReportView = ({ q, head, foot, ...p }: { q: ReturnType<typeof useApi>; head?: (d: Row) => ReactNode; foot?: ReactNode } & Omit<View, 'd'>) => <Load q={q}>{(d) => <>{head?.(d)}<Report d={d} {...p} />{foot}</>}</Load>
 export function CustomerReport() {
   const { id } = useParams()

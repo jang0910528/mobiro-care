@@ -9,6 +9,7 @@ import { MakeLogo } from './Brand.tsx'
 import { GroupIcon } from './parts.tsx'
 import { useLeft } from './ProCard.tsx'
 import { DisputeView, GradeMark, ReportView } from './Report.tsx'
+import { COLORS, GEARS } from '../../../shared/showroom.ts'
 import { badOf, field, fuelOf, keepApp, lackOf, localJobs, pendingOf, shotsOf, syncAll, type Field, type Job, type Shot, type View } from './store.ts'
 import { carTitle } from '../../../shared/check.ts'
 
@@ -128,6 +129,8 @@ function CarForm({ f, j }: { f: Field; j: Job }) {
     <div className="two"><label className="field">{t('f.year')}<input name="year" type="number" inputMode="numeric" min={1980} max={2100} required placeholder={t('ci.year_hint')} defaultValue={j.info.year ?? ''} onBlur={(e) => { const y = Number(e.target.value); if (y >= 1980 && y <= 2100) f.info({ year: y }); else e.target.value = String(j.info.year ?? '') }} /></label>
       <label className="field">{t('f.fuel')}<select name="fuel" required disabled={ev} value={ev ? 'ev' : j.info.fuel ?? ''} onChange={(e) => f.info({ fuel: e.target.value })}>{!ev && !j.info.fuel && <option value="">{t('ci.pick_fuel')}</option>}{['gasoline', 'diesel', 'hybrid', 'ev', 'lpg'].map((x) => <option key={x} value={x}>{t('fuel.' + x)}</option>)}</select></label></div>
     <label className="field">{t('ci.odometer')}<input name="odometer" inputMode="numeric" value={j.info.odometer == null ? '' : j.info.odometer.toLocaleString('vi-VN')} onChange={(e) => { const d = e.target.value.replace(/\D/g, '').slice(0, 7); f.info({ odometer: d ? Math.min(3_000_000, Number(d)) : null }) }} />{booked.mileage != null && <small>{t('ci.odometer_was', { v: booked.mileage.toLocaleString('vi-VN') })}</small>}</label>
+    <div className="two"><label className="field">{t('ci.color')}<select name="color" value={j.info.color ?? ''} onChange={(e) => f.info({ color: e.target.value || null })}><option value="">{t('ci.color_none')}</option>{COLORS.map((x) => <option key={x} value={x}>{t(`sr.c_${x}`)}</option>)}</select><small>{t('ci.color_how')}</small></label>
+      {!ev && <label className="field">{t('ci.gear')}<select name="gear" value={j.info.gear ?? ''} onChange={(e) => f.info({ gear: e.target.value || null })}><option value="">{t('ci.color_none')}</option>{GEARS.map((x) => <option key={x} value={x}>{t(`sr.gear_${x}`)}</option>)}</select></label>}</div>
     <div className="two"><label className="field">{t('ci.plate')}<Text maxLength={20} name="plate" autoCapitalize="characters" value={j.info.plate} onSave={(plate) => f.info({ plate })} /></label><label className="field">{t('ci.vin')}<Text maxLength={30} name="vin" autoCapitalize="characters" value={j.info.vin} onSave={(vin) => f.info({ vin })} /></label></div>
   </div>
 }
