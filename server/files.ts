@@ -8,8 +8,8 @@ import { z } from 'zod'
 import { idOf, need, uuid } from './http.ts'
 import { audit, cfg, fail, must, one, pool, q, type Db } from './core.ts'
 
-const KINDS = ['vehicle', 'quote', 'shop_photo', 'shop_doc', 'product', 'extra', 'receipt', 'review', 'banner', 'expert_cert', 'expert_doc', 'expert_photo', 'check_dispute', 'user_photo'] as const
-const PUBLIC = ['shop_photo', 'product', 'review', 'banner', 'expert_photo']
+const KINDS = ['vehicle', 'quote', 'shop_photo', 'shop_doc', 'product', 'extra', 'receipt', 'review', 'banner', 'expert_cert', 'expert_doc', 'expert_photo', 'check_dispute', 'user_photo', 'check_3d_image'] as const
+const PUBLIC = ['shop_photo', 'product', 'review', 'banner', 'expert_photo', 'check_3d_image']
 const dir = resolve(cfg.uploads)
 
 /** 업로드한 본인의 미연결 파일만 업무 데이터에 연결한다 */
@@ -42,6 +42,8 @@ export async function ensure(path: string) {
   }
   return full
 }
+/** 이미지가 아닌 파일을 그대로 저장한다. 내용은 부르는 쪽이 먼저 확인한다 */
+export const saveRaw = store
 export async function saveImage(buf: Buffer) { const out = await shrink(buf); return { path: await store(out), mime: 'image/webp', size: out.length } }
 /** 파일 기록을 지우고 경로를 돌려준다. 디스크에서는 커밋 뒤 unlinkAll로 지운다 */
 export const dropFiles = async (db: Db, ids: string[]): Promise<string[]> => (await q('DELETE FROM files WHERE id=ANY($1) RETURNING path', [ids], db)).map((f) => f.path)
@@ -78,7 +80,7 @@ export default async function (app: FastifyInstance) {
   app.post('/api/files', async (req) => {
     const u = need(req)
     const { kind } = z.object({ kind: z.enum(KINDS) }).parse(req.query)
-    if (kind === 'banner') need(req, 'admin', 'super_admin')
+    if (kind === 'banner' || kind === 'check_3d_image') need(req, 'admin', 'super_admin')
     const recent = await one(`SELECT count(*) n FROM files WHERE owner_id=$1 AND kind<>'check_photo' AND created_at>now()-interval '1 hour'`, [u.id])
     if (recent!.n >= 60) fail(429, 'too_many_requests')
     const part = must(await req.file(), 'invalid_file')

@@ -4,8 +4,12 @@ import type { Answer, Grade, ReportItem, Weight } from './inspection.ts'
 /** 부위의 고유 ID. 3D 모델의 노드 이름과 같다. 왼쪽·오른쪽은 운전석에 앉아 앞을 볼 때 기준 */
 export const PARTS = ['hood', 'front_bumper', 'rear_bumper', 'door_fl', 'door_fr', 'door_rl', 'door_rr', 'trunk', 'roof', 'frame', 'windshield', 'glass', 'headlight', 'taillight', 'mirror', 'engine', 'transmission', 'battery', 'tire_fl', 'tire_fr', 'tire_rl', 'tire_rr', 'underbody', 'interior', 'aircon'] as const
 export type Part = (typeof PARTS)[number]
+/** 여닫을 수 있는 판. 파일에 따로 떨어져 있어야 한다 */
+export const OPENABLE = ['hood', 'trunk', 'door_fl', 'door_fr', 'door_rl', 'door_rr'] as const
 /** 전문가가 고르는 차 색. 3D 차에 그대로 입힌다 */
 export const COLORS = ['white', 'silver', 'gray', 'black', 'red', 'blue', 'brown', 'green', 'gold'] as const
+/** 차체 유형. 전용 모델이 없으면 같은 차체의 공통 모델을 쓴다 */
+export const BODIES = ['sedan', 'hatch', 'suv', 'mpv', 'pickup', 'coupe'] as const
 export const GEARS = ['auto', 'manual'] as const
 /** 위험한 순서 */
 export const LEVELS = ['danger', 'repair', 'caution', 'unknown', 'ok'] as const
@@ -57,3 +61,17 @@ export function tally(sections: Sections): Tally {
 }
 /** 구매 참고 의견 1~5. 글을 쓰는 AI가 고르지 않고 검수 결과로만 정한다: 1 검토 가능, 2 정비 비용 확인, 3 추가 검수, 4 신중, 5 보류 */
 export const adviceOf = (grade: Grade | null, n: Tally): 1 | 2 | 3 | 4 | 5 => (n.danger ? 5 : !grade ? 3 : grade === 'C' || grade === 'D' ? 4 : n.repair ? 2 : n.unknown ? 3 : 1)
+
+/** 파일 속 이름으로 부위를 짐작한다. 흔히 쓰는 영어 이름만 알고, 확신이 없으면 비워 둔다 */
+export function guessParts(names: string[]): Partial<Record<Part, string>> {
+  const out: Partial<Record<Part, string>> = {}
+  for (const raw of names) {
+    const s = ' ' + raw.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\d+/g, ' ').trim() + ' ', has = (r: RegExp) => r.test(s)
+    const front = has(/ (front|f|fl|fr|lf|rf) /), rear = has(/ (rear|back|rl|rr|lr|bl|br) /), left = has(/ (left|l|fl|rl|lf|lr|bl) /), right = has(/ (right|fr|rr|rf|br) /) || (has(/ r /) && !left)
+    const corner = (a: string): Part | null => (front !== rear && left !== right ? `${a}_${front ? 'f' : 'r'}${left ? 'l' : 'r'}` as Part : null)
+    const p: Part | null = has(/ (door|doors) /) && !has(/ (handle|glass|window|mirror) /) ? corner('door') : has(/ (wheel|tire|tyre) /) && !has(/ (steering|arch|spare) /) ? corner('tire') : has(/ (hood|bonnet) /) ? 'hood' : has(/ bumper /) && front !== rear ? (front ? 'front_bumper' : 'rear_bumper')
+      : has(/ (trunk|boot|tailgate|decklid) /) ? 'trunk' : has(/ (windshield|windscreen) /) && !rear ? 'windshield' : has(/ (headlight|headlights|headlamp|headlamps) /) ? 'headlight' : has(/ (taillight|taillights|tail light|tail lights|taillamp) /) ? 'taillight' : has(/ roof /) && !has(/ (rack|rail) /) ? 'roof' : has(/ engine /) ? 'engine' : has(/ battery /) ? 'battery' : has(/ (underbody|undercarriage|chassis) /) ? 'underbody' : has(/ (interior|dashboard) /) ? 'interior' : null
+    if (p && !out[p]) out[p] = raw
+  }
+  return out
+}

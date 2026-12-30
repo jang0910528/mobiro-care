@@ -38,7 +38,7 @@ describe('두 주소', () => {
     const care = (await c.get('/bootstrap')).json, check = (await c.get('/bootstrap?service=check')).json
     assert.ok(!care.regions.some((r: any) => /Hà Nội/.test(r.name_vi)))
     assert.equal(check.regions.filter((r: any) => /Hà Nội/.test(r.name_vi)).length, 12)
-    assert.deepEqual(check.check, { url: cfg.checkOrigin, open: false })
+    assert.deepEqual(check.check, { url: cfg.checkOrigin, open: false, banner3d: null })
   })
   it('두 주소의 변경 요청만 받는다', async () => {
     const c = await customer()

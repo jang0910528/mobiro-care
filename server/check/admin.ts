@@ -12,6 +12,7 @@ import { consultTodo } from './consult.ts'
 import { expertRegions } from './expert.ts'
 import { guardPaid, payoutTodo, payOf } from './payouts.ts'
 import { sharesOf } from './share.ts'
+import { BODIES } from '../../shared/showroom.ts'
 
 const A = ['admin', 'super_admin']
 const filters = z.object({ q: z.string().max(80).default(''), status: z.string().max(200).default('') })
@@ -79,11 +80,11 @@ export default async function (app: FastifyInstance) {
     })
     return { ok: true }
   })
-  const model = z.object({ make: text(40, 1), model: text(60, 1), class: z.enum(CHECK_CLASSES), ev: z.boolean(), active: z.boolean() })
+  const model = z.object({ make: text(40, 1), model: text(60, 1), class: z.enum(CHECK_CLASSES), ev: z.boolean(), active: z.boolean(), body: z.enum(BODIES).nullish() })
   app.post('/api/admin/check/models', async (req) => {
     const u = need(req, ...A)
     const b = model.parse(req.body)
-    const m = must(await one('INSERT INTO check_models (make,model,class,ev,active) VALUES ($1,$2,$3,$4,$5) RETURNING id', [b.make, b.model, b.class, b.ev, b.active]))
+    const m = must(await one('INSERT INTO check_models (make,model,class,ev,active,body) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [b.make, b.model, b.class, b.ev, b.active, b.body ?? null]))
     await audit(pool, u.id, 'check_model.create', String(m.id), b, req.ip)
     return m
   })
@@ -91,7 +92,7 @@ export default async function (app: FastifyInstance) {
     const u = need(req, ...A)
     const id = z.coerce.number().int().parse((req.params as any).id)
     const b = model.parse(req.body)
-    must(await one('UPDATE check_models SET make=$2,model=$3,class=$4,ev=$5,active=$6 WHERE id=$1 RETURNING id', [id, b.make, b.model, b.class, b.ev, b.active]))
+    must(await one('UPDATE check_models SET make=$2,model=$3,class=$4,ev=$5,active=$6,body=$7 WHERE id=$1 RETURNING id', [id, b.make, b.model, b.class, b.ev, b.active, b.body ?? null]))
     await audit(pool, u.id, 'check_model.update', String(id), b, req.ip)
     return { ok: true }
   })

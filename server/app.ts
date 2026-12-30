@@ -28,6 +28,8 @@ import checkPayoutRoutes from './check/payouts.ts'
 import checkShareRoutes from './check/share.ts'
 import checkConsultRoutes from './check/consult.ts'
 import checkStatsRoutes from './check/stats.ts'
+import check3dRoutes from './check/models3d.ts'
+import checkShowroomRoutes from './check/showrooms.ts'
 
 export async function build(opts: { logger?: boolean; stream?: { write: (line: string) => void } } = {}) {
   // 프록시 1단 뒤에서만 X-Forwarded-For를 신뢰
@@ -39,7 +41,7 @@ export async function build(opts: { logger?: boolean; stream?: { write: (line: s
   await app.register(multipart, { limits: { fileSize: 50 * 1024 * 1024, files: 1 } })
   const tileHost = new URL(cfg.mapTiles.replace('{s}', 'a').replace(/\{.\}/g, '0')).origin
   await app.register(helmet, {
-    contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:', tileHost], mediaSrc: ["'self'", 'blob:'], styleSrc: ["'self'", "'unsafe-inline'"], scriptSrc: ["'self'"], connectSrc: ["'self'"], frameAncestors: ["'none'"], upgradeInsecureRequests: cfg.prod ? [] : null } },
+    contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:', tileHost], mediaSrc: ["'self'", 'blob:'], styleSrc: ["'self'", "'unsafe-inline'"], scriptSrc: ["'self'"], connectSrc: ["'self'", 'blob:'], frameAncestors: ["'none'"], upgradeInsecureRequests: cfg.prod ? [] : null } },
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' }, crossOriginEmbedderPolicy: false,
     hsts: cfg.prod,
   })
@@ -74,7 +76,7 @@ export async function build(opts: { logger?: boolean; stream?: { write: (line: s
   })
 
   app.get('/api/health', async () => ({ ok: !!(await one('SELECT 1')) }))
-  for (const r of [authRoutes, zaloRoutes, publicRoutes, customerRoutes, partnerRoutes, adminRoutes, fileRoutes, checkPublicRoutes, checkCustomerRoutes, checkExpertRoutes, checkInspectionRoutes, checkAfterRoutes, checkChecklistRoutes, checkAdminRoutes, checkPayoutRoutes, checkShareRoutes, checkStatsRoutes, checkConsultRoutes]) await app.register(r)
+  for (const r of [authRoutes, zaloRoutes, publicRoutes, customerRoutes, partnerRoutes, adminRoutes, fileRoutes, checkPublicRoutes, checkCustomerRoutes, checkExpertRoutes, checkInspectionRoutes, checkAfterRoutes, checkChecklistRoutes, checkAdminRoutes, checkPayoutRoutes, checkShareRoutes, checkStatsRoutes, checkConsultRoutes, check3dRoutes, checkShowroomRoutes]) await app.register(r)
 
   const dist = resolve(import.meta.dirname, '../dist')
   if (existsSync(dist)) {

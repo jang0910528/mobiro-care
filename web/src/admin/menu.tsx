@@ -1,12 +1,12 @@
 // 관리자 메뉴: 모비로 체크, 정비예약, 공통 세 묶음
-import { Banknote, CalendarCheck, CalendarDays, ChartColumn, ChevronDown, ClipboardCheck, FileClock, Gauge, Gavel, HandCoins, Image, Languages, ListTodo, ListTree, Map as MapI, Megaphone, MessageSquare, MessagesSquare, Percent, Settings, SlidersHorizontal, Star, Store, Tags, UserCheck, Users, type LucideIcon } from 'lucide-react'
+import { Banknote, CalendarCheck, CalendarDays, ChartColumn, ChevronDown, ClipboardCheck, FileClock, Gauge, Gavel, HandCoins, Image, Languages, ListTodo, ListTree, Map as MapI, Megaphone, MessageSquare, MessagesSquare, Percent, Rotate3d, Settings, SlidersHorizontal, Star, Store, Tags, UserCheck, Users, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { useApp } from '../lib.tsx'
 
 type Item = readonly [string, LucideIcon, string]
 const GROUPS: { k: string; label: string; items: Item[] }[] = [
-  { k: 'check', label: 'an.g_check', items: [['/check', ListTodo, 'cka.todo'], ['/check/bookings', CalendarCheck, 'cka.bookings'], ['/check/experts', UserCheck, 'cka.experts'], ['/check/payouts', HandCoins, 'cpo.title'], ['/check/reviews', Star, 'ckq.reviews'], ['/check/checklist', ClipboardCheck, 'ckq.checklist'], ['/check/prices', Tags, 'cka.prices'], ['/check/consults', MessagesSquare, 'csa.title'], ['/check/stats', ChartColumn, 'ckst.title'], ['/check/settings', SlidersHorizontal, 'cka.settings']] },
+  { k: 'check', label: 'an.g_check', items: [['/check', ListTodo, 'cka.todo'], ['/check/bookings', CalendarCheck, 'cka.bookings'], ['/check/experts', UserCheck, 'cka.experts'], ['/check/payouts', HandCoins, 'cpo.title'], ['/check/reviews', Star, 'ckq.reviews'], ['/check/showrooms', Rotate3d, 'sa.title'], ['/check/checklist', ClipboardCheck, 'ckq.checklist'], ['/check/prices', Tags, 'cka.prices'], ['/check/consults', MessagesSquare, 'csa.title'], ['/check/stats', ChartColumn, 'ckst.title'], ['/check/settings', SlidersHorizontal, 'cka.settings']] },
   { k: 'care', label: 'an.g_care', items: [['/', Gauge, 'an.dashboard'], ['/shops', Store, 'an.shops'], ['/bookings', CalendarDays, 'an.bookings'], ['/requests', Gavel, 'an.requests'], ['/commissions', Banknote, 'an.commissions'], ['/policies', Percent, 'an.policies'], ['/reviews', Star, 'reviews'], ['/banners', Image, 'an.banners'], ['/notices', Megaphone, 'notices'], ['/categories', ListTree, 'an.categories'], ['/settings', Settings, 'an.settings']] },
   { k: 'shared', label: 'an.g_shared', items: [['/users', Users, 'an.users'], ['/inquiries', MessageSquare, 'an.inquiries'], ['/regions', MapI, 'an.regions'], ['/translations', Languages, 'an.translations'], ['/audit', FileClock, 'an.audit']] },
 ]

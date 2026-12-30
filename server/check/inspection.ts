@@ -10,6 +10,7 @@ import { idOf, money, need, text, uuid } from '../http.ts'
 import { aiOpen, aiStatus, customerHere, queueTranslation, reserveDraft, writeDraft } from './ai.ts'
 import { CHECK_ROW, lockCheck, moveCheck } from './bookings.ts'
 import { expertOf } from './expert.ts'
+import { matchModel, modelOf, pinModel, viewModel } from './models3d.ts'
 
 const DAY = 864e5
 const device = z.string().regex(/^[\w-]{8,64}$/)
@@ -243,6 +244,7 @@ export default async function (app: FastifyInstance) {
       await db.query('INSERT INTO check_reports (booking_id,edition,content,private,reason,signed_name,signature) VALUES ($1,$2,$3,$4,$5,$6,$7)', [b.id, n, content, { plate: i.plate, vin: i.vin }, x.reason, x.name, x.signature])
       await db.query(`UPDATE check_inspections SET ai_draft='' WHERE booking_id=$1`, [b.id])
       await queueTranslation(db, b.id, n, i.lang)
+      if (n === 1) await pinModel(db, b.id, content.inspected_vehicle)
       if (n > 1) {
         await db.query(`UPDATE check_inspections SET revising_at=NULL, revise_requested_at=NULL, revise_note='' WHERE booking_id=$1`, [b.id])
         await track(db, 'check_report_revised', u, b.id)
@@ -262,7 +264,7 @@ export default async function (app: FastifyInstance) {
     const s = await state(pool, i)
     if (!s.base || s.lack.length || i.summary.length < 10) fail(409, 'inspection_incomplete')
     const content = await contentOf(pool, b, i, s), n = must(await one('SELECT count(*) n FROM check_reports WHERE booking_id=$1', [b.id])).n + 1
-    return { preview: true, report: { edition: n, at: new Date(), reason: '', content, private: { plate: i.plate, vin: i.vin } }, editions: [], changed: [], drawn: false, translation: null, showroom: roomOf(content, b), booking: { id: b.id } }
+    return { preview: true, report: { edition: n, at: new Date(), reason: '', content, private: { plate: i.plate, vin: i.vin } }, editions: [], changed: [], drawn: false, translation: null, showroom: { ...roomOf(content, b), model: n > 1 ? await modelOf(b.id) : viewModel(await matchModel(content.inspected_vehicle)) }, booking: { id: b.id } }
   })
   app.post(P + '/revise', async (req) => {
     const x = z.object({ device }).parse(req.body)
@@ -292,7 +294,7 @@ export default async function (app: FastifyInstance) {
     await track(pool, 'check_showroom_viewed', u, b.id)
     return {
       report: { edition: report!.edition, at: report!.at, content: report!.content }, translation, drawn,
-      showroom: roomOf(report!.content, b),
+      showroom: { ...roomOf(report!.content, b), model: await modelOf(b.id) },
       booking: { id: b.id, expert_id: b.expert_id, expert_name: b.expert_name, expert_photo: b.expert_photo, reviewed: b.reviewed, can_review: b.status === 'completed' && !b.reviewed },
     }
   })

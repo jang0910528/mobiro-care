@@ -126,7 +126,7 @@ describe('공유 링크', () => {
   })
   it('쇼룸에 필요한 값이 함께 오고, 차가 있는 지역은 오지 않는다', async () => {
     const x = await make(); await revise(e, x.id); await q(`UPDATE check_inspections SET vehicle=vehicle||'{"color":"red"}' WHERE booking_id=$1`, [x.id]); await publish(e, x.id, { reason: 'Bổ sung màu xe' })
-    const r = await see(x.token); assert.deepEqual(r.json.showroom, { spots: {}, price: null, gear: null, color: 'red' }); assert.ok(!/region|51K/.test(r.text)); assert.equal(r.json.booking, undefined)
+    const r = await see(x.token); assert.deepEqual(r.json.showroom, { spots: {}, price: null, gear: null, color: 'red', model: null }); assert.ok(!/region|51K/.test(r.text)); assert.equal(r.json.booking, undefined)
   })
   it('다시 발급하면 앞의 주소는 바로 닫히고 사진과 기간은 같다', async () => {
     const x = await make({}, { days: 30 }), at = `/check/bookings/${x.id}/shares/${x.share}/renew`

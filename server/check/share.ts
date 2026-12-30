@@ -8,6 +8,7 @@ import { idOf, need, uuid } from '../http.ts'
 import { lockCheck } from './bookings.ts'
 import { editionOf, reportFor, roomOf } from './inspection.ts'
 import { reportPdf } from './pdf.ts'
+import { modelOf } from './models3d.ts'
 
 const LIVE = 'revoked_at IS NULL AND expires_at>now()', MAX = 5
 /** 고객이 고를 수 있는 기간(일). 처음에 골라 둘 값은 관리자가 정한다 */
@@ -35,7 +36,7 @@ async function sharedView(bookingId: string, photos?: string[]) {
   // 지역은 차가 있는 곳을 짐작하게 하므로 싣지 않는다
   const { region_ko: _k, region_vi: _v, ...showroom } = roomOf(content as any, {})
   return {
-    showroom, report: { edition: r.edition, at: r.at, reason: hide(r.reason), content }, changed: d.changed, drawn: d.drawn, expert: b.expert as string,
+    showroom: { ...showroom, model: await modelOf(bookingId) }, report: { edition: r.edition, at: r.at, reason: hide(r.reason), content }, changed: d.changed, drawn: d.drawn, expert: b.expert as string,
     translation: tr && { lang: tr.lang, texts: { summary: hide(tr.texts.summary ?? ''), reason: hide(tr.texts.reason ?? ''), notes: Object.fromEntries(Object.entries(tr.texts.notes ?? {}).map(([k, x]) => [k, hide(x as string)])) } },
     photos: [...base.map((p: Row) => p.file), ...digest(sections).all.flatMap((i) => i.photos)] as string[],
   }

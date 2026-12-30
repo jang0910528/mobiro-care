@@ -2,11 +2,15 @@ import { mkdir, statfs } from 'node:fs/promises'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { checklist, itemsFor, type AnswerRow, type Checklist } from '../../shared/inspection.ts'
-import { audit, cfg, fail, must, one, pool, q, tx } from '../core.ts'
-import { day, need, text } from '../http.ts'
+import { COLORS, GEARS, PARTS, partsOf } from '../../shared/showroom.ts'
+import { audit, cfg, fail, must, one, pool, q, tx, type Db } from '../core.ts'
+import { attach, dropFiles, unlinkAll } from '../files.ts'
+import { day, need, text, uuid } from '../http.ts'
 import { buildContent } from './inspection.ts'
+import { matchModel, viewModel } from './models3d.ts'
 
 const A = ['admin', 'super_admin']
+const money = z.number().int().min(0).max(100_000_000_000)
 const FUELS = ['gasoline', 'ev', 'hybrid']
 const parse = (x: unknown): Checklist => {
   const r = checklist.safeParse(x)
@@ -32,19 +36,61 @@ const EXAMPLE_KO = { lang: 'ko', texts: {
   summary: '엔진과 변속기는 정상 작동하고 사고 흔적은 확인한 범위에서 보이지 않습니다. 앞 타이어 두 개는 교체가 필요하고, 왼쪽 앞문은 재도장되어 있어 판매자에게 사유를 물어보는 것이 좋습니다. 하부는 리프트가 있는 곳에서 한 번 더 확인하세요.',
   notes: { brake1: '앞 타이어 트레드 2.5mm 남음, 두 개 모두 교체 권장', body4: '왼쪽 앞문 230 µm, 다른 패널 110~130 µm', body5: '오른쪽 뒷문에 약 6cm의 가벼운 긁힘', body1: '앞 범퍼 왼쪽 모서리 가벼운 긁힘', body8: '운전자 시야 밖에 약 3mm의 돌 튐 자국', elec5: '시동 끈 상태 12.1V로 조금 낮음', frame5: LIFT_KO, flood9: LIFT_KO, under10: LIFT_KO },
 } }
-/** 쇼룸에만 쓰는 것: 자세한 자리, 판매 희망가격, 색 */
-const EXAMPLE_ROOM = { spots: { body4: ['door_fl'], body5: ['door_rr'] }, price: 385_000_000, gear: 'auto', color: 'white', city: 'HCM' }
-const example = (list: Checklist, version: number, reviewed: boolean) => {
-  const at = new Date('2026-12-15T02:00:00Z'), vehicle = { make: 'Toyota', model: 'Vios', year: 2022, fuel: 'gasoline', mileage: 58_320 }
-  const answers = new Map(itemsFor(list, 'gasoline').map((i) => [i.code, { answer: 'ok', phrases: [], note: '', cost_min: null, cost_max: null, ...EXAMPLE[i.code] } as AnswerRow]))
-  const content = buildContent({ list, version, reviewed, vehicle, booked: vehicle, odometer: 58_320, inspectedAt: at, lang: 'vi', answers, photos: [], summary: 'Máy và hộp số hoạt động bình thường, chưa thấy dấu hiệu va chạm ở phần đã kiểm tra. Hai lốp trước cần thay. Cửa trước trái đã sơn lại, nên hỏi rõ người bán. Nên kiểm tra thêm gầm xe ở nơi có cầu nâng.' })
-  return { example: true, report: { edition: 1, at, reason: '', signed_name: 'Chuyên gia mẫu', signature: 'M8 40C20 5 30 60 44 28S70 10 78 38 104 44 130 22', content, private: {} }, editions: [{ edition: 1, at, reason: '' }], changed: [], translation: EXAMPLE_KO, showroom: EXAMPLE_ROOM }
+/** 관리자가 바꾼 예시. 없으면 위의 기본 예시다 */
+const finding = z.object({ code: z.string().max(20), answer: z.enum(['caution', 'defect', 'unknown', 'na']), note_vi: text(500), note_ko: text(500), cost_min: money.nullable(), cost_max: money.nullable(), spot: z.enum(PARTS).nullable(), photo: uuid.nullable() })
+  .refine((x) => (x.cost_min == null) === (x.cost_max == null) && (x.cost_min ?? 0) <= (x.cost_max ?? 0), { path: ['cost_max'] })
+const exampleSchema = z.object({ make: text(40, 1), model: text(60, 1), year: z.number().int().min(1980).max(2100), mileage: z.number().int().min(0).max(2_000_000), gear: z.enum(GEARS), color: z.enum(COLORS), price: money.nullable(), summary_vi: text(1000, 10), summary_ko: text(1000, 10), photo: uuid.nullable(), banner: uuid.nullable(), findings: z.array(finding).max(40).refine((x) => new Set(x.map((f) => f.code)).size === x.length) })
+type Example = z.infer<typeof exampleSchema>
+/** 예시 사진이 붙는 자리. 예약이 아니라서 정해 둔 번호를 쓴다 */
+const EXAMPLE_REF = '00000000-0000-4000-8000-000000000001'
+const SAMPLE: Example = {
+  make: 'Toyota', model: 'Vios', year: 2022, mileage: 58_320, gear: 'auto', color: 'white', price: 385_000_000, summary_vi: 'Máy và hộp số hoạt động bình thường, chưa thấy dấu hiệu va chạm ở phần đã kiểm tra. Hai lốp trước cần thay. Cửa trước trái đã sơn lại, nên hỏi rõ người bán. Nên kiểm tra thêm gầm xe ở nơi có cầu nâng.', summary_ko: EXAMPLE_KO.texts.summary, photo: null, banner: null,
+  findings: Object.entries(EXAMPLE).map(([code, x]) => ({ code, answer: x.answer as 'caution', note_vi: x.note ?? '', note_ko: (EXAMPLE_KO.texts.notes as Record<string, string>)[code] ?? '', cost_min: x.cost_min ?? null, cost_max: x.cost_max ?? null, spot: (({ body4: 'door_fl', body5: 'door_rr' }) as Record<string, 'door_fl' | 'door_rr'>)[code] ?? null, photo: null })),
+}
+const chosen = async (db: Db = pool): Promise<Example | null> => { const r = exampleSchema.safeParse((await one(`SELECT value FROM settings WHERE key='check_example'`, [], db))?.value); return r.success ? r.data : null }
+const example = (list: Checklist, version: number, reviewed: boolean, own: Example | null) => {
+  const x = own ?? SAMPLE, at = new Date('2026-12-15T02:00:00Z'), vehicle = { make: x.make, model: x.model, year: x.year, fuel: 'gasoline', mileage: x.mileage }, by = new Map(x.findings.map((f) => [f.code, f]))
+  const answers = new Map(itemsFor(list, 'gasoline').map((i) => { const f = by.get(i.code); return [i.code, { answer: f?.answer ?? 'ok', phrases: own ? [] : EXAMPLE[i.code]?.phrases ?? [], note: f?.note_vi ?? '', cost_min: f?.cost_min ?? null, cost_max: f?.cost_max ?? null } as unknown as AnswerRow] }))
+  const photos = x.findings.flatMap((f) => (f.photo ? [{ item: f.code, file_id: f.photo }] : []))
+  const content = buildContent({ list, version, reviewed, vehicle, booked: vehicle, odometer: x.mileage, inspectedAt: at, lang: 'vi', answers, photos, summary: x.summary_vi })
+  const translation = { lang: 'ko', texts: { summary: x.summary_ko, notes: Object.fromEntries(x.findings.flatMap((f) => (f.note_ko ? [[f.code, f.note_ko]] : []))) } }
+  const showroom = { spots: Object.fromEntries(x.findings.flatMap((f) => (f.spot ? [[f.code, [f.spot]]] : []))), price: x.price, gear: x.gear, color: x.color, city: 'HCM', photo: x.photo, own: !!own }
+  return { example: true, report: { edition: 1, at, reason: '', signed_name: 'Chuyên gia mẫu', signature: 'M8 40C20 5 30 60 44 28S70 10 78 38 104 44 130 22', content, private: {} }, editions: [{ edition: 1, at, reason: '' }], changed: [], translation, showroom }
 }
 
 export default async function (app: FastifyInstance) {
   app.get('/api/check/example', async () => {
     const c = must(await one(`SELECT * FROM check_checklists WHERE status='active'`))
-    return example(checklist.parse(c.content), c.version, !!c.reviewed_by)
+    const x = example(checklist.parse(c.content), c.version, !!c.reviewed_by, await chosen())
+    return { ...x, showroom: { ...x.showroom, model: viewModel(await matchModel(x.report.content.inspected_vehicle)) } }
+  })
+  app.get('/api/admin/check/example', async (req) => {
+    need(req, ...A)
+    const c = must(await one(`SELECT * FROM check_checklists WHERE status='active'`)), own = await chosen(), list = checklist.parse(c.content)
+    return { own: !!own, value: own ?? SAMPLE, result: example(list, c.version, false, own).report.content.result, items: itemsFor(list, 'gasoline').map((i) => { const s = list.sections.find((x) => x.items.some((y) => y.code === i.code))!; return { code: i.code, name_ko: i.name_ko, name_vi: i.name_vi, section: s.code, section_ko: s.name_ko, section_vi: s.name_vi, parts: partsOf(i.code, s.code) } }) }
+  })
+  /** 사진은 새로 올린 것만 붙이고, 더 쓰지 않는 사진은 지운다 */
+  app.put('/api/admin/check/example', async (req) => {
+    const u = need(req, ...A), x = exampleSchema.parse(req.body), used = [x.photo, x.banner, ...x.findings.map((f) => f.photo)].filter((f): f is string => !!f)
+    const old = await tx(async (db) => {
+      const m = must(await one('SELECT ev FROM check_models WHERE make=$1 AND model=$2', [x.make, x.model], db), 'model_not_found'); if (m.ev) fail(400, 'example_ev')
+      const c = must(await one(`SELECT content FROM check_checklists WHERE status='active'`, [], db)), codes = new Set(itemsFor(checklist.parse(c.content), 'gasoline').map((i) => i.code))
+      if (x.findings.some((f) => !codes.has(f.code))) fail(400, 'invalid_input')
+      const have = (await q(`SELECT id FROM files WHERE kind='check_3d_image' AND ref_id=$1 FOR UPDATE`, [EXAMPLE_REF], db)).map((f) => f.id as string)
+      await attach(db, [...new Set(used.filter((f) => !have.includes(f)))], u.id, 'check_3d_image', EXAMPLE_REF)
+      await db.query(`INSERT INTO settings (key,value) VALUES ('check_example',$1) ON CONFLICT (key) DO UPDATE SET value=excluded.value`, [JSON.stringify(x)])
+      await audit(db, u.id, 'check_example.update', '', { car: `${x.make} ${x.model}`, findings: x.findings.length }, req.ip)
+      return dropFiles(db, have.filter((f) => !used.includes(f)))
+    })
+    await unlinkAll(old); return { ok: true }
+  })
+  app.delete('/api/admin/check/example', async (req) => {
+    const u = need(req, ...A)
+    const old = await tx(async (db) => {
+      await db.query(`DELETE FROM settings WHERE key='check_example'`); await audit(db, u.id, 'check_example.reset', '', {}, req.ip)
+      return dropFiles(db, (await q(`SELECT id FROM files WHERE kind='check_3d_image' AND ref_id=$1`, [EXAMPLE_REF], db)).map((f) => f.id))
+    })
+    await unlinkAll(old); return { ok: true }
   })
   app.get('/api/admin/check/checklists', async (req) => {
     need(req, ...A)

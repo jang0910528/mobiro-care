@@ -27,7 +27,7 @@ export default async function (app: FastifyInstance) {
     translations: await q('SELECT key,lang,value FROM translations'),
     map: { tiles: cfg.mapTiles, attribution: cfg.mapAttribution },
     otp: !!cfg.smsUrl || cfg.otpEcho, zalo: zaloOn(), mail: mailOn(), mobiro: { sso: !!cfg.ssoUrl, returnUrl: cfg.returnUrl },
-    check: { url: cfg.checkOrigin, open: checkOpen(s) },
+    check: { url: cfg.checkOrigin, open: checkOpen(s), banner3d: (s.check_example?.banner as string | null) ?? null },
     }
   })
 

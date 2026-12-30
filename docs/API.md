@@ -225,6 +225,28 @@
 | `GET /api/check/shared/:token` | 링크를 가진 누구나 | 공유받은 3D 쇼룸과 리포트. 로그인 필요 없음 |  |
 | `GET /api/check/shared/:token/photos/:file` | 링크를 가진 누구나 | 공유받은 리포트의 사진. 고른 사진만 |  |
 
+## CHECK 쇼룸 관리·통계
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `POST /api/check/showroom-events` | 공개 | 쇼룸 이용 기록. 계정은 남기지 않고, 내 예약의 쇼룸만 예약 번호와 함께 남긴다 | `{ visit: uuid, place: z.enum(['home', 'example', 'own', 'shared']), name: z.enum(NAMES), booking: uuid.nullish(), part: z.enum(PARTS).nullish(), ms: z.number().int().min(0).max(36e5).nullish(), model: uuid.nullish() }` |
+| `GET /api/admin/check/showrooms` | 운영 관리자 | 쇼룸 목록과 상태 | `{ q: z.string().max(80).default(''), state: z.enum(['', 'wait', 'ready', 'failed']).default('') }` |
+| `GET /api/admin/check/showrooms/:id` | 운영 관리자 | 쇼룸 미리보기, 부위 연결, 열린 기록, 공유 |  |
+| `PUT /api/admin/check/showrooms/:id/model` | 운영 관리자 | 쇼룸의 3D 모델 바꾸기 | `{ model_id: uuid.nullable(), reason: text(200) }` |
+| `GET /api/admin/check/showroom-stats` | 운영 관리자 | 쇼룸 이용 통계 | `{ from: z.iso.date(), to: z.iso.date(), test: z.enum(['0', '1']).default('0') }` |
+
+## CHECK 3D 차량 모델
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `GET /api/check/3d/:name` | 공개 | 쇼룸의 3D 차량 파일. 켜지 않은 모델은 관리자만 |  |
+| `GET /api/admin/check/3d` | 운영 관리자 | 3D 차량 모델 목록 |  |
+| `POST /api/admin/check/3d` | 운영 관리자 | GLB 파일을 올려 초안을 만든다. 4.4MB까지 |  |
+| `PUT /api/admin/check/3d/:id` | 운영 관리자 | 차종, 맞춤 값, 이용 허락. 켠 적이 있으면 이용 허락만 |  |
+| `POST /api/admin/check/3d/:id/:act` | 운영 관리자 | 켜기(on), 끄기(off), 새 버전(copy) |  |
+| `POST /api/admin/check/3d/:id/file` | 운영 관리자 | 초안의 파일 바꾸기 |  |
+| `DELETE /api/admin/check/3d/:id` | 운영 관리자 | 켠 적 없는 초안 지우기 |  |
+
 ## CHECK 상담
 
 | 메서드·경로 | 권한 | 설명 | 입력 |
@@ -270,6 +292,9 @@
 | 메서드·경로 | 권한 | 설명 | 입력 |
 |---|---|---|---|
 | `GET /api/check/example` | 공개 | 예시 리포트와 AI 3D 쇼룸이 함께 쓰는 가상의 차량 |  |
+| `GET /api/admin/check/example` | 운영 관리자 | 예시 쇼룸의 지금 내용과 고를 수 있는 항목 |  |
+| `PUT /api/admin/check/example` | 운영 관리자 | 예시 쇼룸의 차, 결과, 사진, 배너 바꾸기 |  |
+| `DELETE /api/admin/check/example` | 운영 관리자 | 예시 쇼룸을 기본으로 되돌리기 |  |
 | `GET /api/admin/check/checklists` | 운영 관리자 | 체크리스트 판 목록 |  |
 | `GET /api/admin/check/checklists/:version` | 운영 관리자 | 체크리스트 한 판 |  |
 | `POST /api/admin/check/checklists` | 운영 관리자 | 지금 판을 복사해 초안 만들기 |  |

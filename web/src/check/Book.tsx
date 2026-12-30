@@ -10,6 +10,7 @@ import { ClassPrice, ModelSelect, RefundRules, useCatalog } from './Home.tsx'
 import { RegionField } from './Where.tsx'
 import { dropTrip, readTrip, saveTrip, tripQuery } from './trip.ts'
 import { CHECK_HOURS, carTitle } from '../../../shared/check.ts'
+import { booked } from './showroom/visits.ts'
 
 export function Breakdown({ inspection, contract, travel, total }: { inspection: number; contract: number; travel: number; total: number }) {
   const { t, money } = useApp()
@@ -86,7 +87,7 @@ export function Book() {
           if (err instanceof ApiError && err.code === 'price_changed') { cat.reload(); q.reload() }
           throw err
         })
-      dropTrip()
+      dropTrip(); booked()
       nav(`/bookings/${r.id}`, { replace: true })
     })
     const next = (ev: FormEvent) => {

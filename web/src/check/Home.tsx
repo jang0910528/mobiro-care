@@ -1,7 +1,7 @@
 import { ArrowRight, Calendar, CalendarDays, CarFront, Check, ChevronDown, ChevronRight, ClipboardCheck, Engine, TriangleAlert, UserRound, UsersRound, Wallet, Wrench, Zap } from 'lucide-react'
-import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { isoDay, useApi, useApp, type Row } from '../lib.tsx'
+import { fileUrl, isoDay, useApi, useApp, type Row } from '../lib.tsx'
 import { Page, BellLink } from '../shell.tsx'
 import { Btn, Lang, Load, Stars } from '../ui.tsx'
 import { Brands, Face } from './Experts.tsx'
@@ -10,6 +10,7 @@ import hero from './hero.webp'
 import icons from './quick.webp'
 import carIcon from './showroom/icon.webp'
 import car3d from './showroom/banner.webp'
+import { once, seen } from './showroom/visits.ts'
 import './showroom/banner.css'
 import { Brand } from './Brand.tsx'
 import car from './parts/car.webp'
@@ -125,7 +126,9 @@ function ExpertStrip() {
         <Brands list={e.brands} max={2} />{e.price != null && <b className="amount">{money(e.price)}</b>}<span className="more">{t('ck.profile')}</span></Link>)}</div> : <p className="state">{t('ck.no_experts_yet')}</p>}</> }}</Load></div>
 }
 export default function Home() {
-  const { t, me } = useApp()
+  const { t, me, boot } = useApp(), banner = useRef<HTMLAnchorElement>(null), own3d = boot.check?.banner3d as string | null
+  // 체험 배너가 화면에 들어온 방문을 한 번 센다
+  useEffect(() => { const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { o.disconnect(); if (once('home')) seen('home', 'home') } }, { threshold: .4 }); if (banner.current) o.observe(banner.current); return () => o.disconnect() }, [])
   document.title = 'MOBIRO CHECK'
   const quick = [['/showroom', 'ck.q_showroom', -1], ['/example', 'ck.q_example', 0], ['/price', 'ck.q_price', 1], ['/guide', 'ck.q_guide', 2], ['/support', 'ck.q_support', 4]] as const
   return <main className="home">
@@ -136,7 +139,7 @@ export default function Home() {
     <Finder title={t('ck.finder')} />
     <nav className="quick" aria-label={t('ck.quick')}>{quick.map(([to, k, i]) => <Link key={k} to={to}>{i < 0 ? <><i className="car3d" style={{ backgroundImage: `url(${carIcon})` }} aria-hidden /><em>{t('sr.new')}</em></> : <i style={{ backgroundImage: `url(${icons})`, backgroundPositionX: `${i * 25}%` }} aria-hidden />}<span>{t(k)}</span></Link>)}</nav>
     <section className="ways"><h2>{t('ck.modes')}</h2>{([['accompany', UsersRound], ['proxy', ClipboardCheck]] as const).map(([m, I]) => <div key={m}><i aria-hidden><I size={24} strokeWidth={1.8} /></i><span><b>{t(`ck.mode_${m}`)}</b><span className="small muted">{t(`ck.mode_${m}_d`)}</span></span></div>)}</section>
-    <Link className="try3d" to="/showroom"><div><h2>{t('sr.b_title')}</h2><p>{t('sr.b_d')}</p><span className="btn">{t('sr.b_go')} <ArrowRight size={18} aria-hidden /></span></div><span className="shot" aria-hidden><img src={car3d} width={1100} height={620} alt="" loading="lazy" />{([['ok', 44.5, 33], ['caution', 57.5, 52], ['repair', 41, 74]] as const).map(([l, x, y]) => <i key={l} className={'lv ' + l} style={{ left: x + '%', top: y + '%' }}>{l === 'ok' ? <Check size={13} strokeWidth={3} /> : l === 'caution' ? <TriangleAlert size={13} strokeWidth={2.4} /> : <Wrench size={13} strokeWidth={2.4} />}</i>)}</span></Link>
+    <Link className="try3d" to="/showroom" ref={banner}><div><h2>{t('sr.b_title')}</h2><p>{t('sr.b_d')}</p><span className="btn">{t('sr.b_go')} <ArrowRight size={18} aria-hidden /></span></div><span className="shot" aria-hidden><img src={own3d ? fileUrl(own3d) : car3d} width={1100} height={620} alt="" loading="lazy" />{!own3d && ([['ok', 44.5, 33], ['caution', 57.5, 52], ['repair', 41, 74]] as const).map(([l, x, y]) => <i key={l} className={'lv ' + l} style={{ left: x + '%', top: y + '%' }}>{l === 'ok' ? <Check size={13} strokeWidth={3} /> : l === 'caution' ? <TriangleAlert size={13} strokeWidth={2.4} /> : <Wrench size={13} strokeWidth={2.4} />}</i>)}</span></Link>
     <ExpertStrip />
     <div className="cards">
       <section><h2>{t('ck.how')}</h2><Steps /></section>

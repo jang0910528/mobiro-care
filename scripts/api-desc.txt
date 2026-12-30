@@ -207,3 +207,18 @@ PUT /api/admin/check/partners/:id|제휴사 수정과 중지
 GET /api/admin/check/ai|AI 사용 가능 여부와 이번 달 사용량
 POST /api/admin/check/bookings/:id/translation|번역 만들기, 숨기기, 다시 보이기
 POST /api/check/pro/bookings/:id/inspection/draft|종합 의견 AI 초안
+GET /api/check/3d/:name|쇼룸의 3D 차량 파일. 켜지 않은 모델은 관리자만
+GET /api/admin/check/3d|3D 차량 모델 목록
+POST /api/admin/check/3d|GLB 파일을 올려 초안을 만든다. 4.4MB까지
+PUT /api/admin/check/3d/:id|차종, 맞춤 값, 이용 허락. 켠 적이 있으면 이용 허락만
+POST /api/admin/check/3d/:id/:act|켜기(on), 끄기(off), 새 버전(copy)
+POST /api/admin/check/3d/:id/file|초안의 파일 바꾸기
+DELETE /api/admin/check/3d/:id|켠 적 없는 초안 지우기
+POST /api/check/showroom-events|쇼룸 이용 기록. 계정은 남기지 않고, 내 예약의 쇼룸만 예약 번호와 함께 남긴다
+GET /api/admin/check/showrooms|쇼룸 목록과 상태
+GET /api/admin/check/showrooms/:id|쇼룸 미리보기, 부위 연결, 열린 기록, 공유
+PUT /api/admin/check/showrooms/:id/model|쇼룸의 3D 모델 바꾸기
+GET /api/admin/check/showroom-stats|쇼룸 이용 통계
+GET /api/admin/check/example|예시 쇼룸의 지금 내용과 고를 수 있는 항목
+PUT /api/admin/check/example|예시 쇼룸의 차, 결과, 사진, 배너 바꾸기
+DELETE /api/admin/check/example|예시 쇼룸을 기본으로 되돌리기
