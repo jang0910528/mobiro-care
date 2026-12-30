@@ -1,4 +1,4 @@
-import { Battery, Camera, CircleDot, ClipboardCheck, Disc3, Droplet, FileText, Paintbrush, Search, ShoppingBag, Snowflake, Sparkles, Star, Sun, Truck, Wrench, X, CarFront, Waves, Upload } from 'lucide-react'
+import { Globe, ChevronRight, Battery, Camera, CircleDot, ClipboardCheck, Disc3, Droplet, FileText, Paintbrush, Search, ShoppingBag, Snowflake, Sparkles, Star, Sun, Truck, Wrench, X, CarFront, Waves, Upload } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { api, ApiError, fileUrl, upload, useAction, useApp, type Row } from './lib.tsx'
 
@@ -62,6 +62,7 @@ export type F = {
   view?: (v: Row) => ReactNode
   /** 체크 칸의 약관. 있으면 전체 선택과 보기 버튼이 붙는다 */
   doc?: string
+  icon?: ReactNode
 }
 export function Form({ fields, init = {}, submit, onSubmit, children, foot }: { fields: F[]; init?: Row; submit: string; onSubmit: (v: Row) => Promise<unknown>; children?: (v: Row, set: (k: string, x: any) => void) => ReactNode; foot?: ReactNode }) {
   const { t } = useApp()
@@ -125,12 +126,12 @@ export function Form({ fields, init = {}, submit, onSubmit, children, foot }: { 
   return (
     <form className="form" onSubmit={send}>
       {shown.map((f) => f.view ? <div key={f.k}>{f.view(v)}</div> : f.type === 'check'
-        ? f.doc ? f === docs[0] && <div key={f.k} className="agree" role="group">
-            <label className="check all"><input type="checkbox" checked={docs.every((d) => v[d.k])} onChange={(e) => { const on = e.target.checked; setV((o) => ({ ...o, ...Object.fromEntries(docs.map((d) => [d.k, on])) })) }} /><span><b>{t('consent.all')}</b><small>{t('consent.all_d')}</small></span></label>
-            {docs.map((d) => <div key={d.k}><label className="check"><input type="checkbox" checked={v[d.k]} required={d.req} onChange={(e) => set(d.k, e.target.checked)} /><span>{d.label}</span></label><button type="button" className="see" aria-label={`${t('legal.' + d.doc)} ${t('consent.see')}`} onClick={() => setDoc(d.doc!)}>{t('consent.see')}</button></div>)}
-          </div>
+        ? f.doc ? f === docs[0] && <div key={f.k} className="agree" role="group" aria-label={t('consent.h')}><h3>{t('consent.h')}</h3>
+            <label className="check all"><input type="checkbox" checked={docs.every((d) => v[d.k])} onChange={(e) => { const on = e.target.checked; setV((o) => ({ ...o, ...Object.fromEntries(docs.map((d) => [d.k, on])) })) }} /><span><b>{t('consent.all')}</b> <small>{t('consent.all_d')}</small></span></label>
+            {docs.map((d) => <div key={d.k}><label className="check"><input type="checkbox" checked={v[d.k]} required={d.req} onChange={(e) => set(d.k, e.target.checked)} /><span><b className={d.req ? 'must' : ''}>{t(d.req ? 'consent.req' : 'consent.opt')}</b> {d.label}</span></label><button type="button" className="see" aria-label={`${t('legal.' + d.doc)} ${t('consent.see')}`} onClick={() => setDoc(d.doc!)}><ChevronRight size={22} aria-hidden /></button></div>)}
+            <p>{t('consent.opt_note')}</p></div>
         : <label key={f.k} className="check"><input type="checkbox" checked={v[f.k]} required={f.req} onChange={(e) => set(f.k, e.target.checked)} /><span>{f.label}{f.hint && <small>{f.hint}</small>}</span></label>
-        : <div key={f.k} className={'field' + (f.half ? ' half' : '') + (bad?.fields.includes(f.k) ? ' bad' : '')}><label htmlFor={id + f.k}>{f.label}{f.req && <span className="req" aria-hidden> *</span>}</label>{input(f)}{f.hint && <small id={id + f.k + 'h'}>{f.hint}</small>}</div>)}
+        : <div key={f.k} className={'field' + (f.half ? ' half' : '') + (bad?.fields.includes(f.k) ? ' bad' : '')}><label htmlFor={id + f.k}>{f.label}{f.req && <span className="req" aria-hidden> *</span>}</label>{f.icon ? <span className="withicon">{f.icon}{input(f)}</span> : input(f)}{f.hint && <small id={id + f.k + 'h'}>{f.hint}</small>}</div>)}
       {children?.(v, set)}
       {bad?.msg && <p className="error" role="alert">{bad.msg}</p>}
       {foot}
@@ -152,7 +153,7 @@ export function Files({ list }: { list: Row[] }) {
 
 /* ── 로그인·가입: 세 화면이 함께 쓴다 ── */
 /** 가입할 때 늘 받는 것: 쓸 언어와 약관 동의. docs면 전체 선택과 약관마다 보기 버튼이 붙는다(CHECK) */
-export const joinFields = (t: (k: string) => string, docs = false): F[] => [{ k: 'lang', label: t('f.lang'), type: 'select', req: true, opts: [['vi', 'Tiếng Việt'], ['ko', '한국어']] }, ...(['terms', 'privacy', 'marketing'] as const).map((k): F => ({ k, type: 'check', req: k !== 'marketing', label: t('consent.' + k), doc: docs ? k : undefined }))]
+export const joinFields = (t: (k: string) => string, docs = false): F[] => [{ k: 'lang', label: t('f.lang'), type: 'select', req: true, opts: [['vi', 'Tiếng Việt'], ['ko', '한국어']], icon: docs && <Globe size={22} aria-hidden /> }, ...(['terms', 'privacy', 'marketing'] as const).map((k): F => ({ k, type: 'check', req: k !== 'marketing', label: t((docs ? 'consent.s_' : 'consent.') + k), doc: docs ? k : undefined }))]
 export function Login({ done, emailOnly, legal }: { done?: () => void; emailOnly?: boolean; legal?: string }) {
   const { t, lang, boot, refresh } = useApp()
   const [step, setStep] = useState<Row>({ s: emailOnly ? 'email' : 'phone' })
