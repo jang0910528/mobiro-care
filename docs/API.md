@@ -27,7 +27,7 @@
 | `GET /api/auth/mobiro/join` | 공개 | 약관 동의를 기다리는 MOBIRO 회원의 이름(CHECK) |  |
 | `POST /api/auth/mobiro/signup` | 공개 | MOBIRO가 확인한 회원의 가입(CHECK). 약관 동의만 받음 | `{ ...consents, country: z.string().optional() }` |
 | `GET /api/me` | 공개 | 내 정보와 연동 상태 |  |
-| `PATCH /api/me` | 로그인 | 이름·언어·이메일·비밀번호·마케팅 동의 변경 | `{ name: profile.name.optional(), lang: profile.lang.optional(), marketing: z.boolean().optional(), contact_phone: text(20, 8).optional(), email: z.email().toLowerCase().optional(), password: password.optional(), currentPassword: z.string().optional() }` |
+| `PATCH /api/me` | 로그인 | 이름·언어·이메일·비밀번호·마케팅 동의·내 사진 변경 | `{ name: profile.name.optional(), lang: profile.lang.optional(), marketing: z.boolean().optional(), contact_phone: text(20, 8).optional(), email: z.email().toLowerCase().optional(), password: password.optional(), currentPassword: z.string().optional(), photo: uuid.nullish() }` |
 | `GET /api/me/export` | 로그인 | 내 데이터 내려받기(JSON) |  |
 | `DELETE /api/me` | 로그인 | 탈퇴. 진행 중 거래가 있으면 거부 |  |
 
@@ -174,6 +174,7 @@
 | `POST /api/check/pro/apply` | 로그인 | 전문가 심사 신청 |  |
 | `GET /api/check/pro/profile` | 로그인 | 내 전문가 정보 |  |
 | `PUT /api/check/pro/profile` | 로그인 | 내 정보 수정. 경력·자격이 바뀌면 다시 심사 |  |
+| `PUT /api/check/pro/photo` | 로그인 | 고객에게 보이는 사진만 바꿈 | `{ photo: uuid }` |
 | `PUT /api/check/pro/schedule` | 로그인 | 요일별 시간, 쉬는 날, 지역별 출장비 |  |
 | `GET /api/check/pro/bookings` | 로그인 | 받은 예약. 끝난 예약에는 지급 상태와 금액(pay)을 함께 준다 |  |
 | `GET /api/check/pro/history` | 로그인 | 진행 이력. 달과 검색어로 찾고 예약마다 상태가 바뀐 기록을 함께 준다(최근 100건) | `{ month: z.union([z.literal(''), z.string().regex(/^20\d{2}-(0[1-9]\|1[0-2])$/)]).default(''), q: text(60).default('') }` |

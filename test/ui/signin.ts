@@ -15,7 +15,8 @@ const shot = async (p: any, name: string) => {
   const [w, max, raw] = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth, document.body.innerText.match(/\b(?:ck|cp|err|f)\.[a-z_]+\b/g)])
   need(w <= max, `${name}: 가로 스크롤 ${w} > ${max}`); need(!raw, `${name}: 번역 누락 ${raw}`); await p.screenshot({ path: `${OUT}/s-${name}.png`, fullPage: true })
 }
-const agree = async (p: any) => { for (const n of [0, 1]) await p.locator('.signin input[type=checkbox]').nth(n).check() }
+const agree = async (p: any) => { for (const n of [1, 2]) await p.locator('.signin input[type=checkbox]').nth(n).check() } // 0은 전체 선택
+const PIC = { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') }
 const run = async (n: string, f: () => Promise<void>) => { const t = Date.now(); try { await f() } catch (e) { problems.push(n + ': ' + (e as Error).message.slice(0, 400)) } console.log('✔', n, Date.now() - t + 'ms') }
 await Promise.all([
   ...([[320, 'vi'], [390, 'ko'], [1280, 'ko']] as const).map(([w, lang]) => run(`이메일로 가입하고 연락처를 고친다 ${w}`, async () => {
@@ -23,8 +24,17 @@ await Promise.all([
     await p.locator('.sifirst .link').click(); await p.locator('input[type=email]').fill('khach2@demo.care'); await p.locator('input[autocomplete=name]').fill('Khách Mới'); await p.locator('input[type=password]').fill('mat-khau-1'); await p.locator('input[type=tel]').fill('0905 123 456'); await agree(p); await shot(p, `${w}-join`)
     await p.locator('.signin button[type=submit]').click(); await p.locator('.error', { hasText: lang === 'ko' ? '이미 가입된 이메일' : 'đã được đăng ký' }).waitFor()
     await p.locator('input[type=email]').fill(mail); await p.locator('.signin button[type=submit]').click(); await p.locator('.mecard', { hasText: 'Khách Mới' }).waitFor(); await shot(p, `${w}-me`)
+    await p.locator('.mecard input[type=file]').setInputFiles(PIC); await p.locator('.mecard .aface img').waitFor(); await p.reload(); await p.locator('.mecard .aface img').waitFor(); need(await p.locator('.mecard .aface img').evaluate((i: HTMLImageElement) => i.decode().then(() => i.naturalWidth > 0)), '사진이 보이지 않음'); await shot(p, `${w}-photo`)
+    await p.locator('.mecard .link').click(); await p.locator('.mecard .aface img').waitFor({ state: 'detached' })
     await p.locator('.menu button').first().click(); await p.locator('dialog input[type=tel], [role=dialog] input[type=tel]').fill('0905 999 888'); await p.locator('dialog button[type=submit], [role=dialog] button[type=submit]').click(); await p.locator('.toast:not(.bad)').waitFor()
     need(await p.evaluate(async () => (await (await fetch('/api/me')).json()).user.contactPhone) === '+84905999888', '연락처가 바뀌지 않음'); await p.context().close()
+  })),
+  ...([[320, 'vi'], [390, 'ko']] as const).map(([w, lang]) => run(`약관을 보고 한 번에 고른다 ${w}`, async () => {
+    const p = await open(w, lang); await p.goto(CHECK + '/me'); await p.locator('.sifirst .link').click(); const all = p.locator('.agree .all input'), each = p.locator('.agree input:not(.all input)'), on = async () => (await each.evaluateAll((x: HTMLInputElement[]) => x.map((i) => +i.checked).join('')))
+    need(await each.count() === 3 && await p.locator('.agree .see').count() === 3, '동의 세 줄과 보기 버튼이 없음'); await all.check(); need(await on() === '111', '전체 선택이 안 됨: ' + await on()); await each.nth(2).uncheck(); need(!await all.isChecked(), '하나를 빼도 전체 선택이 남음')
+    await each.nth(2).check(); need(await all.isChecked(), '모두 골랐는데 전체 선택이 꺼짐'); await all.uncheck(); need(await on() === '000', '전체 선택을 풀어도 남음'); await p.locator('input[autocomplete=name]').fill('Giữ lại')
+    for (const n of [0, 1, 2]) { await p.locator('.agree .see').nth(n).click(); await p.locator('dialog .legal h3').first().waitFor(); need((await p.locator('dialog .legal').innerText()).length > (n < 2 ? 900 : 100), n + ' 약관 내용이 짧음'); need(await p.locator('dialog').evaluate((d: Element) => d.scrollWidth <= d.clientWidth), '약관이 옆으로 넘침'); await shot(p, `${w}-doc${n}`); await p.locator('dialog .icon').click(); await p.locator('dialog').waitFor({ state: 'detached' }) }
+    need(await on() === '000' && await p.locator('input[autocomplete=name]').inputValue() === 'Giữ lại', '약관을 보고 나니 적은 것이 바뀜'); need(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '가로 스크롤'); await shot(p, `${w}-agree`); await p.context().close()
   })),
   run('예약하던 중에 잘로로 가입하면 그 자리로 돌아와 신청한다', async () => {
     const p = await open(390); await p.context().setExtraHTTPHeaders({ 'x-zalo-id': String(stamp) })

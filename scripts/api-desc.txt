@@ -15,7 +15,7 @@ POST /api/auth/mobiro|MOBIRO 일회용 코드 로그인. 연동 설정 전에는
 GET /api/auth/mobiro/join|약관 동의를 기다리는 MOBIRO 회원의 이름(CHECK)
 POST /api/auth/mobiro/signup|MOBIRO가 확인한 회원의 가입(CHECK). 약관 동의만 받음
 GET /api/me|내 정보와 연동 상태
-PATCH /api/me|이름·언어·이메일·비밀번호·마케팅 동의 변경
+PATCH /api/me|이름·언어·이메일·비밀번호·마케팅 동의·내 사진 변경
 GET /api/me/export|내 데이터 내려받기(JSON)
 DELETE /api/me|탈퇴. 진행 중 거래가 있으면 거부
 GET /api/bootstrap|국가·지역·카테고리·번역 수정분·지도 설정
@@ -111,6 +111,7 @@ POST /api/check/bookings/:id/refund-account|환불받을 계좌 등록
 POST /api/check/pro/apply|전문가 심사 신청
 GET /api/check/pro/profile|내 전문가 정보
 PUT /api/check/pro/profile|내 정보 수정. 경력·자격이 바뀌면 다시 심사
+PUT /api/check/pro/photo|고객에게 보이는 사진만 바꿈
 PUT /api/check/pro/schedule|요일별 시간, 쉬는 날, 지역별 출장비
 GET /api/check/pro/bookings|받은 예약. 끝난 예약에는 지급 상태와 금액(pay)을 함께 준다
 GET /api/check/pro/history|진행 이력. 달과 검색어로 찾고 예약마다 상태가 바뀐 기록을 함께 준다(최근 100건)

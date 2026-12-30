@@ -47,6 +47,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     </dialog>
   )
 }
+/** 약관 글. 빈 줄로 나눈 묶음마다 첫 줄이 제목이다 */
+export const LegalText = ({ body }: { body: string }) => { const { t } = useApp(); return <div className="legal"><p className="note warn">{t('legal.draft')}</p>{body.split('\n\n').map((x) => { const [h, ...p] = x.split('\n'); return <section key={h}><h3>{h}</h3>{p.map((l) => <p key={l}>{l}</p>)}</section> })}</div> }
 export const Lang = ({ short }: { short?: boolean }) => {
   const { lang, setLang } = useApp()
   return <div className="lang" role="group" aria-label="Ngôn ngữ / 언어">{(['vi', 'ko'] as const).map((l) => <button type="button" key={l} aria-pressed={lang === l} aria-label={l === 'vi' ? 'Tiếng Việt' : '한국어'} onClick={() => setLang(l)}>{short ? l.toUpperCase() : l === 'vi' ? 'Tiếng Việt' : '한국어'}</button>)}</div>
@@ -58,6 +60,8 @@ export type F = {
   opts?: [string | number, string][]; req?: boolean; hint?: string; kind?: string; half?: boolean; min?: string | number; max?: string | number; accept?: string; show?: (v: Row) => boolean; auto?: string; pattern?: string
   /** 입력 칸 대신 그 자리에 보여 줄 내용 */
   view?: (v: Row) => ReactNode
+  /** 체크 칸의 약관. 있으면 전체 선택과 보기 버튼이 붙는다 */
+  doc?: string
 }
 export function Form({ fields, init = {}, submit, onSubmit, children, foot }: { fields: F[]; init?: Row; submit: string; onSubmit: (v: Row) => Promise<unknown>; children?: (v: Row, set: (k: string, x: any) => void) => ReactNode; foot?: ReactNode }) {
   const { t } = useApp()
@@ -67,7 +71,8 @@ export function Form({ fields, init = {}, submit, onSubmit, children, foot }: { 
   const { busy, run } = useAction()
   const id = useId()
   const set = (k: string, x: any) => setV((o) => ({ ...o, [k]: x }))
-  const shown = fields.filter((f) => !f.show || f.show(v))
+  const shown = fields.filter((f) => !f.show || f.show(v)), docs = shown.filter((f) => f.doc)
+  const [doc, setDoc] = useState('')
   const send = (e: React.FormEvent) => {
     e.preventDefault()
     setBad(null)
@@ -120,12 +125,17 @@ export function Form({ fields, init = {}, submit, onSubmit, children, foot }: { 
   return (
     <form className="form" onSubmit={send}>
       {shown.map((f) => f.view ? <div key={f.k}>{f.view(v)}</div> : f.type === 'check'
-        ? <label key={f.k} className="check"><input type="checkbox" checked={v[f.k]} required={f.req} onChange={(e) => set(f.k, e.target.checked)} /><span>{f.label}{f.hint && <small>{f.hint}</small>}</span></label>
+        ? f.doc ? f === docs[0] && <div key={f.k} className="agree" role="group">
+            <label className="check all"><input type="checkbox" checked={docs.every((d) => v[d.k])} onChange={(e) => { const on = e.target.checked; setV((o) => ({ ...o, ...Object.fromEntries(docs.map((d) => [d.k, on])) })) }} /><span><b>{t('consent.all')}</b><small>{t('consent.all_d')}</small></span></label>
+            {docs.map((d) => <div key={d.k}><label className="check"><input type="checkbox" checked={v[d.k]} required={d.req} onChange={(e) => set(d.k, e.target.checked)} /><span>{d.label}</span></label><button type="button" className="see" aria-label={`${t('legal.' + d.doc)} ${t('consent.see')}`} onClick={() => setDoc(d.doc!)}>{t('consent.see')}</button></div>)}
+          </div>
+        : <label key={f.k} className="check"><input type="checkbox" checked={v[f.k]} required={f.req} onChange={(e) => set(f.k, e.target.checked)} /><span>{f.label}{f.hint && <small>{f.hint}</small>}</span></label>
         : <div key={f.k} className={'field' + (f.half ? ' half' : '') + (bad?.fields.includes(f.k) ? ' bad' : '')}><label htmlFor={id + f.k}>{f.label}{f.req && <span className="req" aria-hidden> *</span>}</label>{input(f)}{f.hint && <small id={id + f.k + 'h'}>{f.hint}</small>}</div>)}
       {children?.(v, set)}
       {bad?.msg && <p className="error" role="alert">{bad.msg}</p>}
       {foot}
       <Btn type="submit" busy={busy} disabled={!!uploading} className="wide">{submit}</Btn>
+      {doc && <Sheet title={t('legal.' + doc)} onClose={() => setDoc('')}><LegalText body={t(`ck.legal_${doc}_body`)} /><Btn className="wide" onClick={() => setDoc('')}>{t('close')}</Btn></Sheet>}
     </form>
   )
 }
@@ -141,8 +151,8 @@ export function Files({ list }: { list: Row[] }) {
 }
 
 /* ── 로그인·가입: 세 화면이 함께 쓴다 ── */
-/** 가입할 때 늘 받는 것: 쓸 언어와 약관 동의 */
-export const joinFields = (t: (k: string) => string): F[] => [{ k: 'lang', label: t('f.lang'), type: 'select', req: true, opts: [['vi', 'Tiếng Việt'], ['ko', '한국어']] }, { k: 'terms', type: 'check', req: true, label: t('consent.terms') }, { k: 'privacy', type: 'check', req: true, label: t('consent.privacy') }, { k: 'marketing', type: 'check', label: t('consent.marketing') }]
+/** 가입할 때 늘 받는 것: 쓸 언어와 약관 동의. docs면 전체 선택과 약관마다 보기 버튼이 붙는다(CHECK) */
+export const joinFields = (t: (k: string) => string, docs = false): F[] => [{ k: 'lang', label: t('f.lang'), type: 'select', req: true, opts: [['vi', 'Tiếng Việt'], ['ko', '한국어']] }, ...(['terms', 'privacy', 'marketing'] as const).map((k): F => ({ k, type: 'check', req: k !== 'marketing', label: t('consent.' + k), doc: docs ? k : undefined }))]
 export function Login({ done, emailOnly, legal }: { done?: () => void; emailOnly?: boolean; legal?: string }) {
   const { t, lang, boot, refresh } = useApp()
   const [step, setStep] = useState<Row>({ s: emailOnly ? 'email' : 'phone' })

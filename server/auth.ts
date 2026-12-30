@@ -1,10 +1,10 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { COOKIE, isCheck, need, text } from './http.ts'
+import { COOKIE, isCheck, need, text, uuid } from './http.ts'
 import { forgetCustomer } from './check/inspection.ts'
 import { forgetConsults } from './check/consult.ts'
 import { closeShares } from './check/share.ts'
-import { unlinkAll } from './files.ts'
+import { attach, dropFiles, filesOf, unlinkAll } from './files.ts'
 import { AppError, audit, cfg, checkPassword, digits, fail, hashPassword, hmac, must, one, q, safeEq, sha, token, track, tx, type Db, type Row, NOTICE_HERE } from './core.ts'
 import { CHECK_ACTIVE } from '../shared/check.ts'
 import { ACTIVE } from '../shared/status.ts'
@@ -54,7 +54,7 @@ export async function me(req: FastifyRequest) {
   const shop = await one('SELECT s.id, s.name, s.status, m.role FROM shop_members m JOIN shops s ON s.id=m.shop_id WHERE m.user_id=$1', [u.id])
   const expert = (await one('SELECT id, status FROM check_experts WHERE user_id=$1', [u.id])) ?? null
   const unread = (await one(`SELECT count(*) n FROM notifications WHERE user_id=$1 AND read_at IS NULL AND ${NOTICE_HERE('$2')}`, [u.id, isCheck(req)]))!.n
-  return { user: { id: u.id, name: u.name, phone: u.phone, contactPhone: (u as any).contact_phone, email: u.email, lang: u.lang, country: u.country, role: u.role, marketing: u.marketing_consent, hasPassword: !!u.password_hash }, shop, expert, unread }
+  return { user: { id: u.id, name: u.name, phone: u.phone, contactPhone: (u as any).contact_phone, email: u.email, lang: u.lang, country: u.country, role: u.role, marketing: u.marketing_consent, hasPassword: !!u.password_hash, photo: (await one(`SELECT id FROM files WHERE kind='user_photo' AND ref_id=$1`, [u.id]))?.id ?? null }, shop, expert, unread }
 }
 
 export default async function (app: FastifyInstance) {
@@ -195,7 +195,7 @@ export default async function (app: FastifyInstance) {
   })
   app.patch('/api/me', async (req) => {
     const u = need(req)
-    const b = z.object({ name: profile.name.optional(), lang: profile.lang.optional(), marketing: z.boolean().optional(), contact_phone: text(20, 8).optional(), email: z.email().toLowerCase().optional(), password: password.optional(), currentPassword: z.string().optional() }).parse(req.body)
+    const b = z.object({ name: profile.name.optional(), lang: profile.lang.optional(), marketing: z.boolean().optional(), contact_phone: text(20, 8).optional(), email: z.email().toLowerCase().optional(), password: password.optional(), currentPassword: z.string().optional(), photo: uuid.nullish() }).parse(req.body)
     const contact = b.contact_phone ? await normalizePhone(b.contact_phone, u.country) : null
     if ((b.email || b.password) && u.password_hash) {
       await throttle('elevate:' + u.id, 5)
@@ -204,12 +204,17 @@ export default async function (app: FastifyInstance) {
         fail(400, 'login_wrong')
       }
     }
-    await tx(async (db) => {
+    const old = await tx(async (db) => {
       await db.query('UPDATE users SET name=COALESCE($2,name), lang=COALESCE($3,lang), marketing_consent=COALESCE($4,marketing_consent), email=COALESCE($5,email), password_hash=COALESCE($6,password_hash), contact_phone=COALESCE($7,contact_phone) WHERE id=$1',
         [u.id, b.name, b.lang, b.marketing, b.email, b.password ? await hashPassword(b.password) : null, contact])
       if (b.password) await db.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND token_hash<>$2 AND revoked_at IS NULL', [u.id, req.tokenHash])
       if (b.marketing !== undefined && b.marketing !== u.marketing_consent) await db.query(`INSERT INTO consents (user_id,type,version,granted) VALUES ($1,'marketing',$2,$3)`, [u.id, cfg.termsVersion, b.marketing])
+      if (b.photo === undefined) return []
+      const had = (await filesOf('user_photo', u.id, db)).map((f) => f.id)
+      if (b.photo && !had.includes(b.photo)) await attach(db, [b.photo], u.id, 'user_photo', u.id)
+      return dropFiles(db, had.filter((x) => x !== b.photo))
     })
+    await unlinkAll(old)
     return { ok: true }
   })
   app.get('/api/me/export', async (req, reply) => {

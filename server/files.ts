@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { idOf, need, uuid } from './http.ts'
 import { audit, cfg, fail, must, one, pool, q, type Db } from './core.ts'
 
-const KINDS = ['vehicle', 'quote', 'shop_photo', 'shop_doc', 'product', 'extra', 'receipt', 'review', 'banner', 'expert_cert', 'expert_doc', 'expert_photo', 'check_dispute'] as const
+const KINDS = ['vehicle', 'quote', 'shop_photo', 'shop_doc', 'product', 'extra', 'receipt', 'review', 'banner', 'expert_cert', 'expert_doc', 'expert_photo', 'check_dispute', 'user_photo'] as const
 const PUBLIC = ['shop_photo', 'product', 'review', 'banner', 'expert_photo']
 const dir = resolve(cfg.uploads)
 

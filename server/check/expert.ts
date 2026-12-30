@@ -78,6 +78,12 @@ export default async function (app: FastifyInstance) {
     })
     return { ok: true, review: changed.length > 0 }
   })
+  app.put('/api/check/pro/photo', async (req) => {
+    const { u, expert } = await expertOf(req)
+    const { photo } = z.object({ photo: uuid }).parse(req.body)
+    await tx((db) => attach(db, [photo], u.id, 'expert_photo', expert.id))
+    return { ok: true }
+  })
   app.put('/api/check/pro/schedule', async (req) => {
     const { expert } = await expertOf(req)
     const b = schedule.parse(req.body)

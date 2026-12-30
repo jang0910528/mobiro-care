@@ -1,9 +1,10 @@
 import { Bell, ChevronRight, Download, FileCheck, FileText, Headset, LockKeyhole, Megaphone, UserRound, UserRoundCog, Wrench, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { api, useAction, useApi, useApp, type Row } from '../lib.tsx'
-import { Btn, Form, Lang, Load, Sheet, Status } from '../ui.tsx'
+import { api, fileUrl, useAction, useApi, useApp, type Row } from '../lib.tsx'
+import { Btn, Form, Lang, LegalText, Load, Sheet, Status } from '../ui.tsx'
 import { Page } from '../shell.tsx'
+import { PhotoPick } from '../check/PhotoPick.tsx'
 import { leaveSafely } from '../check/store.ts'
 
 export function Me() {
@@ -17,8 +18,9 @@ export function Me() {
     const inside = <><i aria-hidden><I size={22} strokeWidth={1.9} /></i><span>{label}</span><ChevronRight size={20} aria-hidden /></>
     return typeof go !== 'string' ? <button type="button" onClick={go}>{inside}</button> : out ? <a href={go} download={out === 'file' || undefined}>{inside}</a> : <Link to={go}>{inside}</Link>
   }
+  const face = <span className="meface" aria-hidden><UserRound size={34} strokeWidth={1.8} /></span>
   return <Page title={t('nav.me')} back={false}><div className="mine">
-    <section className="mecard"><i aria-hidden><UserRound size={34} strokeWidth={1.8} /></i><div><h2>{me!.name}</h2><p className="muted">{me!.phone ?? me!.email ?? me!.contactPhone}</p></div><Lang /></section>
+    <section className="mecard">{care ? face : <PhotoPick kind="user_photo" has={!!me!.photo} save={async (photo) => { await api('PATCH', '/me', { photo }); await refresh() }}>{me!.photo ? <img src={fileUrl(me!.photo)} alt="" /> : face}</PhotoPick>}<div><h2>{me!.name}</h2><p className="muted">{me!.phone ?? me!.email ?? me!.contactPhone}</p>{!care && me!.photo && <button type="button" className="link" disabled={busy} onClick={() => run(async () => { await api('PATCH', '/me', { photo: null }); await refresh() })}>{t('me.photo_del')}</button>}</div><Lang /></section>
     <h2>{t('me.g_account')}</h2>
     <div className="menu icons">{!care && item(FileCheck, t('ck.reports'), '/reports')}{item(UserRoundCog, t('me.profile'), () => setSheet('name'))}{item(LockKeyhole, t(me!.hasPassword ? 'me.password' : 'me.email_login'), () => setSheet('email'))}{item(Bell, t('notifications'), '/notifications')}{item(Download, t('me.export'), '/api/me/export', 'file')}</div>
     <h2>{t('me.g_help')}</h2>
@@ -44,5 +46,5 @@ export function Notices() {
 }
 export function Legal() {
   const { t, service } = useApp()
-  return <Page title={t('legal')}><div className="pad prose"><p className="note warn">{t('legal.draft')}</p>{['terms', 'privacy'].map((k) => <section key={k}><h2>{t('legal.' + k)}</h2><p className="pre">{t((service === 'check' ? 'ck.legal_' : 'legal.') + k + '_body')}</p></section>)}</div></Page>
+  return <Page title={t('legal')}><div className="pad prose">{service === 'check' ? ['terms', 'privacy', 'marketing'].map((k, i) => <details className="legalbox" key={k} open={!i}><summary>{t('legal.' + k)}</summary><LegalText body={t(`ck.legal_${k}_body`)} /></details>) : <><p className="note warn">{t('legal.draft')}</p>{['terms', 'privacy'].map((k) => <section key={k}><h2>{t('legal.' + k)}</h2><p className="pre">{t('legal.' + k + '_body')}</p></section>)}</>}</div></Page>
 }

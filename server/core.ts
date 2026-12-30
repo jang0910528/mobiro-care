@@ -31,7 +31,7 @@ export const cfg = {
   zalo: { id: env.ZALO_APP_ID || '', secret: env.ZALO_APP_SECRET || '', oauth: env.ZALO_OAUTH_URL || 'https://oauth.zaloapp.com', graph: env.ZALO_GRAPH_URL || 'https://graph.zalo.me' },
   /** 의견 초안과 번역. 키나 모델이 없으면 쓰지 않는다 */
   ai: { key: env.OPENAI_API_KEY || '', model: env.OPENAI_MODEL || '', url: env.OPENAI_BASE_URL || 'https://api.openai.com/v1', timeout: 30_000 },
-  termsVersion: '2026-12-draft',
+  termsVersion: '2026-12-30-draft',
 }
 if (cfg.prod && cfg.secret.length < 32) throw new Error('APP_SECRET must be at least 32 characters in production')
 
