@@ -73,9 +73,11 @@ try {
     await p.goto(CHECK + '/bookings'); await p.locator('.mact.report').first().click(); await p.waitForURL('**/report')
   }))
   // 열어 두기만 한 화면도 새 버전이 올라오면 1분 안에, 누르면 바로 다시 열린다
-  for (const how of ['기다림', '누름']) {
+  for (const how of ['기다림', '누름', '단추를 누른 뒤']) {
     const p = await page(390, 'ko'); await p.clock.install(); let opened = 0
-    await p.goto(CHECK + '/guide'); await p.locator('.howto').waitFor(); await p.waitForLoadState('networkidle')
+    await p.goto(CHECK + (how === '단추를 누른 뒤' ? '/bookings' : '/guide')); await p.locator('.howto, .mcard').first().waitFor(); await p.waitForLoadState('networkidle')
+    // 언어 전환이나 로그인처럼 전에 단추를 누른 적이 있어도, 적는 칸이 없는 화면은 저절로 바뀐다
+    if (how === '단추를 누른 뒤') await p.evaluate(() => { const b = document.createElement('button'); document.querySelector('main')!.append(b); b.click(); b.remove() })
     p.on('request', (r: any) => { if (r.isNavigationRequest()) opened++ })
     await p.route(CHECK + '/', (r: any) => r.fulfill({ contentType: 'text/html', body: '<script src="/assets/new.js"></script>' }))
     await p.clock.fastForward(how === '누름' ? 11_000 : 61_000); if (how === '누름') await p.locator('.howto').click({ position: { x: 2, y: 2 } })

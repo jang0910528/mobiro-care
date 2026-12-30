@@ -12,6 +12,9 @@ async function renewSaved(shell: string, html: string, files: string[]) {
   }
 }
 
+/** 다시 열면 적거나 고른 것을 잃는 화면인지. 내 예약처럼 적는 칸이 없는 화면은 단추를 누른 적이 있어도 잃을 것이 없다 */
+const losing = () => /^\/book(\/|$)/.test(location.pathname) || !!document.querySelector('form, input, select, textarea, dialog[open], [role=dialog]')
+
 /** 열어 둔 앱에 새 버전이 올라왔는지 살핀다. 적던 것이 없으면 바로 다시 열고, 있으면 true를 돌려주어 물어보게 한다 */
 export function useUpdate(on: boolean) {
   const [ready, setReady] = useState(false)
@@ -30,7 +33,7 @@ export function useUpdate(on: boolean) {
         if (!files.some((f) => !document.querySelector(`[src="${f}"],[href="${f}"]`))) return
         await renewSaved(shell, html, files).catch(() => {})
         // 느린 통신에서 저장된 옛 화면이 또 열려도 되풀이하지 않게, 같은 버전으로는 한 번만 저절로 연다
-        if (touched || location.pathname.includes('/inspect/') || sessionStorage.getItem('updated') === files[0]) return setReady(true)
+        if ((touched && losing()) || location.pathname.includes('/inspect/') || sessionStorage.getItem('updated') === files[0]) return setReady(true)
         sessionStorage.setItem('updated', files[0])
         location.reload()
       } catch { /* 통신이 없으면 다음에 본다 */ }
