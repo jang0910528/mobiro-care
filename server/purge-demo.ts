@@ -58,7 +58,14 @@ export async function purgeDemo(yes: boolean): Promise<Record<string, number>> {
   return n
 }
 if (process.argv[1]?.endsWith('purge-demo.ts')) {
-  const yes = process.argv.includes('--yes'), n = await purgeDemo(yes)
-  console.log(yes ? '지웠습니다' : '지우지 않고 세기만 했습니다', JSON.stringify(Object.fromEntries(Object.entries(n).filter(([, v]) => v))))
+  const yes = process.argv.includes('--yes')
+  try {
+    const n = await purgeDemo(yes)
+    console.log(yes ? '지웠습니다' : '지우지 않고 세기만 했습니다', JSON.stringify(Object.fromEntries(Object.entries(n).filter(([, v]) => v))))
+  } catch (e) {
+    // 세기만 할 때는 실패해도 배포를 막지 않는다
+    console.log('데모 지우기 실패:', (e as { code?: string }).code ?? '', (e as Error).message)
+    if (yes) process.exitCode = 1
+  }
   await pool.end()
 }
