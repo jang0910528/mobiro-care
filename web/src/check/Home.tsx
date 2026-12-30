@@ -129,7 +129,7 @@ export default function Home() {
     <header className="top"><b className="logo">MOBIRO <span>CHECK</span></b><Lang short />{me && <BellLink />}</header>
     <Link to="/me" className="hiacct"><i aria-hidden><UserRound size={20} strokeWidth={1.9} /></i>{me ? <><b>{t('ck.hi', { name: me.name })}</b><span className="live">{t('ck.signed_in')}</span></> : <><span className="grow">{t('ck.not_in')}</span><b className="go">{t('login')}</b></>}<ChevronRight size={18} aria-hidden /></Link>
     {me && <Ongoing />}
-    <div className="intro"><img src={hero} width={719} height={408} alt="" /><div><h1>{t('ck.hero')}</h1><p>{t('ck.hero_sub')}</p></div></div>
+    <div className="intro"><img src={hero} width={2000} height={667} alt="" /><div><h1>{t('ck.hero')}</h1><p>{t('ck.hero_sub')}</p></div></div>
     <Finder title={t('ck.finder')} />
     <nav className="quick" aria-label={t('ck.quick')}>{quick.map(([to, k], i) => <Link key={k} to={to}><i style={{ backgroundImage: `url(${icons})`, backgroundPositionX: `${i * 25}%` }} aria-hidden /><span>{t(k)}</span></Link>)}</nav>
     <section className="ways"><h2>{t('ck.modes')}</h2>{([['accompany', UsersRound], ['proxy', ClipboardCheck]] as const).map(([m, I]) => <div key={m}><i aria-hidden><I size={24} strokeWidth={1.8} /></i><span><b>{t(`ck.mode_${m}`)}</b><span className="small muted">{t(`ck.mode_${m}_d`)}</span></span></div>)}</section>

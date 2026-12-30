@@ -169,7 +169,7 @@ try {
       await ctx.addInitScript((l: string) => localStorage.setItem('lang', l), lang)
       const p = await ctx.newPage()
       p.on('pageerror', (e: Error) => problems.push('JS 오류: ' + e.message))
-      for (const u of urls) { await p.goto(CHECK + u); await p.locator('.tabs, .profile .dock').first().waitFor(); await check(p, `k-${w}-${u.replace(/\W+/g, '_').slice(0, 12)}`, u === '/') }
+      for (const u of urls) { await p.goto(CHECK + u); await p.locator('.tabs, .profile .dock').first().waitFor(); if (u === '/') { await p.waitForFunction(() => (document.querySelector('.intro img') as HTMLImageElement).naturalWidth === 2000); need(await p.evaluate(() => { const r = (q: string) => document.querySelector(q)!.getBoundingClientRect(), b = r('.intro'), x = r('.intro > div'); return x.top >= b.top + 8 && x.bottom <= b.bottom - 8 && r('.intro h1').right <= b.left + b.width * .53 && r('.intro p').right <= b.left + b.width * .53 }), `${w} 배너 글자가 사진과 겹치거나 넘침`) } await check(p, `k-${w}-${u.replace(/\W+/g, '_').slice(0, 12)}`, u === '/') }
       await ctx.close()
     }))
   })
