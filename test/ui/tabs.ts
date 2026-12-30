@@ -53,7 +53,7 @@ await Promise.all([
       await p.goto(CHECK + '/expert' + u); await p.locator('.welcome .wbtn').first().waitFor()
       const got = await words(p.locator('.welcome .pseg button')); need(got === (lang === 'ko' ? '로그인 신규 전문가 신청' : 'Đăng nhập Đăng ký chuyên gia'), `${w} ${u || '/'} 첫 화면이 다름: ${got}`); need(!(await p.locator('.tabs').count()), '로그인 전인데 아래 탭이 나옴')
     }
-    await shot('login'); await p.locator('.welcome .pseg button').nth(1).click(); need(await p.locator('.welcome .steps li').count() === 3, '신청 방법이 없음'); await shot('new')
+    await shot('login'); await p.locator('.welcome .pseg button').nth(1).click(); await p.locator('.welcome .steps li').nth(2).waitFor(); need(await p.locator('.welcome .steps li').count() === 3, '신청 방법이 없음'); await shot('new')
     need(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w} 가로 스크롤`)
     if (!zalo) return p.context().close() // 잘로가 연결되지 않은 서버
     await p.context().setExtraHTTPHeaders({ 'x-zalo-id': String(Date.now() + w) }); await p.locator('.wbtn.zalo').click(); await p.locator('.wform input[type=tel]').waitFor(); await shot('join')

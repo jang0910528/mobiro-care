@@ -45,7 +45,7 @@ describe('시험용 사이트', () => {
     const look = (url: string) => app.inject({ url, headers: { host: 'check.localhost:4000' } })
     assert.equal((await look('/api/bootstrap?service=check')).statusCode, 200); assert.equal((await look('/')).headers['x-robots-tag'], 'noindex, nofollow')
     for (const u of ['/', '/expert', '/admin', '/og-check.jpg']) { const r = await look(u); assert.equal(r.statusCode, existsSync('dist') ? 200 : 404, u); assert.ok(!r.body.includes('action="/trial"')) }
-    for (const [f, title] of [['check', 'MOBIRO CHECK | Kiểm tra xe cũ'], ['check-pro', 'MOBIRO CHECK | Dành cho chuyên gia kiểm tra xe']]) { const s = readFileSync(`web/${f}.html`, 'utf8'); for (const t of [`og:title" content="${title}"`, 'og:description" content="', 'og:image" content="https://check.mobiro.co/og-check.jpg"']) assert.ok(s.includes(t), t) }
+    for (const f of ['check', 'check-pro']) { const s = readFileSync(`web/${f}.html`, 'utf8'); for (const t of ['og:title" content="MOBIRO CHECK | Kiểm tra xe cũ"', 'og:description" content="Chuyên gia đồng hành, kiểm tra xe tận nơi trước khi mua."', 'og:image" content="https://check.mobiro.co/og-check.jpg"']) assert.ok(s.includes(t), t) }
   })
   it('접속 암호가 없으면 Care도 바로 열리고, NOINDEX면 검색에는 나오지 않는다', async () => {
     const was = cfg.accessCode, open = cfg as { accessCode: string; noindex: boolean }
