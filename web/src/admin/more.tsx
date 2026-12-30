@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { carTitle, CONSULT_KINDS } from '../../../shared/check.ts'
 import { api, isoDay, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Form, Load, Sheet, Status } from '../ui.tsx'
-import { H } from './ui.tsx'
+import { H, Table } from './ui.tsx'
 
 const COUNTS = ['requested', 'confirmed', 'completed', 'cancelled_customer', 'cancelled_expert', 'cancelled_other', 'no_show', 'completion'], MONEY = ['paid', 'refunded', 'expert_share', 'mobiro_share', 'pending']
 const COLS: Record<string, string[]> = { region: [...COUNTS, ...MONEY], expert: [...COUNTS, 'accept_minutes', 'report_hours', 'rating', 'disputes', 'dispute_refunds', ...MONEY], model: ['requested', 'completed', 'grades', 'defects'] }
@@ -24,7 +24,7 @@ export function Stats() {
   return <><H title={t('ckst.title')}><a className="btn line" href={`/api/admin/check/stats.csv?${s}`} download>{t('csv')}</a></H>
     <div className="filters"><select aria-label={t('ckst.by')} value={f.by} onChange={(e) => set({ ...f, by: e.target.value })}>{['region', 'model', 'expert'].map((x) => <option key={x} value={x}>{t(`ckst.by_${x}`)}</option>)}</select><input type="date" aria-label={t('ckst.from')} value={f.from} max={f.to} onChange={(e) => set({ ...f, from: e.target.value })} /><span aria-hidden>~</span><input type="date" aria-label={t('ckst.to')} value={f.to} min={f.from} onChange={(e) => set({ ...f, to: e.target.value })} /><label className="chip"><input type="checkbox" checked={f.test === '1'} onChange={(e) => set({ ...f, test: e.target.checked ? '1' : '0' })} />{t('cpo.test_only')}</label></div>
     <p className="note">{t('ckst.how')}</p>
-    <Load q={q}>{(d) => d.rows.length ? <div className="scroll"><table className="grid stats"><thead><tr><th>{t(`ckst.by_${f.by}`)}</th>{COLS[f.by].map((k) => <th key={k} className={['grades', 'defects'].includes(k) ? '' : 'n'}>{t(`ckst.${k}`)}</th>)}</tr></thead><tbody>{d.rows.map((r: Row) => <tr key={r.id}>{line(r, r.name ?? L(r, 'name'))}</tr>)}</tbody>{f.by !== 'model' && <tfoot><tr>{line(d.total, t('ckst.total'))}</tr></tfoot>}</table></div> : <p className="state">{t('empty.data')}</p>}</Load></>
+    <Load q={q}>{(d) => d.rows.length ? <Table kind="stats"><thead><tr><th>{t(`ckst.by_${f.by}`)}</th>{COLS[f.by].map((k) => <th key={k} className={['grades', 'defects'].includes(k) ? '' : 'n'}>{t(`ckst.${k}`)}</th>)}</tr></thead><tbody>{d.rows.map((r: Row) => <tr key={r.id}>{line(r, r.name ?? L(r, 'name'))}</tr>)}</tbody>{f.by !== 'model' && <tfoot><tr>{line(d.total, t('ckst.total'))}</tr></tfoot>}</Table> : <p className="state">{t('empty.data')}</p>}</Load></>
 }
 
 export function ConsultAdmin() {
@@ -34,7 +34,7 @@ export function ConsultAdmin() {
   const [id, setId] = useState(''), [partners, setPartners] = useState(false)
   return <><H title={t('csa.title')}><Btn kind="line" onClick={() => setPartners(true)}>{t('csa.partners')}</Btn></H>
     <div className="filters"><select aria-label={t('f.status')} value={status} onChange={(e) => setSp(e.target.value ? { status: e.target.value } : {})}><option value="">{t('all')}</option>{['todo', 'withdrawn'].map((x) => <option key={x} value={x}>{t(`csa.f_${x}`)}</option>)}{['received', 'contacted', 'forwarded', 'closed', 'cancelled'].map((x) => <option key={x} value={x}>{t(`css.${x}`)}</option>)}</select></div>
-    <Load q={q} empty={<p>{t('empty.data')}</p>}>{(d: Row[]) => <div className="scroll"><table className="grid"><thead><tr>{['cs.kind', 'c.name', 'csa.booking', 'f.status', 'csa.partner', 'c.created_at'].map((k) => <th key={k}>{t(k)}</th>)}<th /></tr></thead><tbody>{d.map((c) => <tr key={c.id}><td>{t(`cs.k_${c.kind}`)}{c.is_test && <small className="muted"> {t('test')}</small>}</td><td>{c.customer}</td><td>{c.code} {c.vehicle.model}</td><td><Status s={c.status} ns="css" />{c.tell && <small className="warn-text"> {t('csa.f_withdrawn')}</small>}</td><td>{c.partner_name ? `${c.partner_name}, ${t(`csa.a_${c.partner_answer ?? 'wait'}`)}` : '-'}</td><td>{date(c.created_at)}</td><td><button type="button" className="link" onClick={() => setId(c.id)}>{t('open_detail')}</button></td></tr>)}</tbody></table></div>}</Load>
+    <Load q={q} empty={<p>{t('empty.data')}</p>}>{(d: Row[]) => <Table><thead><tr>{['cs.kind', 'c.name', 'csa.booking', 'f.status', 'csa.partner', 'c.created_at'].map((k) => <th key={k}>{t(k)}</th>)}<th /></tr></thead><tbody>{d.map((c) => <tr key={c.id}><td>{t(`cs.k_${c.kind}`)}{c.is_test && <small className="muted"> {t('test')}</small>}</td><td>{c.customer}</td><td>{c.code} {c.vehicle.model}</td><td><Status s={c.status} ns="css" />{c.tell && <small className="warn-text"> {t('csa.f_withdrawn')}</small>}</td><td>{c.partner_name ? `${c.partner_name}, ${t(`csa.a_${c.partner_answer ?? 'wait'}`)}` : '-'}</td><td>{date(c.created_at)}</td><td><button type="button" className="link" onClick={() => setId(c.id)}>{t('open_detail')}</button></td></tr>)}</tbody></Table>}</Load>
     {id && <One id={id} close={() => { setId(''); q.reload() }} />}{partners && <Partners close={() => setPartners(false)} />}</>
 }
 function One({ id, close }: { id: string; close: () => void }) {

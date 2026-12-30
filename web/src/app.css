@@ -204,9 +204,5 @@
 
 /* 관리자 메뉴 묶음 */
 .adm .agroups { display: grid; gap: 6px } .adm .group + .group { border-top: 1px solid #e6eaf3; padding-top: 6px } .adm .ghead { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 6px 12px; border: 0; border-radius: 13px; background: none; color: #0b1b45; font-weight: 700; font-size: 1rem; text-align: left } .adm .ghead:hover { background: #f4f6fb } .adm .ghead svg { color: #5a6475 } .adm .shut .ghead svg { transform: rotate(-90deg) } .adm .now > .ghead { color: var(--teal) }
-.adm .gitems { display: grid; gap: 2px } .adm .gswitch { display: none }
+.adm .gitems { display: grid; gap: 2px }
 @media (min-width: 861px) { .adm .shut .gitems { display: none } .desk.adm .gitems a { min-height: 40px } }
-@media (max-width: 860px) {
-  .adm .ghead, .adm .group:not(.now) { display: none } .desk.adm aside .agroups { display: block; overflow-x: auto } .adm .gitems { display: flex } .adm .group.now { border: 0; padding: 0 }
-  .desk.adm .gswitch { display: flex; gap: 4px; margin: 0 0 16px; padding: 4px; border-radius: 99px; background: #e4e9f3 } .desk.adm .gswitch a { flex: 1; justify-content: center; text-align: center; min-height: 40px; padding: 4px 6px; border-radius: 99px; color: #434c5c; font-size: .875rem; font-weight: 600; line-height: 1.15 } .desk.adm .gswitch [aria-current] { background: #fff; color: var(--teal); box-shadow: 0 1px 4px #1b2f6a22 }
-}

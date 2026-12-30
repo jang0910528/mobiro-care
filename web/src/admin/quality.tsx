@@ -6,7 +6,7 @@ import { DisputeView, ReportView } from '../check/Report.tsx'
 import { api, ApiError, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Form, Load, Sheet, Stars, Status } from '../ui.tsx'
 import { Translation } from './more.tsx'
-import { H, secure } from './ui.tsx'
+import { H, secure, Table } from './ui.tsx'
 
 /** 예약 상세의 리포트와 문제 제기 */
 export function Quality({ b, dispute, review, net, done }: { b: Row; dispute: Row | null; review: Row | null; net: number; done: (p: Promise<unknown>) => Promise<void> }) {
@@ -54,7 +54,7 @@ export function Checklists() {
   const { busy, run } = useAction()
   if (v) return <Editor key={v} version={v} close={() => { setV(null); q.reload() }} />
   return <><H title={t('ckq.checklist')} /><p className="lead">{t('ckq.checklist_how')}</p><Load q={q}>{(d: Row[]) => <>
-    <div className="scroll"><table className="grid"><thead><tr><th>{t('ckq.version')}</th><th>{t('f.status')}</th><th>{t('ckq.reviewed_by')}</th><th>{t('ckq.applied')}</th><th /></tr></thead><tbody>{d.map((x) => <tr key={x.version}><td>{t('cr.edition', { n: x.version })}</td><td><Status s={x.status} ns="ckqs" /></td><td>{x.reviewed_by ? `${x.reviewed_by}${x.reviewed_on ? `, ${date(x.reviewed_on)}` : ''}` : <span className="warn-text">{t('ckq.not_reviewed')}</span>}</td><td>{x.applied_at ? date(x.applied_at) : '-'}</td><td><button type="button" className="link" onClick={() => setV(x.version)}>{t(x.status === 'draft' ? 'edit' : 'open_detail')}</button></td></tr>)}</tbody></table></div>
+    <Table><thead><tr><th>{t('ckq.version')}</th><th>{t('f.status')}</th><th>{t('ckq.reviewed_by')}</th><th>{t('ckq.applied')}</th><th /></tr></thead><tbody>{d.map((x) => <tr key={x.version}><td>{t('cr.edition', { n: x.version })}</td><td><Status s={x.status} ns="ckqs" /></td><td>{x.reviewed_by ? `${x.reviewed_by}${x.reviewed_on ? `, ${date(x.reviewed_on)}` : ''}` : <span className="warn-text">{t('ckq.not_reviewed')}</span>}</td><td>{x.applied_at ? date(x.applied_at) : '-'}</td><td><button type="button" className="link" onClick={() => setV(x.version)}>{t(x.status === 'draft' ? 'edit' : 'open_detail')}</button></td></tr>)}</tbody></Table>
     {!d.some((x) => x.status === 'draft') && <Btn busy={busy} onClick={() => run(async () => { const r = await api('POST', '/admin/check/checklists'); toast(t('ckq.draft_made')); setV(r.version) })}>{t('ckq.new')}</Btn>}</>}</Load></>
 }
 function Editor({ version, close }: { version: number; close: () => void }) {

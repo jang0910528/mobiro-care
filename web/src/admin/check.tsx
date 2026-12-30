@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate, Route, Routes, useSearchParams } from 'react-router'
 import { api, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Files, Form, Load, Sheet, Status, Timeline } from '../ui.tsx'
-import { H, secure } from './ui.tsx'
+import { H, secure, Table } from './ui.tsx'
 import { AiPanel, ConsultAdmin, Stats } from './more.tsx'
 import { Checklists, Quality, Reviews, Storage } from './quality.tsx'
 import { PayBox, Payouts } from './payouts.tsx'
@@ -18,8 +18,10 @@ function Todo() {
   const { t } = useApp()
   const q = useApi('/admin/check/todo'), s = useApi('/admin/settings'), p = useApi('/admin/check/prices')
   const links = { experts: '/check/experts?status=applied,reviewing', payments: '/check/bookings?todo=payments', refunds: '/check/bookings?todo=refunds', overdue: '/check/bookings?todo=overdue', report_late: '/check/bookings?todo=report_late', disputes: '/check/bookings?todo=disputes', reviews: '/check/reviews?status=reported', payouts: '/check/payouts', accounts: '/check/payouts', suspended_with_bookings: '/check/bookings?todo=suspended_with_bookings', consults: '/check/consults?status=todo', consults_withdrawn: '/check/consults?status=withdrawn', translations: '/check/settings', ai_limit: '/check/settings' }
+  const recent = useApi<Row[]>('/admin/check/bookings'), [id, setId] = useState(''), again = () => { q.reload(); recent.reload() }
   return <><H title={t('cka.todo')} /><Load q={q}>{(d) => <div className="todo">{Object.entries(links).map(([k, to]) => <Link key={k} to={to} className={d[k] ? 'has' : ''}><b>{d[k]}</b><span>{t(`cka.t_${k}`)}</span></Link>)}</div>}</Load>
-    {s.data && p.data && !s.data.check_open && <div className="note warn"><b>{t('cka.closed')}</b><ul className="plain">{!s.data.check_bank && <li>{t('cka.need_bank')} <Link className="link" to="/check/settings">{t('cka.settings')}</Link></li>}{!p.data.classes.some((c: Row) => c.price) && <li>{t('cka.need_price')} <Link className="link" to="/check/prices">{t('cka.prices')}</Link></li>}<li>{t('cka.need_open')} <Link className="link" to="/check/settings">{t('cka.settings')}</Link></li></ul></div>}</>
+    {s.data && p.data && !s.data.check_open && <div className="note warn"><b>{t('cka.closed')}</b><ul className="plain">{!s.data.check_bank && <li>{t('cka.need_bank')} <Link className="link" to="/check/settings">{t('cka.settings')}</Link></li>}{!p.data.classes.some((c: Row) => c.price) && <li>{t('cka.need_price')} <Link className="link" to="/check/prices">{t('cka.prices')}</Link></li>}<li>{t('cka.need_open')} <Link className="link" to="/check/settings">{t('cka.settings')}</Link></li></ul></div>}
+    <div className="split"><h2>{t('cka.recent')}</h2><Link className="link" to="/check/bookings">{t('ck.see_all')}</Link></div><Load q={recent} empty={<p>{t('empty.data')}</p>}>{(d: Row[]) => <BookingTable rows={d.slice(0, 8)} open={setId} />}</Load>{id && <Booking id={id} close={() => setId('')} reload={again} />}</>
 }
 function Filters({ ns, statuses }: { ns: string; statuses: string[] }) {
   const { t } = useApp()
@@ -35,7 +37,7 @@ function Experts() {
   const q = useApi<Row[]>(`/admin/check/experts?${sp}`)
   const [id, setId] = useState('')
   return <><H title={t('cka.experts')} /><Filters ns="ss" statuses={['applied', 'reviewing', 'needs_info', 'approved', 'rejected', 'suspended']} />
-    <Load q={q} empty={<p>{t('empty.data')}</p>}>{(d: Row[]) => <div className="scroll"><table className="grid"><thead><tr>{['c.name', 'f.phone', 'f.status', 'cp.years', 'f.region', 'c.created_at'].map((k) => <th key={k}>{t(k)}</th>)}<th /></tr></thead><tbody>{d.map((e) => <tr key={e.id}><td>{e.name}{e.is_test && <small className="muted"> {t('test')}</small>}</td><td>{e.phone}</td><td><Status s={e.status} ns="ss" /></td><td className="n">{e.career_years}</td><td><span className="cut">{e.regions ?? '-'}</span></td><td>{date(e.created_at)}</td><td><button type="button" className="link" onClick={() => setId(e.id)}>{t('open_detail')}</button></td></tr>)}</tbody></table></div>}</Load>
+    <Load q={q} empty={<p>{t('empty.data')}</p>}>{(d: Row[]) => <Table><thead><tr>{['c.name', 'f.phone', 'f.status', 'cp.years', 'f.region', 'c.created_at'].map((k) => <th key={k}>{t(k)}</th>)}<th /></tr></thead><tbody>{d.map((e) => <tr key={e.id}><td>{e.name}{e.is_test && <small className="muted"> {t('test')}</small>}</td><td>{e.phone}</td><td><Status s={e.status} ns="ss" /></td><td className="n">{e.career_years}</td><td><span className="cut">{e.regions ?? '-'}</span></td><td>{date(e.created_at)}</td><td><button type="button" className="link" onClick={() => setId(e.id)}>{t('open_detail')}</button></td></tr>)}</tbody></Table>}</Load>
     {id && <Expert id={id} close={() => setId('')} reload={q.reload} />}</>
 }
 function Expert({ id, close, reload }: { id: string; close: () => void; reload: () => void }) {
@@ -48,13 +50,17 @@ function Expert({ id, close, reload }: { id: string; close: () => void; reload: 
     <h3>{t('shop.review')}</h3><Form submit={t('save')} init={{ status: e.status === 'approved' ? '' : 'approved' }} fields={[{ k: 'status', label: t('f.status'), type: 'select', req: true, opts: ['reviewing', 'approved', 'needs_info', 'rejected', 'suspended'].filter((x) => x !== e.status).map((x) => [x, t('ss.' + x)]) }, { k: 'note', label: t('shop.note'), type: 'area', hint: t('shop.note_hint') }]} onSubmit={async (v) => { await api('POST', `/admin/check/experts/${id}`, v); toast(t('ok.saved')); close(); reload() }} />
     <h3>{t('history')}</h3><ul className="plain">{history.map((h: Row, i: number) => <li key={i}>{date(h.at, { time: true })} {h.actor} {typeof h.detail.after === 'string' ? t('ss.' + h.detail.after) : t('cka.edited')} {h.detail.note}</li>)}</ul></>}</Load></Sheet>
 }
-function Bookings() {
+function BookingTable({ rows, open }: { rows: Row[]; open: (id: string) => void }) {
   const { t, money, date } = useApp()
+  return <Table><thead><tr>{['c.code', 'f.status', 'cka.when', 'actor.customer', 'actor.expert', 'f.vehicle'].map((k) => <th key={k}>{t(k)}</th>)}<th className="n">{t('ck.total')}</th><th className="n">{t('cka.refund_due')}</th><th /></tr></thead><tbody>{rows.map((b) => <tr key={b.id}><td>{b.code}{b.is_test && <small className="muted"> {t('test')}</small>}</td><td><Status s={b.status} ns="cst" />{b.transfer_reported_at && <small className="warn-text"> {t('cka.reported')}</small>}</td><td>{date(b.slot_start, { time: true })}</td><td>{b.customer}</td><td>{b.expert}{b.expert_status === 'suspended' && <small className="bad-text"> {t('ss.suspended')}</small>}</td><td>{carOf(b)}</td><td className="n">{money(b.total)}</td><td className="n">{b.refund_due ? money(b.refund_due) : '-'}</td><td><button type="button" className="link" onClick={() => open(b.id)}>{t('open_detail')}</button></td></tr>)}</tbody></Table>
+}
+function Bookings() {
+  const { t } = useApp()
   const [sp] = useSearchParams()
   const q = useApi<Row[]>(`/admin/check/bookings?${sp}`)
   const [id, setId] = useState('')
   return <><H title={t('cka.bookings')} /><Filters ns="cst" statuses={['requested', 'accepted', 'confirmed', 'inspecting', 'reporting', 'completed', 'disputed', 'cancelled', 'no_show']} />
-    <Load q={q} empty={<p>{t('empty.data')}</p>}>{(d: Row[]) => <div className="scroll"><table className="grid"><thead><tr>{['c.code', 'f.status', 'cka.when', 'actor.customer', 'actor.expert', 'f.vehicle'].map((k) => <th key={k}>{t(k)}</th>)}<th className="n">{t('ck.total')}</th><th className="n">{t('cka.refund_due')}</th><th /></tr></thead><tbody>{d.map((b) => <tr key={b.id}><td>{b.code}{b.is_test && <small className="muted"> {t('test')}</small>}</td><td><Status s={b.status} ns="cst" />{b.transfer_reported_at && <small className="warn-text"> {t('cka.reported')}</small>}</td><td>{date(b.slot_start, { time: true })}</td><td>{b.customer}</td><td>{b.expert}{b.expert_status === 'suspended' && <small className="bad-text"> {t('ss.suspended')}</small>}</td><td>{carOf(b)}</td><td className="n">{money(b.total)}</td><td className="n">{b.refund_due ? money(b.refund_due) : '-'}</td><td><button type="button" className="link" onClick={() => setId(b.id)}>{t('open_detail')}</button></td></tr>)}</tbody></table></div>}</Load>
+    <Load q={q} empty={<p>{t('empty.data')}</p>}>{(d: Row[]) => <BookingTable rows={d} open={setId} />}</Load>
     {id && <Booking id={id} close={() => setId('')} reload={q.reload} />}</>
 }
 function Booking({ id, close, reload }: { id: string; close: () => void; reload: () => void }) {
@@ -93,12 +99,12 @@ function Booking({ id, close, reload }: { id: string; close: () => void; reload:
 function Prices() {
   const { t, L, money, toast } = useApp()
   const q = useApi('/admin/check/prices')
-  const [cls, setCls] = useState<Row | null>(null), [m, setM] = useState<Row | null>(null), [term, setTerm] = useState('')
+  const [all, setAll] = useState(false), [cls, setCls] = useState<Row | null>(null), [m, setM] = useState<Row | null>(null), [term, setTerm] = useState('')
   const saved = () => { setCls(null); setM(null); toast(t('ok.saved')); q.reload() }
   return <><H title={t('cka.prices')} /><Load q={q}>{(d) => <>
-    <p className="lead">{t('cka.prices_how')}</p><div className="scroll"><table className="grid slim"><thead><tr><th>{t('cka.class')}</th><th className="n">{t('ck.inspection_fee')}</th><th /></tr></thead><tbody>{d.classes.map((c: Row) => <tr key={c.code}><td>{L(c, 'name')}</td><td className="n">{c.price ? money(c.price) : <span className="warn-text">{t('cka.no_price')}</span>}</td><td><button type="button" className="link" onClick={() => setCls(c)}>{t('edit')}</button></td></tr>)}</tbody></table></div>
+    <p className="lead">{t('cka.prices_how')}</p><Table kind="slim"><thead><tr><th>{t('cka.class')}</th><th className="n">{t('ck.inspection_fee')}</th><th /></tr></thead><tbody>{d.classes.map((c: Row) => <tr key={c.code}><td>{L(c, 'name')}</td><td className="n">{c.price ? money(c.price) : <span className="warn-text">{t('cka.no_price')}</span>}</td><td><button type="button" className="link" onClick={() => setCls(c)}>{t('edit')}</button></td></tr>)}</tbody></Table>
     <div className="split"><h2>{t('cka.models')}</h2><Btn kind="line" onClick={() => setM({ class: 'mid', ev: false, active: true })}>{t('add')}</Btn></div><div className="filters"><input type="search" aria-label={t('search')} placeholder={t('search')} value={term} onChange={(e) => setTerm(e.target.value)} /></div>
-    <div className="scroll"><table className="grid"><thead><tr><th>{t('f.make')}</th><th>{t('f.model')}</th><th>{t('cka.class')}</th><th>{t('cka.ev')}</th><th>{t('f.active')}</th><th /></tr></thead><tbody>{d.models.filter((x: Row) => `${x.make} ${x.model}`.toLowerCase().includes(term.toLowerCase())).map((x: Row) => <tr key={x.id} className={x.active ? '' : 'ended'}><td>{x.make}</td><td>{x.model}</td><td>{L(d.classes.find((c: Row) => c.code === x.class), 'name')}</td><td>{x.ev ? t('yes') : ''}</td><td>{t(x.active ? 'yes' : 'no')}</td><td><button type="button" className="link" onClick={() => setM(x)}>{t('edit')}</button></td></tr>)}</tbody></table></div>
+    <Table kind="short models"><thead><tr><th>{t('f.make')}</th><th>{t('f.model')}</th><th>{t('cka.class')}</th><th>{t('cka.ev')}</th><th>{t('f.active')}</th><th /></tr></thead><tbody>{d.models.filter((x: Row) => `${x.make} ${x.model}`.toLowerCase().includes(term.toLowerCase())).slice(0, all || term ? 999 : 40).map((x: Row) => <tr key={x.id} className={x.active ? '' : 'ended'}><td>{x.make}</td><td>{x.model}</td><td>{L(d.classes.find((c: Row) => c.code === x.class), 'name')}</td><td>{x.ev ? t('yes') : ''}</td><td>{t(x.active ? 'yes' : 'no')}</td><td><button type="button" className="link" onClick={() => setM(x)}>{t('edit')}</button></td></tr>)}</tbody></Table>{!all && !term && d.models.length > 40 && <Btn kind="line" onClick={() => setAll(true)}>{t('ck.see_all')} ({d.models.length})</Btn>}
     {cls && <Sheet title={L(cls, 'name')} onClose={() => setCls(null)}><Form submit={t('save')} init={cls} fields={[{ k: 'price', label: t('ck.inspection_fee'), type: 'money', hint: t('cka.price_hint') }]} onSubmit={async (v) => { await secure('PUT', `/admin/check/classes/${cls.code}`, v); saved() }} /></Sheet>}
     {m && <Sheet title={t(m.id ? 'edit' : 'add')} onClose={() => setM(null)}><Form submit={t('save')} init={m} fields={[{ k: 'make', label: t('f.make'), req: true, half: true }, { k: 'model', label: t('f.model'), req: true, half: true }, { k: 'class', label: t('cka.class'), type: 'select', req: true, opts: d.classes.map((c: Row) => [c.code, L(c, 'name')]) }, { k: 'body', label: t('sa.body'), type: 'select', hint: t('sa.body_hint'), opts: BODIES.map((x) => [x, t(`sa.b_${x}`)]) }, { k: 'ev', label: t('cka.ev'), type: 'check' }, { k: 'active', label: t('f.active'), type: 'check' }]} onSubmit={async (v) => { await api(m.id ? 'PUT' : 'POST', '/admin/check/models' + (m.id ? `/${m.id}` : ''), v); saved() }} /></Sheet>}
   </>}</Load></>
