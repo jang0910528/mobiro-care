@@ -1,10 +1,11 @@
 #!/bin/bash
-# 접속 암호가 있는 사이트를 Vercel 안에서 만든다. ACCESS_CODE 없이는 만들지 않는다.
+# 사이트를 Vercel 안에서 만든다. 데모 비밀번호는 접속 암호(ACCESS_CODE)가 있는 시험용 사이트에서만 쓴다.
 # DEMO_PASSWORD가 있으면 데모 자료를 넣는다. 데모를 지운 뒤에는 이 변수를 없애야 다시 들어가지 않는다.
 # DEMO_PURGE=check는 지울 건수만 세고, DEMO_PURGE=yes는 정말 지운다(되돌릴 수 없다).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-: "${ACCESS_CODE:?}" "${APP_SECRET:?}" "${DATABASE_URL:?}"
+if [ -n "${DEMO_PASSWORD:-}" ]; then : "${ACCESS_CODE:?데모는 접속 암호가 있을 때만 넣는다}"; fi
+: "${APP_SECRET:?}" "${DATABASE_URL:?}"
 npx vite build
 db() { NODE_ENV=development UPLOAD_DIR=/tmp/seed-uploads node "$@"; }
 db server/migrate.ts

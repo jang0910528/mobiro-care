@@ -8,7 +8,7 @@ process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgres://care:car
 if (!/_test(\?|$)/.test(process.env.DATABASE_URL)) throw new Error('테스트 DB 이름은 _test로 끝나야 합니다')
 process.env.ACCESS_CODE = 'thu-nghiem-2026'; process.env.FILE_STORE = 'db'; process.env.UPLOAD_DIR = '/tmp/trial-uploads-' + process.pid
 const { build } = await import('../server/app.ts')
-const { pool, one } = await import('../server/core.ts')
+const { pool, one, cfg } = await import('../server/core.ts')
 const { renameTrial } = await import('../server/trial-accounts.ts')
 const { saveImage, ensure, unlinkAll } = await import('../server/files.ts')
 await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public')
@@ -46,6 +46,15 @@ describe('시험용 사이트', () => {
     assert.equal((await look('/api/bootstrap?service=check')).statusCode, 200); assert.equal((await look('/')).headers['x-robots-tag'], 'noindex, nofollow')
     for (const u of ['/', '/expert', '/admin', '/og-check.jpg']) { const r = await look(u); assert.equal(r.statusCode, existsSync('dist') ? 200 : 404, u); assert.ok(!r.body.includes('action="/trial"')) }
     for (const [f, title] of [['check', 'MOBIRO CHECK | Kiểm tra xe cũ'], ['check-pro', 'MOBIRO CHECK | Dành cho chuyên gia kiểm tra xe']]) { const s = readFileSync(`web/${f}.html`, 'utf8'); for (const t of [`og:title" content="${title}"`, 'og:description" content="', 'og:image" content="https://check.mobiro.co/og-check.jpg"']) assert.ok(s.includes(t), t) }
+  })
+  it('접속 암호가 없으면 Care도 바로 열리고, NOINDEX면 검색에는 나오지 않는다', async () => {
+    const was = cfg.accessCode, open = cfg as { accessCode: string; noindex: boolean }
+    for (const hide of [true, false]) {
+      open.accessCode = ''; open.noindex = hide
+      const b = await build(), r = await b.inject('/api/bootstrap'); await b.close()
+      assert.deepEqual([r.statusCode, r.headers['x-robots-tag']], [200, hide ? 'noindex, nofollow' : undefined])
+    }
+    open.accessCode = was; open.noindex = true
   })
   it('실제 사이트에서는 인증번호를 화면에 보이지 않는다', () => {
     const on = (NODE_ENV: string) => execFileSync(process.execPath, ['-e', "import('./server/core.ts').then((m) => { console.log(m.cfg.otpEcho); process.exit(0) })"], { env: { ...process.env, NODE_ENV, OTP_DEV_ECHO: 'true', APP_SECRET: 'x'.repeat(40) }, encoding: 'utf8' }).trim()

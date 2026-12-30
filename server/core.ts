@@ -20,6 +20,8 @@ export const cfg = {
   smsUrl: env.SMS_WEBHOOK_URL || '', smsToken: env.SMS_WEBHOOK_TOKEN || '',
   /** 아직 열지 않은 Care의 접속 암호. CHECK에는 걸리지 않는다 */
   accessCode: env.ACCESS_CODE || '',
+  /** 정식으로 열기 전에 검색에 나오지 않게 한다 */
+  noindex: env.NOINDEX === 'true' || !!env.ACCESS_CODE,
   /** 관리자 첫 가입 링크의 열쇠. 실제 최고 관리자가 생기면 더는 통하지 않는다. 쓴 뒤에는 비운다 */
   adminSetupKey: env.ADMIN_SETUP_KEY || '',
   /** 디스크가 남지 않는 서버에서는 파일을 DB에 보관하고 디스크는 임시로만 쓴다 */

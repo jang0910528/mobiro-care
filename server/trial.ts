@@ -15,12 +15,12 @@ const page = (next: string, bad = '') => `<!doctype html><html lang="ko"><head><
 <form method="post" action="/trial"><input type="hidden" name="next" value="${esc(next)}"><label>접속 암호<input name="code" required autocomplete="off" autocapitalize="none" autofocus></label><button>들어가기</button></form></body></html>`
 
 export function trialGate(app: FastifyInstance) {
+  // 정식으로 열 때까지 두 주소 모두 검색에 나오지 않게 한다. 링크 미리보기에는 영향이 없다
+  if (cfg.noindex) app.addHook('onRequest', async (_req, reply) => void reply.header('x-robots-tag', 'noindex, nofollow'))
   if (!cfg.accessCode) return
   const pass = mark(cfg.accessCode)
   app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 4096 }, (_req, body, ok) => ok(null, Object.fromEntries(new URLSearchParams(body as string))))
   app.addHook('onRequest', async (req, reply) => {
-    // 정식으로 열 때까지 두 주소 모두 검색에 나오지 않게 한다. 링크 미리보기에는 영향이 없다
-    reply.header('x-robots-tag', 'noindex, nofollow')
     if (isCheck(req)) return
     const path = req.url.split('?')[0]
     if (same(req.cookies[COOKIE] ?? '', pass) || (req.method === 'POST' && path === '/trial') || /^\/(icon-\d+\.png|[\w-]+\.webmanifest|zalo_verifier[\w-]+\.html)$/.test(path)) return
