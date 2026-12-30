@@ -1,0 +1,70 @@
+// 고객의 홈, 전문가 찾기, 내 예약 화면: 상태별 색과 단추, 칸의 폭, 언어와 화면 크기별 넘침. 데모 서버 필요: DATABASE_URL, DEMO_PASSWORD
+import { createRequire } from 'node:module'
+import { mkdirSync } from 'node:fs'
+import { request } from 'node:http'
+import pg from 'pg'
+const { chromium } = createRequire(import.meta.url)('playwright')
+const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', OUT = process.env.SHOTS || 'test/ui/shots'
+mkdirSync(OUT, { recursive: true })
+const db = new pg.Client(process.env.DATABASE_URL); await db.connect()
+const browser = await chromium.launch(), problems: string[] = [], need = (ok: unknown, m: string) => { if (!ok) problems.push(m) }
+// check.localhost는 브라우저만 알아서, 서버의 답은 주소를 바꿔 직접 받아 온다
+const real = async (r: any): Promise<any> => { const u = new URL(r.request().url()), headers = { ...await r.request().allHeaders(), host: u.host, 'accept-encoding': 'identity' } as Record<string, string>; for (const k of Object.keys(headers)) if (k[0] === ':') delete headers[k]
+  return new Promise((ok, no) => request({ host: '127.0.0.1', port: u.port, path: u.pathname + u.search, headers }, (x) => { let b = ''; x.setEncoding('utf8').on('data', (c) => b += c).on('end', () => ok(JSON.parse(b))) }).on('error', no).end()) }
+const page = async (width: number, lang: string) => {
+  const p = await (await browser.newContext({ viewport: { width, height: 844 }, serviceWorkers: 'block' })).newPage()
+  await p.addInitScript((l: string) => localStorage.setItem('lang', l), lang); p.setDefaultTimeout(8000); p.on('pageerror', (e: Error) => problems.push('JS 오류: ' + e.message))
+  await p.goto(CHECK + '/guide'); await p.evaluate((pw: string) => fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'mobiro' }, body: JSON.stringify({ email: 'khach2@demo.care', password: pw }) }).then((r) => { if (!r.ok) throw new Error('로그인 실패') }), process.env.DEMO_PASSWORD!)
+  // 데모 예약의 상태를 화면에서만 바꿔 모든 상태를 한 번에 본다
+  await p.route('**/api/check/bookings', async (r: any) => {
+    const d = await real(r), b = d[0]
+    const make = (status: string, x = {}) => ({ ...b, status, code: `K-${status}`, dispute_step: null, transfer_reported_at: null, published_at: null, ...x })
+    const now = new Date().toISOString()
+    await r.fulfill({ json: [make('requested'), make('accepted'), make('accepted', { code: 'K-paid', transfer_reported_at: now, vehicle: { make: 'Mercedes-Benz', model: 'GLC 300 4MATIC AMG Line', year: null } }), make('confirmed'), make('inspecting'), make('reporting'), make('disputed', { dispute_step: 'customer', published_at: now }), make('disputed', { code: 'K-wait', dispute_step: 'expert', published_at: now }), make('completed', { published_at: now }), make('cancelled'), make('no_show')] })
+  })
+  await p.route(/api\/check\/experts(\?|$)/, async (r: any) => {
+    const d = await real(r); d.experts[0].brands = ['Mercedes-Benz', 'Mitsubishi', 'Volkswagen', 'Land Rover', 'Toyota', 'Honda', 'Ford', 'Kia', 'BMW']; await r.fulfill({ json: d })
+  })
+  return p
+}
+const fits = async (p: any, name: string) => {
+  await p.waitForLoadState('networkidle').catch(() => {})
+  const bad = await p.evaluate(() => {
+    const out: string[] = []
+    if (document.documentElement.scrollWidth > innerWidth) out.push('가로 스크롤')
+    for (const e of document.querySelectorAll<HTMLElement>('.mcard *, .xcard *, .expert *, .finder *, .job.card *')) if (!/^(SELECT|OPTION|OPTGROUP|INPUT)$/.test(e.tagName) && !(e instanceof SVGElement) && e.clientWidth && e.scrollWidth > e.clientWidth + 1) out.push(`${e.className || e.tagName} 넘침: ${e.innerText?.slice(0, 40)}`)
+    for (const c of document.querySelectorAll('.mfoot')) { const [a, b] = [c.querySelector('b')!, c.querySelector('.mact')].map((x) => x?.getBoundingClientRect()); if (a && b && a.right > b.left && a.bottom > b.top) out.push('금액과 단추가 겹침') }
+    return out
+  })
+  for (const x of bad) problems.push(`${name}: ${x}`)
+  await p.screenshot({ path: `${OUT}/${name}.png`, fullPage: true })
+}
+const ACT: Record<string, string> = { 'K-accepted': '결제하기', 'K-paid': '입금 안내 보기', 'K-disputed': '답변 확인하기', 'K-completed': '리포트 보기' }
+try {
+  await Promise.all([[320, 'ko'], [320, 'vi'], [390, 'ko'], [390, 'vi'], [768, 'vi'], [1280, 'ko']].map(async ([w, lang]) => {
+    const p = await page(w as number, lang as string), n = `${lang}-${w}`
+    await p.goto(CHECK + '/'); await p.locator('.xcard').first().waitFor(); await p.locator('.job.card').waitFor(); await fits(p, `n-home-${n}`)
+    const box = await p.evaluate(() => { const r = (s: string) => { const b = document.querySelector(s)!.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)] }; const x = [...document.querySelectorAll('.xcard')].map((e) => e.getBoundingClientRect()); return { make: r('.finder [name=make]'), model: r('.finder [name=model]'), region: r('.finder [name=region]'), date: r('.finder [name=date]'), two: x[1]!.right <= innerWidth && (x[2]?.left ?? 9999) > innerWidth - 20 } })
+    need(new Set([box.make, box.model, box.region, box.date].map((x) => x[1])).size === 1, `${n}: 입력 칸 높이가 다름 ${JSON.stringify(box)}`); need(box.make[0] === box.model[0], `${n}: 제조사와 모델 폭이 다름`)
+    if ((w as number) < 500) { need(box.region[0]! > box.make[0]! * 2 && box.region[0] === box.date[0], `${n}: 소재지와 희망일이 전체 폭이 아님 ${JSON.stringify(box)}`); need(box.two, `${n}: 전문가 카드가 두 장씩 보이지 않음`) }
+    await p.goto(CHECK + '/experts?all=1'); await p.locator('.expert').first().waitFor(); await fits(p, `n-experts-${n}`)
+    const first = p.locator('.expert').first(); need(await first.locator('.brands i').count() === 5 && await first.locator('.rest').innerText() === '+5', `${n}: 제조사가 넷과 +5로 보이지 않음`)
+    await p.goto(CHECK + '/bookings'); await p.locator('.mcard').first().waitFor(); await fits(p, `n-mine-${n}`)
+    if (n !== 'ko-390') return
+    for (const c of await p.locator('.mcard').all()) { const code = await c.locator('.mcode').innerText(), a = (await c.locator('.mact').allInnerTexts()).join(); need(a === (ACT[code] ?? ''), `${code}: 단추가 다름 "${a}"`) }
+    // 글자와 바탕의 대비
+    const low = await p.evaluate(() => { const lum = (c: string) => { const [r, g, b] = c.match(/\d+/g)!.slice(0, 3).map((v) => { const x = +v / 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4 }); return .2126 * r! + .7152 * g! + .0722 * b! }; return [...document.querySelectorAll('.mcard .status, .mact')].map((e) => { const s = getComputedStyle(e), [a, b] = [lum(s.color), lum(s.backgroundColor)].sort((x, y) => y - x); return [e.className, +((a! + .05) / (b! + .05)).toFixed(2)] }).filter((x) => (x[1] as number) < 4.5) })
+    need(!low.length, '글자가 잘 보이지 않음: ' + JSON.stringify(low))
+    await p.unroute('**/api/check/bookings')
+    // 카드는 상세로, 단추는 해당 기능으로 간다
+    const own = (await db.query(`SELECT b.id FROM check_bookings b JOIN users u ON u.id=b.user_id WHERE u.email='khach2@demo.care' AND b.status='accepted'`)).rows[0]
+    if (!own) throw new Error('입금 대기인 데모 예약이 없음')
+    await db.query('UPDATE check_bookings SET transfer_reported_at=NULL WHERE id=$1', [own.id]) // 데모는 이미 입금을 알린 예약이다
+    const card = p.locator('.mcard', { has: p.locator(`a[href="/bookings/${own.id}"]`) })
+    await p.reload(); await card.click({ position: { x: 60, y: 90 } }); await p.waitForURL(`**/bookings/${own.id}`)
+    await p.goto(CHECK + '/bookings'); await card.locator('.mact.pay').click(); await p.locator('#pay').waitFor(); await p.waitForFunction(() => { const t = document.querySelector('#pay')!.getBoundingClientRect().top; return t >= 0 && t < innerHeight / 2 })
+    await p.goto(CHECK + '/bookings'); await p.locator('.mact.report').first().click(); await p.waitForURL('**/report')
+  }))
+} catch (e) { problems.push('중단: ' + (e as Error).message.slice(0, 600)) }
+await browser.close(); await db.end()
+console.log(problems.length ? `✖ 문제 ${problems.length}건\n${[...new Set(problems)].join('\n')}` : '✔ 문제 없음'); process.exit(problems.length ? 1 : 0)

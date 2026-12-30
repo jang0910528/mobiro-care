@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router'
 import { isoDay, useApi, useApp, type Row } from '../lib.tsx'
 import { Page, BellLink } from '../shell.tsx'
 import { Btn, Lang, Load, Stars } from '../ui.tsx'
-import { Face } from './Experts.tsx'
+import { Brands, Face } from './Experts.tsx'
 import { BookingCard, Head } from './Bookings.tsx'
 import hero from './hero.webp'
 import icons from './quick.webp'
@@ -117,9 +117,9 @@ function ExpertStrip() {
   return <div className="block"><div className="blockhead"><h2>{t('ck.approved')}</h2><Link to="/experts?all=1">{t('ck.see_all')}<ChevronRight size={18} aria-hidden /></Link></div><p className="why">{t('ck.approved_d')}</p>
     <Load q={q}>{(d) => { const list = d.experts.filter(FILTERS[f]).slice(0, 8); return <>
       <div className="pills" role="group" aria-label={t('ck.sort')}>{(Object.keys(FILTERS) as (keyof typeof FILTERS)[]).map((k) => <button type="button" key={k} aria-pressed={f === k} onClick={() => setF(k)}>{t(FILTER_NAME[k])}</button>)}</div>
-      {list.length ? <div className="xstrip">{list.map((e: Row) => <Link key={e.id} className="xcard" to={`/experts/${e.id}`}><span className="who"><Face e={e} /><span><b>{e.name}</b><span className="small muted">{t('ck.career_years', { n: e.career_years })}</span>
+      {list.length ? <div className="xstrip">{list.map((e: Row) => <Link key={e.id} className="xcard" to={`/experts/${e.id}`}><span className="who"><Face e={e} /><span><b>{e.name}</b><span className="years">{t('ck.career_years', { n: e.career_years })}</span>
         <span className="small">{e.stats.reviews ? <Stars value={e.stats.rating} count={e.stats.reviews} /> : <span className="fresh">{t('cv.new')}</span>}</span></span></span>
-        {e.brands.length > 0 && <span className="brands">{e.brands.slice(0, 3).map((b: string) => <i key={b}><Brand name={b} /></i>)}</span>}{e.price != null && <b className="amount">{money(e.price)}</b>}<span className="more">{t('ck.profile')}</span></Link>)}</div> : <p className="state">{t('ck.no_experts_yet')}</p>}</> }}</Load></div>
+        <Brands list={e.brands} max={2} />{e.price != null && <b className="amount">{money(e.price)}</b>}<span className="more">{t('ck.profile')}</span></Link>)}</div> : <p className="state">{t('ck.no_experts_yet')}</p>}</> }}</Load></div>
 }
 export default function Home() {
   const { t, me } = useApp()

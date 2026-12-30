@@ -13,6 +13,11 @@ import { readTrip, saveTrip, tripQuery, WHERE } from './trip.ts'
 import { carTitle } from '../../../shared/check.ts'
 
 export const Face = ({ e, big }: { e: Row; big?: boolean }) => e.photo ? <img className={'face' + (big ? ' big' : '')} src={fileUrl(e.photo)} alt="" loading="lazy" /> : <span className={'face' + (big ? ' big' : '')} aria-hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="7.6" r="4.4" /><path d="M3.4 21.4c0-5 3.6-7.7 8.6-7.7s8.6 2.7 8.6 7.7c0 .4-.3.6-.7.6H4.1c-.4 0-.7-.2-.7-.6Z" /></svg></span>
+/** 주로 보는 제조사. 많으면 앞의 몇 개와 나머지 수만 보이고 전체는 프로필에 있다 */
+export function Brands({ list, max }: { list: string[]; max: number }) {
+  const { t } = useApp(), rest = list.length - max
+  return list.length ? <span className="brands">{list.slice(0, max).map((b) => <i key={b}><Brand name={b} /></i>)}{rest > 0 && <i className="rest" aria-label={t('ck.more_brands', { n: rest })}>+{rest}</i>}</span> : null
+}
 /** 'Hà Nội - Ba Đình', 'Quận 7 (Phú Mỹ Hưng)'처럼 긴 지역 이름을 도시 이름 뒤에 붙일 만큼 줄인다 */
 const district = (name: string) => name.replace(/^(Hà Nội - |하노이 )/, '').replace(/ ?\(.*\)$/, '')
 export function ExpertRow({ e, to }: { e: Row; to: string }) {
@@ -23,7 +28,7 @@ export function ExpertRow({ e, to }: { e: Row; to: string }) {
       <span>{years.map((x, i) => i % 2 ? <b key={i}>{x}</b> : x)}</span>
       {s.reviews > 0 && <span className="score"><Star size={19} aria-hidden /> <b>{Number(s.rating).toFixed(1)}</b> ({t('ck.reviews_n', { n: s.reviews })}){s.completed > 0 && <> · {t('ck.seen_n', { n: s.completed })}</>}</span>}
       {(!s.reviews || e.ev) && <span className="kinds">{!s.reviews && <i>{t('cv.new')}</i>}{e.ev && <i className="ev"><Zap size={15} aria-hidden /> {t('ck.sees_ev')}</i>}</span>}</span><ChevronRight size={22} aria-hidden /></span>
-    {e.brands.length > 0 && <span className="brands">{e.brands.map((b: string) => <i key={b}><Brand name={b} /></i>)}</span>}
+    <Brands list={e.brands} max={4} />
     {['HCM', 'HN'].map((c) => { const rs = (e.regions ?? []).filter((r: Row) => r.city === c); return rs.length > 0 && <span className="area" key={c}><MapPin size={20} aria-hidden /><span><b>{t(`ck.city_${c.toLowerCase()}`)}</b> · {rs.slice(0, 4).map((r: Row) => district(L(r, 'name'))).join(', ')}{rs.length > 4 && ` ${t('ck.more_n', { n: rs.length - 4 })}`}</span></span> })}
     {e.first_day && <span className="firstday"><CalendarDays size={20} aria-hidden /><span>{t('ck.first_day')} <b>{date(e.first_day, { long: true })}</b></span></span>}
     {e.price != null && <span className="cost"><small className="muted">{t('ck.travel_included')}</small><b>{money(e.price)}</b></span>}</Link>

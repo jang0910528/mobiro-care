@@ -6,7 +6,7 @@ import { api, ApiError, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { CarPic } from './Brand.tsx'
 import { Face } from './Experts.tsx'
-import { Btn, CarTile, Form, Load, Sheet, Stars, Status, Timeline } from '../ui.tsx'
+import { Btn, CarTile, Form, Load, Sheet, Stars, Timeline } from '../ui.tsx'
 import { REVIEW_KEYWORDS } from '../../../shared/inspection.ts'
 import { Breakdown } from './Book.tsx'
 import { Consults } from './Consult.tsx'
@@ -25,23 +25,34 @@ export function Left({ until }: { until: string }) {
   return <>{m ? t('ck.time_left', { h: Math.floor(m / 60), m: m % 60, at: date(until, { time: true }) }) : t('ck.time_over')}</>
 }
 const NEXT: Record<string, string> = { requested: 'accepted', accepted: 'confirmed', confirmed: 'inspecting', inspecting: 'reporting', reporting: 'completed' }
+/** 고객이 보는 예약 상태. 색은 상태마다 하나로 정해져 있다(check.css의 cs-) */
+const State = ({ s }: { s: string }) => { const { t } = useApp(); return <span className={`status cs-${s}`}>{t(`csm.${s}`)}</span> }
+/** 고객이 직접 할 일이 있는 예약과 누르면 갈 곳. 입금을 알린 뒤에는 두 번 보내지 않게 안내만 다시 보여 준다 */
+const actionOf = (b: Row) => b.status === 'accepted' ? [b.transfer_reported_at ? 'paid' : 'pay', '#pay']
+  : b.dispute_step === 'customer' ? ['answer', '#dispute'] : b.status === 'completed' && b.published_at ? ['report', '/report'] : null
+/** 할 일이 없는 예약이 지금 무엇을 기다리는지 */
+function Hint({ b }: { b: Row }) {
+  const { t } = useApp()
+  const text = b.dispute_step ? t(`ck.now_disputed_${b.dispute_step}`) : b.status === 'accepted' && b.transfer_reported_at ? t('ck.pay_checking') : NEXT[b.status] && t('ck.next_step', { v: t(`csm.${NEXT[b.status]}`) })
+  return text ? <span className="mnext"><ArrowRight size={16} aria-hidden /><span>{text}</span></span> : null
+}
 /** 홈에 보이는 진행 중인 예약. 다음 단계도 보여 준다 */
 export function BookingCard({ b }: { b: Row }) {
-  const { t, date } = useApp()
-  return <Link to={`/bookings/${b.id}`} className="job card"><CarTile /><span className="grow"><b className="name">{carName(b)}</b><Status s={b.status} ns="cst" />{NEXT[b.status] && <span className="then"><ArrowRight size={18} aria-hidden /><span>{t('ck.next_step', { v: t(`cst.${NEXT[b.status]}`) })}</span></span>}
-    {b.dispute_step === 'customer' && <span className="then"><ArrowRight size={18} aria-hidden /><span>{t('ck.now_disputed_customer')}</span></span>}
-    <span className="small muted withicon"><CalendarDays size={17} aria-hidden />{date(b.slot_start, { time: true })}</span></span><ChevronRight size={22} className="muted" aria-hidden /></Link>
+  const { date } = useApp()
+  return <Link to={`/bookings/${b.id}`} className="job card"><CarTile /><span className="grow"><State s={b.status} /><b className="name">{carName(b)}</b>
+    <span className="small muted withicon"><CalendarDays size={17} aria-hidden />{date(b.slot_start, { time: true })}</span><Hint b={b} /></span><ChevronRight size={22} className="muted" aria-hidden /></Link>
 }
 const OVER = ['completed', 'cancelled', 'no_show']
+/** 카드 어디를 눌러도 상세로 가고, 할 일 단추만 따로 눌린다 */
 function MineCard({ b }: { b: Row }) {
   const { t, L, date, money } = useApp()
-  return <Link to={`/bookings/${b.id}`} className="mcard">
-    <span className="mhead"><Status s={b.status} ns="cst" /><span className="small muted">{b.code}</span></span>
-    <span className="rcar"><CarPic make={b.vehicle.make} name={carTitle(b.vehicle)} /><b>{carName(b)}</b><ChevronRight size={22} aria-hidden /></span>
-    <span className="mrow"><CalendarDays size={20} aria-hidden />{date(b.slot_start, { time: true })}</span><span className="mrow"><MapPin size={20} aria-hidden />{L(b, 'region')}</span>
-    {NEXT[b.status] && <span className="mnext"><ArrowRight size={18} aria-hidden />{t('ck.next_step', { v: t(`cst.${NEXT[b.status]}`) })}</span>}
-    {b.dispute_step === 'customer' && <span className="mnext"><ArrowRight size={18} aria-hidden /><span>{t('ck.now_disputed_customer')}</span></span>}
-    <span className="mfoot"><span className="withface"><Face e={{ photo: b.expert_photo }} />{b.expert_name}</span><b>{money(b.total)}</b></span></Link>
+  const act = actionOf(b)
+  return <article className="mcard">
+    <div className="mhead"><State s={b.status} /><span className="mcode">{b.code}<ChevronRight size={18} aria-hidden /></span></div>
+    <div className="mcar"><span className="mpic"><CarPic make={b.vehicle.make} name={carTitle(b.vehicle)} /></span><div><h3><Link to={`/bookings/${b.id}`}>{carName(b)}</Link></h3>
+      <p className="mrow"><CalendarDays size={17} aria-hidden />{date(b.slot_start, { time: true })}</p><p className="mrow"><MapPin size={17} aria-hidden />{L(b, 'region')}</p></div></div>
+    {(!act || act[0] === 'paid') && <Hint b={b} />}
+    <div className="mfoot"><Face e={{ photo: b.expert_photo }} /><span><small>{b.expert_name}</small><b>{money(b.total)}</b></span>{act && <Link className={`mact ${act[0]}`} to={`/bookings/${b.id}${act[1]}`}>{t(`ck.act_${act[0]}`)}</Link>}</div></article>
 }
 export function SignedOut() {
   const { t } = useApp()
@@ -51,7 +62,7 @@ export function Mine() {
   const { t } = useApp()
   const q = useApi<Row[]>('/check/bookings')
   usePolling(q.reload)
-  return <Page title={t('ck.mine')} back={false}><div className="howto"><Load q={q} empty={<><i className="mempty" aria-hidden><CalendarDays size={36} strokeWidth={1.8} /></i><p>{t('ck.no_bookings')}</p><Link className="btn" to="/experts">{t('ck.find')}</Link></>}>{(d) => ([['ck.ongoing', Clock, d.filter((b: Row) => !OVER.includes(b.status))], ['ck.past', History, d.filter((b: Row) => OVER.includes(b.status))]] as [string, LucideIcon, Row[]][]).filter(([, , list]) => list.length).map(([k, I, list]) => <div className="mgroup" key={k}><Head icon={I}>{t(k)} <span>({list.length})</span></Head>{list.map((b) => <MineCard key={b.id} b={b} />)}</div>)}</Load></div></Page>
+  return <Page title={t('ck.mine')} back={false}><div className="howto"><Load q={q} empty={<><i className="mempty" aria-hidden><CalendarDays size={36} strokeWidth={1.8} /></i><p>{t('ck.no_bookings')}</p><Link className="btn" to="/experts">{t('ck.find')}</Link></>}>{(d) => ([['ck.ongoing', Clock, d.filter((b: Row) => !OVER.includes(b.status))], ['ck.past', History, d.filter((b: Row) => OVER.includes(b.status))]] as [string, LucideIcon, Row[]][]).filter(([, , list]) => list.length).map(([k, I, list]) => <div className={'mgroup' + (k === 'ck.past' ? ' past' : '')} key={k}><Head icon={I}>{t(k)} <span>({list.length})</span></Head>{list.map((b) => <MineCard key={b.id} b={b} />)}</div>)}</Load></div></Page>
 }
 export const Head = ({ icon: I, children }: { icon: LucideIcon; children: ReactNode }) => <h2 className="ih"><I size={24} strokeWidth={1.9} aria-hidden />{children}</h2>
 function Copy({ label, value, children }: { label: string; value: string; children?: ReactNode }) {
@@ -63,7 +74,7 @@ function Pay({ b, p, paid, reload }: { b: Row; p: Row; paid: number; reload: () 
   const [img, setImg] = useState('')
   const { busy, run } = useAction()
   useEffect(() => { QR.toDataURL(p.qr, { margin: 2, width: 440 }).then(setImg, () => setImg('')) }, [p.qr])
-  return <div className="payslip"><div><h2>{t(b.transfer_reported_at ? 'ck.pay_checking' : 'ck.pay_title')}</h2><p className="muted">{b.transfer_reported_at ? t('ck.pay_checking_d') : <Left until={p.pay_by} />}</p>{paid > 0 && <p className="note warn">{t('ck.pay_short', { v: money(paid), left: money(p.amount) })}</p>}</div>
+  return <div className="payslip" id="pay"><div><h2>{t(b.transfer_reported_at ? 'ck.pay_checking' : 'ck.pay_title')}</h2><p className="muted">{b.transfer_reported_at ? t('ck.pay_checking_d') : <Left until={p.pay_by} />}</p>{paid > 0 && <p className="note warn">{t('ck.pay_short', { v: money(paid), left: money(p.amount) })}</p>}</div>
     <Copy label={t('ck.pay_amount')} value={String(p.amount)}><span className="amount">{money(p.amount)}</span></Copy><Copy label={p.bank} value={p.account} /><div className="copyrow"><small>{t('ck.pay_name')}</small><b>{p.name}</b></div><Copy label={t('ck.pay_memo')} value={p.memo} />
     {img && <figure><img src={img} alt={t('ck.pay_qr')} /><figcaption className="small muted">{t('ck.pay_qr')}</figcaption></figure>}
     {!b.transfer_reported_at && <Btn busy={busy} onClick={() => run(async () => { await api('POST', `/check/bookings/${b.id}/transfer-reported`); reload() })}>{t('ck.paid')}</Btn>}</div>
@@ -86,7 +97,7 @@ function After({ b, dispute, review, reload }: { b: Row; dispute: Row | null; re
   const canDispute = b.status === 'completed' && !dispute && Date.now() < Date.parse(b.dispute_until), send = async (path: string, v: Row, ok: string) => { await api('POST', `/check/bookings/${b.id}/${path}`, v); setSheet(''); toast(ok); reload() }
   return <>
     {b.expert_phone && <section><Head icon={Phone}>{t('ck.consult')}</Head><p>{t('ck.consult_d', { at: date(b.call_until, { time: true }) })}</p><a className="btn line" href={`tel:${b.expert_phone}`}>{t('ck.call_expert')}</a></section>}
-    {dispute && <section><Head icon={MessageSquareText}>{t('cd.title')}</Head><DisputeView d={dispute} />
+    {dispute && <section id="dispute"><Head icon={MessageSquareText}>{t('cd.title')}</Head><DisputeView d={dispute} />
       {b.status === 'disputed' && <>{b.dispute_answered && !dispute.unsolved_at && <p className="note"><b>{t('cd.solved_q')}</b> {t('cd.solved_how', { n: CONFIRM_DAYS })}</p>}
         <div className="two">{b.dispute_answered && !dispute.unsolved_at && <Btn kind="line" onClick={() => setSheet('unsolved')}>{t('cd.unsolved')}</Btn>}<Btn kind={b.dispute_answered && !dispute.unsolved_at ? '' : 'line'} onClick={() => setSheet('solved')}>{t('cd.solved')}</Btn></div></>}</section>}
     {sheet === 'solved' && <Sheet title={t('cd.solved')} onClose={() => setSheet('')}><p>{t('cd.solved_ask')}</p><Btn className="wide" busy={busy} onClick={() => run(() => send('dispute-result', { solved: true }, t('cd.solved_ok')))}>{t('cd.solved_do')}</Btn></Sheet>}
@@ -106,8 +117,11 @@ export function Booking() {
   const q = useApi(`/check/bookings/${id}`)
   const [cancel, setCancel] = useState(false)
   usePolling(q.reload)
+  // 목록의 단추로 왔으면 입금 안내나 전문가의 답이 있는 곳을 바로 보여 준다
+  const ready = !!q.data
+  useEffect(() => { if (ready && location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView() }, [ready])
   return <Page title={t('ck.booking')}><Load q={q}>{({ booking: b, events, payment, money: m, retry, dispute, review, consult_open, consults, last_account }) => <>
-    <section className="btop"><p className="mhead"><Status s={b.status} ns="cst" /><span className="small muted">{b.code}</span></p><div className="rcar"><CarPic make={b.vehicle.make} name={carTitle(b.vehicle)} /><h2>{carName(b)}</h2></div><p className="mrow when"><CalendarDays size={22} aria-hidden />{date(b.slot_start, { time: true, long: true })}</p></section>
+    <section className="btop"><p className="mhead"><State s={b.status} /><span className="small muted">{b.code}</span></p><div className="rcar"><CarPic make={b.vehicle.make} name={carTitle(b.vehicle)} /><h2>{carName(b)}</h2></div><p className="mrow when"><CalendarDays size={22} aria-hidden />{date(b.slot_start, { time: true, long: true })}</p></section>
     {!payment && <div className={'next' + (['requested', 'confirmed'].includes(b.status) ? '' : ' calm')}><b>{t(b.dispute_step ? `ck.now_disputed_${b.dispute_step}` : `ck.now_${b.status}`)}</b>{b.status === 'requested' && <span><Left until={b.accept_by} /></span>}{b.started_at && b.status === 'inspecting' && <span>{t('ck.started', { at: date(b.started_at, { time: true }) })}</span>}{b.status === 'reporting' && <span>{t('ck.report_by', { at: date(b.report_due, { time: true }) })}</span>}{b.published_at && <Link className="btn" to={`/bookings/${b.id}/report`}>{t('cr.open')}</Link>}{retry && <Link className="btn" to={`/experts?${tripQuery(retry)}`} onClick={() => { dropTrip(); saveTrip(tripOf(b, retry)) }}>{t('ck.find_other')}</Link>}</div>}
     {payment && <Pay b={b} p={payment} paid={m.paid - m.refunded} reload={q.reload} />}
     {b.refund_due === 0 && m.refunded > 0 && <div className="next calm"><b>{t('ck.refund_done')}</b><span>{money(m.refunded)}</span></div>}
@@ -116,7 +130,7 @@ export function Booking() {
     {b.published_at && <Consults id={b.id} open={consult_open} list={consults} reload={q.reload} />}
     <section><Head icon={ClipboardList}>{t('ck.details')}</Head><dl className="brows">{([['ck.expert', UserRound, <Link className="link withface" to={`/experts/${b.expert_id}`}><Face e={{ photo: b.expert_photo }} />{b.expert_name}</Link>], ['f.phone', Phone, b.expert_phone ? <a className="link" href={`tel:${b.expert_phone}`}>{b.expert_phone}</a> : ['requested', 'accepted'].includes(b.status) ? t('ck.phone_later') : b.published_at && t('ck.phone_closed')], ['ck.s_place', MapPin, `${b.address}, ${L(b, 'region')}`], ['ck.modes', ClipboardCheck, t(`ck.mode_${b.mode}`)], ['ck.seller', Store, [b.seller_name, b.seller_phone].filter(Boolean).join(', ')], ['ck.ask', MessageSquareText, b.notes]] as [string, LucideIcon, ReactNode][]).filter(([, , x]) => x).map(([k, I, x]) => <div key={k}><dt><I size={22} strokeWidth={1.8} aria-hidden />{t(k)}</dt><dd>{x}</dd></div>)}</dl></section>
     <section><Head icon={Wallet}>{t('ck.amounts')}</Head><Breakdown inspection={b.price_inspection} contract={b.price_contract} travel={b.travel_fee} total={b.total} />{m.paid > 0 && <p className="note">{t('ck.paid_sum', { v: money(m.paid) })}{m.refunded > 0 && ` ${t('ck.refunded_sum', { v: money(m.refunded) })}`}</p>}</section>
-    <details className="fold"><summary><History size={24} aria-hidden /><b>{t('history')}</b><ChevronDown className="go" size={24} aria-hidden /></summary><Timeline events={events} ns="cst" /></details>
+    <details className="fold"><summary><History size={24} aria-hidden /><b>{t('history')}</b><ChevronDown className="go" size={24} aria-hidden /></summary><Timeline events={events} ns="csm" /></details>
     <section className="foot"><Link className="btn line" to={`/support?ref=${b.code}`}>{t('ask_support')}</Link>{['requested', 'accepted', 'confirmed'].includes(b.status) && <button type="button" className="link" onClick={() => setCancel(true)}>{t('ck.cancel')}</button>}</section>
     {cancel && <Cancel b={b} account={last_account} onClose={() => setCancel(false)} done={() => { setCancel(false); toast(t('ck.cancelled')); q.reload() }} />}
   </>}</Load></Page>

@@ -87,3 +87,34 @@
 /* 앞 화면에서 고른 것: 다시 묻지 않고 보여 준다 */
 .kept { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 14px; border-radius: 12px; background: #eef3ff; color: #0b1b45 } .kept svg { flex: none; color: #2f5df0 } .kept b { flex: 1; min-width: 0 } .kept .link { min-height: 44px; padding: 0 4px }
 .expert .firstday { display: flex; gap: 8px; font-size: .9375rem } .expert .firstday svg { flex: none; color: #2f5df0; margin-top: 2px } .elist > .note { margin: 0 }
+
+/* 예약 상태의 색: 입금 대기 #f59e0b, 확정 #2563eb, 검수 #7c3aed, 완료 #16a34a, 문제 #dc2626, 취소 #6b7280. 글자는 읽히도록 같은 색의 진한 쪽을 쓴다 */
+.app .status[class*=cs-] { border-radius: 8px; padding: 4px 10px; font-size: .8125rem; line-height: 1.4; font-weight: 700; white-space: normal; background: #e3f1fa; color: #0b5c86 }
+.app .status.cs-accepted { background: #fef0d2; color: #97480a } .app .status.cs-confirmed { background: #e3ecfe; color: #1d4fd0 } .app .status:is(.cs-inspecting, .cs-reporting) { background: #efe7fe; color: #6527d0 } .app .status.cs-completed { background: #dcf5e4; color: #11692f } .app .status.cs-disputed { background: #fde5e5; color: #b81c1c } .app .status:is(.cs-cancelled, .cs-no_show) { background: #e9ebef; color: #4d5562 }
+
+/* 홈: 칸의 폭과 묶음 사이 간격 */
+.finder > .nearby, .finder > .field:has(.datebox) { grid-column: 1/-1 } .app .finder :is(select, input) { height: 50px; border-radius: 12px }
+.home .block { margin: 26px 0 0 } .home > .top ~ .block:first-of-type { margin-top: 8px } .home > .intro { margin-top: 20px } .home > .finder { margin-top: 20px } .home > .quick { padding-top: 20px } .home > .ways { margin-top: 24px } .home > .cards { margin-top: 24px; gap: 20px }
+.home .blockhead { margin-bottom: 6px } .home :is(.blockhead h2, .cards h2, .ways h2, .finder h2) { font-size: 1.25rem; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; color: #0b1b45 } .home .why { margin: 0 20px 14px; font-weight: 400; line-height: 1.5 }
+.home .job.card .mnext { justify-self: stretch }
+/* 홈의 전문가 카드: 한 화면에 두 장 */
+.xstrip { gap: 12px; padding-bottom: 6px } .xcard { flex-basis: min(calc(50% - 6px), 250px); align-items: center; gap: 10px; padding: 16px 12px 12px; text-align: center } .xcard .who { flex-direction: column; gap: 8px; width: 100% } .xcard .who > span:last-child { justify-items: center; gap: 3px; width: 100% } .app .xcard .face { width: 68px; height: 68px }
+.xcard .who b { font-size: 1.0625rem; letter-spacing: -.02em; line-height: 1.3; color: #0b1b45; overflow-wrap: anywhere; text-wrap: balance } .xcard .who .stars b { font-size: .9375rem } .xcard .years { font-size: .9375rem; font-weight: 600; color: #38425a } .xcard .who .small { font-size: .875rem } .xcard .brands { justify-content: center } .xcard .more { align-self: stretch; padding: 9px 6px; font-size: .875rem } .xcard .amount { margin-top: auto } .xcard .amount + .more { margin-top: 0 }
+
+/* 전문가 찾기: 제조사가 많아도 카드 높이가 비슷하게 */
+.expert { align-content: start } .expert .brands { gap: 6px } .expert .brands i { font-size: .875rem; gap: 6px; min-height: 32px; padding: 4px 10px; border-radius: 8px } .brands i.rest.rest { font-weight: 700; color: #1f4fd8 } .expert .maker { max-width: 28px; max-height: 18px }
+
+/* 내 예약 카드 */
+.mgroup .ih { margin: 0; font-size: 1.1875rem } .mgroup.past { margin-top: 18px; padding-top: 22px; border-top: 1px solid #dfe4f1 } .past .ih :is(svg, span) { color: #6b7280 }
+.mcard { position: relative; display: flex; flex-direction: column; gap: 12px; background: #fff; border-radius: 16px; box-shadow: var(--card); padding: 14px 16px } .mcard:has(h3 a:focus-visible) { outline: 3px solid var(--teal); outline-offset: 2px }
+.mcode { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: .8125rem; color: #6b7280 } .mcar { display: flex; align-items: center; gap: 14px } .mcar > div { flex: 1; min-width: 0; display: grid; gap: 4px } .mcar p { margin: 0 }
+.mpic { flex: none; display: grid; place-items: center; width: 92px; height: 68px; border-radius: 12px; background: #f2f5fc } .mpic img { width: 84px; height: 56px; object-fit: contain } .mpic .rlogo { width: 46px; height: 34px }
+.mcard h3 { margin: 0 0 2px; font-size: 1.1875rem; font-weight: 700; line-height: 1.3; letter-spacing: -.02em } .mcard h3 a { color: #0b1b45; text-decoration: none; outline: 0 } .mcard h3 a::after { content: ''; position: absolute; inset: 0; border-radius: 16px }
+.mcard .mrow { gap: 7px; font-size: .9375rem; line-height: 1.45; align-items: flex-start } .mcard .mrow svg { margin-top: 3px }
+.mnext { display: flex; align-items: flex-start; gap: 6px; font-size: .875rem; font-weight: 600; line-height: 1.45; color: var(--navy2); background: #eef3ff; border-radius: 10px; padding: 7px 11px } .mnext svg { flex: none; margin-top: 2px }
+.mfoot { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px } .app .mfoot .face { width: 38px; height: 38px; flex: none } .mfoot > span:not(.face) { flex: 1; min-width: 112px; display: grid } .mfoot small { font-size: .8125rem; color: var(--muted); overflow-wrap: anywhere } .mfoot b { font-size: 1.0625rem; line-height: 1.35; color: #0b1b45; white-space: nowrap }
+.mact { position: relative; z-index: 1; flex: none; max-width: 52%; display: grid; place-items: center; margin-left: auto; min-height: 44px; padding: 8px 13px; border-radius: 10px; color: #fff; font-size: .9375rem; font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none } .mact.pay { background: #f59e0b; color: #2b1700 } .mact.paid { background: #fff; color: #97480a; box-shadow: inset 0 0 0 1.5px #f59e0b } .mact.answer { background: #dc2626 } .mact.report { background: #15803d } .mact:focus-visible { outline: 3px solid #0b1b45; outline-offset: 2px }
+#pay, #dispute { scroll-margin-top: 72px }
+@media (min-width: 720px) { .mgroup, .elist { grid-template-columns: repeat(2, minmax(0, 1fr)) } .mgroup .ih, .elist > .note { grid-column: 1/-1 } }
+@media (min-width: 820px) { .home > .finder > .nearby, .home > .finder > .field:has(.datebox) { grid-column: auto } }
+@media (max-width: 350px) { .mcar { gap: 10px } .mpic { width: 72px; height: 56px } .mpic img { width: 66px } .mact { flex: 1 1 100%; max-width: none } .xcard { padding-inline: 8px } }
