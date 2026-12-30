@@ -21,7 +21,7 @@ export function useUpdate(on: boolean) {
     let touched = false, last = 0
     const check = async () => {
       // 현장 검수 중에는 화면을 바꾸지 않는다
-      if (document.visibilityState !== 'visible' || Date.now() - last < 60_000 || location.pathname.includes('/inspect/')) return
+      if (document.visibilityState !== 'visible' || Date.now() - last < 10_000 || location.pathname.includes('/inspect/')) return
       last = Date.now()
       try {
         const r = await fetch(shell, { cache: 'no-store' })
@@ -36,14 +36,15 @@ export function useUpdate(on: boolean) {
       } catch { /* 통신이 없으면 다음에 본다 */ }
     }
     const touch = (e: Event) => { if (e.type !== 'click' || (e.target as Element).closest?.('button')) touched = true }
-    const kinds = ['input', 'change', 'click'], id = setInterval(check, 5 * 60_000)
+    const kinds = ['input', 'change', 'click'], id = setInterval(check, 60_000)
     // 다른 화면으로 옮기면 적던 것이 없으므로, 전에 단추를 누른 적이 있어도 바로 새 버전으로 연다
-    const link = (e: Event) => { if (!(e.target as Element).closest?.('a')) return; const from = location.pathname; setTimeout(() => { if (location.pathname !== from) touched = false; check() }) }
+    const link = (e: Event) => { if (!(e.target as Element).closest?.('a')) return void check(); const from = location.pathname; setTimeout(() => { if (location.pathname !== from) touched = false; check() }) }
     check()
     for (const k of kinds) document.addEventListener(k, touch, true)
     document.addEventListener('click', link, true)
     document.addEventListener('visibilitychange', check)
-    return () => { clearInterval(id); for (const k of kinds) document.removeEventListener(k, touch, true); document.removeEventListener('click', link, true); document.removeEventListener('visibilitychange', check) }
+    addEventListener('focus', check)
+    return () => { clearInterval(id); for (const k of kinds) document.removeEventListener(k, touch, true); document.removeEventListener('click', link, true); document.removeEventListener('visibilitychange', check); removeEventListener('focus', check) }
   }, [on])
   return ready
 }

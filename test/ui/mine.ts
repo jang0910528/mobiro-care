@@ -72,6 +72,16 @@ try {
     await p.goto(CHECK + '/bookings'); await card.locator('.mact.pay').click(); await p.locator('#pay').waitFor(); await p.waitForFunction(() => { const t = document.querySelector('#pay')!.getBoundingClientRect().top; return t >= 0 && t < innerHeight / 2 })
     await p.goto(CHECK + '/bookings'); await p.locator('.mact.report').first().click(); await p.waitForURL('**/report')
   }))
+  // 열어 두기만 한 화면도 새 버전이 올라오면 1분 안에, 누르면 바로 다시 열린다
+  for (const how of ['기다림', '누름']) {
+    const p = await page(390, 'ko'); await p.clock.install(); let opened = 0
+    await p.goto(CHECK + '/guide'); await p.locator('.howto').waitFor(); await p.waitForLoadState('networkidle')
+    p.on('request', (r: any) => { if (r.isNavigationRequest()) opened++ })
+    await p.route(CHECK + '/', (r: any) => r.fulfill({ contentType: 'text/html', body: '<script src="/assets/new.js"></script>' }))
+    await p.clock.fastForward(how === '누름' ? 11_000 : 61_000); if (how === '누름') await p.locator('.howto').click({ position: { x: 2, y: 2 } })
+    for (let i = 0; i < 30 && !opened; i++) await new Promise((ok) => setTimeout(ok, 100))
+    need(opened === 1, `새 버전이 저절로 열리지 않음(${how}): ${opened}번`); await p.context().close()
+  }
 } catch (e) { problems.push('중단: ' + (e as Error).message.slice(0, 600)) }
 await browser.close(); await db.end()
 console.log(problems.length ? `✖ 문제 ${problems.length}건\n${[...new Set(problems)].join('\n')}` : '✔ 문제 없음'); process.exit(problems.length ? 1 : 0)
