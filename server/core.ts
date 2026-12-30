@@ -42,16 +42,21 @@ export const q = async (sql: string, params: any[] = [], db: Db = pool) => (awai
 export const one = async (sql: string, params: any[] = [], db: Db = pool): Promise<Row | undefined> => (await db.query(sql, params)).rows[0]
 export async function tx<T>(fn: (db: Db) => Promise<T>): Promise<T> {
   const c = await pool.connect()
+  let broken: Error | undefined
+  const onError = (e: Error) => { broken = e }
+  c.on('error', onError) // DB가 연결을 끊어도 서버가 죽지 않게 한다
   try {
-    await c.query('BEGIN')
+    // 서버가 작업 중에 얼면(Vercel) 잡은 행이 계속 잠긴다. DB가 스스로 풀게 한다
+    await c.query(`BEGIN; SET LOCAL idle_in_transaction_session_timeout='30s'; SET LOCAL lock_timeout='15s'`)
     const r = await fn(c)
     await c.query('COMMIT')
     return r
   } catch (e) {
-    await c.query('ROLLBACK')
+    await c.query('ROLLBACK').catch((x) => { broken ??= x })
     throw e
   } finally {
-    c.release()
+    c.off('error', onError)
+    c.release(broken)
   }
 }
 

@@ -5,6 +5,7 @@ import { build } from './app.ts'
 import { runTranslations } from './check/ai.ts'
 import { runCheckJobs } from './check/jobs.ts'
 import { runJobs } from './customer.ts'
+import { keepAlive } from './keep-alive.ts'
 
 const app = await build({ logger: true })
 await app.ready()
@@ -12,6 +13,8 @@ let last = 0
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   const jobs = Date.now() - last > 60_000 ? (last = Date.now(), [runCheckJobs(), runJobs(), runTranslations()].map((p) => p.catch((e) => app.log.error(e, 'job failed')))) : []
   const sent = new Promise((ok) => res.once('close', ok).once('finish', ok))
+  const all = Promise.all([sent, ...jobs])
+  keepAlive(all)
   app.routing(req, res)
-  await Promise.all([sent, ...jobs])
+  await all
 }
