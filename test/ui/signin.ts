@@ -1,13 +1,13 @@
-// 고객 로그인(잘로·이메일)과 /check 주소 브라우저 시험. 서버에 test/fake-zalo.ts를 잘로 주소로 넣어야 한다: CHECK_URL, DEMO_PASSWORD
+// 고객 로그인(잘로·이메일)과 옛 주소 브라우저 시험. 서버에 test/fake-zalo.ts를 잘로 주소로 넣어야 한다: CHECK_URL, DEMO_PASSWORD
 import { createRequire } from 'node:module'
 const { chromium } = createRequire(import.meta.url)('playwright')
-const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000/check', PW = process.env.DEMO_PASSWORD!, OUT = process.env.SHOTS || 'test/ui/shots', ORIGIN = new URL(CHECK).origin
+const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', PW = process.env.DEMO_PASSWORD!, OUT = process.env.SHOTS || 'test/ui/shots', ORIGIN = new URL(CHECK).origin
 const browser = await chromium.launch(), problems: string[] = [], need = (ok: unknown, m: string) => { if (!ok) problems.push(m) }, stamp = Date.now()
 const open = async (width: number, lang = 'ko') => {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, locale: 'vi-VN', serviceWorkers: 'block' })
   await ctx.addInitScript((l: string) => localStorage.setItem('lang', l), lang)
   const p = await ctx.newPage(); p.setDefaultTimeout(9000); p.on('pageerror', (e: Error) => problems.push('JS 오류: ' + e.message))
-  p.on('request', (r: any) => { const u = new URL(r.url()); if (u.origin === ORIGIN && !u.pathname.startsWith('/check')) problems.push('/check 밖을 부름: ' + u.pathname) })
+  p.on('request', (r: any) => { const u = new URL(r.url()); if (u.origin === ORIGIN && /^\/check(\/|$)/.test(u.pathname)) problems.push('옛 주소를 부름: ' + u.pathname) })
   return p
 }
 const shot = async (p: any, name: string) => {
@@ -24,7 +24,7 @@ await Promise.all([
     await p.locator('.signin button[type=submit]').click(); await p.locator('.error', { hasText: lang === 'ko' ? '이미 가입된 이메일' : 'đã được đăng ký' }).waitFor()
     await p.locator('input[type=email]').fill(mail); await p.locator('.signin button[type=submit]').click(); await p.locator('.mecard', { hasText: 'Khách Mới' }).waitFor(); await shot(p, `${w}-me`)
     await p.locator('.menu button').first().click(); await p.locator('dialog input[type=tel], [role=dialog] input[type=tel]').fill('0905 999 888'); await p.locator('dialog button[type=submit], [role=dialog] button[type=submit]').click(); await p.locator('.toast:not(.bad)').waitFor()
-    need(await p.evaluate(async () => (await (await fetch('/check/api/me')).json()).user.contactPhone) === '+84905999888', '연락처가 바뀌지 않음'); await p.context().close()
+    need(await p.evaluate(async () => (await (await fetch('/api/me')).json()).user.contactPhone) === '+84905999888', '연락처가 바뀌지 않음'); await p.context().close()
   })),
   run('예약하던 중에 잘로로 가입하면 그 자리로 돌아와 신청한다', async () => {
     const p = await open(390); await p.context().setExtraHTTPHeaders({ 'x-zalo-id': String(stamp) })
@@ -39,7 +39,7 @@ await Promise.all([
   run('처음 쓰는 잘로를 쓰던 계정에 잇고, 다음에는 바로 들어온다', async () => {
     const p = await open(390), id = String(stamp + 7); await p.context().setExtraHTTPHeaders({ 'x-zalo-id': id }); await p.goto(CHECK + '/reports'); await p.locator('.state .btn').click(); await p.locator('.wbtn.zalo').click()
     await p.locator('.signin .link', { hasText: '이미 계정이' }).click(); await p.locator('input[type=email]').fill('khach2@demo.care'); await p.locator('input[type=password]').fill(PW); await p.locator('.signin button[type=submit]').click(); await p.locator('.toast', { hasText: '연결했습니다' }).waitFor()
-    const list = p.locator('.replist .job'); await list.first().waitFor(); await shot(p, 'reports'); const at = await list.first().getAttribute('href'); need(/^\/check\/bookings\/[\w-]+\/report$/.test(at), '리포트 링크가 다름: ' + at); await list.first().click(); await p.locator('.report').first().waitFor(); await p.context().close()
+    const list = p.locator('.replist .job'); await list.first().waitFor(); await shot(p, 'reports'); const at = await list.first().getAttribute('href'); need(/^\/bookings\/[\w-]+\/report$/.test(at), '리포트 링크가 다름: ' + at); await list.first().click(); await p.locator('.report').first().waitFor(); await p.context().close()
     const n = await open(390); await n.context().setExtraHTTPHeaders({ 'x-zalo-id': id }); await n.goto(CHECK + '/bookings?login'); await n.locator('.wbtn.zalo').click(); await n.locator('.mcard').first().waitFor(); await n.context().close()
   }),
   run('잘로 결과를 알리고, 준비 중이면 이메일로 안내한다', async () => {
@@ -57,7 +57,7 @@ await Promise.all([
   }),
 ])
 { // 옛 주소로 들어와도 새 주소가 열린다
-  const p = await browser.newPage(); for (const [a, z] of [['/', '/check'], ['/bookings', '/check/bookings'], ['/pro/working', '/check/expert/working'], ['/pro', '/check/expert']]) { await p.goto(ORIGIN + a); need(new URL(p.url()).pathname === z, `${a}가 ${p.url()}로 감`) }
+  const p = await browser.newPage(); for (const [a, z] of [['/check', '/'], ['/check/bookings', '/bookings'], ['/pro/working', '/expert/working'], ['/pro', '/expert']]) { await p.goto(ORIGIN + a); need(new URL(p.url()).pathname === z, `${a}가 ${p.url()}로 감`) }
 }
 await browser.close()
 console.log(problems.length ? `✖ 문제 ${problems.length}건\n` + [...new Set(problems)].join('\n') : '✔ 문제 없음')

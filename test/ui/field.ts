@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import pg from 'pg'
 import sharp from 'sharp'
 const { chromium } = createRequire(import.meta.url)('playwright')
-const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000/check', PW = process.env.DEMO_PASSWORD!
+const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', PW = process.env.DEMO_PASSWORD!
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL })
 const one = async (s: string, v: unknown[] = []) => (await db.query(s, v)).rows[0]
 const problems: string[] = []
@@ -116,12 +116,12 @@ await step('보내는 중에 로그아웃했다가 다시 들어와도 계속 �
   await e.goto(CHECK + '/expert/working'); await e.locator('.wcard', { hasText: 'Again' }).first().click(); await e.locator('.job, .when').first().waitFor()
   if (!e.url().includes('/inspect/')) await e.locator(`a[href$="/inspect/${G}"]`).first().click()
   await e.locator('.job', { hasText: '차량 확인' }).click()
-  await net({ hold: `PUT /check/api/check/pro/bookings/${G}/inspection` })
+  await net({ hold: `PUT /api/check/pro/bookings/${G}/inspection` })
   const put = e.waitForRequest((r: any) => r.method() === 'PUT'); await e.locator('input[name=odometer]').fill('70000'); await put
   // 새로고침 없이 앱 안에서만 이동한다
-  await e.evaluate(() => { history.pushState(null, '', '/check/expert/profile'); dispatchEvent(new PopStateEvent('popstate')) })
+  await e.evaluate(() => { history.pushState(null, '', '/expert/profile'); dispatchEvent(new PopStateEvent('popstate')) })
   await e.getByRole('button', { name: '로그아웃' }).click(); await login(); await e.waitForTimeout(2600); await net({})
-  await e.evaluate((x: string) => { history.pushState(null, '', '/check/expert/inspect/' + x + '/car'); dispatchEvent(new PopStateEvent('popstate')) }, G)
+  await e.evaluate((x: string) => { history.pushState(null, '', '/expert/inspect/' + x + '/car'); dispatchEvent(new PopStateEvent('popstate')) }, G)
   await e.locator('input[name=odometer]').fill('71000')
   need(await wait(async () => (await stored(G))?.info.odometer === 71000, 3000), '다시 들어온 뒤 휴대전화에 저장되지 않음')
 })

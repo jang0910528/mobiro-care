@@ -87,5 +87,5 @@ function Shell() {
     {!focus && <nav className="tabs" aria-label="Menu">{tabs.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={23} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav>}
   </div>
 }
-createRoot(document.getElementById('root')!).render(<StrictMode><Safe><AppProvider service="check"><BrowserRouter basename="/check"><Shell /></BrowserRouter></AppProvider></Safe></StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode><Safe><AppProvider service="check"><BrowserRouter><Shell /></BrowserRouter></AppProvider></Safe></StrictMode>)
 tidyWorker()

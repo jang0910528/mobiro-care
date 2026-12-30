@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { BASE, COOKIE, isCheck, need, text } from './http.ts'
+import { COOKIE, isCheck, need, text } from './http.ts'
 import { forgetCustomer } from './check/inspection.ts'
 import { forgetConsults } from './check/consult.ts'
 import { closeShares } from './check/share.ts'
@@ -169,7 +169,7 @@ export default async function (app: FastifyInstance) {
       const t = token(), contact = phone ?? await normalizePhone(id.phone, id.country).catch(() => null)
       await q('DELETE FROM mobiro_joins WHERE expires_at<now() OR mobiro_id=$1', [id.userId])
       await q(`INSERT INTO mobiro_joins (ticket_hash,mobiro_id,name,phone,contact_phone,country,expires_at) VALUES ($1,$2,$3,$4,$5,$6,now()+interval '15 minutes')`, [sha(t), id.userId, id.name, phone, contact, id.country])
-      reply.setCookie(JOIN, t, { httpOnly: true, sameSite: 'lax', secure: cfg.origin.startsWith('https'), path: BASE + '/api/auth', maxAge: 900 })
+      reply.setCookie(JOIN, t, { httpOnly: true, sameSite: 'lax', secure: cfg.origin.startsWith('https'), path: '/api/auth', maxAge: 900 })
     }
     return fail(409, 'signup_required')
   })
@@ -183,7 +183,7 @@ export default async function (app: FastifyInstance) {
       const taken = p.phone && await one('SELECT 1 FROM users WHERE phone=$1', [p.phone], db)
       await enroll(db, reply, { ...b, country: p.country }, { mobiro_user_id: p.mobiro_id, phone: taken ? null : p.phone, contact_phone: p.contact_phone })
     })
-    reply.clearCookie(JOIN, { path: BASE + '/api/auth' })
+    reply.clearCookie(JOIN, { path: '/api/auth' })
     return { ok: true }
   })
 

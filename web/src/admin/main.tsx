@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router'
 import ko from '../../../shared/i18n/ko.json'
 import vi from '../../../shared/i18n/vi.json'
-import { api, ApiError, AppProvider, BASE, isoDay, useAction, useApi, useApp, type Row } from '../lib.tsx'
+import { api, ApiError, AppProvider, isoDay, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Files, Form, ICON_NAMES, Lang, Load, Login, Sheet, Status, Timeline, type F } from '../ui.tsx'
 import { CheckAdmin } from './check.tsx'
 import { GroupSwitch, Menu } from './menu.tsx'
@@ -76,7 +76,7 @@ function ListView({ name }: { name: string }) {
   const [row, setRow] = useState<Row | null>(null)
   const put = (k: string, v: string) => setSp((o) => { const n = new URLSearchParams(o); v ? n.set(k, v) : n.delete(k); return n })
   const st = sp.get('status') ?? ''
-  return <><H title={t(c.title)}><a className="btn line" href={`${BASE}/api/admin/list/${name}?${s}&format=csv`} download>{t('csv')}</a></H>
+  return <><H title={t(c.title)}><a className="btn line" href={`/api/admin/list/${name}?${s}&format=csv`} download>{t('csv')}</a></H>
     <form className="filters" onSubmit={(e) => { e.preventDefault(); put('q', term) }}><input type="search" placeholder={t('search')} aria-label={t('search')} value={term} onChange={(e) => setTerm(e.target.value)} />{c.status && <select aria-label={t('f.status')} value={st} onChange={(e) => put('status', e.target.value)}><option value="">{t('all')}</option>{st.includes(',') && <option value={st}>{st.split(',').map((x) => t(`${c.status![0]}.${x}`)).join(' + ')}</option>}{c.status[1].map((x) => <option key={x} value={x}>{t(`${c.status![0]}.${x}`)}</option>)}</select>}<Btn type="submit" kind="line">{t('search')}</Btn></form>
     <Load q={q} empty={<p>{t('empty.data')}</p>}>{(d) => <div className="scroll"><table className="grid"><thead><tr>{c.cols.map((k) => <th key={k} className={NUM.includes(k) ? 'n' : ''}>{t('c.' + k)}</th>)}{c.Detail && <th />}</tr></thead><tbody>{d.map((r: Row) => <tr key={r.id}>{c.cols.map((k) => <td key={k} className={NUM.includes(k) ? 'n' : ''}><Cell k={k} r={r} ns={c.status?.[0]} />{k === c.cols[0] && r.is_test && <small className="muted"> {t('test')}</small>}</td>)}{c.Detail && <td><button type="button" className="link" onClick={() => setRow(r)}>{t('open_detail')}</button></td>}</tr>)}</tbody></table>{d.length === 300 && <p className="muted">{t('list.limit')}</p>}</div>}</Load>
     {row && c.Detail && <c.Detail id={row.id} row={row} close={() => setRow(null)} reload={q.reload} />}</>
@@ -194,4 +194,4 @@ function Shell() {
   if (!me || !['admin', 'super_admin'].includes(me.role)) return <div className="gate"><header><span className="logo">MOBIRO<span>Admin</span></span><Lang /></header><div className="panel narrow"><h1>{t('admin.login')}</h1>{me ? <><p>{t('err.forbidden')}</p><nav className="inline">{out}</nav></> : <Login emailOnly />}</div></div>
   return <div className="desk adm"><aside><span className="logo">MOBIRO<span>Admin</span></span><Menu /><div className="side"><Lang short />{out}</div></aside><main><GroupSwitch /><Routes><Route path="/" element={<Dashboard />} />{Object.keys(LIST).map((k) => <Route key={k} path={'/' + k} element={<ListView key={k} name={k} />} />)}<Route path="/check/*" element={<CheckAdmin />} /><Route path="/policies" element={<Policies />} />{['banners', 'notices', 'categories', 'regions'].map((k) => <Route key={k} path={'/' + k} element={<Content key={k} kind={k} />} />)}<Route path="/translations" element={<Translations />} /><Route path="/settings" element={<SettingsView />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></main><Elevate /></div>
 }
-createRoot(document.getElementById('root')!).render(<StrictMode><AppProvider><BrowserRouter basename={BASE + '/admin'}><Shell /></BrowserRouter></AppProvider></StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode><AppProvider><BrowserRouter basename="/admin"><Shell /></BrowserRouter></AppProvider></StrictMode>)

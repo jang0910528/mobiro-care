@@ -2,10 +2,6 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { AppError, cfg, fail, must, one, type Db } from './core.ts'
 import type { User } from './bookings.ts'
-import { timingSafeEqual } from 'node:crypto'
-import type { IncomingHttpHeaders } from 'node:http'
-import { BASE, mountOf } from '../shared/path.ts'
-export { BASE, mountOf, rewriteUrl } from '../shared/path.ts'
 
 declare module 'fastify' {
   interface FastifyRequest { user: User | null; tokenHash: string; elevated: boolean }
@@ -34,18 +30,13 @@ export async function shopOf(req: FastifyRequest, ownerOnly = false) {
   if (ownerOnly && shop.member_role !== 'owner') fail(403, 'forbidden')
   return { u, shop }
 }
-export const underCheck = (req: FastifyRequest) => mountOf(req.originalUrl) === BASE
-/** mobiro.co 서버가 넘겨준 요청인지 */
-export const forwarded = (h: IncomingHttpHeaders) => {
-  const a = Buffer.from(String(h['x-mobiro-key'] ?? '')), b = Buffer.from(cfg.proxyKey)
-  return !!b.length && a.length === b.length && timingSafeEqual(a, b)
+/** CHECK 주소(check.mobiro.co)로 온 요청인지. Care와 같은 서버를 쓰므로 주소로 가르고, 알림처럼 함께 쓰는 데이터도 이것으로 나눈다 */
+export const isCheck = (req: FastifyRequest) => !!cfg.checkOrigin && req.host === new URL(cfg.checkOrigin).host
+/** CHECK이 /check, /pro 아래에 있던 때의 주소면 지금 주소를 준다 */
+export const moved = (url: string) => {
+  const r = url.replace(/^\/check(?=\/|\?|$)/, '').replace(/^\/pro(?=\/|\?|$)/, '/expert')
+  return r === url ? '' : '/' + r.replace(/^[/\\]+/, '') // 다른 사이트(//…)로 새지 않게
 }
-/** 옛 주소의 경로를 /check 아래의 새 경로로 */
-export const moved = (url: string) => { const r = url.replace(/^\/pro(?=\/|\?|$)/, '/expert'); return BASE + (/^\/(\?|$)/.test(r) ? r.slice(1) : r) }
-/** /check를 쓰기 전의 CHECK 주소. 새 주소로 넘기고, 열어 둔 옛 창의 요청은 그대로 받는다 */
-export const oldCheck = (req: FastifyRequest) => !mountOf(req.originalUrl) && !!cfg.checkOrigin && cfg.checkOrigin !== cfg.origin && req.host === new URL(cfg.checkOrigin).host
-/** CHECK에서 온 요청인지. 알림처럼 함께 쓰는 데이터를 서비스별로 나눌 때 쓴다 */
-export const isCheck = (req: FastifyRequest) => !!cfg.checkOrigin && (underCheck(req) || oldCheck(req))
 /** 지역이 해당 서비스에서 운영 중인지 확인한다 */
 export async function regionFor(service: 'care' | 'check', id: number, db?: Db) {
   const r = await one('SELECT * FROM regions WHERE id=$1 AND active AND $2=ANY(services)', [id, service], db)

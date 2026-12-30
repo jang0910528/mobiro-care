@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { zaloOn } from './zalo.ts'
 import { z } from 'zod'
-import { BASE, idOf, uuid } from './http.ts'
+import { idOf, uuid } from './http.ts'
 import { checkOpen, cfg, localDate, must, one, pool, q, settings } from './core.ts'
 import { daySlots } from './bookings.ts'
 
@@ -26,7 +26,7 @@ export default async function (app: FastifyInstance) {
     translations: await q('SELECT key,lang,value FROM translations'),
     map: { tiles: cfg.mapTiles, attribution: cfg.mapAttribution },
     otp: !!cfg.smsUrl || cfg.otpEcho, zalo: zaloOn(), mobiro: { sso: !!cfg.ssoUrl, returnUrl: cfg.returnUrl },
-    check: { url: cfg.checkOrigin && cfg.checkOrigin + BASE, open: checkOpen(s) },
+    check: { url: cfg.checkOrigin, open: checkOpen(s) },
     }
   })
 

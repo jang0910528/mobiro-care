@@ -5,7 +5,7 @@ import { mkdirSync } from 'node:fs'
 import sharp from 'sharp'
 import { pool, q } from '../../server/core.ts'
 const { chromium } = createRequire(import.meta.url)('playwright')
-const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000/check', CARE = CHECK.replace(/check\.|\/check$/g, '')
+const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', CARE = CHECK.replace('check.', '')
 const PW = process.env.DEMO_PASSWORD!
 const OUT = process.env.SHOTS || 'test/ui/shots'
 mkdirSync(OUT, { recursive: true })
@@ -60,7 +60,7 @@ const jpg = async (i: number) => ({ name: `p${i}.jpg`, mimeType: 'image/jpeg', b
 const toast = (p: any) => p.locator('.toast:not(.bad)').first().waitFor()
 const e = await open(360)
 let id = '', path = ''
-const pack = async () => e.evaluate(async (x: string) => (await fetch(`/check/api/check/pro/bookings/${x}/inspection`)).json(), id)
+const pack = async () => e.evaluate(async (x: string) => (await fetch(`/api/check/pro/bookings/${x}/inspection`)).json(), id)
 /** 구역 하나를 채운다: 남은 일반 항목은 한 번에, 나머지는 하나씩 정상 */
 const fill = async () => {
   const rest = e.getByRole('button', { name: /모두 정상으로/ })
@@ -74,7 +74,7 @@ try {
     await q(`UPDATE check_bookings b SET vehicle=vehicle||'{"year":null,"fuel":null,"mileage":null}' FROM check_experts x JOIN users u ON u.id=x.user_id WHERE x.id=b.expert_id AND u.email='chuyengia2@demo.care' AND b.status='confirmed'`)
     await e.goto(CHECK + '/expert'); await login(e, 'chuyengia2@demo.care')
     await e.locator('.pcount').waitFor(); await e.goto(CHECK + '/expert/working'); await e.locator('.wcard', { hasText: 'Vios' }).first().click(); await e.getByRole('button', { name: '현장 준비' }).waitFor(); await check(e, 'i1-confirmed', true)
-    path = new URL(e.url()).pathname.replace('/check', ''); id = path.split('/').pop()!
+    path = new URL(e.url()).pathname; id = path.split('/').pop()!
     await e.getByRole('button', { name: '현장 준비' }).click(); await e.getByText('준비했습니다. 통신이 없어도').waitFor({ timeout: 15000 })
   })
   await step('통신 없이: 앱을 다시 열어 시작하고 답과 사진을 남긴다', async () => {
@@ -175,7 +175,7 @@ try {
     await e.goto(CHECK + '/expert/working?tab=done'); await e.locator('.ecard', { hasText: 'Vios' }).first().waitFor()
   })
   await step('두 언어와 화면 크기', async () => {
-    const [cs, es] = [await c.context().storageState(), await e.context().storageState()], B = new URL(link).pathname.replace('/check', '')
+    const [cs, es] = [await c.context().storageState(), await e.context().storageState()], B = new URL(link).pathname
     await Promise.all(([[320, 'vi'], [390, 'vi'], [768, 'ko'], [1280, 'ko']] as const).map(async ([w, lang]) => {
       for (const [who, state, urls] of [['c', cs, ['/', '/experts', B, B + '/report', '/example']], ['e', es, ['/expert', '/expert' + B, `/expert${B}/report`]]] as const) {
         const ctx = await browser.newContext({ viewport: { width: w, height: 800 }, storageState: state, serviceWorkers: 'block' })

@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 const { chromium } = createRequire(import.meta.url)('playwright')
-const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000/check', CARE = process.env.CARE_URL || 'http://localhost:4000'
+const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', CARE = process.env.CARE_URL || 'http://localhost:4000'
 const PW = process.env.DEMO_PASSWORD!, OUT = process.env.SHOTS || 'test/ui/shots'
 mkdirSync(OUT, { recursive: true })
 const browser = await chromium.launch(), problems: string[] = []
@@ -41,7 +41,7 @@ let id = '', link = ''
 try {
   await step('고객: 번역과 원문을 함께 보고 PDF를 받는다', async () => {
     await login(c, CHECK + '/bookings?login', 'khach2@demo.care')
-    id = await c.evaluate(async () => (await (await fetch('/check/api/check/bookings')).json()).find((b: any) => b.code === 'K-DEMO7').id)
+    id = await c.evaluate(async () => (await (await fetch('/api/check/bookings')).json()).find((b: any) => b.code === 'K-DEMO7').id)
     await c.goto(`${CHECK}/bookings/${id}/report`); await has(c, /앞 브레이크 패드가 30% 정도 남았습니다/, '번역'); await c.locator('.issue', { hasText: '앞 브레이크 패드' }).locator('summary').click(); await has(c, /원문: Má phanh trước còn khoảng 30%/, '원문'); await has(c, /전문가가 쓴 원문이 우선합니다/, '번역 안내'); await check(c, 'x1-report')
     const [d] = await Promise.all([c.waitForEvent('download'), c.getByRole('button', { name: 'PDF 저장' }).click()])
     need(d.suggestedFilename() === 'mobiro-check-K-DEMO7.pdf', 'PDF 이름 ' + d.suggestedFilename()); await d.saveAs(`${OUT}/x1.pdf`)

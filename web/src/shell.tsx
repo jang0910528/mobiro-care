@@ -1,7 +1,7 @@
 import { ArrowLeft, Bell } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { api, BASE, useApi, useApp, type Row } from './lib.tsx'
+import { api, useApi, useApp, type Row } from './lib.tsx'
 import { Lang, Load, Login, Notifications } from './ui.tsx'
 
 /** sub를 주면 위에는 로고를, 본문 첫머리에 제목과 설명을 놓는다 */
@@ -16,13 +16,13 @@ export function Page({ title, children, back = true, action, sub }: { title: str
 export function Auth({ children, why }: { children: ReactNode; why?: string }) {
   const { me, t } = useApp()
   if (me) return children
-  return <Page title={t('login')}><div className="pad narrow"><p className="lead">{t(why ?? 'login.why')}</p><Login legal={BASE + '/legal'} /><Lang /></div></Page>
+  return <Page title={t('login')}><div className="pad narrow"><p className="lead">{t(why ?? 'login.why')}</p><Login legal="/legal" /><Lang /></div></Page>
 }
 /** 알림 링크. 고객 화면과 전문가 화면은 서로 다른 앱이라 건너갈 때는 새로 연다 */
 function Go({ to, children }: { to: string; children: ReactNode }) {
   // 저장된 링크에서 /pro로 시작하는 것은 전문가 화면이다
-  const here = /^\/check\/expert(\/|$)/.test(location.pathname), pro = /^\/pro(\/|$)/.test(to), at = pro ? to.slice(4) : to
-  return here === pro ? <Link to={at || '/'}>{children}</Link> : <a href={BASE + (pro ? '/expert' : '') + at}>{children}</a>
+  const here = /^\/expert(\/|$)/.test(location.pathname), pro = /^\/pro(\/|$)/.test(to), at = pro ? to.slice(4) : to
+  return here === pro ? <Link to={at || '/'}>{children}</Link> : <a href={(pro ? '/expert' : '') + at}>{children}</a>
 }
 export function Alerts() {
   const { t, refresh } = useApp()

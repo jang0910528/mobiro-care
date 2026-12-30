@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module'
 import { tidy } from './pro-data.ts'
 const { chromium } = createRequire(import.meta.url)('playwright')
-const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000/check', PW = process.env.DEMO_PASSWORD!, OUT = process.env.SHOTS
+const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', PW = process.env.DEMO_PASSWORD!, OUT = process.env.SHOTS
 const browser = await chromium.launch(), problems: string[] = []
 const need = (ok: unknown, msg: string) => { if (!ok) problems.push(msg) }
 const flat = (s: string) => s.replace(/\s+/g, ' ').trim()
@@ -12,7 +12,7 @@ const open = async (width: number, lang = 'ko', jobs = data.all) => {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, locale: 'vi-VN', serviceWorkers: 'block' })
   await ctx.addInitScript((l: string) => { try { localStorage.setItem('lang', l) } catch {} }, lang)
   const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', (e: Error) => problems.push('JS 오류: ' + e.message)); await p.goto(CHECK + '/expert')
-  need(await p.evaluate(async ([email, password]: string[]) => (await fetch('/check/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'mobiro' }, body: JSON.stringify({ email, password }) })).ok, ['chuyengia3@demo.care', PW]), '로그인')
+  need(await p.evaluate(async ([email, password]: string[]) => (await fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'mobiro' }, body: JSON.stringify({ email, password }) })).ok, ['chuyengia3@demo.care', PW]), '로그인')
   const seen = { list: 0 }
   await p.route(/\/api\/check\/pro\/bookings$/, (r: any) => { seen.list++; return r.fulfill({ json: jobs }) })
   await p.route(/\/api\/check\/pro\/history/, (r: any) => { const w = new URL(r.request().url()).searchParams.get('q') ?? ''; return r.fulfill({ json: { more: false, rows: jobs.filter((b) => !w || [b.code, b.vehicle.model, b.user_name].join(' ').toLowerCase().includes(w.toLowerCase())) } }) })
@@ -34,7 +34,7 @@ const rgb = (l: any, k: string) => l.evaluate((e: Element, k: string) => getComp
 await Promise.all([
   run('홈: 인증 마크, 네 칸, 정렬 단추와 카드', async () => {
     const { p } = await open(390); await p.goto(CHECK + '/expert/?tab=new'); await p.locator('.ecard').first().waitFor(); await look(p, 'home')
-    need(/^\/check\/experts\//.test(await p.locator('.pid h2 .pmark').getAttribute('href')), '인증 마크가 공개 프로필로 가지 않음'); need(!(await p.getByText('MOBIRO 인증').count()), '없애기로 한 인증 단추가 남음')
+    need(/^\/experts\//.test(await p.locator('.pid h2 .pmark').getAttribute('href')), '인증 마크가 공개 프로필로 가지 않음'); need(!(await p.getByText('MOBIRO 인증').count()), '없애기로 한 인증 단추가 남음')
     need((await p.locator('.phero .pcard').boundingBox()).height < 112, '프로필 카드가 높음')
     need(await rgb(p.locator('.pcount [aria-selected=true]'), 'border-top-color') === 'rgb(49, 95, 245)', '고른 칸의 테두리가 브랜드 색이 아님')
     need((await p.locator('.pcount button svg').evaluateAll((l: Element[]) => l.map((x) => getComputedStyle(x).color))).join('|') === 'rgb(49, 95, 245)|rgb(245, 158, 11)|rgb(16, 185, 129)|rgb(100, 116, 139)', '칸 아이콘 색이 다름')
@@ -78,7 +78,7 @@ await Promise.all([
     need(await p.getByRole('tab', { name: '전체 이력', selected: true }).count() && await p.getByLabel('검색').inputValue() === 'Khách', '돌아오면 탭이나 검색어가 바뀜'); const z = await p.evaluate(() => scrollY); need(y > 500 && Math.abs(z - y) < 3, `돌아오면 자리가 바뀜: ${y} → ${z}`); await p.context().close()
   }),
   run('정산 관리: 정산 예정금액과 계좌 이름표', async () => {
-    const { p } = await open(390); const real = await p.evaluate(async () => (await fetch('/check/api/check/pro/payouts')).json())
+    const { p } = await open(390); const real = await p.evaluate(async () => (await fetch('/api/check/pro/payouts')).json())
     for (const [state, name, notice] of [['waiting', '인증 대기', 0], ['ok', '인증 완료', 0], ['rejected', '재등록 필요', 1]] as const) {
       await p.unroute(/expert\/payouts$/); await p.route(/\/api\/check\/pro\/payouts$/, (r: any) => r.fulfill({ json: { ...real, bank: { ...real.bank, bin: real.bank.bin ?? '970436', account: '00112233', state, note: state === 'rejected' ? '이름이 다릅니다' : '' }, waiting: state === 'ok' ? [] : real.waiting, history: state === 'ok' ? [] : real.history } }))
       await p.goto(CHECK + '/expert/payouts'); await p.locator('.pacct').waitFor(); const t = flat(await p.locator('.payday').innerText()); need(/^정산 예정금액 [\d.]+ ₫ 정산 예정일 .+\*\*\*\*2233 /.test(t) && t.endsWith(name), '정산 카드가 다름: ' + t); need(await p.locator('main > .next').count() === notice, `${name}인데 안내가 ${notice ? '없음' : '겹침'}`); await look(p, 'pay-' + state)

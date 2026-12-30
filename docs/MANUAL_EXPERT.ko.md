@@ -1,6 +1,6 @@
 # CHECK 전문가 매뉴얼
 
-주소는 `mobiro.co/check/expert`이고, 신규 신청은 `mobiro.co/check/expert/apply`입니다.
+주소는 `check.mobiro.co/expert`이고, 신규 신청은 `check.mobiro.co/expert/apply`입니다.
 
 ## 시작하기
 

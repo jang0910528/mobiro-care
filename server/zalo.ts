@@ -5,9 +5,9 @@ import { createHash, createHmac } from 'node:crypto'
 import { z } from 'zod'
 import { consents, enroll, normalizePhone, startSession } from './auth.ts'
 import { audit, cfg, fail, one, q, safeEq, sha, token, tx } from './core.ts'
-import { BASE, isCheck, need } from './http.ts'
+import { isCheck, need } from './http.ts'
 
-const STATE = 'zalo_state', LINK = 'zalo_link', MINUTES = 15, PATH = BASE + '/api/auth'
+const STATE = 'zalo_state', LINK = 'zalo_link', MINUTES = 15, PATH = '/api/auth'
 const put = (reply: FastifyReply, name: string, value: string) => reply.setCookie(name, value, { httpOnly: true, sameSite: 'lax', secure: cfg.origin.startsWith('https'), path: PATH, maxAge: MINUTES * 60 })
 const drop = (reply: FastifyReply, name: string) => reply.clearCookie(name, { path: PATH })
 export const zaloOn = () => !!cfg.zalo.id && !!cfg.zalo.secret
@@ -34,9 +34,9 @@ async function whoIs(req: FastifyRequest, code: string, verifier: string) {
 const home = (from: string, result: string) => {
   const u = new URL(from === 'new' ? '/expert/apply' : from.startsWith('to') ? Buffer.from(from.slice(2), 'base64url').toString() : '/expert', 'http://x')
   if (result) u.searchParams.set('zalo', result)
-  return BASE + u.pathname + u.search
+  return '/' + u.pathname.replace(/^\/+/, '') + u.search // 다른 사이트(//…)로 새지 않게
 }
-/** 고객이 보던 주소. 늘 /check 뒤에 붙으므로 다른 사이트로 가지 않는다 */
+/** 고객이 보던 주소. 늘 이 사이트의 경로로만 쓰므로 다른 사이트로 가지 않는다 */
 const place = (to: string) => 'to' + Buffer.from(/^\/(?![/\\])[\w\-/?=&%.~]{0,300}$/.test(to) ? to : '/me').toString('base64url')
 const pending = (t = '') => one('SELECT zalo_id, name FROM zalo_links WHERE ticket_hash=$1 AND expires_at>now()', [sha(t)])
 

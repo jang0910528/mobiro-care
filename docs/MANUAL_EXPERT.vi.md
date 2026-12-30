@@ -1,6 +1,6 @@
 # Hướng dẫn cho chuyên gia CHECK
 
-Truy cập `mobiro.co/check/expert`. Đăng ký chuyên gia mới tại `mobiro.co/check/expert/apply`.
+Truy cập `check.mobiro.co/expert`. Đăng ký chuyên gia mới tại `check.mobiro.co/expert/apply`.
 
 ## Bắt đầu
 

@@ -2,7 +2,7 @@
 import { Mail } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
-import { api, BASE, useApp, type ApiError, type Row } from '../lib.tsx'
+import { api, useApp, type ApiError, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { Form, joinFields, Lang, Login, type F } from '../ui.tsx'
 
@@ -41,7 +41,7 @@ export function SignIn() {
     try { await api('POST', '/auth/zalo/link'); toast(t('cp.wel_zalo_linked')) } catch (e) { const c = (e as ApiError).code; toast(t(c === 'ticket_expired' ? 'ck.si_expired' : 'err.' + c), true) }
   }
   const name: F = { k: 'name', label: t('f.name'), req: true, auto: 'name' }, phone: F = { k: 'phone', label: t('cp.wel_phone'), type: 'tel', req: true, auto: 'tel', hint: t('ck.si_phone_d') }
-  const foot = <a className="link" href={BASE + '/legal'} target="_blank" rel="noopener">{t('consent.read')}</a>
+  const foot = <a className="link" href="/legal" target="_blank" rel="noopener">{t('consent.read')}</a>
   const other = <button type="button" className="link" onClick={reset}>{t('cp.wel_other')}</button>
   const have = <button type="button" className="link" onClick={() => { setNote(''); setOn('mail') }}>{t('ck.si_have')}</button>
   const mark = <span className="zmark" aria-hidden>Zalo</span>
@@ -49,7 +49,7 @@ export function SignIn() {
     {on === 'mail' ? <>{wait?.by === 'zalo' && <p className="note">{t('ck.si_link', { name: wait.name })}</p>}<Login emailOnly done={link} />{!wait && <button type="button" className="link" onClick={() => setOn('join')}>{t('ck.si_join')}</button>}{other}</>
       : wait ? <><p className="note">{t(`ck.si_${wait.by}`, { name: wait.name })}</p><Form key={wait.by} submit={t('signup')} init={{ lang, name: wait.name === 'Zalo' ? '' : wait.name }} fields={[name, ...(wait.by === 'zalo' ? [phone] : []), ...joinFields(t)]} foot={foot} onSubmit={join(`/auth/${wait.by}/signup`)} />{wait.by === 'zalo' && have}{other}</>
       : on === 'join' ? <><h2>{t('ck.si_join')}</h2><Form key="join" submit={t('signup')} init={{ lang }} fields={[name, { k: 'email', label: t('f.email'), type: 'email', req: true, auto: 'username' }, { k: 'password', label: t('f.password'), type: 'password', req: true, auto: 'new-password', hint: t('password_hint') }, phone, ...joinFields(t)]} foot={foot} onSubmit={join('/auth/email/signup')} />{have}{other}</>
-      : <>{boot.zalo ? <a className="wbtn zalo" href={`${BASE}/api/auth/zalo?to=${encodeURIComponent(here.pathname + here.search)}`}>{mark}{t('cp.wel_zalo')}</a> : <button type="button" className="wbtn zalo" onClick={() => setNote(NOTE.off!)}>{mark}{t('cp.wel_zalo')}</button>}
+      : <>{boot.zalo ? <a className="wbtn zalo" href={`/api/auth/zalo?to=${encodeURIComponent(here.pathname + here.search)}`}>{mark}{t('cp.wel_zalo')}</a> : <button type="button" className="wbtn zalo" onClick={() => setNote(NOTE.off!)}>{mark}{t('cp.wel_zalo')}</button>}
         <button type="button" className="wbtn" onClick={() => { setNote(''); setOn('mail') }}><Mail size={26} strokeWidth={1.8} aria-hidden />{t('cp.wel_mail')}</button>
         <p className="sifirst">{t('ck.si_first')} <button type="button" className="link" onClick={() => { setNote(''); setOn('join') }}>{t('ck.si_join')}</button></p></>}</div>
 }

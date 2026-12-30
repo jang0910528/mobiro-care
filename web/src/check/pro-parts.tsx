@@ -2,7 +2,7 @@
 import { BadgeCheck, RotateCw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { BASE, useApp, type Row } from '../lib.tsx'
+import { useApp, type Row } from '../lib.tsx'
 import { ApplyHow, ProfileForm } from './Apply.tsx'
 import { Face } from './Experts.tsx'
 import { groupOf, JobCard, todoOf } from './ProCard.tsx'
@@ -14,7 +14,7 @@ export const Banner = ({ e }: { e: Row }) => {
 /** 얼굴, 이름, 경력과 인증. 홈과 내 정보가 함께 쓴다 */
 export function Who({ e, photo, regions }: { e: Row; photo?: string; regions?: number }) {
   const { t, me } = useApp()
-  return <div className="pid"><Face e={{ photo }} /><div><h2><span>{me!.name}</span>{e.status === 'approved' && <a className="pmark" href={`${BASE}/experts/${e.id}`} aria-label={t('cp.h_public')} title={t('verified')}><BadgeCheck size={24} aria-hidden /></a>}</h2><p><span>{t('cp.h_job', { n: e.career_years })}</span>{regions != null && <span>{t('cp.h_regions', { n: regions })}</span>}</p></div></div>
+  return <div className="pid"><Face e={{ photo }} /><div><h2><span>{me!.name}</span>{e.status === 'approved' && <a className="pmark" href={`/experts/${e.id}`} aria-label={t('cp.h_public')} title={t('verified')}><BadgeCheck size={24} aria-hidden /></a>}</h2><p><span>{t('cp.h_job', { n: e.career_years })}</span>{regions != null && <span>{t('cp.h_regions', { n: regions })}</span>}</p></div></div>
 }
 /** 새로고침. 바뀐 것이 없어도 눌린 줄 알도록 아이콘이 한 바퀴 돈다 */
 export function Renew({ go, label, line }: { go: () => void; label: string; line?: boolean }) {

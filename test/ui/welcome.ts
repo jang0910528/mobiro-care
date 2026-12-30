@@ -2,7 +2,7 @@
 // 잘로 왕복은 가짜 Zalo(node test/fake-zalo.ts 4556)를 서버에 연결해 띄웠을 때만 본다
 import { createRequire } from 'node:module'
 const { chromium } = createRequire(import.meta.url)('playwright')
-const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000/check', PW = process.env.DEMO_PASSWORD!
+const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', PW = process.env.DEMO_PASSWORD!
 const boot = await (await fetch(CHECK.replace('check.localhost', 'localhost') + '/api/bootstrap?service=check')).json()
 const browser = await chromium.launch(), problems: string[] = []
 const need = (ok: unknown, msg: string) => { if (!ok) problems.push(msg) }
@@ -31,7 +31,7 @@ await Promise.all([
     await p.locator('.wbtn').nth(1).click(); await p.locator('input[type=email]').waitFor(); need(!(await p.locator('.note.warn').count()) && !(await p.locator('input[type=tel]').count()), '이메일 화면에 다른 것이 섞임'); await shot(p, `${w}-mail`)
     await p.locator('.wform > .link').click(); await p.locator('.wbtn').first().waitFor()
     await p.locator('.welcome .pseg button').nth(1).click(); await p.locator('.steps').waitFor(); need(await p.locator('.wbtn').count() === 1 && !(await p.locator('.welcome input').count()), '신규 신청에 잘로가 아닌 방법이 있음'); await p.locator('.wbtn.zalo').click(); await p.locator('.note.warn').waitFor(); await shot(p, `${w}-new`)
-    await p.locator('.wback').click(); await p.waitForURL((u: URL) => !u.pathname.startsWith('/check/expert')); await p.context().close()
+    await p.locator('.wback').click(); await p.waitForURL((u: URL) => !u.pathname.startsWith('/expert')); await p.context().close()
   })),
   run('이메일로 로그인하면 홈이 열린다', async () => { const p = await open(390); await p.goto(CHECK + '/expert'); await p.locator('.wbtn').nth(1).click(); await mail(p, 'chuyengia1@demo.care'); await p.locator('.pcount').waitFor(); await p.context().close() }),
   run('잘로 결과 안내는 새로고침하면 사라진다', async () => {

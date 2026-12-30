@@ -18,7 +18,7 @@
 
 ### MOBIRO CHECK 고객 앱
 
-같은 방식입니다. MOBIRO에 로그인한 회원이 CHECK을 누르면 `https://mobiro.co/check#mobiro_code=<코드>`를 엽니다. `/check/bookings#mobiro_code=…`처럼 다른 화면을 바로 열어도 됩니다.
+같은 방식입니다. MOBIRO에 로그인한 회원이 CHECK을 누르면 `https://check.mobiro.co/#mobiro_code=<코드>`를 엽니다. `/bookings#mobiro_code=…`처럼 다른 화면을 바로 열어도 됩니다.
 
 - MOBIRO에 로그인하지 않았으면 코드 없이 엽니다. CHECK은 로그인 안내를 보여 줍니다.
 - MOBIRO에서 로그아웃하거나 계정을 바꾸면 MOBIRO 앱이 WebView의 CHECK 쿠키도 지워야 합니다. 그러지 않으면 앞사람의 CHECK 로그인이 남습니다.

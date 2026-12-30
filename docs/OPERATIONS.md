@@ -16,12 +16,12 @@
 | 이름 | 필수 | 설명 |
 |---|---|---|
 | `PUBLIC_ORIGIN` | 예 | 서비스 주소. 변경 요청의 출처 검사와 보안 쿠키에 사용 |
-| `CHECK_ORIGIN` | CHECK 운영에 필요 | CHECK이 열리는 주소의 앞부분. 화면은 그 뒤의 `/check`에 있다(예: `https://mobiro.co`이면 `https://mobiro.co/check`). 비우면 CHECK가 꺼짐. Docker 구성에서는 `CHECK_DOMAIN`으로 자동 설정 |
+| `CHECK_ORIGIN` | CHECK 운영에 필요 | CHECK이 열리는 주소(예: `https://check.mobiro.co`). Care 주소와 달라야 한다. 비우면 CHECK가 꺼짐. Docker 구성에서는 `CHECK_DOMAIN`으로 자동 설정 |
 | `DATABASE_URL` | 예 | PostgreSQL 접속 주소 |
 | `APP_SECRET` | 예 | 32자 이상. 짧으면 운영 모드에서 시작하지 않음 |
 | `UPLOAD_DIR` | 예 | 업로드 폴더. 반드시 영구 디스크 |
 | `SMS_WEBHOOK_URL`, `SMS_WEBHOOK_TOKEN` | 고객 가입에 필요 | 아래 참고 |
-| `ZALO_APP_ID`, `ZALO_APP_SECRET` | 고객과 전문가의 잘로 로그인에 필요 | developers.zalo.me에서 앱을 만들고 Callback URL에 `<CHECK_ORIGIN>/check/api/auth/zalo/callback`을 등록. 비우면 단추를 눌렀을 때 준비 중으로 안내. 실제 Zalo 서버와는 아직 시험하지 않았으므로 켠 뒤 로그인과 연결을 한 번씩 확인 |
+| `ZALO_APP_ID`, `ZALO_APP_SECRET` | 고객과 전문가의 잘로 로그인에 필요 | developers.zalo.me에서 앱을 만들고 Callback URL에 `<CHECK_ORIGIN>/api/auth/zalo/callback`을 등록. 비우면 단추를 눌렀을 때 준비 중으로 안내. 실제 Zalo 서버와는 아직 시험하지 않았으므로 켠 뒤 로그인과 연결을 한 번씩 확인 |
 | `MAP_TILE_URL`, `MAP_ATTRIBUTION` | 권장 | 상용 지도 타일 주소와 출처 표기 |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | AI를 쓸 때 | 비우면 AI 초안과 번역이 보이지 않음. 모델은 기본값이 없음 |
 | `MOBIRO_*` | 아니요 | [연동 안내](MOBIRO_INTEGRATION.md) |
@@ -39,23 +39,19 @@ Authorization: Bearer <SMS_WEBHOOK_TOKEN>
 **설정하지 않으면 운영환경에서 신규 가입이 불가능합니다.** 화면에는 발송할 수 없다는 안내가 나옵니다.
 
 
-## mobiro.co 뒤에 붙이기
+## 주소
 
-mobiro.co는 Cloudflare Pages(`mobiro-app-live`)에서 열립니다. `/check`(고객·전문가·관리자)와 `/care`(정비예약)만 Worker `mobiro-check`(`deploy/cloudflare-worker.js`)가 받아 이 앱으로 넘깁니다. 모비로 앱과 DNS는 바꾸지 않습니다.
-
-| 곳 | 값 |
+| 주소 | 화면 |
 |---|---|
-| Worker 경로(Routes) | `mobiro.co/check*`, `mobiro.co/care*`. `mobiro.co/check`로 적으면 `/check?…`가 빠진다. `/checkin`처럼 이 앱 것이 아닌 주소는 Worker가 그대로 모비로로 보낸다 |
-| Worker 변수 `APP` | 이 앱의 주소(`https://mobiro-check.vercel.app`) |
-| Worker 비밀값 `PROXY_KEY` | 앱의 `PROXY_KEY`와 같은 긴 임의 값 |
-| 앱의 `CHECK_ORIGIN` | `https://mobiro.co`. 변경 요청의 출처를 이 값으로 확인한다 |
+| `check.mobiro.co` | CHECK 고객. 전문가는 `/expert`, 관리자는 `/admin` |
+| `care.mobiro.co` | 정비예약(Care) 고객. 정비업체는 `/partner`, 관리자는 `/admin` |
 
-- `PROXY_KEY`를 넣으면 앱 주소로 바로 들어온 사람은 mobiro.co의 같은 화면으로 갑니다. `PUBLIC_ORIGIN`에서는 Care와 관리자를 앞자리 없이도 엽니다(점검용).
-- 접속자의 IP는 열쇠가 맞을 때만 Worker가 알려 준 값을 씁니다. 로그인 횟수 제한과 감사 기록에 쓰입니다.
-- 모비로 앱의 쿠키는 이 앱으로 넘기지 않습니다. 다만 같은 주소라서 두 앱의 화면 코드는 서로의 브라우저 저장소를 읽을 수 있습니다.
-- **되돌리기**: Worker 경로 두 개를 지우면 `mobiro.co/check`와 `mobiro.co/care`는 바로 예전처럼 모비로 앱이 받습니다. 이 앱은 `PROXY_KEY`를 비우고 `CHECK_ORIGIN`을 앱 주소로 되돌려 다시 배포합니다.
-- Cloudflare 무료 요금제의 Worker는 하루 10만 요청까지입니다. 화면 하나를 처음 열 때 파일 여러 개를 부르므로 이용자가 늘면 유료로 바꿉니다.
-- Zalo 앱의 Callback URL은 `https://mobiro.co/check/api/auth/zalo/callback`입니다.
+- 두 주소는 같은 서버로 들어오고, 서버는 주소를 보고 CHECK과 Care를 가릅니다(`isCheck`).
+- DNS는 Cloudflare의 `mobiro.co`에 CNAME `check`, `care`를 Vercel로 향하게 두고 프록시를 끕니다(DNS only). 모비로 앱이 쓰는 기록과 `mobiro.co` 자체는 건드리지 않습니다.
+- `mobiro.co/…` 뒤에 붙이지 않는 이유: 모비로 앱이 `mobiro.co`의 모든 링크를 자기 것으로 등록해 두어, 메신저에서 누르면 모비로 앱이 열립니다.
+- 로그인은 주소마다 따로입니다. 회원 계정은 함께 씁니다.
+- `/check/…`, `/pro/…` 아래에 있던 옛 화면 주소는 CHECK 주소에서 지금 주소로 넘깁니다.
+- Zalo 앱의 Callback URL은 `https://check.mobiro.co/api/auth/zalo/callback`입니다.
 
 이메일 가입은 메일 주소의 주인인지 확인하지 않고, 비밀번호를 잊었을 때 다시 정하는 기능도 아직 없습니다. 둘 다 메일 발송이 필요하므로 정식 운영 전에 붙입니다.
 

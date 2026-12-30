@@ -1,7 +1,7 @@
 import { Calendar, CalendarDays, CarFront, Check, ChevronDown, ChevronRight, ClipboardCheck, Engine, UserRound, UsersRound, Wallet, Zap } from 'lucide-react'
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { BASE, isoDay, useApi, useApp, type Row } from '../lib.tsx'
+import { isoDay, useApi, useApp, type Row } from '../lib.tsx'
 import { Page, BellLink } from '../shell.tsx'
 import { Btn, Lang, Load, Stars } from '../ui.tsx'
 import { Brands, Face } from './Experts.tsx'
@@ -139,7 +139,7 @@ export default function Home() {
       <section><h2>{t('ck.looks')}</h2><CarParts /></section>
       <div className="faq"><h2>{t('ck.faq')}</h2><section>{[1, 2, 3, 4, 5].map((n) => <details key={n}><summary>{t(`ck.q${n}`)}<ChevronDown size={22} strokeWidth={1.8} aria-hidden /></summary><p>{t(`ck.a${n}`)}</p></details>)}</section></div>
     </div>
-    <footer className="cfoot"><Link to="/guide">{t('ck.guide')}</Link><Link to="/support">{t('support')}</Link><Link to="/legal">{t('legal')}</Link><a href={`${BASE}/expert`}>{t('ck.for_experts')}</a></footer>
+    <footer className="cfoot"><Link to="/guide">{t('ck.guide')}</Link><Link to="/support">{t('support')}</Link><Link to="/legal">{t('legal')}</Link><a href={`/expert`}>{t('ck.for_experts')}</a></footer>
   </main>
 }
 /** 취소 시점별 환불. 입금 전 확인 화면과 환불 규정 화면이 함께 쓴다 */

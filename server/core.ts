@@ -18,8 +18,6 @@ export const cfg = {
   uploads: env.UPLOAD_DIR || './uploads',
   secret: env.APP_SECRET || '',
   smsUrl: env.SMS_WEBHOOK_URL || '', smsToken: env.SMS_WEBHOOK_TOKEN || '',
-  /** mobiro.co 서버가 /check를 넘길 때 붙이는 열쇠(deploy/cloudflare-worker.js). 넣으면 앱 주소로 바로 들어온 사람은 mobiro.co/check로 보낸다 */
-  proxyKey: env.PROXY_KEY || '',
   /** 시험용 사이트의 접속 암호. 실제 운영에서는 비운다 */
   accessCode: env.ACCESS_CODE || '',
   /** 디스크가 남지 않는 서버에서는 파일을 DB에 보관하고 디스크는 임시로만 쓴다 */

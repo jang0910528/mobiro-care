@@ -1,4 +1,3 @@
-import { mountOf } from '../../shared/path.ts'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useUpdate } from './update.ts'
 import ko from '../../shared/i18n/ko.json'
@@ -11,8 +10,6 @@ export class ApiError extends Error {
   fields: string[]
   constructor(code: string, fields: string[] = []) { super(code); this.code = code; this.fields = fields }
 }
-/** CHECK 화면은 /check 아래에 있고, 서버 요청도 그 아래로 보낸다. Care 화면에서는 빈 값이다 */
-export const BASE = mountOf(location.pathname)
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** 조회는 통신 실패 시 두 번 더 시도한다. 변경 요청은 자동 재시도하지 않는다(중복 처리 방지 키가 있는 화면에서 사용자가 다시 누른다). */
@@ -21,7 +18,7 @@ export async function api<T = any>(method: string, path: string, body?: unknown)
   for (let i = 0; ; i++) {
     let r: Response
     try {
-      r = await fetch(BASE + '/api' + path, { method, credentials: 'same-origin', signal: AbortSignal.timeout(body instanceof FormData ? 120_000 : 15_000), headers: body && !(body instanceof FormData) ? { 'content-type': 'application/json' } : {}, body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined })
+      r = await fetch('/api' + path, { method, credentials: 'same-origin', signal: AbortSignal.timeout(body instanceof FormData ? 120_000 : 15_000), headers: body && !(body instanceof FormData) ? { 'content-type': 'application/json' } : {}, body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined })
     } catch {
       if (i + 1 < tries) { await wait(500 * (i + 1)); continue }
       throw new ApiError('network')
@@ -48,7 +45,7 @@ export async function upload(kind: string, file: File): Promise<{ id: string; mi
   f.append('file', await lighter(file), file.name)
   return api('POST', `/files?kind=${kind}`, f)
 }
-export const fileUrl = (id: string) => `${BASE}/api/files/${id}`
+export const fileUrl = (id: string) => `/api/files/${id}`
 
 type App = {
   lang: Lang; setLang: (l: Lang) => void
