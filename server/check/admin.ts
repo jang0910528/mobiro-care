@@ -34,14 +34,14 @@ export default async function (app: FastifyInstance) {
   app.get('/api/admin/check/experts', async (req) => {
     need(req, ...A)
     const f = filters.parse(req.query)
-    return q(`SELECT e.id,u.name,u.phone,e.status,e.career_years,e.is_test,e.created_at,
+    return q(`SELECT e.id,u.name,coalesce(u.phone,u.contact_phone) AS phone,e.status,e.career_years,e.is_test,e.created_at,
         (SELECT string_agg(g.name_vi, ', ' ORDER BY g.sort) FROM check_expert_regions r JOIN regions g ON g.id=r.region_id WHERE r.expert_id=e.id) AS regions
-      FROM check_experts e JOIN users u ON u.id=e.user_id WHERE ($1::text IS NULL OR u.name ILIKE $1 OR u.phone ILIKE $1) AND ($2='' OR e.status=ANY(string_to_array($2,',')))
+      FROM check_experts e JOIN users u ON u.id=e.user_id WHERE ($1::text IS NULL OR u.name ILIKE $1 OR u.phone ILIKE $1 OR u.contact_phone ILIKE $1) AND ($2='' OR e.status=ANY(string_to_array($2,',')))
       ORDER BY (e.status IN ('applied','reviewing')) DESC, e.created_at DESC LIMIT 300`, [like(f.q), f.status])
   })
   app.get('/api/admin/check/experts/:id', async (req) => {
     const u = need(req, ...A)
-    const e = must(await one('SELECT e.*, u.name, u.phone FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1', [idOf(req)]))
+    const e = must(await one('SELECT e.*, u.name, coalesce(u.phone,u.contact_phone) AS phone FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1', [idOf(req)]))
     await audit(pool, u.id, 'pii.read_expert', e.id, {}, req.ip)
     return {
       expert: e, regions: await expertRegions(e.id), certs: await filesOf('expert_cert', e.id), docs: await filesOf('expert_doc', e.id), photos: await filesOf('expert_photo', e.id),

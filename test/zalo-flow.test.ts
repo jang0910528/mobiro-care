@@ -5,7 +5,7 @@ import { fakeZalo } from './fake-zalo.ts'
 const who = { id: '9001', name: 'Thợ Zalo' }, zalo = fakeZalo('zalo-secret', who)
 await new Promise<void>((ok) => zalo.listen(0, '127.0.0.1', ok))
 const at = 'http://127.0.0.1:' + (zalo.address() as AddressInfo).port
-const { app, cfg, hashPassword, one, pool, q } = await import('./helpers.ts')
+const { admin, app, cfg, hashPassword, one, pool, q } = await import('./helpers.ts')
 after(async () => { zalo.close(); await app.close(); await pool.end() })
 const host = new URL(cfg.checkOrigin).host
 /** 쿠키를 모두 기억하는 브라우저 하나 */
@@ -59,6 +59,25 @@ describe('Zalo 로그인', () => {
     who.id = '9003'; await user('b@zalo.test'); const b = new Browser(); await b.zalo(); await b.go('DELETE', '/api/auth/zalo/link'); assert.equal(await b.waiting(), null)
     await b.zalo(); await q(`UPDATE zalo_links SET expires_at=now()-interval '1 second'`); await b.login('b@zalo.test')
     assert.equal((await b.go('POST', '/api/auth/zalo/link')).json().error, 'ticket_expired')
+  })
+  it('신규 신청은 Zalo로 가입하고, 적은 연락처로는 로그인할 수 없다', async () => {
+    who.id = '9010'; const b = new Browser(), form = { name: 'Moi', phone: '0901 555 666', lang: 'vi', terms: true, privacy: true, marketing: false }
+    const start = async (x: Browser) => { const go = (await x.go('GET', '/api/auth/zalo?for=new')).headers.location as string; return (await x.go('GET', (await fetch(go, { redirect: 'manual' })).headers.get('location')!.replace(cfg.checkOrigin, ''))).headers.location }
+    assert.equal((await new Browser().go('POST', '/api/auth/zalo/signup', form)).json().error, 'ticket_expired', 'Zalo 확인 없이 가입할 수 없다')
+    assert.equal(await start(b), '/pro?new=1')
+    assert.equal((await b.go('POST', '/api/auth/zalo/signup', { ...form, terms: false })).statusCode, 400)
+    assert.equal((await b.go('POST', '/api/auth/zalo/signup', { ...form, phone: '12345678' })).json().error, 'invalid_phone')
+    assert.equal((await b.go('POST', '/api/auth/zalo/signup', form)).statusCode, 200)
+    const me = await b.me(); assert.equal(me.phone, null, '인증하지 않은 번호는 로그인용 번호가 아니다'); assert.equal(await b.waiting(), null)
+    const u = await one('SELECT contact_phone,zalo_user_id FROM users WHERE id=$1', [me.id]); assert.equal(u!.contact_phone, '+84901555666'); assert.equal(u!.zalo_user_id, '9010')
+    assert.equal((await q('SELECT 1 FROM consents WHERE user_id=$1', [me.id])).length, 3)
+    assert.equal((await b.go('POST', '/api/auth/zalo/signup', form)).json().error, 'ticket_expired')
+    const other = new Browser(); assert.equal(await start(other), '/pro?new=1'); assert.equal((await other.me()).id, me.id, '다음부터는 바로 들어간다')
+    const o = new Browser(), { devCode } = (await o.go('POST', '/api/auth/otp/request', { phone: form.phone })).json()
+    assert.ok((await o.go('POST', '/api/auth/otp/verify', { phone: form.phone, code: devCode })).json().signupTicket, '그 번호의 주인은 따로 가입할 수 있다')
+    await q(`INSERT INTO check_experts (user_id,intro,career_years,career,not_dealer) VALUES ($1,'x',5,'x',true)`, [me.id]); assert.equal(await start(new Browser()), '/pro')
+    assert.equal((await (await admin()).ok('GET', '/admin/check/experts?q=901555666'))[0].phone, '+84901555666', '관리자는 적은 연락처를 본다')
+    who.id = ''; assert.equal(await start(new Browser()), '/pro?zalo=failed&new=1')
   })
   it('전화번호로 가입하면서 이메일과 비밀번호를 함께 정한다', async () => {
     const b = new Browser(), join = async (phone: string, more: any) => {

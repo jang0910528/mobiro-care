@@ -36,6 +36,7 @@
 | `GET /api/auth/zalo/callback` | 공개 | Zalo에서 돌아오는 주소. 연결된 계정이면 로그인, 처음이면 연결 대기 | `{ code: z.string().min(1).max(2000), state: z.string().max(200) }` |
 | `GET /api/auth/zalo/link` | 공개 | 연결을 기다리는 Zalo 이름 |  |
 | `DELETE /api/auth/zalo/link` | 공개 | Zalo 연결 취소 |  |
+| `POST /api/auth/zalo/signup` | 공개 | Zalo를 확인한 신규 전문가의 가입. 연락처는 인증하지 않아 로그인에 쓰지 않음 | `{ ...profile, phone: z.string().min(8).max(20), terms: z.literal(true), privacy: z.literal(true), marketing: z.boolean(), country: z.string().default('VN'), source: z.string().max(60).optional() }` |
 | `POST /api/auth/zalo/link` | 로그인 | 로그인한 계정에 Zalo 연결 |  |
 
 ## 공개 조회

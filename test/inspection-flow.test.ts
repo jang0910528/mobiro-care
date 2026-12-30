@@ -201,6 +201,8 @@ describe('새 판과 기한', () => {
     const x = await published()
     const see = async () => { const a = (await x.c.get(`/check/bookings/${x.id}`)).json.booking, b = (await e.get(`/check/pro/bookings/${x.id}`)).json.booking; return [!!a.expert_phone, !!b.user_phone, !!b.address, !!b.seller_phone] }
     assert.deepEqual(await see(), [true, true, true, true])
+    await q(`UPDATE users SET contact_phone='+84901777888',phone=NULL WHERE id=(SELECT user_id FROM check_experts WHERE id=$1)`, [e.expertId])
+    assert.equal((await x.c.get(`/check/bookings/${x.id}`)).json.booking.expert_phone, '+84901777888', '잘로로 가입한 전문가는 적은 연락처를 보인다')
     await q(`UPDATE check_inspections SET call_until=now()-interval '1 second' WHERE booking_id=$1`, [x.id])
     assert.deepEqual(await see(), [false, false, false, false])
   })

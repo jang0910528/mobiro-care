@@ -34,7 +34,7 @@ export async function throttle(key: string, max: number) {
 }
 export const strike = (key: string) => q('INSERT INTO login_attempts (key) VALUES ($1)', [key])
 
-const profile = { name: text(60, 1), lang: z.enum(['vi', 'ko']) }
+export const profile = { name: text(60, 1), lang: z.enum(['vi', 'ko']) }
 const password = z.string().min(8).max(128)
 
 export async function me(req: FastifyRequest) {
@@ -173,7 +173,7 @@ export default async function (app: FastifyInstance) {
   app.get('/api/me/export', async (req, reply) => {
     const u = need(req)
     const data = {
-      profile: await one('SELECT name,phone,email,lang,country,marketing_consent,zalo_user_id,created_at FROM users WHERE id=$1', [u.id]),
+      profile: await one('SELECT name,phone,contact_phone,email,lang,country,marketing_consent,zalo_user_id,created_at FROM users WHERE id=$1', [u.id]),
       consents: await q('SELECT type,version,granted,at FROM consents WHERE user_id=$1', [u.id]),
       vehicles: await q('SELECT * FROM vehicles WHERE user_id=$1 AND deleted_at IS NULL', [u.id]),
       quoteRequests: await q('SELECT code,items,symptom,notes,status,created_at FROM quote_requests WHERE user_id=$1', [u.id]),
@@ -197,7 +197,7 @@ export default async function (app: FastifyInstance) {
       if (await one('SELECT 1 FROM check_bookings WHERE user_id=$1 AND (status=ANY($2) OR refund_due>0 OR transfer_reported_at IS NOT NULL)', [u.id, CHECK_ACTIVE], db)) fail(409, 'active_bookings')
       await forgetConsults(db, u.id)
       // 거래·정산 기록은 남기되 개인을 식별하는 값은 지운다
-      await db.query(`UPDATE users SET phone=NULL,email=NULL,password_hash=NULL,name='—',mobiro_user_id=NULL,zalo_user_id=NULL,marketing_consent=false,status='deleted',deleted_at=now() WHERE id=$1`, [u.id])
+      await db.query(`UPDATE users SET phone=NULL,contact_phone=NULL,email=NULL,password_hash=NULL,name='—',mobiro_user_id=NULL,zalo_user_id=NULL,marketing_consent=false,status='deleted',deleted_at=now() WHERE id=$1`, [u.id])
       await db.query(`UPDATE vehicles SET plate='—',vin=NULL,mobiro_vehicle_id=NULL,is_primary=false,deleted_at=now() WHERE user_id=$1`, [u.id])
       await db.query(`UPDATE quote_requests SET symptom='',notes='',status=CASE WHEN status='open' THEN 'cancelled' ELSE status END WHERE user_id=$1`, [u.id])
       await db.query(`UPDATE check_bookings SET address='—',seller_name='',seller_phone='',notes='',listing_url=NULL,refund_account='' WHERE user_id=$1`, [u.id])

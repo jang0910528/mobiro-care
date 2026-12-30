@@ -4,26 +4,27 @@ import { createServer } from 'node:http'
 
 /** 로그인 화면은 묻지 않고 바로 돌려보낸다. who.id가 비면 사용자가 거절한 것으로 친다 */
 export function fakeZalo(secret: string, who: { id: string; name: string }) {
-  const codes = new Map<string, string>()
+  const codes = new Map<string, { want: string; id: string }>()
   return createServer(async (req, res) => {
     const u = new URL(req.url!, 'http://zalo'), json = (b: unknown) => res.setHeader('content-type', 'application/json').end(JSON.stringify(b))
     if (u.pathname === '/v4/permission') {
       const to = new URL(u.searchParams.get('redirect_uri')!), code = 'code' + codes.size
-      codes.set(code, u.searchParams.get('code_challenge')!)
+      // 브라우저 시험은 창마다 다른 계정을 쓰려고 x-zalo-id를 보낸다
+      codes.set(code, { want: u.searchParams.get('code_challenge')!, id: String(req.headers['x-zalo-id'] ?? who.id) })
       if (who.id) to.searchParams.set('code', code)
       to.searchParams.set('state', u.searchParams.get('state')!)
       return res.writeHead(302, { location: to.href }).end()
     }
     if (u.pathname === '/v4/access_token') {
       let body = ''; for await (const c of req) body += c
-      const b = new URLSearchParams(body), want = codes.get(b.get('code') ?? '')
+      const b = new URLSearchParams(body), at = codes.get(b.get('code') ?? '')
       codes.delete(b.get('code') ?? '')
-      if (req.headers.secret_key !== secret || !want || want !== createHash('sha256').update(b.get('code_verifier') ?? '').digest('base64url')) return json({ error: -14003, error_name: 'Invalid' })
-      return json({ access_token: 'at-' + who.id, refresh_token: 'r', expires_in: '3600' })
+      if (req.headers.secret_key !== secret || !at || at.want !== createHash('sha256').update(b.get('code_verifier') ?? '').digest('base64url')) return json({ error: -14003, error_name: 'Invalid' })
+      return json({ access_token: 'at-' + at.id, refresh_token: 'r', expires_in: '3600' })
     }
     const at = String(req.headers.access_token)
     if (req.headers.appsecret_proof !== createHmac('sha256', secret).update(at).digest('hex')) return json({ error: -216, message: 'Access token is invalid' })
-    json({ id: who.id, name: who.name, error: 0, message: 'Success' })
+    json({ id: at.slice(3), name: who.name, error: 0, message: 'Success' })
   })
 }
 if (process.argv[1]?.endsWith('fake-zalo.ts')) fakeZalo('zalo-secret', { id: '777', name: 'Thợ Zalo' }).listen(Number(process.argv[2]), '127.0.0.1')

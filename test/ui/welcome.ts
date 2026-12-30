@@ -30,13 +30,14 @@ await Promise.all([
     await p.locator('.wbtn.zalo').click(); await p.locator('.note.warn').waitFor(); need(/\/pro\/?$/.test(p.url()), '연결 전인데 다른 곳으로 감'); await shot(p, `${w}-off`)
     await p.locator('.wbtn').nth(1).click(); await p.locator('input[type=email]').waitFor(); need(!(await p.locator('.note.warn').count()) && !(await p.locator('input[type=tel]').count()), '이메일 화면에 다른 것이 섞임'); await shot(p, `${w}-mail`)
     await p.locator('.wform > .link').click(); await p.locator('.wbtn').first().waitFor()
-    await p.locator('.welcome .pseg button').nth(1).click(); await p.locator('.wform input[type=tel]').waitFor(); need(!(await p.locator('.wform .link').count()), '신규 신청에 이메일 로그인이 섞임'); await shot(p, `${w}-new`)
+    await p.locator('.welcome .pseg button').nth(1).click(); await p.locator('.steps').waitFor(); need(await p.locator('.wbtn').count() === 1 && !(await p.locator('.welcome input').count()), '신규 신청에 잘로가 아닌 방법이 있음'); await p.locator('.wbtn.zalo').click(); await p.locator('.note.warn').waitFor(); await shot(p, `${w}-new`)
     await p.locator('.wback').click(); await p.waitForURL((u: URL) => !u.pathname.startsWith('/pro')); await p.context().close()
   })),
   run('이메일로 로그인하면 홈이 열린다', async () => { const p = await open(390); await p.goto(CHECK + '/pro'); await p.locator('.wbtn').nth(1).click(); await mail(p, 'chuyengia1@demo.care'); await p.locator('.pcount').waitFor(); await p.context().close() }),
   run('잘로 결과 안내는 새로고침하면 사라진다', async () => {
     const p = await open(390, 'ko', true)
     for (const [k, text] of [['failed', '마치지 못했습니다'], ['off', '준비 중'], ['blocked', '이용이 제한된']]) { await p.goto(`${CHECK}/pro?zalo=${k}`); await p.locator('.note.warn', { hasText: text }).waitFor(); need(!p.url().includes('zalo='), '결과가 주소에 남음') }
+    await p.goto(`${CHECK}/pro?zalo=failed&new=1`); await p.locator('.note.warn', { hasText: '잘로 확인을 마치지' }).waitFor(); need(await p.locator('.steps').count() && !/new=/.test(p.url()), '신규 신청에서 실패했는데 다른 화면이 나옴')
     await p.reload(); await p.locator('.wbtn').first().waitFor(); need(!(await p.locator('.note').count()), '안내가 남음'); await p.context().close()
   }),
 ])
@@ -45,7 +46,7 @@ await p.goto(CHECK + '/pro')
 if (boot.zalo) await run('처음 한 번 연결하면 다음부터 잘로로 바로 들어간다', async () => {
   await p.locator('.wbtn.zalo').click(); await p.getByText('잘로 계정 Thợ Zalo을(를) 처음').waitFor(); await shot(p, 'link')
   await p.locator('.wform > .link').click(); await p.locator('.wbtn.zalo').waitFor(); await p.reload(); await p.locator('.wbtn.zalo').click()
-  await p.locator('.welcome .pseg button').nth(1).click(); await p.getByText('가입하면 잘로 계정').waitFor(); await p.locator('.welcome .pseg button').first().click()
+  await p.locator('.welcome .pseg button').nth(1).click(); await p.getByText('Thợ Zalo을(를) 확인했습니다').waitFor(); need(await p.locator('.wform input[autocomplete=name]').inputValue() === 'Thợ Zalo', '잘로 이름이 채워지지 않음'); await p.locator('.welcome .pseg button').first().click()
   await mail(p, 'chuyengia2@demo.care'); await p.locator('.pcount').waitFor(); await p.getByText('잘로 계정을 연결했습니다').waitFor()
   const n = await open(390); await n.goto(CHECK + '/pro'); await n.locator('.wbtn.zalo').click(); await n.locator('.pcount').waitFor(); await n.context().close()
 }); else console.log('· 잘로 왕복은 가짜 Zalo가 없어 보지 않음')

@@ -2,6 +2,7 @@
 import { createRequire } from 'node:module'
 const { chromium } = createRequire(import.meta.url)('playwright')
 const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', PW = process.env.DEMO_PASSWORD!
+const zalo = (await (await fetch(CHECK.replace('check.localhost', 'localhost') + '/api/bootstrap?service=check')).json()).zalo
 const TABS = { ko: '홈 예약 진행 정산 내 정보', vi: 'Trang chủ Lịch hẹn Tiến độ Thanh toán Hồ sơ' }, WORK = '진행 완료 취소 전체 이력', HOME = '접수 진행 완료 취소'
 const browser = await chromium.launch(), problems: string[] = []
 const need = (ok: unknown, msg: string) => { if (!ok) problems.push(msg) }
@@ -54,10 +55,10 @@ await Promise.all([
     }
     await shot('login'); await p.locator('.welcome .pseg button').nth(1).click(); need(await p.locator('.welcome .steps li').count() === 3, '신청 방법이 없음'); await shot('new')
     need(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w} 가로 스크롤`)
-    if (await p.locator('.note.warn').count()) return p.context().close() // 문자 인증이 꺼진 서버
-    await p.locator('input[type=tel]').fill('09' + String(Date.now() + w).slice(-8)); await p.locator('.wform button[type=submit]').click(); await p.locator('.note.warn').waitFor()
-    await p.locator('.wform input').fill((await p.locator('.note.warn').innerText()).match(/\d{6}/)![0]); await p.locator('.wform button[type=submit]').click()
-    await p.locator('.wform input[autocomplete=name]').fill('Thợ mới'); await p.locator('.wform input[type=email]').fill(`moi${Date.now()}${w}@demo.care`); await p.locator('.wform input[type=password]').fill('mat-khau-1'); for (const n of [0, 1]) await p.locator('.wform input[type=checkbox]').nth(n).check(); await p.locator('.wform button[type=submit]').click()
+    if (!zalo) return p.context().close() // 잘로가 연결되지 않은 서버
+    await p.context().setExtraHTTPHeaders({ 'x-zalo-id': String(Date.now() + w) }); await p.locator('.wbtn.zalo').click(); await p.locator('.wform input[type=tel]').waitFor(); await shot('join')
+    await p.locator('.wform input[autocomplete=name]').fill('Thợ mới'); await p.locator('.wform input[type=tel]').fill('0901234567'); for (const n of [0, 1]) await p.locator('.wform input[type=checkbox]').nth(n).check()
+    need(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w} 가입 화면 가로 스크롤`); await p.locator('.wform button[type=submit]').click()
     await p.locator('.aform').waitFor(); need(/\/pro\/?$/.test(p.url()), '가입 뒤 신청서가 아닌 곳: ' + p.url()); await p.locator('.tabs').waitFor(); await shot('form')
     let asked = 0; p.on('dialog', (d: any) => { asked++; asked === 1 ? d.dismiss() : d.accept() })
     if (w === 390) { await p.locator('.aform textarea').first().fill('소개'); await p.locator('.paccount button').click(); await p.waitForTimeout(300); need(asked === 1 && await p.locator('.aform').count(), '적던 신청서를 묻지 않고 지움') } // 물었을 때 취소하면 그대로 있다

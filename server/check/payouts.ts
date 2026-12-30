@@ -138,7 +138,7 @@ export default async function (app: FastifyInstance) {
     need(req, ...A)
     const w = (await settings()).check_payout_weekday as number, by = new Map<string, Row[]>()
     for (const j of await unpaid(pool)) by.set(j.expert_id, [...(by.get(j.expert_id) ?? []), j])
-    const rows = await q(`SELECT e.*,u.name,u.phone,${DEBIT} AS debit FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=ANY($1) OR (e.approved_at IS NOT NULL AND e.bank_account IS NOT NULL AND e.bank_confirmed_at IS NULL AND e.bank_note='') OR ${DEBIT}>0`, [[...by.keys()]])
+    const rows = await q(`SELECT e.*,u.name,coalesce(u.phone,u.contact_phone) AS phone,${DEBIT} AS debit FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=ANY($1) OR (e.approved_at IS NOT NULL AND e.bank_account IS NOT NULL AND e.bank_confirmed_at IS NULL AND e.bank_note='') OR ${DEBIT}>0`, [[...by.keys()]])
     const sum = (l: Row[]) => l.reduce((n, j) => n + j.amount, 0)
     return { weekday: w, today: localDate(new Date(), CHECK_TZ), experts: rows.map((e) => {
       const jobs = by.get(e.id) ?? [], ready = jobs.filter((j) => j.state === 'ready')
@@ -152,7 +152,7 @@ export default async function (app: FastifyInstance) {
   })
   app.get('/api/admin/check/payouts/:id', async (req) => {
     const u = need(req, ...A)
-    const e = must(await one('SELECT e.*,u.name,u.phone FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1', [idOf(req)]))
+    const e = must(await one('SELECT e.*,u.name,coalesce(u.phone,u.contact_phone) AS phone FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1', [idOf(req)]))
     await audit(pool, u.id, 'pii.read_expert', e.id, { bank: true }, req.ip)
     return { expert: { id: e.id, name: e.name, phone: e.phone, status: e.status, is_test: e.is_test }, bank: bankOf(e), old_bank: e.bank_info, jobs: await unpaid(pool, e.id), debit: await debitOf(pool, e.id),
       debits: await q('SELECT d.amount,d.reason,d.sent,d.at,u.name AS actor FROM check_debits d LEFT JOIN users u ON u.id=d.created_by WHERE expert_id=$1 ORDER BY d.id DESC LIMIT 50', [e.id]), payouts: await historyOf('p.expert_id=$1', [e.id]) }

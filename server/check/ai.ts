@@ -48,7 +48,7 @@ export async function aiTodo(): Promise<Row> {
 
 /** 글에서 가릴, 이 예약에 관한 말 */
 async function knownOf(bookingId: string): Promise<string[]> {
-  const b = must(await one(`SELECT b.code,b.address,b.seller_name,b.seller_phone,cu.name AS customer,cu.phone,eu.name AS expert,eu.phone AS expert_phone,i.plate,i.vin FROM check_bookings b JOIN users cu ON cu.id=b.user_id JOIN check_experts e ON e.id=b.expert_id JOIN users eu ON eu.id=e.user_id LEFT JOIN check_inspections i ON i.booking_id=b.id WHERE b.id=$1`, [bookingId]))
+  const b = must(await one(`SELECT b.code,b.address,b.seller_name,b.seller_phone,cu.name AS customer,cu.phone,eu.name AS expert,coalesce(eu.phone,eu.contact_phone) AS expert_phone,i.plate,i.vin FROM check_bookings b JOIN users cu ON cu.id=b.user_id JOIN check_experts e ON e.id=b.expert_id JOIN users eu ON eu.id=e.user_id LEFT JOIN check_inspections i ON i.booking_id=b.id WHERE b.id=$1`, [bookingId]))
   return Object.values(b).filter(Boolean)
 }
 
