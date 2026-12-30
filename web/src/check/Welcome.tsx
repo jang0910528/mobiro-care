@@ -6,6 +6,7 @@ import { api, useApp, type ApiError, type Row } from '../lib.tsx'
 import { Btn, Form, joinFields, Lang, Login } from '../ui.tsx'
 import hero from './pro-hero.webp'
 import { Seg } from './parts.tsx'
+import { ZaloDone } from './ZaloDone.tsx'
 
 /** 잘로에서 돌아온 결과. 한 번 읽고 주소에서 지운다 */
 const result = () => {
@@ -50,9 +51,8 @@ export function Welcome({ start }: { start: () => void }) {
             <button type="button" className="wbtn" onClick={() => { setNote(''); setMail(true) }}><Mail size={26} strokeWidth={1.8} aria-hidden />{t('cp.wel_mail')}</button></>}
       </div> : <><h2>{t('cp.wel_how')}</h2><ol className="steps">{(['1', '2', '3'] as const).map((n) => <li key={n}><div><b>{t(`cp.wel_s${n}`)}</b><p>{t(`cp.wel_s${n}d`)}</p></div></li>)}</ol>
         <div className="wform">{note && <p className="note warn" role="alert">{t(note)}</p>}{me ? <><p className="note">{t('cp.wel_not_yet', { name: me.name })}</p><Btn onClick={start}>{t('cp.wel_write')}</Btn><button type="button" className="link" onClick={() => flip('login')}>{t('cp.acc_change')}</button></>
-          : zalo ? <><p className="note">{t('cp.wel_zalo_new', { name: zalo })}</p>
-            <Form submit={t('cp.wel_join_go')} init={{ lang, name: zalo === 'Zalo' ? '' : zalo }} fields={[{ k: 'name', label: t('f.name'), req: true, auto: 'name' }, { k: 'phone', label: t('cp.wel_phone'), type: 'tel', req: true, auto: 'tel', hint: t('cp.wel_phone_d') }, ...joinFields(t)]} foot={<a className="link" href="/legal" target="_blank" rel="noopener">{t('consent.read')}</a>} onSubmit={join} />
-            <button type="button" className="link" onClick={cancel}>{t('cp.wel_zalo_other')}</button></>
+          : zalo ? <><ZaloDone name={zalo} text={t('cp.wel_zalo_new')} other={() => { cancel(); setNote('ck.zl_switch') }} />
+            <Form submit={t('cp.wel_join_go')} init={{ lang, name: zalo === 'Zalo' ? '' : zalo }} fields={[{ k: 'name', label: t('f.name'), req: true, auto: 'name' }, { k: 'phone', label: t('cp.wel_phone'), type: 'tel', req: true, auto: 'tel', hint: t('cp.wel_phone_d') }, ...joinFields(t)]} foot={<a className="link" href="/legal" target="_blank" rel="noopener">{t('consent.read')}</a>} onSubmit={join} /></>
           : boot.zalo ? <a className="wbtn zalo" href="/api/auth/zalo?for=new">{mark}{t('cp.wel_join')}</a> : <button type="button" className="wbtn zalo" onClick={() => setNote(NOTE.off_new)}>{mark}{t('cp.wel_join')}</button>}</div></>}
       <a className="link wback" href="/"><ArrowLeft size={20} aria-hidden />{t('cp.back_customer')}</a></div></main></>
 }

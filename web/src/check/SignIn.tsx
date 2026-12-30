@@ -5,6 +5,7 @@ import { useLocation, useSearchParams } from 'react-router'
 import { api, useApp, type ApiError, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { Form, joinFields, Lang, Login, type F } from '../ui.tsx'
+import { ZaloDone } from './ZaloDone.tsx'
 
 const NOTE: Record<string, string> = { off: 'ck.si_off', failed: 'ck.si_failed', blocked: 'err.account_blocked' }
 /** 잘로나 모비로에서 확인을 마치고 가입을 기다리는 사람 */
@@ -47,7 +48,7 @@ export function SignIn() {
   const mark = <span className="zmark" aria-hidden>Zalo</span>
   return <div className="signin" ref={box}>{note && <p className="note warn" role="alert">{t(note)}</p>}
     {on === 'mail' ? <>{wait?.by === 'zalo' && <p className="note">{t('ck.si_link', { name: wait.name })}</p>}<Login emailOnly done={link} />{!wait && <button type="button" className="link" onClick={() => setOn('join')}>{t('ck.si_join')}</button>}{other}</>
-      : wait ? <><p className="note">{t(`ck.si_${wait.by}`, { name: wait.name })}</p><Form key={wait.by} submit={t('signup')} init={{ lang, name: wait.name === 'Zalo' ? '' : wait.name }} fields={[name, ...(wait.by === 'zalo' ? [phone] : []), ...joinFields(t)]} foot={foot} onSubmit={join(`/auth/${wait.by}/signup`)} />{wait.by === 'zalo' && have}{other}</>
+      : wait ? <>{wait.by === 'zalo' ? <ZaloDone name={wait.name} text={t('ck.si_zalo')} other={() => { reset(); setNote('ck.zl_switch') }} /> : <p className="note">{t('ck.si_mobiro', { name: wait.name })}</p>}<Form key={wait.by} submit={t('signup')} init={{ lang, name: wait.name === 'Zalo' ? '' : wait.name }} fields={[name, ...(wait.by === 'zalo' ? [phone] : []), ...joinFields(t)]} foot={foot} onSubmit={join(`/auth/${wait.by}/signup`)} />{wait.by === 'zalo' && have}{other}</>
       : on === 'join' ? <><h2>{t('ck.si_join')}</h2><Form key="join" submit={t('signup')} init={{ lang }} fields={[name, { k: 'email', label: t('f.email'), type: 'email', req: true, auto: 'username' }, { k: 'password', label: t('f.password'), type: 'password', req: true, auto: 'new-password', hint: t('password_hint') }, phone, ...joinFields(t)]} foot={foot} onSubmit={join('/auth/email/signup')} />{have}{other}</>
       : <>{boot.zalo ? <a className="wbtn zalo" href={`/api/auth/zalo?to=${encodeURIComponent(here.pathname + here.search)}`}>{mark}{t('cp.wel_zalo')}</a> : <button type="button" className="wbtn zalo" onClick={() => setNote(NOTE.off!)}>{mark}{t('cp.wel_zalo')}</button>}
         <button type="button" className="wbtn" onClick={() => { setNote(''); setOn('mail') }}><Mail size={26} strokeWidth={1.8} aria-hidden />{t('cp.wel_mail')}</button>

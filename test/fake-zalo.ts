@@ -5,10 +5,11 @@ import { createServer } from 'node:http'
 /** 로그인 화면은 묻지 않고 바로 돌려보낸다. who.id가 비면 사용자가 거절한 것으로 친다 */
 export function fakeZalo(secret: string, who: { id: string; name: string; limited?: 'name' | 'all' }) {
   const codes = new Map<string, { want: string; id: string }>()
+  let n = 0
   return createServer(async (req, res) => {
     const u = new URL(req.url!, 'http://zalo'), json = (b: unknown) => res.setHeader('content-type', 'application/json').end(JSON.stringify(b))
     if (u.pathname === '/v4/permission') {
-      const to = new URL(u.searchParams.get('redirect_uri')!), code = 'code' + codes.size
+      const to = new URL(u.searchParams.get('redirect_uri')!), code = 'code' + n++ // 여러 창이 함께 로그인해도 겹치지 않게
       // 브라우저 시험은 창마다 다른 계정을 쓰려고 x-zalo-id를 보낸다
       codes.set(code, { want: u.searchParams.get('code_challenge')!, id: String(req.headers['x-zalo-id'] ?? who.id) })
       if (who.id) to.searchParams.set('code', code)

@@ -198,3 +198,5 @@
 .signin { display: grid; gap: 14px; margin-bottom: 20px } .signin > .note { margin: 0 } .signin > h2 { margin: 0; font-size: 1.125rem; color: #0b1b45 } .signin > .link { justify-self: center } .signin .sifirst { margin: 6px 0 0; text-align: center; color: var(--muted) }
 .replist { display: grid; gap: 12px }
 .signin { scroll-margin-top: 110px }
+.zdone { display: flex; align-items: flex-start; gap: 14px; padding: 16px; border: 1.5px solid #315ff5; border-radius: 16px; background: #eef3ff; color: #0b1b45 } .zdone > div { display: grid; gap: 4px; min-width: 0 } .zdone .zmark { flex: none; background: #315ff5; color: #fff } .zdone .zmark::after { border-right-color: #315ff5 }
+.zdone .zok { display: flex; align-items: center; gap: 6px; color: #0b7a43; font-weight: 700 } .zdone b { font-size: 1.25rem; overflow-wrap: anywhere } .zdone p { margin: 0; font-size: .9375rem } .zdone .link { justify-self: start }
