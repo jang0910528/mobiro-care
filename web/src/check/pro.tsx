@@ -1,5 +1,5 @@
 import { Banknote, Bell, CalendarClock, CalendarDays, ChevronDown, ChevronRight, CircleX, ClipboardList, Globe, House, IdCard, Landmark, ListChecks, LogOut, MapPin, Monitor, Phone, RotateCcw, Search, ShieldCheck, type LucideIcon } from 'lucide-react'
-import { StrictMode, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { StrictMode, useEffect, useLayoutEffect, useRef, useState, type ReactNode, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router'
 import { api, AppProvider, useAction, useApi, useApp, type Row } from '../lib.tsx'
@@ -10,7 +10,7 @@ import '../app.css'
 import './check.css'
 import { ProfileForm, ScheduleForm } from './Apply.tsx'
 import { applying, readDraft, saveDraft, startApply } from './draft.ts'
-import { Inspect, LocalJobs, FieldPanel, ProReport, useSync } from './Inspect.tsx'
+import { Inspect, LocalJobs, FieldPanel, ProReport, useSync, ReportPreview } from './Inspect.tsx'
 import { leaveSafely, tidyWorker } from './store.ts'
 import { carName, Left, usePolling } from './Bookings.tsx'
 import { Seg } from './parts.tsx'
@@ -22,6 +22,7 @@ import { Badge, DueChip, groupOf, JobCard, Trail, useLeft, useOff } from './ProC
 import { ProHome } from './ProHome.tsx'
 import { Safe } from './Safe.tsx'
 import { PcSide, usePc } from './Pc.tsx'
+const ShowroomPreview = lazy(() => import('./showroom/Showroom.tsx').then((m) => ({ default: m.ShowroomPreview })))
 
 /** 접수된 예약만 본다: 답을 기다리는 신청과 입금 대기. 입금이 확인되면 진행 탭으로 넘어간다 */
 function Jobs() {
@@ -172,6 +173,8 @@ function Shell() {
     <Route path="/bookings" element={<Jobs />} />
     <Route path="/bookings/:id" element={<Booking />} />
     <Route path="/bookings/:id/report" element={<ProReport />} />
+    <Route path="/inspect/:id/preview/showroom" element={<Suspense fallback={<div className="state" />}><ShowroomPreview /></Suspense>} />
+    <Route path="/inspect/:id/preview/report" element={<ReportPreview />} />
     <Route path="/inspect/:id/:part?" element={<Inspect />} />
     <Route path="/working" element={<Working />} />
     <Route path="/schedule" element={<Navigate to="/profile/schedule" replace />} />

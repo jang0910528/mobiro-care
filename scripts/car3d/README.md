@@ -14,3 +14,7 @@ python3 scripts/car3d/sedan.py web/src/check/showroom/sedan.glb
 - 차체 색을 바꿀 재질의 이름은 `paint`
 - 파일은 4.4MB 아래. Vercel이 한 번에 보낼 수 있는 크기가 4.5MB다
 - 표시 위치와 카메라는 `web/src/check/showroom/stage.ts`의 `SPOTS`, `VIEWS`
+
+## 촬영 안내 그림
+
+`web/src/check/parts/shots.webp`는 이 차를 19곳에서 찍어 5칸×4줄로 묶은 것이다. 칸의 순서는 `Inspect.tsx`의 `DRAWN`과 같다. `shots.cjs`에 카메라 자리가 있다. `stage.ts`를 묶은 `main.js`, `sedan.glb`, `index.html`을 `$S/guide/`에 두고 실행하면 한 장씩 나온다.

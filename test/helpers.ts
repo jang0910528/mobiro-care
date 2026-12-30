@@ -111,7 +111,7 @@ export async function reporting(adm: Client, e: Client & { expertId: string }, o
   await adm.ok('POST', `/admin/check/bookings/${x.id}/payment`, { amount: b.total, bank_ref: key() })
   await q(`UPDATE check_bookings SET status='reporting', slot_start=now()-interval '3 hours', slot_end=now()-interval '1 hour' WHERE id=$1`, [x.id])
   const c = (await one(`SELECT version,content FROM check_checklists WHERE status='active'`))!
-  await q(`INSERT INTO check_inspections (booking_id,checklist_version,device,vehicle,odometer,plate,vin,summary,lang,rev,started_at,finished_at,report_due) VALUES ($1,$2,$3,$4,61000,'51K-123.45','RLA1234567ABCDEFG',$5,$6,1,now()-interval '3 hours',now(),now()+interval '2 days')`, [x.id, c.version, DEVICE, b.vehicle, over.summary ?? 'Xe chạy tốt, cần thay má phanh trước.', over.lang ?? 'vi'])
+  await q(`INSERT INTO check_inspections (guide,booking_id,checklist_version,device,vehicle,odometer,plate,vin,summary,lang,rev,started_at,finished_at,report_due) VALUES (2,$1,$2,$3,$4,61000,'51K-123.45','RLA1234567ABCDEFG',$5,$6,1,now()-interval '3 hours',now(),now()+interval '2 days')`, [x.id, c.version, DEVICE, b.vehicle, over.summary ?? 'Xe chạy tốt, cần thay má phanh trước.', over.lang ?? 'vi'])
   const shots: Record<string, number> = { ...Object.fromEntries(BASE_PHOTOS.map((p) => ['base:' + p, 1])), ...over.shots }
   for (const i of itemsFor(c.content, b.vehicle.fuel)) {
     const a = { answer: 'ok', phrases: [], note: '', cost_min: null, cost_max: null, ...over.answers?.[i.code] }

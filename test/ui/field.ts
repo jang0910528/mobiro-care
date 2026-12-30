@@ -62,8 +62,7 @@ await step('통신 없이 끝낸 검수는 화면을 바로 열어도 끝난다'
   await ctx.setOffline(true); await go(A)
   await e.getByRole('button', { name: '검수 시작' }).click(); await e.locator('.when').first().waitFor()
   await e.locator('.job', { hasText: '차량 확인' }).click(); await e.locator('input[name=year]').fill('2021'); await e.locator('select[name=fuel]').selectOption('gasoline'); await e.locator('input[name=odometer]').fill('50000'); await e.locator('.dock .btn').click()
-  const files = e.locator('input[type=file]'); await files.nth(8).waitFor({ state: 'attached' })
-  for (let i = 0; i < 10; i++) { await files.nth(i).setInputFiles([pic]); await e.locator('.icard').nth(i).locator('.thumb img').waitFor() }
+  await e.locator('.icard').nth(18).waitFor(); for (let i = 0; i < 19; i++) { const x = e.locator('.icard').nth(i); await x.locator('.gal input').setInputFiles([pic]); await x.locator('.thumb img').waitFor() }
   await e.goBack(); const left = e.locator('.rows .job:has(.left)').filter({ hasNotText: '종합 의견' }); await e.locator('.when').first().waitFor()
   while (await left.count()) {
     await left.first().click(); await e.locator('.answers').first().waitFor()
@@ -99,16 +98,16 @@ await step('고치는 중이던 예약이 취소되면 닫힌다', async () => {
 await step('응답을 잃은 사진을 지우면 서버에서도 지운다', async () => {
   await begin(D); await go(D, '/photos'); await e.locator('.icard').first().waitFor()
   await net({ lose: '/photos/' })
-  await e.locator('input[type=file]').first().setInputFiles([pic]); await e.getByText(/전송 안 됨 1건/).waitFor(); need(await photos(D) === 1, '사진이 서버에 도착하지 않음')
+  await e.locator('.gal input').first().setInputFiles([pic]); await e.getByText(/전송 안 됨 1건/).waitFor(); need(await photos(D) === 1, '사진이 서버에 도착하지 않음')
   await e.locator('.icard').first().getByRole('button', { name: '제거' }).click(); await e.locator('.thumb').waitFor({ state: 'detached' }); await net({})
   need(await wait(async () => (await photos(D)) === 0, 4000), '지운 사진이 서버에 남음')
 })
 await step('보낼 수 없는 사진은 찍은 것으로 세지 않는다', async () => {
   await begin(F); await go(F, '/photos'); await e.locator('.icard').first().waitFor()
   await ctx.route('**/photos/**', (r: any) => r.fulfill({ status: 409, json: { error: 'too_many_photos' } }))
-  await e.locator('input[type=file]').first().setInputFiles([pic]); await e.locator('.thumb.failed').waitFor(); await ctx.unroute('**/photos/**')
+  await e.locator('.gal input').first().setInputFiles([pic]); await e.locator('.thumb.failed').waitFor(); await ctx.unroute('**/photos/**')
   await e.goBack(); await go(F); await e.locator('.when').first().waitFor()
-  const row = await e.locator('.job', { hasText: '필수 사진' }).innerText(); need(row.includes('0/10'), '보내지 못한 사진을 셈: ' + row)
+  const row = await e.locator('.job', { hasText: '필수 사진' }).innerText(); need(row.includes('0/19'), '보내지 못한 사진을 셈: ' + row)
   need((await e.locator('.syncline').innerText()).includes('보낼 수 없는 사진'), '보내지 못한 사진을 알리지 않음')
 })
 await step('보내는 중에 로그아웃했다가 다시 들어와도 계속 저장된다', async () => {

@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { scrub } from '../../shared/guard.ts'
-import { digest } from '../../shared/inspection.ts'
+import { digest, PLATE_PHOTOS } from '../../shared/inspection.ts'
 import { fail, hmac, must, one, pool, q, safeEq, track, tx, type Db, type Row } from '../core.ts'
 import { sendFile } from '../files.ts'
 import { idOf, need, uuid } from '../http.ts'
@@ -10,8 +10,6 @@ import { editionOf, reportFor } from './inspection.ts'
 import { reportPdf } from './pdf.ts'
 
 const LIVE = 'revoked_at IS NULL AND expires_at>now()', MAX = 5
-/** 번호가 찍히는 자리의 사진은 고를 수 없다 */
-const CLOSED = ['cover', 'front', 'rear', 'vin']
 const signOf = (id: string) => hmac('check-share:' + id).slice(0, 40)
 const tokenOf = (id: string) => id.replaceAll('-', '') + signOf(id)
 /** 주소의 서명이 맞는 링크 id */
@@ -26,10 +24,10 @@ async function sharedView(bookingId: string, photos?: string[]) {
   const b = must(await one(`SELECT b.address,b.seller_name,b.seller_phone,b.code,cu.name AS customer,coalesce(cu.phone,cu.contact_phone) AS phone,eu.name AS expert,coalesce(eu.phone,eu.contact_phone) AS expert_phone FROM check_bookings b JOIN users cu ON cu.id=b.user_id JOIN check_experts e ON e.id=b.expert_id JOIN users eu ON eu.id=e.user_id WHERE b.id=$1`, [bookingId]))
   const hide = (s: string) => scrub(s, [b.seller_name, b.seller_phone, b.customer, b.phone, b.expert_phone, b.address, b.code, r.private.plate, r.private.vin])
   const ok = photos && new Set(photos), pick = (ids: string[]) => (ok ? ids.filter((x) => ok.has(x)) : ids)
-  const sections = c.sections.map((s: Row) => ({ ...s, items: s.items.map((i: Row) => ({ ...i, note: hide(i.note), photos: pick(i.photos) })) }))
-  const base = c.base_photos.filter((p: Row) => !CLOSED.includes(p.item) && pick([p.file]).length)
+  const sections = c.sections.map((s: Row) => ({ ...s, items: s.items.map((i: Row) => ({ ...i, note: hide(i.note), ...(i.measure ? { measure: hide(i.measure) } : {}), photos: pick(i.photos) })) }))
+  const base = c.base_photos.filter((p: Row) => !PLATE_PHOTOS.includes(p.item) && pick([p.file]).length)
   const { make, model, year, fuel, mileage } = c.vehicle, v = c.inspected_vehicle, tr = d.translation
-  const content = { checklist: c.checklist, vehicle: { make, model, year, fuel, mileage }, inspected_vehicle: { make: v.make, model: v.model, year: v.year, fuel: v.fuel }, odometer: c.odometer, inspected_at: c.inspected_at, summary: hide(c.summary), lang: c.lang, sections, base_photos: base, result: c.result }
+  const content = { checklist: c.checklist, vehicle: { make, model, year, fuel, mileage }, inspected_vehicle: { make: v.make, model: v.model, year: v.year, fuel: v.fuel }, odometer: c.odometer, inspected_at: c.inspected_at, summary: hide(c.summary), lang: c.lang, sections, base_photos: base, skipped: c.skipped ?? [], result: c.result }
   return {
     report: { edition: r.edition, at: r.at, reason: hide(r.reason), content }, changed: d.changed, drawn: d.drawn, expert: b.expert as string,
     translation: tr && { lang: tr.lang, texts: { summary: hide(tr.texts.summary ?? ''), reason: hide(tr.texts.reason ?? ''), notes: Object.fromEntries(Object.entries(tr.texts.notes ?? {}).map(([k, x]) => [k, hide(x as string)])) } },

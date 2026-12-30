@@ -26,6 +26,10 @@ export function GradeMark({ r, brief }: { r: Result; brief?: boolean }) {
 }
 const Pics = ({ ids, src }: { ids: string[]; src: (id: string) => string }) => ids.length > 0 && <div className="files">{ids.map((x) => <a key={x} className="thumb" href={src(x)} target="_blank" rel="noopener"><img src={src(x)} alt="" loading="lazy" /></a>)}</div>
 
+/** 결함의 자리와 측정값, 추가 점검이 필요한지 */
+export function Facts({ i, spots }: { i: ReportItem; spots?: boolean }) { const { t } = useApp(); return <>{spots && !!i.spots?.length && <p>{t('cr.spots', { v: i.spots.map((p) => t(`sr.p_${p}`)).join(', ') })}</p>}{i.measure && <p>{t('cr.measure', { v: i.measure })}</p>}{i.recheck && <p className="again">{t('cr.recheck')}</p>}</> }
+/** 찍지 못한 곳과 이유 */
+export function Missed({ list }: { list?: Row[] }) { const { t } = useApp(); return list?.length ? <p className="small muted">{t('cr.skipped', { v: list.map((s) => `${t(`cr.p_${s.item}`)} (${t(`ci.skip_${s.reason}`)})`).join(', ') })}</p> : null }
 /** 언어가 다른 글: 자동 번역이 있으면 원문과 함께, 없으면 어느 언어로 썼는지 알린다 */
 export function Said({ text, tr, from }: { text: string; tr?: string; from: string }) {
   const { t, lang } = useApp()
@@ -41,7 +45,7 @@ function Report({ d, onEdition, src = fileUrl }: View) {
   /** 접힌 줄에 보일 한 줄 설명. 번역이 있으면 번역을 쓴다 */
   const brief = (i: ReportItem) => [i.phrases.map((p) => p[lang]).join(', '), (c.lang !== lang && tr?.notes?.[i.code]) || i.note].filter(Boolean).join(' · ')
   const mark = (i: ReportItem) => changed.has(i.code) && <span className="mark">{t('cr.changed')}</span>
-  const more = (i: ReportItem) => <>{i.phrases.length > 0 && <p>{i.phrases.map((p) => p[lang]).join(', ')}</p>}<Said text={i.note} tr={tr?.notes?.[i.code]} from={c.lang} />{costOf(i) && <p className="small">{t('cr.cost_one', { v: range(costOf(i)) })}</p>}<Pics ids={i.photos} src={src} /></>
+  const more = (i: ReportItem) => <>{i.phrases.length > 0 && <p>{i.phrases.map((p) => p[lang]).join(', ')}</p>}<Facts i={i} spots /><Said text={i.note} tr={tr?.notes?.[i.code]} from={c.lang} />{costOf(i) && <p className="small">{t('cr.cost_one', { v: range(costOf(i)) })}</p>}<Pics ids={i.photos} src={src} /></>
   const item = (i: ReportItem) => <li key={i.code} className={'ritem ' + i.answer}><div className="between"><b>{L(i, 'name')}{mark(i)}</b><span className="ans">{t(`cr.a_${i.answer}`)}</span></div>{more(i)}</li>
   const group = new Map<string, string>(c.sections.flatMap((s: Row) => s.items.map((i: Row) => [i.code, s.code])))
   const issue = (i: ReportItem) => <details key={i.code} className={'issue ' + i.answer}><summary><PartImage item={i.code} group={group.get(i.code) ?? ''} />
@@ -66,7 +70,7 @@ function Report({ d, onEdition, src = fileUrl }: View) {
     <section className="fact"><i><CarIcon size={26} aria-hidden /></i><div><h2>{t('cr.traces')}</h2><dl className="traces">{trace('frame')}{trace('flood')}</dl><p className="small muted">{t('cr.trace_note')}</p></div></section>
     <div className="rblock"><h2><CircleAlert className="solid" size={26} aria-hidden /> {t('cr.issues')}</h2>{x.issues.length ? <><p className="small muted">{t('cr.parts_note')}</p>{x.issues.map(issue)}</> : <p>{t('cr.issues_none')}</p>}
       {x.unknown.length > 0 && <details className="issue miss"><summary><span className="ptile"><FileText size={28} aria-hidden /></span><span className="what"><b>{t('cr.unknown', { n: x.unknown.length })}</b><span className="brief">{x.unknown.map((i) => L(i, 'name')).join(', ')}</span></span><ChevronRight className="go" size={20} aria-hidden /></summary><ul className="ritems inside">{x.unknown.map(item)}</ul></details>}</div>
-    {c.base_photos.length > 0 && <section><h2>{t('cr.photos')}</h2><div className="carshots">{c.base_photos.map((p: Row) => <a key={p.file} href={src(p.file)} target="_blank" rel="noopener"><img src={src(p.file)} alt="" loading="lazy" /><span>{t(p.item === 'engine' && v.fuel === 'ev' ? 'cr.p_frunk' : `cr.p_${p.item}`)}</span></a>)}</div></section>}
+    {c.base_photos.length > 0 && <section><h2>{t('cr.photos')}</h2><div className="carshots">{c.base_photos.map((p: Row) => <a key={p.file} href={src(p.file)} target="_blank" rel="noopener"><img src={src(p.file)} alt="" loading="lazy" /><span>{t(p.item === 'engine' && v.fuel === 'ev' ? 'cr.p_frunk' : `cr.p_${p.item}`)}</span></a>)}</div><Missed list={c.skipped} /></section>}
     <div className="rblock"><h2><Layers size={26} aria-hidden /> {t('cr.all', { n: x.all.length })}</h2><div className="groups">{c.sections.map((s: Row) => { const bad = s.items.filter((i: Row) => ['defect', 'caution', 'unknown'].includes(i.answer)).length; return <details key={s.code}><summary><GroupIcon code={s.code} /><span>{L(s, 'name')}</span>{bad > 0 && <em>{t('cr.look_n', { n: bad })}</em>}<b>{s.items.length}</b><ChevronRight className="go" size={20} aria-hidden /></summary><ul className="ritems">{s.items.map(item)}</ul></details> })}</div></div>
     <section className="opinion"><h2><MessageCircle size={24} aria-hidden /> {t('cr.opinion')}</h2><Said text={c.summary} tr={tr?.summary} from={c.lang} />{tr && <p className="small muted">{t('cr.auto_note')}</p>}</section>
     {r.signature && <section className="signed"><h2><UserRound size={24} aria-hidden /> {t('cr.signature')}</h2><div className="ink"><svg viewBox="0 0 320 130" role="img" aria-label={t('cr.signature')}><path d={r.signature} /></svg><p><b>{r.signed_name}</b> · {date(r.at, { time: true })}</p></div><p className="small muted">{t('cr.signed')}</p><p className="small muted">{t('cr.edition', { n: r.edition })}, {t('cr.checklist_v', { n: c.checklist.version })}</p>

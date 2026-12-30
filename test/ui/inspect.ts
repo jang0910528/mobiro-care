@@ -85,8 +85,7 @@ try {
     const leak = /.{40}(?:\+84\d|데모 고객|khach).{20}/.exec(saved); need(!leak, '휴대전화에 고객 연락처가 저장됨: ' + leak?.[0])
     await e.getByRole('button', { name: '검수 시작' }).click(); await e.getByText('120개 중 0개 확인').waitFor(); await check(e, 'i4-list', true)
     await e.locator('.job', { hasText: '차량 확인' }).click(); await check(e, 'i4-car', true); await e.locator('input[name=year]').fill('2021'); await e.locator('select[name=fuel]').selectOption('gasoline'); await e.locator('select[name=color]').selectOption('brown'); await e.locator('select[name=gear]').selectOption('auto'); await e.locator('input[name=odometer]').fill('61500'); await e.locator('input[name=plate]').fill('51K-123.45'); await e.locator('.dock .btn').click()
-    const files = e.locator('input[type=file]')
-    for (let i = 0; i < 10; i++) { await files.nth(i).setInputFiles([await jpg(i)]); await e.locator('.icard').nth(i).locator('.thumb img').waitFor() }
+    await e.locator('.gpic').nth(19).waitFor(); await check(e, 'i5-empty', true); need(await e.locator('.gpic').count() === 20, '안내 그림이 빠진 곳이 있음'); for (let i = 0; i < 19; i++) { const x = e.locator('.icard').nth(i); await x.locator('.gal input').setInputFiles([await jpg(i)]); await x.locator('.thumb img').waitFor() }
     await check(e, 'i5-photos', true); await e.locator('.dock .btn').click()
     await e.locator('.answers').first().waitFor(); await fill(); const was = await e.locator('h1').innerText(); await e.locator('.dock .btn').click(); await e.waitForFunction((x: string) => document.querySelector('h1')?.textContent !== x, was); await fill()
     await e.getByText(/전송 안 됨 \d+건/).waitFor(); await check(e, 'i6-items')
@@ -95,11 +94,11 @@ try {
     await e.goto(`${CHECK}/expert/inspect/${id}`); await e.locator('.when').first().waitFor()
     const before = await e.locator('.when').first().innerText(), n = Number(/중 (\d+)개/.exec(before)![1])
     need(n > 10, '새로고침 뒤 답이 사라짐: ' + before)
-    need((await e.locator('.job', { hasText: '필수 사진' }).innerText()).includes('10/10'), '새로고침 뒤 사진이 사라짐')
+    need((await e.locator('.job', { hasText: '필수 사진' }).innerText()).includes('19/19'), '새로고침 뒤 사진이 사라짐')
     await e.context().setOffline(false); await e.getByText('모두 저장하고 보냈습니다').waitFor({ timeout: 30000 })
     const p = await pack()
     need(p.answers.length === n, `서버의 답 ${p.answers.length}, 휴대전화 ${n}`)
-    need(p.photos.length === 10 && new Set(p.photos.map((x: any) => x.item)).size === 10, `서버의 사진 ${p.photos.length}`)
+    need(p.photos.length === 19 && new Set(p.photos.map((x: any) => x.item)).size === 19, `서버의 사진 ${p.photos.length}`)
     need(p.inspection.vehicle.year === 2021 && p.inspection.vehicle.fuel === 'gasoline', '연식이나 연료가 전송되지 않음'); need(p.inspection.odometer === 61500 && p.booking.status === 'inspecting', '시작이나 주행거리가 전송되지 않음')
   })
   await step('응답을 잃어도 두 번 저장되지 않는다', async () => {
@@ -107,11 +106,16 @@ try {
     await e.goto(`${CHECK}/expert/inspect/${id}/photos`); await look(e, 'photos'); await e.locator('.icard').first().waitFor()
     // 요청은 서버에 도착하고 첫 응답만 잃는다
     await e.evaluate(() => { const w = window as any, real = window.fetch; w.lost = 0; window.fetch = async (u, o) => { const r = await real(u, o); if (o?.method === 'POST' && String(u).includes('/photos/') && !w.lost++) throw new TypeError('Failed to fetch'); return r } })
-    await e.locator('input[type=file]').first().setInputFiles([await jpg(11)]); await e.getByText(/전송 안 됨 1건/).waitFor(); need((await pack()).photos.length === 11, '응답을 잃은 요청이 서버에 도착하지 않음'); await e.getByRole('button', { name: '다시 시도' }).click(); await e.getByText('모두 저장하고 보냈습니다').waitFor()
-    need((await e.evaluate(() => (window as any).lost)) === 2, '다시 보내지 않음'); need((await pack()).photos.length === 11, '응답을 잃은 사진이 두 번 저장되거나 사라짐')
+    await e.locator('.gal input').first().setInputFiles([await jpg(11)]); await e.getByText(/전송 안 됨 1건/).waitFor(); need((await pack()).photos.length === 20, '응답을 잃은 요청이 서버에 도착하지 않음'); await e.getByRole('button', { name: '다시 시도' }).click(); await e.getByText('모두 저장하고 보냈습니다').waitFor()
+    need((await e.evaluate(() => (window as any).lost)) === 2, '다시 보내지 않음'); need((await pack()).photos.length === 20, '응답을 잃은 사진이 두 번 저장되거나 사라짐')
     await e.locator('.icard').first().getByRole('button', { name: '제거' }).last().click(); await e.getByText('모두 저장하고 보냈습니다').waitFor()
-    for (let i = 0; i < 20 && (await pack()).photos.length !== 10; i++) await e.waitForTimeout(150)
-    need((await pack()).photos.length === 10, '지운 사진이 서버에 남음')
+    for (let i = 0; i < 20 && (await pack()).photos.length !== 19; i++) await e.waitForTimeout(150)
+    need((await pack()).photos.length === 19, '지운 사진이 서버에 남음')
+    // 크게 보고 다시 찍으면 새 사진만 남고, 찍을 수 없는 곳은 이유로 대신한다
+    const sent = async (f: (p: any) => boolean) => { for (let i = 0; i < 30; i++) { if (f(await pack())) return true; await e.waitForTimeout(150) } return false }
+    const left = e.locator('[data-shot=left]'), id0 = (await pack()).photos.find((x: any) => x.item === 'base:left').id; await left.locator('.see').click(); await e.locator('.bigshot').waitFor(); await check(e, 'i5-zoom'); await e.locator('dialog input[type=file]').setInputFiles([await jpg(12)]); await e.locator('dialog').waitFor({ state: 'detached' })
+    need(await sent((p) => { const x = p.photos.filter((y: any) => y.item === 'base:left'); return x.length === 1 && x[0].id !== id0 }), '다시 찍은 사진이 바뀌지 않음')
+    const trunk = e.locator('[data-shot=trunk]'); await trunk.getByRole('button', { name: '제거' }).click(); await trunk.locator('select').selectOption('locked'); await trunk.getByText('잠겨 있거나').waitFor(); need(await sent((p) => p.inspection.skips.trunk === 'locked' && p.photos.length === 18), '찍지 못한 이유가 전송되지 않음'); need((await e.locator('.ipos b').innerText()) === '19/19', '이유를 적은 곳을 남은 것으로 셈'); await check(e, 'i5-skip', true); for (const [w, l] of [[320, 'vi'], [1280, 'ko']] as const) { await e.evaluate((x: string) => localStorage.setItem('lang', x), l); await e.setViewportSize({ width: w, height: 800 }); await e.reload(); await e.locator('.icard').first().waitFor(); const out = await e.evaluate(() => [...document.querySelectorAll('.iphotos .icard')].filter((c) => [...c.querySelectorAll('*')].some((x) => x.getBoundingClientRect().right > c.getBoundingClientRect().right + 1)).length); need(!out, `${w} ${l}: 사진 칸 ${out}곳에서 내용이 카드 밖으로 나감`); await check(e, 'i5-photos-' + w, true) } await e.setViewportSize({ width: 360, height: 780 }); await e.reload(); await e.locator('.icard').first().waitFor()
   })
   await step('다른 기기로 넘기면 앞의 기기는 막힌다', async () => {
     const d = await open(390); await d.goto(CHECK + '/expert'); await login(d, 'chuyengia2@demo.care'); await d.goto(`${CHECK}/expert/inspect/${id}`)
@@ -122,12 +126,15 @@ try {
   await step('이상 항목을 적고 끝낸 뒤 서명해 발행한다', async () => {
     const left = () => e.locator('.rows .job:has(.left)')
     await e.locator('.job', { hasText: '브레이크' }).click(); const card = e.locator('.icard').first()
-    await card.locator('button.defect').click(); await card.getByText('사진을 1장 이상').waitFor(); await card.locator('.chip').first().click(); await card.locator('textarea').fill('앞쪽 패드가 거의 닳았습니다'); await card.locator('.two input').first().fill('900000'); await card.locator('.two input').last().fill('1300000')
-    await card.locator('input[type=file]').setInputFiles([await jpg(3)]); await card.locator('.thumb img').waitFor(); await check(e, 'i8-defect'); await look(e, 'items'); await e.goBack()
+    await card.locator('button.defect').click(); await card.getByText('사진을 1장 이상').waitFor(); await card.locator('.chips').first().locator('.chip').first().click(); await card.locator('.spots .link').click(); await card.locator('.spots .chip', { hasText: '오른쪽 앞 타이어' }).click(); await card.locator('input[name=measure]').fill('1.8 mm'); await card.locator('textarea').fill('앞쪽 패드가 거의 닳았습니다'); await card.locator('.two input').first().fill('900000'); await card.locator('.two input').last().fill('1300000')
+    await card.locator('.gal input').setInputFiles([await jpg(3)]); await card.locator('.thumb img').waitFor(); await check(e, 'i8-defect'); await look(e, 'items'); await e.goBack()
     await e.locator('.when').first().waitFor()
     while (await left().filter({ hasNotText: '종합 의견' }).count()) { await left().filter({ hasNotText: '종합 의견' }).first().click(); await e.locator('.answers').first().waitFor(); await fill(); await e.goBack(); await e.locator('.when').first().waitFor() }
     await e.getByRole('button', { name: '현장 검수 끝내기' }).click(); await e.locator('dialog .btn').click(); await e.getByText('리포트 발행 기한').waitFor(); await e.getByText(/\d+시간 \d+분 남음/).waitFor(); need((await e.locator('.ifound').innerText()).replace(/\s+/g, ' ') === '이상 1 주의 0 미확인 0', '찾은 문제 수가 다름'); await check(e, 'i9-reporting', true)
     await e.locator('.job', { hasText: '종합 의견' }).click(); await look(e, 'opinion'); await e.locator('textarea').fill('제동 부품을 바꾸면 무난하게 탈 수 있는 차입니다. 가격을 협의하세요.'); await e.locator('.dock .btn').click()
+    const last = await e.locator('.lastcheck').innerText(); for (const x of ['19곳 중 18곳', '1곳은 이유가', '이상 1개에 모두']) need(last.includes(x), '발행 전 확인에 없음: ' + x)
+    await e.getByRole('button', { name: '고객용 3D 쇼룸 미리보기' }).click(); await e.locator('.showroom').waitFor(); await e.getByText('아직 고객에게 보이지 않습니다').waitFor(); need((await e.locator('.showroom').innerText()).includes('갈색') && !await e.locator('.showroom a[href*="/bookings/"], .showroom a[href*="/example"]').count(), '쇼룸 미리보기가 다름'); await check(e, 'i9-room', true); await e.goBack()
+    await e.getByRole('button', { name: '고객용 리포트 미리보기' }).click(); await e.locator('.report').waitFor(); await check(e, 'i9-preview', true); await e.goBack()
     const pad = e.locator('.sign svg'); await pad.scrollIntoViewIfNeeded(); const b = (await pad.boundingBox())!
     await e.mouse.move(b.x + 40, b.y + 60); await e.mouse.down(); for (let i = 0; i < 14; i++) await e.mouse.move(b.x + 40 + i * 14, b.y + 60 + (i % 2 ? 25 : -20)); await e.mouse.up()
     await e.locator('.form input[type=checkbox]').check(); await check(e, 'i10-sign', true); await e.locator('form button[type=submit]').click(); await e.locator('dialog .btn').click(); await e.waitForURL(/bookings/); await e.getByRole('link', { name: '리포트 보기' }).waitFor()
@@ -138,8 +145,8 @@ try {
   await step('고객: 리포트, 후기, 문제 제기', async () => {
     await c.goto(link); await login(c, 'khach2@demo.care'); await c.getByRole('link', { name: '리포트 보기' }).waitFor(); await check(c, 'r1-booking', true); await c.getByRole('link', { name: '리포트 보기' }).click()
     await c.locator('.report').waitFor(); await c.waitForLoadState('networkidle'); await check(c, 'r2-report', true)
-    const text = await c.locator('.report').innerText()
-    for (const x of ['안전 항목 이상으로', '앞쪽 패드가 거의', '900.000', '확인 범위 내 흔적 미발견', '품질 보증이 아닙니다', '검토를 받기 전']) need(text.includes(x), '리포트에 없음: ' + x)
+    const text = await c.locator('.report').innerText() + await c.locator('.report').textContent()
+    for (const x of ['안전 항목 이상으로', '앞쪽 패드가 거의', '900.000', '확인 범위 내 흔적 미발견', '측정값: 1.8 mm', '위치: 오른쪽 앞 타이어', '트렁크 (잠겨 있거나 열리지 않음)', '품질 보증이 아닙니다', '검토를 받기 전']) need(text.includes(x), '리포트에 없음: ' + x)
     need(!text.includes('무사고'), '무사고라고 단정함'); need(text.includes('전문가 현장 촬영'), '현장 대표 사진 표시가 없음')
     // 같은 검수가 쇼룸에도 나온다: 전문가가 고른 색, 현장 사진, AI가 쓰지 않은 글
     await c.goto(link); await c.getByRole('link', { name: 'AI 3D 쇼룸 보기' }).click(); await c.locator('.showroom').waitFor(); const room = await c.locator('.showroom').innerText()

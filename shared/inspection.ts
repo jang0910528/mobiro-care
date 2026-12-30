@@ -8,7 +8,24 @@ export const SHARES = ['ok', 'defect', 'caution', 'unknown', 'na'] as const
 export type Weight = (typeof WEIGHTS)[number]
 export type Answer = (typeof ANSWERS)[number]
 export type Grade = 'A' | 'B' | 'C' | 'D'
-export const BASE_PHOTOS = ['cover', 'front', 'rear', 'left', 'right', 'seat_front', 'seat_rear', 'engine', 'dash', 'vin'] as const
+/** 촬영 가이드의 순서. 앞의 여덟은 차를 한 바퀴 도는 방향이고, cover(좌측 전면)가 리포트의 대표 사진이다 */
+export const SHOTS = [
+  { code: 'outside', shots: ['front', 'cover', 'left', 'rear_left', 'rear', 'rear_right', 'right', 'front_right'] }, { code: 'inside', shots: ['seat_driver', 'seat_passenger', 'seat_rear', 'dash'] },
+  { code: 'open', shots: ['engine', 'trunk'] }, { code: 'tires', shots: ['tire_fl', 'tire_fr', 'tire_rl', 'tire_rr'] }, { code: 'number', shots: ['vin'] },
+] as const
+export type Shot = (typeof SHOTS)[number]['shots'][number]
+/** 꼭 찍거나, 찍지 못한 이유를 적어야 하는 곳 */
+export const BASE_PHOTOS: readonly Shot[] = SHOTS.flatMap((s) => s.shots)
+/** 찍을 수 있을 때만 찍는 곳 */
+export const MORE_PHOTOS = ['under'] as const
+/** 8방향이 생기기 전에 시작한 검수(guide 1)는 처음의 10곳으로 끝낸다 */
+const FIRST_PHOTOS = ['cover', 'front', 'rear', 'left', 'right', 'seat_front', 'seat_rear', 'engine', 'dash', 'vin'] as const
+export const GUIDE = 2
+export const shotsFor = (guide: number | undefined): readonly string[] => (guide === GUIDE ? BASE_PHOTOS : FIRST_PHOTOS)
+export const ALL_PHOTOS: readonly string[] = [...BASE_PHOTOS, 'seat_front', ...MORE_PHOTOS]
+/** 번호판이나 차대번호가 찍히는 자리. 공유하지 않고, 탈퇴하면 지운다 */
+export const PLATE_PHOTOS: readonly string[] = ['cover', 'front', 'front_right', 'rear', 'rear_left', 'rear_right', 'trunk', 'vin']
+export const SKIPS = ['no_access', 'refused', 'locked', 'too_dark', 'no_part'] as const
 export const PHOTOS_PER_ITEM = 6
 export const PHOTOS_PER_JOB = 100
 export const REVIEW_KEYWORDS = ['kind', 'detailed', 'thorough'] as const
@@ -27,7 +44,7 @@ export const checklist = z.object({
 export type Checklist = z.infer<typeof checklist>
 export type Section = Checklist['sections'][number]
 export type Item = Section['items'][number] & { section: string }
-export type AnswerRow = { answer: Answer | null; phrases: string[]; note: string; cost_min: number | null; cost_max: number | null }
+export type AnswerRow = { answer: Answer | null; phrases: string[]; note: string; cost_min: number | null; cost_max: number | null; spots?: string[]; measure?: string; recheck?: boolean }
 
 /** 연료를 아직 모르면(null) 엔진 차의 항목을 보인다 */
 export const sectionsFor = (c: Checklist, fuel: string | null): Section[] =>
@@ -74,7 +91,7 @@ export function grade(rows: { weight: Weight; answer: Answer }[]): Result {
   return { score, grade: counts.unknown * 5 > rows.length - counts.na ? null : final, caps, counts }
 }
 
-export type ReportItem = { code: string; weight: Weight; name_ko: string; name_vi: string; answer: Answer; phrases: { ko: string; vi: string }[]; note: string; cost_min: number | null; cost_max: number | null; photos: string[] }
+export type ReportItem = { code: string; weight: Weight; name_ko: string; name_vi: string; answer: Answer; phrases: { ko: string; vi: string }[]; note: string; cost_min: number | null; cost_max: number | null; photos: string[]; spots?: string[]; measure?: string; recheck?: boolean }
 /** 적은 수리비의 범위. 한쪽만 적었으면 같은 값으로 본다 */
 export const costOf = (i: Pick<ReportItem, 'cost_min' | 'cost_max'>): [number, number] | null => { const a = i.cost_min ?? i.cost_max, b = i.cost_max ?? i.cost_min; return a == null || b == null ? null : [a, b] }
 /** 리포트를 읽는 순서로 나눈 것. 화면, PDF, AI 초안이 같은 기준을 쓴다 */

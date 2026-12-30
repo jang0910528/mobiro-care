@@ -112,8 +112,8 @@ async function report(id: string, vehicle: Row, expert: string, start: Date, dis
   Object.assign(answers.get('under6')!, { answer: 'defect', phrases: ['p1'], note: 'Cao su thanh cân bằng trước bị nứt.', cost_min: 500_000, cost_max: 800_000 })
   Object.assign(answers.get('doc8')!, { answer: 'unknown', note: 'Người bán chưa đưa sổ bảo dưỡng.' })
   const summary = 'Dữ liệu mẫu. Xe hoạt động ổn định, nên thay má phanh trước và cao su thanh cân bằng.'
-  await q(`INSERT INTO check_inspections (booking_id,checklist_version,device,vehicle,odometer,plate,vin,summary,rev,started_at,finished_at,report_due,published_at,dispute_until,call_until)
-    VALUES ($1,$2,'demo-device',$3,60500,'51K-000.00','DEMO0000000000000',$4,1,$5::timestamptz,$5::timestamptz+interval '2 hours',$5::timestamptz+interval '50 hours',now()-interval '2 hours',now()+interval '7 days',now()+interval '3 days')`, [id, list.version, vehicle, summary, start])
+  await q(`INSERT INTO check_inspections (guide,booking_id,checklist_version,device,vehicle,odometer,plate,vin,summary,rev,started_at,finished_at,report_due,published_at,dispute_until,call_until)
+    VALUES (2,$1,$2,'demo-device',$3,60500,'51K-000.00','DEMO0000000000000',$4,1,$5::timestamptz,$5::timestamptz+interval '2 hours',$5::timestamptz+interval '50 hours',now()-interval '2 hours',now()+interval '7 days',now()+interval '3 days')`, [id, list.version, vehicle, summary, start])
   for (const [k, a] of answers) await q('INSERT INTO check_answers (booking_id,item,answer,phrases,note,cost_min,cost_max,rev) VALUES ($1,$2,$3,$4,$5,$6,$7,1)', [id, k, a.answer, a.phrases, a.note, a.cost_min, a.cost_max])
   const photos: Row[] = []
   for (const item of [...BASE_PHOTOS.map((b) => 'base:' + b), 'under6']) {

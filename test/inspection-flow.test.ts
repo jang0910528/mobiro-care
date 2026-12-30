@@ -23,7 +23,7 @@ async function ready(over: any = {}) {
   await q(`UPDATE check_bookings SET slot_start=now()+interval '30 minutes', slot_end=now()+interval '150 minutes' WHERE id=$1`, [x.id])
   return x
 }
-const start = (id: string, device = D) => e.post(at(id, '/start'), { device, version, at: new Date().toISOString(), lang: 'vi' })
+const start = (id: string, device = D) => e.post(at(id, '/start'), { device, version, at: new Date().toISOString(), lang: 'vi', guide: 2 })
 const answer = (id: string, answers: any[], device = D) => e.put(at(id, '/answers'), { device, answers })
 const A = (item: string, a = 'ok', over = {}) => ({ item, answer: a, phrases: [], note: '', cost_min: null, cost_max: null, rev: 1, ...over })
 async function photo(id: string, item: string, over: { pid?: string; device?: string; as?: Client } = {}) {
@@ -145,7 +145,7 @@ describe('현장 검수', () => {
     const bad = r.report.content.sections.flatMap((s: any) => s.items).find((i: any) => i.code === 'brake6')
     assert.deepEqual([bad.answer, bad.note, bad.cost_max, bad.photos], ['defect', 'Mòn', 1_800_000, [file]])
     assert.deepEqual(r.report.private, { plate: '51K-123.45', vin: 'RLA1234567' })
-    assert.equal(r.report.content.base_photos.length, 10)
+    assert.equal(r.report.content.base_photos.length, 19)
     assert.equal((await x.c.get(`/files/${file}`)).status, 200)
     const other = await customer()
     err(await other.get(`/check/bookings/${x.id}/report`), 404, 'not_found')
@@ -425,6 +425,44 @@ describe('쇼룸: 발행한 리포트로 연다', () => {
     assert.ok(n.includes('check_showroom_ready') && !n.includes('check_booking_completed'), n.join())
     const mine = (await x.c.get('/check/bookings')).json.find((b: any) => b.id === x.id); assert.equal(mine.reviewed, false)
     assert.ok(await one(`SELECT 1 FROM events WHERE name='check_showroom_viewed' AND ref_id=$1`, [x.id]))
+  })
+})
+describe('촬영 가이드', () => {
+  const old = ['cover', 'front', 'rear', 'left', 'right', 'seat_front', 'seat_rear', 'engine', 'dash', 'vin']
+  it('8방향까지 다 찍거나 이유를 적어야 끝난다', async () => {
+    const x = await ready(); await start(x.id); await fill(x.id)
+    const gone = (await q(`SELECT id,item FROM check_photos WHERE booking_id=$1 AND item IN ('base:rear_left','base:trunk')`, [x.id]))
+    for (const p of gone) await e.ok('DELETE', at(x.id, `/photos/${p.id}?device=${D}`))
+    err(await e.post(at(x.id, '/finish'), { device: D }), 409, 'inspection_incomplete')
+    err(await info(x.id, { rev: 5, skips: { trunk: 'because' } }), 400, 'invalid_input'); err(await info(x.id, { rev: 5, skips: { nope: 'locked' } }), 400, 'invalid_input')
+    assert.equal((await info(x.id, { rev: 5, skips: { trunk: 'locked' } })).status, 200); err(await e.post(at(x.id, '/finish'), { device: D }), 409, 'inspection_incomplete')
+    // 사진이 있는 곳의 이유는 리포트에 싣지 않는다
+    assert.equal((await info(x.id, { rev: 6, skips: { trunk: 'locked', rear_left: 'no_access', front: 'too_dark' } })).status, 200); assert.equal((await info(x.id, { rev: 7 })).status, 200) // 예전 앱이 보내도 이유가 남는다
+    assert.equal((await photo(x.id, 'base:under')).status, 200)
+    err(await e.get(at(x.id, '/preview')), 409, 'invalid_transition')
+    await e.ok('POST', at(x.id, '/finish'), { device: D })
+    const pre = (await e.get(at(x.id, '/preview'))).json; assert.equal(pre.preview, true); assert.equal(pre.report.signature, undefined)
+    err(await x.c.get(at(x.id, '/preview')), 404, 'no_expert'); assert.equal((await one('SELECT count(*) n FROM check_reports WHERE booking_id=$1', [x.id]))!.n, 0)
+    await e.ok('POST', at(x.id, '/publish'), SIGN)
+    const c = (await x.c.get(`/check/bookings/${x.id}/report`)).json.report.content
+    assert.deepEqual(c.skipped, [{ item: 'rear_left', reason: 'no_access' }, { item: 'trunk', reason: 'locked' }]); assert.deepEqual(c, pre.report.content)
+    assert.ok(c.base_photos.some((p: any) => p.item === 'under'))
+  })
+  it('예전 앱으로 시작한 검수는 처음의 10장으로 끝난다', async () => {
+    const x = await ready(); await e.ok('POST', at(x.id, '/start'), { device: D, version, at: new Date().toISOString(), lang: 'vi' })
+    const all = itemsFor(list, 'gasoline').map((i) => A(i.code)); for (let i = 0; i < all.length; i += 25) await answer(x.id, all.slice(i, i + 25))
+    for (const p of old) assert.equal((await photo(x.id, 'base:' + p)).status, 200)
+    await info(x.id); await e.ok('POST', at(x.id, '/finish'), { device: D }); await e.ok('POST', at(x.id, '/publish'), SIGN)
+    assert.deepEqual((await x.c.get(`/check/bookings/${x.id}/report`)).json.report.content.base_photos.map((p: any) => p.item).sort(), [...old].sort())
+  })
+  it('결함의 자리와 측정값이 리포트와 쇼룸에 이어진다', async () => {
+    const x = await ready(); await start(x.id); await fill(x.id)
+    err(await answer(x.id, [A('brake6', 'defect', { rev: 2, spots: ['wing'] })]), 400, 'invalid_input')
+    await answer(x.id, [A('brake6', 'defect', { rev: 2, note: 'Mòn', spots: ['tire_fr'], measure: '1.8 mm', recheck: true }), A('brake7', 'ok', { rev: 2, spots: ['tire_rl'], measure: '9' })]); await photo(x.id, 'brake6')
+    await answer(x.id, [A('brake6', 'defect', { rev: 3, note: 'Mòn' })]) // 칸을 모르는 예전 앱
+    await e.ok('POST', at(x.id, '/finish'), { device: D }); await e.ok('POST', at(x.id, '/publish'), SIGN)
+    const r = (await x.c.get(`/check/bookings/${x.id}/showroom`)).json, item = (k: string) => r.report.content.sections.flatMap((s: any) => s.items).find((i: any) => i.code === k)
+    assert.deepEqual(r.showroom.spots, { brake6: ['tire_fr'] }); assert.deepEqual([item('brake6').measure, item('brake6').recheck], ['1.8 mm', true]); assert.ok(!('measure' in item('brake7')) && !('spots' in item('brake7')))
   })
 })
 describe('체크리스트 관리', () => {

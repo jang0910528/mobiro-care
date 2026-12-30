@@ -38,7 +38,7 @@ export function outline(d: Row, lang: Lang, t: Words): Block[] {
   const name = (i: Row) => i[`name_${lang}`]
   const item = (i: ReportItem): Block[] => {
     const cost = costOf(i)
-    return [{ kind: 'item', text: name(i), side: t(`cr.a_${i.answer}`), answer: i.answer, sub: [i.phrases.map((p) => p[lang]).join(', '), said(i.note, tr?.notes?.[i.code]), cost ? t('cr.cost_one', { v: range(cost) }) : ''].filter(Boolean).join('\n') }, ...(i.photos.length ? [{ kind: 'photos' as const, ids: i.photos }] : [])]
+    return [{ kind: 'item', text: name(i), side: t(`cr.a_${i.answer}`), answer: i.answer, sub: [i.phrases.map((p) => p[lang]).join(', '), i.spots?.length ? t('cr.spots', { v: i.spots.map((p) => t(`sr.p_${p}`)).join(', ') }) : '', i.measure ? t('cr.measure', { v: i.measure }) : '', said(i.note, tr?.notes?.[i.code]), i.recheck ? t('cr.recheck') : '', cost ? t('cr.cost_one', { v: range(cost) }) : ''].filter(Boolean).join('\n') }, ...(i.photos.length ? [{ kind: 'photos' as const, ids: i.photos }] : [])]
   }
   add({ kind: 'title', text: `${carTitle(v)} ${v.year}` }, { kind: 'text', text: [c.odometer != null && `${c.odometer.toLocaleString('vi-VN')} km`, t('fuel.' + v.fuel), t('cr.inspected', { at: day(c.inspected_at) })].filter(Boolean).join(', ') })
   if (r.private.plate || r.private.vin) add({ kind: 'text', text: [r.private.plate, r.private.vin].filter(Boolean).join(', ') })
@@ -56,6 +56,7 @@ export function outline(d: Row, lang: Lang, t: Words): Block[] {
   if (x.unknown.length) add({ kind: 'head', text: t('cr.unknown', { n: x.unknown.length }) }, ...x.unknown.flatMap(item))
   add({ kind: 'head', text: t('cr.opinion') }, { kind: 'text', text: said(c.summary, tr?.summary) })
   if (c.base_photos.length) add({ kind: 'head', text: t('cr.photos') }, { kind: 'photos', ids: c.base_photos.map((p: Row) => p.file), labels: c.base_photos.map((p: Row) => t(p.item === 'engine' && v.fuel === 'ev' ? 'cr.p_frunk' : `cr.p_${p.item}`)) })
+  if (c.skipped?.length) add({ kind: 'text', text: t('cr.skipped', { v: c.skipped.map((s: Row) => `${t(`cr.p_${s.item}`)} (${t(`ci.skip_${s.reason}`)})`).join(', ') }) })
   add({ kind: 'head', text: t('cr.all', { n: x.all.length }) })
   for (const s of c.sections) add({ kind: 'table', text: name(s), rows: s.items.map((i: Row) => ({ name: name(i), side: t(`cr.a_${i.answer}`), answer: i.answer })) })
   add({ kind: 'head', text: t('cr.limits') }, { kind: 'text', text: t('cr.limits_d') })

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, describe, it } from 'node:test'
 import { app, one, pool, q } from './helpers.ts'
-import { BASE_PHOTOS, checklist, grade, itemsFor, problems, type Answer, type Weight } from '../shared/inspection.ts'
+import { ALL_PHOTOS, shotsFor, BASE_PHOTOS, checklist, grade, itemsFor, problems, type Answer, type Weight } from '../shared/inspection.ts'
 
 after(async () => { await app.close(); await pool.end() })
 const active = async () => checklist.parse((await one(`SELECT content FROM check_checklists WHERE status='active'`))!.content)
@@ -65,7 +65,7 @@ it('답마다 필요한 근거를 확인한다', async () => {
   assert.deepEqual(problems(i, a('na'), 0), ['unanswered'])
   assert.deepEqual(problems(roof, a('na'), 0), [])
   assert.deepEqual(problems(i, a('caution', { note: 'x', cost_min: 5, cost_max: 3 }), 0), ['cost'])
-  assert.equal(BASE_PHOTOS.length, 10)
+  assert.equal(BASE_PHOTOS.length, 19); assert.equal(shotsFor(1).length, 10); assert.equal(shotsFor(undefined).length, 10); assert.ok(BASE_PHOTOS.every((p) => ALL_PHOTOS.includes(p)))
 })
 it('발행한 판은 고칠 수 없고 개인정보만 비울 수 있다', async () => {
   const u = (await one(`INSERT INTO users (name,phone) VALUES ('R','+84900000009') RETURNING id`))!.id

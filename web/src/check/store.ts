@@ -1,14 +1,14 @@
 // 현장 검수의 휴대전화 저장과 전송. 화면은 여기의 값을 보여 주고, 연결되면 아직 보내지 않은 것만 보낸다.
 // 고객과 판매자의 이름과 전화번호는 저장하지 않는다.
 import { dropDraft } from './draft.ts'
-import { BASE_PHOTOS, itemsFor, PHOTOS_PER_ITEM, PHOTOS_PER_JOB, problems, type AnswerRow, type Checklist, type Item } from '../../../shared/inspection.ts'
+import { GUIDE, itemsFor, PHOTOS_PER_ITEM, PHOTOS_PER_JOB, problems, shotsFor, type AnswerRow, type Checklist, type Item } from '../../../shared/inspection.ts'
 import { api, ApiError, newKey, type Row } from '../lib.tsx'
 
 export type Entry = AnswerRow & { rev: number }
 export type Shot = { id: string; item: string; file?: string; sent: boolean; gone?: boolean; bad?: boolean }
-export type Info = { model_id: number | null; year: number | null; fuel: string | null; color?: string | null; gear?: string | null; odometer: number | null; plate: string; vin: string; summary: string; lang: 'ko' | 'vi'; rev: number }
+export type Info = { model_id: number | null; year: number | null; fuel: string | null; color?: string | null; gear?: string | null; odometer: number | null; plate: string; vin: string; summary: string; lang: 'ko' | 'vi'; rev: number; skips?: Record<string, string> }
 export type Job = {
-  id: string; user: string; version: number; content: Checklist; booking: Row; models: Row[]; edition: number; readyAt: string; ai?: boolean
+  id: string; user: string; version: number; content: Checklist; booking: Row; models: Row[]; edition: number; /** 찍어야 하는 사진의 묶음. 없으면 8방향이 생기기 전에 시작한 검수다 */ guide?: number; readyAt: string; ai?: boolean
   started: string | null; startSent: boolean; finish: boolean; reportDue: string | null; revising: boolean
   info: Info; infoSent: number; answers: Record<string, Entry>; sent: Record<string, number>; shots: Shot[]
 }
@@ -62,7 +62,7 @@ export function lackOf(j: Job) {
   const items = itemsFor(j.content, fuelOf(j))
   const byItem = new Map<string, string[]>()
   for (const i of items) { const p = problems(i, j.answers[i.code], good(j, i.code).length); if (p.length) byItem.set(i.code, p) }
-  const base = BASE_PHOTOS.filter((b) => !good(j, 'base:' + b).length)
+  const base = shotsFor(j.guide).filter((b) => !good(j, 'base:' + b).length && !j.info.skips?.[b])
   const unanswered = [...byItem.values()].filter((p) => p.includes('unanswered')).length
   // 차량 확인에서 꼭 적어야 하는 것: 연식, 연료, 주행거리
   const car = [j.info.year, fuelOf(j), j.info.odometer].filter((x) => x == null).length
@@ -141,13 +141,17 @@ export class Field {
   begin(lang: 'ko' | 'vi') { const j = this.view.job!; this.edit({ started: new Date().toISOString(), info: { ...j.info, lang, rev: this.rev() } }) }
   finish() { this.edit({ finish: true }) }
 
-  async shoot(item: string, file: Blob) {
+  /** 찍지 못한 이유. 빈 값이면 지운다 */
+  skip(shot: string, reason: string) { const { [shot]: _, ...rest } = this.view.job!.info.skips ?? {}; this.info({ skips: reason ? { ...rest, [shot]: reason } : rest }) }
+  /** instead: 다시 찍은 사진이 대신할 것. 새 사진을 저장한 뒤에 지운다 */
+  async shoot(item: string, file: Blob, instead?: string) {
     const small = await shrink(file), data = await small.arrayBuffer(), id = crypto.randomUUID()
-    const j = this.view.job!
-    if (shotsOf(j, item).length >= PHOTOS_PER_ITEM || j.shots.filter((s) => !s.gone).length >= PHOTOS_PER_JOB) throw new ApiError('too_many_photos')
+    const j = this.view.job!, out = instead ? 1 : 0
+    if (shotsOf(j, item).length - out >= PHOTOS_PER_ITEM || j.shots.filter((s) => !s.gone).length - out >= PHOTOS_PER_JOB) throw new ApiError('too_many_photos')
     // 사진을 먼저 저장한다. 저장하지 못하면 목록에도 넣지 않고 바로 알린다
     await run(['shots'], 'readwrite', (tx) => { tx.objectStore('shots').put({ type: small.type, data }, id) }).catch(() => { this.set({ full: true }); throw new ApiError('storage_full') })
     this.edit({ shots: [...this.view.job!.shots, { id, item, sent: false }] })
+    if (instead) await this.drop(instead)
   }
   async drop(id: string) {
     const j = this.view.job!, s = j.shots.find((x) => x.id === id)
@@ -189,7 +193,7 @@ export class Field {
     const [p, cat] = got, old = this.view.job, i = p.inspection, st = p.booking.status
     const models = old?.models.length ? old.models : (cat?.models ?? []).map(({ id, make, model, ev }: Row) => ({ id, make, model, ev }))
     const v = i?.vehicle ?? p.booking.vehicle
-    const mine: Info = i ? { model_id: v.model_id, year: v.year, fuel: v.fuel, color: v.color ?? null, gear: v.gear ?? null, odometer: i.odometer, plate: i.plate, vin: i.vin, summary: i.summary, lang: i.lang, rev: i.rev } : { model_id: v.model_id, year: v.year, fuel: v.fuel, color: null, gear: null, odometer: null, plate: '', vin: '', summary: '', lang: 'vi', rev: 0 }
+    const mine: Info = i ? { model_id: v.model_id, year: v.year, fuel: v.fuel, color: v.color ?? null, gear: v.gear ?? null, odometer: i.odometer, plate: i.plate, vin: i.vin, summary: i.summary, lang: i.lang, rev: i.rev, skips: i.skips } : { model_id: v.model_id, year: v.year, fuel: v.fuel, color: null, gear: null, odometer: null, plate: '', vin: '', summary: '', lang: 'vi', rev: 0, skips: {} }
     const answers = { ...old?.answers }, sent: Record<string, number> = {}
     for (const { item, rev, ...a } of p.answers) { sent[item] = rev; if (rev >= (answers[item]?.rev ?? 0)) answers[item] = { ...a, rev } }
     const there = new Map<string, Row>(p.photos.map((x: Row) => [x.id, x]))
@@ -201,6 +205,7 @@ export class Field {
       id: this.id, user: this.user, booking: p.booking, models, edition: p.edition, ai: p.ai, readyAt: new Date().toISOString(),
       // 통신 없이 시작했으면 그때 쓰던 체크리스트를 유지한다
       ...(old?.started && !i ? { version: old.version, content: old.content } : { version: p.checklist.version, content: p.checklist.content }),
+      guide: i?.guide ?? (old?.started ? old.guide : GUIDE),
       started: i?.started_at ?? old?.started ?? null, startSent: !!i, finish: !!old?.finish && (st === 'inspecting' || (!i && st === 'confirmed')), reportDue: i?.report_due ?? null, revising: !!i?.revising_at,
       info: old && old.info.rev > mine.rev ? old.info : mine, infoSent: mine.rev, answers, sent, shots,
     }
@@ -222,6 +227,8 @@ export class Field {
     await api('POST', this.base + '/publish', { ...x, device: device() })
     await this.forget()
   }
+  /** 고객이 볼 모습은 서버에 있는 내용으로 만들므로 먼저 모두 보낸다 */
+  async flush() { await this.sync(); if (pendingOf(this.view.job!)) throw new ApiError('unsent') }
   /** AI 의견 초안. 적은 것을 모두 보낸 뒤에 부탁한다 */
   async draft(): Promise<string> {
     await this.sync()
@@ -269,7 +276,7 @@ export class Field {
   private async step(j: Job) {
     const d = device()
     if (!j.startSent) {
-      await api('POST', this.base + '/start', { device: d, version: j.version, at: j.started, lang: j.info.lang })
+      await api('POST', this.base + '/start', { device: d, version: j.version, at: j.started, lang: j.info.lang, guide: j.guide ?? 1 })
       return this.put({ startSent: true })
     }
     if (j.info.rev > j.infoSent) {
