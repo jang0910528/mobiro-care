@@ -1,5 +1,5 @@
 // 관리자 메뉴: 모비로 체크, 정비예약, 공통 세 묶음. PC는 왼쪽 메뉴, 휴대폰은 아래 탭 다섯 개와 전체 메뉴 화면을 쓴다
-import { Banknote, CalendarCheck, CalendarDays, ChartColumn, ChevronDown, ChevronRight, ClipboardCheck, FileClock, Gauge, Gavel, HandCoins, Image, Languages, ListTodo, ListTree, Map as MapI, Megaphone, Menu as MenuI, MessageSquare, MessagesSquare, Percent, Rotate3d, Settings, SlidersHorizontal, Star, Store, Tags, UserCheck, Users, type LucideIcon } from 'lucide-react'
+import { Banknote, CalendarCheck, CalendarDays, ChartColumn, ChevronDown, ChevronRight, ClipboardCheck, FileClock, Gauge, Gavel, HandCoins, Image, Languages, ListTodo, ListTree, Map as MapI, Megaphone, Menu as MenuI, MessageSquare, MessagesSquare, Percent, Rotate3d, Settings, SlidersHorizontal, Star, Store, Tags, UserCheck, UserCog, Users, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import { useApi, useApp, type Row } from '../lib.tsx'
@@ -10,12 +10,13 @@ type Item = readonly [string, LucideIcon, string]
 const GROUPS: { k: string; label: string; items: Item[] }[] = [
   { k: 'check', label: 'an.g_check', items: [['/check', ListTodo, 'cka.todo'], ['/check/bookings', CalendarCheck, 'cka.bookings'], ['/check/experts', UserCheck, 'cka.experts'], ['/check/payouts', HandCoins, 'cpo.title'], ['/check/reviews', Star, 'ckq.reviews'], ['/check/showrooms', Rotate3d, 'sa.title'], ['/check/checklist', ClipboardCheck, 'ckq.checklist'], ['/check/prices', Tags, 'cka.prices'], ['/check/consults', MessagesSquare, 'csa.title'], ['/check/stats', ChartColumn, 'ckst.title'], ['/check/settings', SlidersHorizontal, 'cka.settings']] },
   { k: 'care', label: 'an.g_care', items: [['/', Gauge, 'an.dashboard'], ['/shops', Store, 'an.shops'], ['/bookings', CalendarDays, 'an.bookings'], ['/requests', Gavel, 'an.requests'], ['/commissions', Banknote, 'an.commissions'], ['/policies', Percent, 'an.policies'], ['/reviews', Star, 'reviews'], ['/banners', Image, 'an.banners'], ['/notices', Megaphone, 'notices'], ['/categories', ListTree, 'an.categories'], ['/settings', Settings, 'an.settings']] },
-  { k: 'shared', label: 'an.g_shared', items: [['/users', Users, 'an.users'], ['/inquiries', MessageSquare, 'an.inquiries'], ['/regions', MapI, 'an.regions'], ['/translations', Languages, 'an.translations'], ['/audit', FileClock, 'an.audit']] },
+  { k: 'shared', label: 'an.g_shared', items: [['/users', Users, 'an.users'], ['/operators', UserCog, 'op.title'], ['/inquiries', MessageSquare, 'an.inquiries'], ['/regions', MapI, 'an.regions'], ['/translations', Languages, 'an.translations'], ['/audit', FileClock, 'an.audit']] },
 ]
 function useGroups() {
-  const { boot } = useApp()
+  const { boot, me } = useApp()
   const { pathname } = useLocation()
-  const list = boot.check?.url ? GROUPS : GROUPS.filter((g) => g.k !== 'check')
+  // 운영자 지정은 최고 관리자에게만 보인다
+  const list = GROUPS.filter((g) => g.k !== 'check' || boot.check?.url).map((g) => ({ ...g, items: g.items.filter(([to]) => to !== '/operators' || me!.role === 'super_admin') }))
   return { list, now: pathname.startsWith('/check') ? 'check' : GROUPS[2].items.some(([to]) => pathname.startsWith(to)) ? 'shared' : 'care' }
 }
 /** 체크에서 처리할 일의 수. 화면을 옮길 때마다 다시 센다 */

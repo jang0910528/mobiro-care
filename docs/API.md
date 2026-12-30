@@ -132,7 +132,7 @@
 | `GET /api/admin/kpi` | 운영 관리자 | 운영 지표. 비율마다 분자·분모 포함 | `{ days: z.coerce.number().int().min(1).max(730).default(30), test: z.string().optional() }` |
 | `GET /api/admin/shops/:id` | 운영 관리자 | 업체 상세와 심사 서류 |  |
 | `POST /api/admin/shops/:id` | 운영 관리자 | 심사 결과, 인증·추천·거래 제한 | `{ status: z.enum(['reviewing', 'needs_info', 'approved', 'rejected', 'suspended']).optional(), note: text(1000).default(''), verified: z.boolean().optional(), recommended: z.boolean().optional(), restricted: z.boolean().optional() }` |
-| `POST /api/admin/users/:id` | 운영 관리자(권한 변경은 최고 관리자) + 비밀번호 재확인 | 회원 제한, 권한 변경(권한은 최고 관리자) | `{ status: z.enum(['active', 'blocked']).optional(), role: z.enum(['customer', 'inspector', 'admin']).optional(), reason: text(300, 2) }` |
+| `POST /api/admin/users/:id` | 운영 관리자(권한 변경은 최고 관리자) + 비밀번호 재확인 | 회원 제한, 권한 변경(권한은 최고 관리자). 운영자는 여기서 지정하지 않는다 | `{ status: z.enum(['active', 'blocked']).optional(), role: z.enum(['customer', 'inspector']).optional(), reason: text(300, 2) }` |
 | `GET /api/admin/bookings/:id` | 운영 관리자 | 예약 상세(열람 기록 남음) |  |
 | `POST /api/admin/bookings/:id/resolve` | 운영 관리자. 돈을 바꾸면 비밀번호 재확인 | 분쟁 처리, 거래 확정 또는 취소 | `{ to: z.enum(['closed', 'cancelled']), amount: money.optional(), method: z.enum(['cash', 'transfer', 'card']).optional(), note: text(1000, 2) }` |
 | `GET /api/admin/requests/:id` | 운영 관리자 | 견적 요청과 전체 입찰 |  |
@@ -148,6 +148,16 @@
 | `GET /api/admin/settings` | 운영 관리자 | 운영 설정 조회 |  |
 | `PUT /api/admin/settings` | 최고 관리자 + 비밀번호 재확인 | 운영 설정 변경 |  |
 | `PUT /api/admin/translations` | 운영 관리자 | 화면 문구 수정 | `{ key: text(100, 1), lang: z.enum(LANGS), value: text(5000) }` |
+
+## 운영자 지정
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `GET /api/admin/operators` | 운영 관리자 | 운영자와 최고 관리자 목록(최고 관리자) |  |
+| `POST /api/admin/operators` | 최고 관리자 + 비밀번호 재확인 | 운영자 초대. 링크를 돌려주고 메일로도 보낸다 | `{ name: profile.name, email: z.email().toLowerCase(), lang: lang.default('vi') }` |
+| `POST /api/admin/operators/:id` | 최고 관리자 + 비밀번호 재확인 | 초대 다시 보내기·취소, 사용 중지, 다시 사용 | `{ do: z.enum(['invite', 'cancel', 'stop', 'resume']) }` |
+| `GET /api/auth/admin/invite` | 로그인 | 운영자 초대 링크가 아직 쓸 수 있는지 | `{ key: z.string().max(100) }` |
+| `POST /api/auth/admin/invite` | 로그인 | 초대받은 운영자가 비밀번호를 정하고 로그인 | `{ key: z.string().max(100), password: z.string().min(12).max(128) }` |
 
 ## CHECK 공개 조회
 

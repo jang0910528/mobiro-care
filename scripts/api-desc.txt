@@ -5,6 +5,8 @@ POST /api/auth/email/signup|CHECK 고객의 이메일 가입. 연락처는 인�
 POST /api/auth/password/forgot|비밀번호 찾기. 가입한 이메일이면 6자리 번호를 보냄. 답은 언제나 같음
 POST /api/auth/password/reset|번호를 확인하고 새 비밀번호로 바꾼 뒤 로그인. 다른 기기는 로그아웃
 GET /api/auth/admin/setup|관리자 첫 가입 링크가 아직 쓸 수 있는지
+GET /api/auth/admin/invite|운영자 초대 링크가 아직 쓸 수 있는지
+POST /api/auth/admin/invite|초대받은 운영자가 비밀번호를 정하고 로그인
 POST /api/auth/admin/setup|관리자 첫 가입. 링크의 열쇠가 맞고 실제 최고 관리자가 없을 때 한 번만
 POST /api/auth/login|이메일·비밀번호 로그인
 POST /api/auth/elevate|비밀번호 재확인(10분 유효)
@@ -84,7 +86,10 @@ GET /api/admin/list/:name|목록·검색·CSV(users, shops, bookings, requests, 
 GET /api/admin/kpi|운영 지표. 비율마다 분자·분모 포함
 GET /api/admin/shops/:id|업체 상세와 심사 서류
 POST /api/admin/shops/:id|심사 결과, 인증·추천·거래 제한
-POST /api/admin/users/:id|회원 제한, 권한 변경(권한은 최고 관리자)
+POST /api/admin/users/:id|회원 제한, 권한 변경(권한은 최고 관리자). 운영자는 여기서 지정하지 않는다
+GET /api/admin/operators|운영자와 최고 관리자 목록(최고 관리자)
+POST /api/admin/operators|운영자 초대. 링크를 돌려주고 메일로도 보낸다
+POST /api/admin/operators/:id|초대 다시 보내기·취소, 사용 중지, 다시 사용
 GET /api/admin/bookings/:id|예약 상세(열람 기록 남음)
 POST /api/admin/bookings/:id/resolve|분쟁 처리, 거래 확정 또는 취소
 GET /api/admin/requests/:id|견적 요청과 전체 입찰

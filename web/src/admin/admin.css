@@ -43,3 +43,6 @@
   .amore { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 4px } .amore > button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; border: 0; background: none; color: #c2362b; font: inherit; font-weight: 600 }
   .adm .sheet { max-width: none; max-height: 94dvh } .adm .sheet .split > .link { min-height: 40px }
 }
+
+/* 운영자 */
+.adm .opact { padding: 14px 0; border-top: 1px solid #edf0f6 } .adm .opact p { margin: 0 0 10px } .oplink { display: grid; gap: 6px } .oplink code { padding: 12px 14px; border-radius: 12px; background: #f1f4fa; overflow-wrap: anywhere; user-select: all }

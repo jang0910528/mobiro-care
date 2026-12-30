@@ -15,7 +15,8 @@
 | CHECK 저장·전송 어긋남 | `node test/ui/field.ts` (데모 DB의 `DATABASE_URL` 필요) | 7단계 모두 통과 |
 | CHECK 정산 브라우저 흐름 | `node test/ui/payout.ts` | 7단계 모두 통과 |
 | CHECK PDF·공유·상담·통계·AI 브라우저 흐름 | `node test/fake-ai.ts 4555`를 띄우고 서버의 `OPENAI_BASE_URL`로 지정한 뒤 `node test/ui/more.ts` | 8단계 모두 통과 |
-| 관리자 PC와 휴대폰 화면 | `node test/ui/admin.ts` | 3단계 모두 통과(메뉴 27개를 폭 390, 320에서 모두 확인) |
+| 관리자 PC와 휴대폰 화면 | `node test/ui/admin.ts` | 3단계 모두 통과(메뉴 28개를 폭 390, 320에서 모두 확인) |
+| 운영자 초대, 가입, 사용 중지 | 메일 시험 서버(`test/fake-mail.ts`)를 띄운 뒤 `node test/ui/operators.ts` | 3단계 모두 통과 |
 | CHECK 관리자 3D 쇼룸 브라우저 흐름 | `node test/ui/rooms.ts` | 7단계 모두 통과 |
 | CHECK 언어: 처음에는 베트남어, 마이와 내 정보에서만 변경, 영어 화면에 남은 베트남어·한국어 | `node test/ui/lang.ts` (운영 주소도 `CHECK_URL`로 가능하며, 비밀번호가 없으면 로그인 전 화면만 봄) | 4단계 모두 통과 |
 | 미리보기 빌드와 점검 | `npm run build:preview`, `node preview/walk.ts` | 통과 |

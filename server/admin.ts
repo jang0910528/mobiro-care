@@ -114,12 +114,12 @@ export default async function (app: FastifyInstance) {
 
   // 회원
   app.post('/api/admin/users/:id', async (req) => {
-    const b = z.object({ status: z.enum(['active', 'blocked']).optional(), role: z.enum(['customer', 'inspector', 'admin']).optional(), reason: text(300, 2) }).parse(req.body)
+    const b = z.object({ status: z.enum(['active', 'blocked']).optional(), role: z.enum(['customer', 'inspector']).optional(), reason: text(300, 2) }).parse(req.body)
     const u = needElevated(req, ...(b.role ? ['super_admin'] : A))
     await tx(async (db) => {
       const t = must(await one('SELECT * FROM users WHERE id=$1 FOR UPDATE', [idOf(req)], db))
       if (t.id === u.id || t.role === 'super_admin' || (t.role === 'admin' && u.role !== 'super_admin') || t.status === 'deleted') fail(403, 'forbidden')
-      if (b.role && ['shop_owner', 'shop_staff'].includes(t.role)) fail(409, 'forbidden')
+      if (b.role && ['shop_owner', 'shop_staff', 'admin'].includes(t.role)) fail(409, 'forbidden')
       await db.query('UPDATE users SET status=COALESCE($2,status), role=COALESCE($3,role) WHERE id=$1', [t.id, b.status, b.role])
       if (b.status === 'blocked' || b.role) await db.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL', [t.id])
       await audit(db, u.id, 'user.update', t.id, { before: { status: t.status, role: t.role }, after: b }, req.ip)

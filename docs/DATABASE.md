@@ -5,7 +5,7 @@
 | 묶음 | 테이블 | 핵심 |
 |---|---|---|
 | 기준 정보 | `countries`, `regions`, `categories`, `settings`, `translations` | 국가별 통화·전화번호 형식·시간대. 한국은 비활성 상태로 준비 |
-| 회원 | `users`, `consents`, `otp_codes`, `login_attempts`, `sessions`, `zalo_links` | 세션·인증번호는 해시만 저장. 동의는 약관 버전과 함께 이력으로 보관 |
+| 회원 | `users`, `consents`, `otp_codes`, `login_attempts`, `sessions`, `zalo_links`, `email_codes`, `admin_invites` | 세션·인증번호는 해시만 저장. 동의는 약관 버전과 함께 이력으로 보관 |
 | 업체 | `shops`, `shop_members`, `products`, `files` | 한 사용자는 한 업체에만 소속 |
 | 차량 | `vehicles`, `maintenance_records` | 거래 완료 시 정비 기록 자동 생성(예약당 1건) |
 | 견적 | `quote_requests`, `bids`, `bid_revisions` | 업체당 입찰 1건, 수정 전 내용은 모두 보관 |

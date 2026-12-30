@@ -9,6 +9,7 @@ import { api, ApiError, AppProvider, isoDay, useAction, useApi, useApp, type Row
 import { Btn, Files, Form, ICON_NAMES, Lang, Load, Login, Sheet, Status, Timeline, type F } from '../ui.tsx'
 import { CheckAdmin } from './check.tsx'
 import { Menu, MenuPage, Tabs } from './menu.tsx'
+import { Join, Operators } from './operators.tsx'
 import { Elevate, H, secure, Table } from './ui.tsx'
 import '../style.css'
 import '../app.css'
@@ -102,8 +103,8 @@ function ShopDetail(p: DP) {
 function UserDetail(p: DP) {
   const { t, me } = useApp()
   const save = useSave(p)
-  const roles = me!.role === 'super_admin' && ['customer', 'inspector', 'admin'].includes(p.row.role)
-  return <Sheet title={p.row.name} onClose={p.close}><p>{p.row.phone} {p.row.email}</p>{p.row.status === 'deleted' ? <p className="muted">{t('us.deleted')}</p> : <Form submit={t('save')} init={{ status: p.row.status === 'blocked' ? 'blocked' : 'active', role: p.row.role }} fields={[{ k: 'status', label: t('f.status'), type: 'select', req: true, opts: ['active', 'blocked'].map((x) => [x, t('us.' + x)]) }, ...(roles ? [{ k: 'role', label: t('c.role'), type: 'select' as const, req: true, opts: ['customer', 'inspector', 'admin'].map((x) => [x, t('role.' + x)] as [string, string]) }] : []), { k: 'reason', label: t('f.reason'), req: true }]} onSubmit={(v) => save(secure('POST', `/admin/users/${p.id}`, { ...v, role: roles && v.role !== p.row.role ? v.role : undefined }))} />}</Sheet>
+  const roles = me!.role === 'super_admin' && ['customer', 'inspector'].includes(p.row.role)
+  return <Sheet title={p.row.name} onClose={p.close}><p>{p.row.phone} {p.row.email}</p>{p.row.status === 'deleted' ? <p className="muted">{t('us.deleted')}</p> : <Form submit={t('save')} init={{ status: p.row.status === 'blocked' ? 'blocked' : 'active', role: p.row.role }} fields={[{ k: 'status', label: t('f.status'), type: 'select', req: true, opts: ['active', 'blocked'].map((x) => [x, t('us.' + x)]) }, ...(roles ? [{ k: 'role', label: t('c.role'), type: 'select' as const, req: true, opts: ['customer', 'inspector'].map((x) => [x, t('role.' + x)] as [string, string]) }] : []), { k: 'reason', label: t('f.reason'), req: true }]} onSubmit={(v) => save(secure('POST', `/admin/users/${p.id}`, { ...v, role: roles && v.role !== p.row.role ? v.role : undefined }))} />}</Sheet>
 }
 function BookingDetail(p: DP) {
   const { t, L, money, date } = useApp()
@@ -202,8 +203,10 @@ function Shell() {
         if (v.password !== again) throw new ApiError('password_mismatch', ['again'])
         await api('POST', '/auth/admin/setup', { ...v, key, lang }); await refresh(); setParams({}, { replace: true })
       }} /></div></div>
+  const invited = params.get('invite')
+  if (invited) return <Join k={invited} done={() => setParams({}, { replace: true })} />
   const closed = key && setup.data && <p className="note warn">{t('err.setup_closed')}</p>
   if (!me || !['admin', 'super_admin'].includes(me.role)) return <div className="gate"><header><span className="logo">MOBIRO<span>Admin</span></span><Lang /></header><div className="panel narrow"><h1>{t('admin.login')}</h1>{closed}{me ? <><p>{t('err.forbidden')}</p><nav className="inline">{out}</nav></> : <Login emailOnly />}</div></div>
-  return <div className="desk adm"><aside><span className="logo">MOBIRO<span>Admin</span></span><Menu /><div className="side"><Lang short />{out}</div></aside><main><Routes><Route path="/" element={<Dashboard />} />{Object.keys(LIST).map((k) => <Route key={k} path={'/' + k} element={<ListView key={k} name={k} />} />)}<Route path="/check/*" element={<CheckAdmin />} /><Route path="/policies" element={<Policies />} />{['banners', 'notices', 'categories', 'regions'].map((k) => <Route key={k} path={'/' + k} element={<Content key={k} kind={k} />} />)}<Route path="/translations" element={<Translations />} /><Route path="/settings" element={<SettingsView />} /><Route path="/menu" element={<MenuPage out={out} />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></main><Tabs /><Elevate /></div>
+  return <div className="desk adm"><aside><span className="logo">MOBIRO<span>Admin</span></span><Menu /><div className="side"><Lang short />{out}</div></aside><main><Routes><Route path="/" element={<Dashboard />} />{Object.keys(LIST).map((k) => <Route key={k} path={'/' + k} element={<ListView key={k} name={k} />} />)}<Route path="/check/*" element={<CheckAdmin />} /><Route path="/policies" element={<Policies />} />{['banners', 'notices', 'categories', 'regions'].map((k) => <Route key={k} path={'/' + k} element={<Content key={k} kind={k} />} />)}<Route path="/translations" element={<Translations />} /><Route path="/settings" element={<SettingsView />} />{me.role === 'super_admin' && <Route path="/operators" element={<Operators />} />}<Route path="/menu" element={<MenuPage out={out} />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></main><Tabs /><Elevate /></div>
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><AppProvider><BrowserRouter basename="/admin"><Shell /></BrowserRouter></AppProvider></StrictMode>)
