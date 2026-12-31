@@ -58,7 +58,7 @@ describe('데모 자료 지우기', () => {
   })
   it('예시 계좌와 켜 둔 기능은 끄고, 가격과 지역은 그대로 둔다', async () => {
     const s = Object.fromEntries((await q('SELECT key,value FROM settings')).map((r) => [r.key, r.value]))
-    assert.deepEqual([s.check_open, s.check_bank, s.check_consult_open, s.check_ai_open, s.check_commission_rate], [false, null, false, false, 40])
+    assert.deepEqual([s.check_open, s.check_bank, s.check_consult_open, s.check_ai_open, s.check_commission_rate], [false, null, false, false, 50])
     for (const t of ['regions', 'check_models', 'check_classes', 'categories', 'commission_policies', 'check_checklists']) assert.ok((await one(`SELECT count(*)::int AS n FROM ${t}`))!.n > 0, t)
   })
   it('지운 뒤에도 장부와 리포트는 고칠 수 없다', async () => {

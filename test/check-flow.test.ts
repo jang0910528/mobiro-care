@@ -332,9 +332,9 @@ describe('예약 신청과 수락', () => {
     await q('UPDATE check_classes SET price=5000000'); await q(`UPDATE settings SET value='25' WHERE key='check_commission_rate'`)
     await e.ok('POST', `/check/pro/bookings/${id}/accept`)
     const b = await one('SELECT total,commission_rate,status FROM check_bookings WHERE id=$1', [id])
-    assert.deepEqual(b, { total: 1_200_000, commission_rate: 40, status: 'accepted' })
-    assert.equal((await e.get(`/check/pro/bookings/${id}`)).json.booking.share, 760_000) // 1.100.000의 60%와 출장비 100.000
-    await openCheck(); await q(`UPDATE settings SET value='40' WHERE key='check_commission_rate'`)
+    assert.deepEqual(b, { total: 1_200_000, commission_rate: 50, status: 'accepted' })
+    assert.equal((await e.get(`/check/pro/bookings/${id}`)).json.booking.share, 650_000) // 1.100.000의 50%와 출장비 100.000
+    await openCheck(); await q(`UPDATE settings SET value='50' WHERE key='check_commission_rate'`)
   })
   it('이용료 40% 변경은 실제 예약과 관리자가 정한 요율을 건드리지 않는다', async () => {
     const e = await expert(await admin()), sql = readFileSync(new URL('../db/migrations/012_mobiro_fee.sql', import.meta.url), 'utf8')
@@ -344,6 +344,9 @@ describe('예약 신청과 수락', () => {
     await q(`UPDATE settings SET value='30' WHERE key='check_commission_rate'`); await pool.query(sql); assert.equal(await set(), 30)
     await q(`UPDATE settings SET value='25' WHERE key='check_commission_rate'`); await pool.query(sql); assert.equal(await set(), 40)
     assert.deepEqual([await rate(real), await rate(demo)], [25, 40])
+    // 50% 변경: 새 예약부터 적용하고 받은 예약은 그대로 둔다
+    await pool.query(readFileSync(new URL('../db/migrations/031_mobiro_fee_half.sql', import.meta.url), 'utf8')); assert.equal(await set(), 50)
+    assert.deepEqual([await rate(real), await rate(demo)], [25, 40]); assert.equal(await rate((await checkBooking(e, 'requested', { date: tomorrow(5) })).id), 50)
   })
   it('정지된 전문가는 새 예약을 받지 못하지만 진행 중인 예약은 열린다', async () => {
     const adm = await admin()

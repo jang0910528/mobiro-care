@@ -19,7 +19,7 @@ it('예약은 할인가로 고정되고, 전문가 몫도 할인가로 셈한다
   await openCheck(); await q(`UPDATE check_classes SET price=790000, regular_price=990000 WHERE code='small'`); e = await expert(adm)
   const { id } = await checkBooking(e, 'accepted', { contract: false, expected_total: 890_000 }), b = (await one('SELECT price_inspection::int AS price, price_regular::int AS regular, travel_fee::int AS travel, total::int AS total FROM check_bookings WHERE id=$1', [id]))!
   assert.deepEqual([b.price, b.regular, b.total], [790_000, 990_000, 790_000 + b.travel])
-  const seen = await adm.ok('GET', `/admin/check/bookings/${id}`); assert.equal(seen.booking.share, 790_000 * .6 + b.travel)
+  const seen = await adm.ok('GET', `/admin/check/bookings/${id}`); assert.equal(seen.booking.share, 790_000 * .5 + b.travel)
   await promo(false)
   assert.equal((await one('SELECT total::int AS total FROM check_bookings WHERE id=$1', [id]))!.total, b.total, '이미 받은 예약은 그대로다')
 })
