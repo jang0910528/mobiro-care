@@ -1,10 +1,10 @@
-import { ArrowRight, Calendar, CalendarDays, CarFront, Check, ChevronDown, ChevronRight, ClipboardCheck, Engine, TriangleAlert, UserRound, UsersRound, Wallet, Wrench, Zap } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { ArrowRight, BadgeCheck, Calendar, CalendarDays, CarFront, Check, ChevronDown, ChevronRight, ClipboardCheck, Engine, Star, TriangleAlert, UserRound, UsersRound, Wallet, Wrench, Zap } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type UIEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { fileUrl, isoDay, useApi, useApp, type Row } from '../lib.tsx'
 import { Page, BellLink } from '../shell.tsx'
-import { Btn, Load, Stars } from '../ui.tsx'
-import { Brands, Face } from './Experts.tsx'
+import { Btn, Load } from '../ui.tsx'
+import { Face } from './Experts.tsx'
 import { BookingCard, Head } from './Bookings.tsx'
 import hero from './hero.webp'
 import icons from './quick.webp'
@@ -117,15 +117,25 @@ function Ongoing() {
 const FILTERS = { all: () => true, ev: (e: Row) => e.ev, hcm: (e: Row) => e.regions?.some((r: Row) => r.city === 'HCM'), hn: (e: Row) => e.regions?.some((r: Row) => r.city === 'HN') } as const
 const FILTER_NAME = { all: 'ck.f_all', ev: 'ck.sees_ev', hcm: 'ck.city_hcm', hn: 'ck.city_hn' } as const
 function ExpertStrip() {
-  const { t, money } = useApp()
+  const { t } = useApp()
   const q = useApi('/check/experts')
   const [f, setF] = useState<keyof typeof FILTERS>('all')
-  return <div className="block"><div className="blockhead"><h2>{t('ck.approved')}</h2><Link to="/experts?all=1">{t('ck.see_all')}<ChevronRight size={18} aria-hidden /></Link></div><p className="why">{t('ck.approved_d')}</p>
+  return <div className="block xblock"><div className="blockhead"><h2>{t('ck.approved')}</h2><Link to="/experts?all=1">{t('ck.see_all')}<ChevronRight size={18} aria-hidden /></Link></div><p className="why">{t('ck.approved_d')}</p>
     <Load q={q}>{(d) => { const list = d.experts.filter(FILTERS[f]).slice(0, 8); return <>
-      <div className="pills" role="group" aria-label={t('ck.sort')}>{(Object.keys(FILTERS) as (keyof typeof FILTERS)[]).map((k) => <button type="button" key={k} aria-pressed={f === k} onClick={() => setF(k)}>{t(FILTER_NAME[k])}</button>)}</div>
-      {list.length ? <div className="xstrip">{list.map((e: Row) => <Link key={e.id} className="xcard" to={`/experts/${e.id}`}><span className="who"><Face e={e} /><span><b>{e.name}</b><span className="years">{t('ck.career_years', { n: e.career_years })}</span>
-        <span className="small">{e.stats.reviews ? <Stars value={e.stats.rating} count={e.stats.reviews} /> : <span className="fresh">{t('cv.new')}</span>}</span></span></span>
-        <Brands list={e.brands} max={2} />{e.price != null && <b className="amount">{money(e.price)}</b>}<span className="more">{t('ck.profile')}</span></Link>)}</div> : <p className="state">{t('ck.no_experts_yet')}</p>}</> }}</Load></div>
+      <div className="pills" role="group" aria-label={t('ck.sort')}>{(Object.keys(FILTERS) as (keyof typeof FILTERS)[]).map((k) => <button type="button" key={k} aria-pressed={f === k} onClick={() => setF(k)}>{k === 'ev' && <Zap size={17} fill="currentColor" aria-hidden />}{t(FILTER_NAME[k])}</button>)}</div>
+      {list.length ? <Slides key={f} list={list} /> : <p className="state">{t('ck.no_experts_yet')}</p>}</> }}</Load></div>
+}
+/** 옆으로 넘기는 전문가 카드. 점 하나가 카드 두 장이다 */
+function Slides({ list }: { list: Row[] }) {
+  const { t } = useApp(), [at, setAt] = useState(0), pages = Math.ceil(list.length / 2)
+  const move = (e: UIEvent<HTMLElement>) => { const x = e.currentTarget, room = x.scrollWidth - x.clientWidth; setAt(room > 0 ? Math.round(x.scrollLeft / room * (pages - 1)) : 0) }
+  return <><div className={'xstrip' + (list.length < 3 ? ' few' : '')} onScroll={move}>{list.map((e) => { const names = e.name.split(' '), s = e.stats
+    return <Link key={e.id} className="xcard" to={`/experts/${e.id}`}><Face e={e} />
+      <b className="xname">{names.slice(0, -1).join(' ')} <span>{names.at(-1)} <BadgeCheck size={20} aria-label={t('ck.passed')} /></span></b>
+      <span className="years">{t('ck.card_years', { n: e.career_years }).split(/(\d+(?: ?năm|년)?)/).map((x, i) => i % 2 ? <b key={i}>{x}</b> : x)}</span>
+      {s.reviews > 0 ? <span className="xscore"><Star size={17} aria-hidden /> <b>{Number(s.rating).toFixed(1)}</b> ({t('ck.n_reviews', { n: s.reviews })})</span> : <span className="xnew">{t('cv.new')}</span>}
+      <span className="more">{t('ck.profile')}</span></Link> })}</div>
+    {pages > 1 && <div className="rdots xdots" aria-hidden>{Array.from({ length: pages }, (_, i) => <i key={i} className={i === at ? 'on' : ''} />)}</div>}</>
 }
 export default function Home() {
   const { t, me, boot } = useApp(), banner = useRef<HTMLAnchorElement>(null), own3d = boot.check?.banner3d as string | null
