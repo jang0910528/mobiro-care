@@ -2,7 +2,7 @@ import { Bell, ChevronRight, Download, FileCheck, FileText, Headset, LockKeyhole
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, fileUrl, useAction, useApi, useApp, type Row } from '../lib.tsx'
-import { Btn, Form, Lang, LangRow, LegalText, Load, Sheet, Status } from '../ui.tsx'
+import { Btn, Form, Lang, LangRow, LegalText, useDraft, Load, Sheet, Status } from '../ui.tsx'
 import { Page } from '../shell.tsx'
 import { PhotoPick } from '../check/PhotoPick.tsx'
 import { leaveSafely } from '../check/store.ts'
@@ -45,6 +45,6 @@ export function Notices() {
   return <Page title={t('notices')}><Load q={q}>{(d) => d.notices.length ? <div className="reviews pad">{d.notices.map((n: Row) => <article key={n.id}><h2>{L(n, 'title')}</h2><time className="muted">{date(n.created_at)}</time><p className="pre">{L(n, 'body')}</p></article>)}</div> : <p className="state">{t('empty.notices')}</p>}</Load></Page>
 }
 export function Legal() {
-  const { t, service } = useApp()
-  return <Page title={t('legal')}><div className="pad prose">{service === 'check' ? ['terms', 'privacy', 'marketing'].map((k, i) => <details className="legalbox" key={k} open={!i}><summary>{t('legal.' + k)}</summary><LegalText body={t(`ck.legal_${k}_body`)} /></details>) : <><p className="note warn">{t('legal.draft')}</p>{['terms', 'privacy'].map((k) => <section key={k}><h2>{t('legal.' + k)}</h2><p className="pre">{t('legal.' + k + '_body')}</p></section>)}</>}</div></Page>
+  const { t, service } = useApp(), isDraft = useDraft()
+  return <Page title={t('legal')}><div className="pad prose">{service === 'check' ? ['terms', 'privacy', 'marketing'].map((k, i) => <details className="legalbox" key={k} open={!i}><summary>{t('legal.' + k)}</summary><LegalText body={t(`ck.legal_${k}_body`)} draft={isDraft(k)} /></details>) : <><p className="note warn">{t('legal.draft')}</p>{['terms', 'privacy'].map((k) => <section key={k}><h2>{t('legal.' + k)}</h2><p className="pre">{t('legal.' + k + '_body')}</p></section>)}</>}</div></Page>
 }

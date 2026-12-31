@@ -7,6 +7,7 @@ import { forgetConsults } from './check/consult.ts'
 import { closeShares } from './check/share.ts'
 import { attach, dropFiles, filesOf, unlinkAll } from './files.ts'
 import { AppError, audit, cfg, checkPassword, digits, fail, hashPassword, hmac, must, one, pool, q, safeEq, sha, token, track, tx, type Db, type Row, NOTICE_HERE } from './core.ts'
+import { termsVersion } from './check/terms.ts'
 import { keepAlive } from './keep-alive.ts'
 import { mailOn, resetMail, sendMail } from './mail.ts'
 import { CHECK_ACTIVE } from '../shared/check.ts'
@@ -24,7 +25,7 @@ export async function startSession(db: Db, reply: FastifyReply, user: Row) {
 export async function enroll(db: Db, reply: FastifyReply, b: { name: string; lang: string; country: string; marketing: boolean; source?: string }, who: Partial<Record<'phone' | 'contact_phone' | 'email' | 'password_hash' | 'zalo_user_id' | 'mobiro_user_id', string | null>>) {
   const row = { ...who, name: b.name, lang: b.lang, country: b.country, marketing_consent: b.marketing, source: b.source || null }, keys = Object.keys(row)
   const u = must(await one(`INSERT INTO users (${keys}) VALUES (${keys.map((_, i) => '$' + (i + 1))}) RETURNING *`, Object.values(row), db)) as any
-  for (const [type, granted] of [['terms', true], ['privacy', true], ['marketing', b.marketing]]) await db.query('INSERT INTO consents (user_id,type,version,granted) VALUES ($1,$2,$3,$4)', [u.id, type, cfg.termsVersion, granted])
+  for (const [type, granted] of [['terms', true], ['privacy', true], ['marketing', b.marketing]]) await db.query('INSERT INTO consents (user_id,type,version,granted) VALUES ($1,$2,$3,$4)', [u.id, type, await termsVersion(type as 'terms', isCheck(reply.request), db), granted])
   await track(db, 'signup', u, '', { source: b.source })
   await startSession(db, reply, u)
 }
@@ -270,7 +271,7 @@ export default async function (app: FastifyInstance) {
       await db.query('UPDATE users SET name=COALESCE($2,name), lang=COALESCE($3,lang), marketing_consent=COALESCE($4,marketing_consent), email=COALESCE($5,email), password_hash=COALESCE($6,password_hash), contact_phone=COALESCE($7,contact_phone) WHERE id=$1',
         [u.id, b.name, b.lang, b.marketing, b.email, b.password ? await hashPassword(b.password) : null, contact])
       if (b.password) await db.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND token_hash<>$2 AND revoked_at IS NULL', [u.id, req.tokenHash])
-      if (b.marketing !== undefined && b.marketing !== u.marketing_consent) await db.query(`INSERT INTO consents (user_id,type,version,granted) VALUES ($1,'marketing',$2,$3)`, [u.id, cfg.termsVersion, b.marketing])
+      if (b.marketing !== undefined && b.marketing !== u.marketing_consent) await db.query(`INSERT INTO consents (user_id,type,version,granted) VALUES ($1,'marketing',$2,$3)`, [u.id, await termsVersion('marketing', isCheck(req), db), b.marketing])
       if (b.photo === undefined) return []
       const had = (await filesOf('user_photo', u.id, db)).map((f) => f.id)
       if (b.photo && !had.includes(b.photo)) await attach(db, [b.photo], u.id, 'user_photo', u.id)

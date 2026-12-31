@@ -170,6 +170,14 @@
 | `GET /api/check/experts/:id/days` | 공개 | 60일 안에서 빈 시간이 있는 날 |  |
 | `GET /api/check/experts/:id/slots` | 공개 | 날짜별 예약 가능 시간 | `{ date: day }` |
 
+## CHECK 약관·동의
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `GET /api/admin/check/terms` | 운영 관리자 | 약관과 동의 문구, 바뀐 기록, 버전마다 동의한 사람 수 |  |
+| `GET /api/admin/check/terms/:doc/:version` | 운영 관리자 | 그 버전의 글 |  |
+| `PUT /api/admin/check/terms/:doc` | 최고 관리자 + 비밀번호 재확인 | 약관과 동의 문구 고치기. 새 버전으로 남김 |  |
+
 ## CHECK 고객
 
 | 메서드·경로 | 권한 | 설명 | 입력 |

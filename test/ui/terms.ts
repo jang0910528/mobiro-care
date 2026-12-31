@@ -1,0 +1,40 @@
+// 관리자의 약관·동의: 고친 글이 가입 화면에 나오고, 앞의 글을 볼 수 있다. 데모 서버 필요
+import { createRequire } from 'node:module'
+import { mkdirSync } from 'node:fs'
+const { chromium } = createRequire(import.meta.url)('playwright')
+const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', OUT = process.env.SHOTS || 'test/ui/shots', password = process.env.DEMO_PASSWORD!
+mkdirSync(OUT, { recursive: true })
+const browser = await chromium.launch(), problems: string[] = [], need = (ok: unknown, m: string) => { if (!ok) problems.push(m) }
+const page = async (width: number, lang = 'ko') => {
+  const p = await (await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' })).newPage(); p.setDefaultTimeout(8000)
+  p.on('pageerror', (e: Error) => problems.push('JS 오류: ' + e.message)); await p.addInitScript((l: string) => localStorage.setItem('lang', l), lang); return p
+}
+const admin = async (width: number, lang = 'ko') => {
+  const p = await page(width, lang); await p.goto(CHECK + '/guide')
+  need(await p.evaluate(async (b: string) => (await fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: b })).ok, JSON.stringify({ email: 'admin@demo.care', password })), '관리자 로그인')
+  await p.goto(CHECK + '/admin/check/terms'); await p.locator('#tmbody').waitFor(); return p
+}
+const wide = (p: any) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth), NEW = '1. 새 약관\n새로 적은 약관입니다. 스무 글자가 넘습니다.\n\n2. 둘째 항목\n둘째 내용입니다.'
+try {
+  const a = await admin(1360), save = a.locator('.tmact button[type=submit]'), tab = (l: string) => a.getByRole('tab', { name: l })
+  need(await save.isDisabled(), '고친 것이 없는데 저장할 수 있음'); await a.screenshot({ path: OUT + '/terms-1360.png', fullPage: true })
+  const asked: string[] = []; a.on('dialog', (d: any) => { asked.push(d.message()); d.accept() })
+  await a.locator('#tmbody').fill('짧음'); await save.click(); await a.locator('.tmform .error').waitFor()
+  await a.locator('#tmbody').fill(NEW); await a.locator('.tmform input[type=text]').fill('새 이용약관 동의')
+  // 다른 문서를 보고 와도 고치던 글이 남는다
+  await a.locator('.tmdocs button').nth(1).click(); await a.locator('.tmdocs button:nth-child(2)[aria-current=true]').waitFor(); need(!(await a.locator('#tmbody').inputValue()).includes('새 약관'), '다른 문서에 섞임'); await a.locator('.tmdocs button').nth(0).click(); await a.locator('.tmdocs button:nth-child(1)[aria-current=true]').waitFor(); need(await a.locator('#tmbody').inputValue() === NEW, '고치던 글이 사라짐')
+  await a.getByRole('button', { name: '미리보기' }).click(); await a.locator('dialog .legal h3', { hasText: '1. 새 약관' }).waitFor(); await a.keyboard.press('Escape'); await a.locator('dialog.sheet').waitFor({ state: 'detached' })
+  await a.locator('.tmform .check input').uncheck(); await a.screenshot({ path: OUT + '/terms-edit-1360.png' }); await save.click()
+  await a.locator('dialog input[type=password]').fill(password); await a.locator('dialog button[type=submit]').click(); await a.locator('.toast:not(.bad)').waitFor()
+  need(asked.length === 1 && /한국어/.test(asked[0]), '한 언어만 고쳤는데 묻지 않음: ' + asked.length); await a.locator('.grid tbody tr').nth(1).waitFor(); need(await save.isDisabled(), '저장한 뒤에도 저장 전으로 보임')
+  await a.locator('.grid tbody tr').nth(1).getByRole('button').click(); await a.locator('dialog .legal h3').first().waitFor(); need(!(await a.locator('dialog .legal').innerText()).includes('새 약관'), '앞의 글이 아님'); await a.screenshot({ path: OUT + '/terms-old-1360.png' })
+  await a.getByRole('button', { name: '이 글 불러오기' }).click(); need(!(await a.locator('#tmbody').inputValue()).includes('새 약관') && await save.isEnabled(), '앞의 글을 불러오지 못함'); await a.getByRole('button', { name: '고친 것 되돌리기' }).click(); need(await a.locator('#tmbody').inputValue() === NEW, '되돌리지 못함')
+  await tab('English').click(); need(/purpose/i.test(await a.locator('#tmbody').inputValue()), '영어 글이 없음')
+  // 가입 화면과 약관 화면
+  const c = await page(390); await c.goto(CHECK + '/me'); await c.locator('.sifirst .link').click(); await c.locator('.agree', { hasText: '새 이용약관 동의' }).waitFor(); await c.locator('.agree .see').first().click(); await c.locator('dialog .legal h3', { hasText: '1. 새 약관' }).waitFor(); need(!await c.locator('dialog .legal .note.warn').count(), '껐는데 초안 안내가 보임'); await c.screenshot({ path: OUT + '/terms-join-390.png' })
+  await c.goto(CHECK + '/legal'); await c.locator('.legalbox').first().waitFor(); need(await c.locator('.legalbox .note.warn').count() === 2, '다른 문서의 초안 안내가 없음')
+  await a.goto(CHECK + '/admin/translations'); await a.locator('input[type=search]').fill('legal_terms_body'); await a.waitForTimeout(200); need(!await a.locator('.grid tbody tr').count(), '번역 화면에 약관이 나옴')
+  for (const [w, l] of [[390, 'ko'], [320, 'vi']] as const) { const m = await admin(w, l); need(await wide(m) <= 0, w + ': 옆으로 넘침'); need((await m.locator('.tmdocs button').first().boundingBox())!.height < 90, w + ': 문서 고르는 칸이 눌림'); need(!/\btm\.[a-z_]+/.test(await m.locator('body').innerText()), w + ': 번역 누락'); await m.screenshot({ path: `${OUT}/terms-${w}.png`, fullPage: true }) }
+} catch (e) { problems.push((e as Error).message.slice(0, 400)) }
+await browser.close()
+console.log(problems.length ? `✖ 문제 ${problems.length}건\n${problems.join('\n')}` : '✔ 문제 없음'); process.exit(problems.length ? 1 : 0)

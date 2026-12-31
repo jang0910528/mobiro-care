@@ -3,7 +3,7 @@
 import re, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 D = dict(l.split('|', 1) for l in (root / 'scripts/api-desc.txt').read_text().splitlines() if '|' in l)
-names = [('auth', '회원·인증'), ('zalo', '잘로 로그인(CHECK 전문가 앱)'), ('public', '공개 조회'), ('customer', '고객'), ('files', '파일'), ('partner', '정비소'), ('admin', '관리자'), ('operators', '운영자 지정'), ('check/public', 'CHECK 공개 조회'), ('check/customer', 'CHECK 고객'), ('check/expert', 'CHECK 전문가'), ('check/inspection', 'CHECK 검수·리포트'), ('check/share', 'CHECK PDF·공유'), ('check/showrooms', 'CHECK 쇼룸 관리·통계'), ('check/models3d', 'CHECK 3D 차량 모델'), ('check/consult', 'CHECK 상담'), ('check/ai', 'CHECK AI'), ('check/stats', 'CHECK 통계'), ('check/after', 'CHECK 문제 제기·후기'), ('check/checklist', 'CHECK 체크리스트'), ('check/payouts', 'CHECK 정산'), ('check/admin', 'CHECK 관리자')]
+names = [('auth', '회원·인증'), ('zalo', '잘로 로그인(CHECK 전문가 앱)'), ('public', '공개 조회'), ('customer', '고객'), ('files', '파일'), ('partner', '정비소'), ('admin', '관리자'), ('operators', '운영자 지정'), ('check/public', 'CHECK 공개 조회'), ('check/terms', 'CHECK 약관·동의'), ('check/customer', 'CHECK 고객'), ('check/expert', 'CHECK 전문가'), ('check/inspection', 'CHECK 검수·리포트'), ('check/share', 'CHECK PDF·공유'), ('check/showrooms', 'CHECK 쇼룸 관리·통계'), ('check/models3d', 'CHECK 3D 차량 모델'), ('check/consult', 'CHECK 상담'), ('check/ai', 'CHECK AI'), ('check/stats', 'CHECK 통계'), ('check/after', 'CHECK 문제 제기·후기'), ('check/checklist', 'CHECK 체크리스트'), ('check/payouts', 'CHECK 정산'), ('check/admin', 'CHECK 관리자')]
 out = [(root / 'scripts/api-head.md').read_text()]
 missing = []
 def balanced(s, i):

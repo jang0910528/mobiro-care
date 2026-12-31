@@ -40,7 +40,7 @@ describe('두 주소', () => {
     assert.ok(!care.regions.some((r: any) => /Hà Nội/.test(r.name_vi)))
     assert.equal(check.regions.filter((r: any) => /Hà Nội/.test(r.name_vi)).length, 12)
     for (const r of [...check.regions, ...(await new Client().get('/check/catalog')).json.classes]) assert.ok(inEnglish(r.name_vi), r.name_vi)
-    assert.deepEqual(check.check, { url: cfg.checkOrigin, open: false, banner3d: null })
+    assert.deepEqual(check.check, { url: cfg.checkOrigin, open: false, banner3d: null, final: [] })
   })
   it('두 주소의 변경 요청만 받는다', async () => {
     const c = await customer()

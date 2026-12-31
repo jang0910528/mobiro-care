@@ -49,7 +49,9 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   )
 }
 /** 약관 글. 빈 줄로 나눈 묶음마다 첫 줄이 제목이다 */
-export const LegalText = ({ body }: { body: string }) => { const { t } = useApp(); return <div className="legal"><p className="note warn">{t('legal.draft')}</p>{body.split('\n\n').map((x) => { const [h, ...p] = x.split('\n'); return <section key={h}><h3>{h}</h3>{p.map((l) => <p key={l}>{l}</p>)}</section> })}</div> }
+/** 아직 초안이라고 알려야 하는 문서인지. 관리자가 약관 화면에서 정한다 */
+export const useDraft = () => { const { boot } = useApp(); return (doc: string) => !boot.check?.final?.includes(doc) }
+export const LegalText = ({ body, draft }: { body: string; draft: boolean }) => { const { t } = useApp(); return <div className="legal">{draft && <p className="note warn">{t('legal.draft')}</p>}{body.split('\n\n').map((x) => { const [h, ...p] = x.split('\n'); return <section key={h}><h3>{h}</h3>{p.map((l) => <p key={l}>{l}</p>)}</section> })}</div> }
 const langsOf = (service?: 'check') => LANGS.filter((l) => service === 'check' || l !== 'en')
 export const Lang = ({ short }: { short?: boolean }) => {
   const { lang, setLang, service } = useApp()
@@ -78,6 +80,7 @@ export function Form({ fields, init = {}, submit, onSubmit, children, foot }: { 
   const id = useId()
   const set = (k: string, x: any) => setV((o) => ({ ...o, [k]: x }))
   const shown = fields.filter((f) => !f.show || f.show(v)), docs = shown.filter((f) => f.doc)
+  const isDraft = useDraft()
   const [doc, setDoc] = useState('')
   const send = (e: React.FormEvent) => {
     e.preventDefault()
@@ -141,7 +144,7 @@ export function Form({ fields, init = {}, submit, onSubmit, children, foot }: { 
       {bad?.msg && <p className="error" role="alert">{bad.msg}</p>}
       {foot}
       <Btn type="submit" busy={busy} disabled={!!uploading} className="wide">{submit}</Btn>
-      {doc && <Sheet title={t('legal.' + doc)} onClose={() => setDoc('')}><LegalText body={t(`ck.legal_${doc}_body`)} /><Btn className="wide" onClick={() => setDoc('')}>{t('close')}</Btn></Sheet>}
+      {doc && <Sheet title={t('legal.' + doc)} onClose={() => setDoc('')}><LegalText body={t(`ck.legal_${doc}_body`)} draft={isDraft(doc)} /><Btn className="wide" onClick={() => setDoc('')}>{t('close')}</Btn></Sheet>}
     </form>
   )
 }
