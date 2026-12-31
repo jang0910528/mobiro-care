@@ -231,3 +231,7 @@ GET /api/admin/check/showroom-stats|쇼룸 이용 통계
 GET /api/admin/check/example|예시 쇼룸의 지금 내용과 고를 수 있는 항목
 PUT /api/admin/check/example|예시 쇼룸의 차, 결과, 사진, 배너 바꾸기
 DELETE /api/admin/check/example|예시 쇼룸을 기본으로 되돌리기
+GET /api/push/key|푸시 알림을 켤 때 쓰는 공개 열쇠
+POST /api/push|이 기기의 푸시 알림 켜기
+DELETE /api/push|이 기기의 푸시 알림 끄기
+POST /api/push/test|이 기기로 시험 알림 보내기

@@ -2,6 +2,7 @@ import { ArrowLeft, Bell } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { api, useApi, useApp, type Row } from './lib.tsx'
+import { PushCard } from './push.tsx'
 import { Lang, Load, Login, Notifications } from './ui.tsx'
 
 /** sub를 주면 위에는 로고를, 본문 첫머리에 제목과 설명을 놓는다 */
@@ -25,10 +26,11 @@ function Go({ to, children }: { to: string; children: ReactNode }) {
   if (/^\/admin(\/|$)/.test(to)) return <a href={to}>{children}</a>
   return here === pro ? <Link to={at || '/'}>{children}</Link> : <a href={(pro ? '/expert' : '') + at}>{children}</a>
 }
-export function Alerts() {
+/** push는 푸시를 켜는 카드를 보일 앱(CHECK) */
+export function Alerts({ push }: { push?: 'customer' | 'expert' }) {
   const { t, refresh } = useApp()
   const q = useApi<Row[]>('/notifications')
   useEffect(() => { if (q.data?.some((n) => !n.read_at)) api('POST', '/notifications/read').then(refresh).catch(() => {}) }, [q.data, refresh])
-  return <Page title={t('notifications')}><div className="rows"><Load q={q} empty={<p>{t('empty.notifications')}</p>}>{(d) => d.map((n: Row) => n.link ? <Go key={n.id} to={n.link}><Notifications items={[n]} /></Go> : <Notifications key={n.id} items={[n]} />)}</Load></div></Page>
+  return <Page title={t('notifications')}>{push && <PushCard app={push} />}<div className="rows"><Load q={q} empty={<p>{t('empty.notifications')}</p>}>{(d) => d.map((n: Row) => n.link ? <Go key={n.id} to={n.link}><Notifications items={[n]} /></Go> : <Notifications key={n.id} items={[n]} />)}</Load></div></Page>
 }
 export const BellLink = () => { const { unread, t } = useApp(); return <Link to="/notifications" className="icon bell" aria-label={t('notifications')}><Bell size={22} />{unread > 0 && <i>{unread > 9 ? '9+' : unread}</i>}</Link> }

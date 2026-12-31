@@ -8,6 +8,7 @@ import '../style.css'
 import '../app.css'
 import './check.css'
 import Home, { Guide, PriceList, Refund } from './Home.tsx'
+import { usePush } from '../push.tsx'
 import { Expert, Experts } from './Experts.tsx'
 import { Book } from './Book.tsx'
 import { Booking, Mine, Reports, SignedOut } from './Bookings.tsx'
@@ -57,6 +58,7 @@ function Own({ of, children }: { of: 'mine' | 'reports'; children: ReactNode }) 
 }
 function Shell() {
   const { t, me } = useApp()
+  usePush('customer')
   const loc = useLocation()
   const joining = useMobiroLogin(), pc = usePc()
   useEffect(() => { scrollTo(0, 0) }, [loc.pathname])
@@ -89,7 +91,7 @@ function Shell() {
       <Route path="/example" element={<ExampleReport />} />
       <Route path="/me" element={<Auth lang><Me /></Auth>} />
       <Route path="/support" element={<Auth><Support /></Auth>} />
-      <Route path="/notifications" element={<Auth><Alerts /></Auth>} />
+      <Route path="/notifications" element={<Auth><Alerts push="customer" /></Auth>} />
       <Route path="/legal" element={<Legal />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

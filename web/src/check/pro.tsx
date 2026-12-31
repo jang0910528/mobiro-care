@@ -5,6 +5,7 @@ import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, use
 import { api, AppProvider, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { LOCALE } from '../../../shared/lang.ts'
 import { Alerts, BellLink, Page } from '../shell.tsx'
+import { usePush } from '../push.tsx'
 import { Btn, Form, Lang, Load, Sheet } from '../ui.tsx'
 import '../style.css'
 import '../app.css'
@@ -163,6 +164,7 @@ function useScroll() {
 }
 function Shell() {
   const { t, me, expert } = useApp()
+  usePush('expert')
   const go = useNavigate(), [chose, setChose] = useState(false)
   const loc = useLocation(), pc = usePc()
   useScroll()
@@ -188,7 +190,7 @@ function Shell() {
     <Route path="/profile/edit" element={<EditProfile />} />
     <Route path="/profile/schedule" element={<Schedule />} />
     <Route path="/profile/bank" element={<BankPage />} />
-    <Route path="/notifications" element={<Alerts />} />
+    <Route path="/notifications" element={<Alerts push="expert" />} />
     <Route path="*" element={<Navigate to="/" replace />} />
   </Routes>{!pc && menu}</div>
 }

@@ -10,6 +10,7 @@ import { Btn, Files, Form, ICON_NAMES, Lang, Load, Login, Notifications, Sheet, 
 import { CheckAdmin } from './check.tsx'
 import { Menu, MenuPage, Tabs } from './menu.tsx'
 import { Join, Operators } from './operators.tsx'
+import { PushCard, usePush } from '../push.tsx'
 import { Elevate, H, secure, Table } from './ui.tsx'
 import '../style.css'
 import '../app.css'
@@ -192,7 +193,7 @@ function SettingsView() {
 function Alerts() {
   const { t, refresh } = useApp(), q = useApi<Row[]>('/notifications')
   useEffect(() => { if (q.data?.some((n) => !n.read_at)) api('POST', '/notifications/read').then(refresh).catch(() => {}) }, [q.data, refresh])
-  return <><H title={t('notifications')} /><p className="lead">{t('an.alerts_how')}</p><Load q={q} empty={<p>{t('empty.notifications')}</p>}>{(d: Row[]) => <div className="alist">{d.map((n) => n.link.startsWith('/admin/') ? <Link key={n.id} to={n.link.slice(6)}><Notifications items={[n]} /></Link> : <div key={n.id}><Notifications items={[n]} /></div>)}</div>}</Load></>
+  return <><H title={t('notifications')} /><p className="lead">{t('an.alerts_how')}</p><PushCard app="admin" /><Load q={q} empty={<p>{t('empty.notifications')}</p>}>{(d: Row[]) => <div className="alist">{d.map((n) => n.link.startsWith('/admin/') ? <Link key={n.id} to={n.link.slice(6)}><Notifications items={[n]} /></Link> : <div key={n.id}><Notifications items={[n]} /></div>)}</div>}</Load></>
 }
 /** 화면을 켜 둔 동안 1분마다 새 알림을 센다 */
 function AlertBell() {
@@ -202,6 +203,7 @@ function AlertBell() {
 }
 function Shell() {
   const { t, lang, me, boot, refresh } = useApp()
+  usePush('admin')
   const { run } = useAction()
   const loc = useLocation()
   useEffect(() => { scrollTo(0, 0); }, [loc.pathname])

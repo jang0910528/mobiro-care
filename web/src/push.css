@@ -1,0 +1,4 @@
+.pushcard { display: grid; align-items: start; border: 0; box-shadow: none; grid-template-columns: auto minmax(0, 1fr); gap: 14px; max-width: 820px; margin: 0 0 14px; padding: 16px 18px; border-radius: 18px; background: #eef3fd; color: #0b1b45 } .pushcard > svg { margin-top: 1px; color: var(--teal) }
+.pushcard > div > h2 { margin: 0 0 4px; font-size: 1.0625rem; line-height: 1.4 } .pushcard :is(p, ol) { margin: 0; color: #434c5c; font-size: .9375rem; line-height: 1.55 } .pushcard ol { margin-top: 8px; padding-left: 20px; display: grid; gap: 4px } .pushcard .btn { margin-top: 12px }
+.pushcard .pushact { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 2px } .pushact .link { min-height: 44px }
+.app main > .pushcard { margin: 12px 16px; max-width: none }

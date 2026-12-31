@@ -32,6 +32,8 @@ import checkStatsRoutes from './check/stats.ts'
 import check3dRoutes from './check/models3d.ts'
 import checkShowroomRoutes from './check/showrooms.ts'
 import checkTermsRoutes from './check/terms.ts'
+import { keepAlive } from './keep-alive.ts'
+import pushRoutes, { pushDue } from './push.ts'
 
 export async function build(opts: { logger?: boolean; stream?: { write: (line: string) => void } } = {}) {
   // 프록시 1단 뒤에서만 X-Forwarded-For를 신뢰
@@ -77,8 +79,13 @@ export async function build(opts: { logger?: boolean; stream?: { write: (line: s
     return reply.code(500).send({ error: 'server_error' })
   })
 
+  // 무언가 바꾼 요청이 끝나면 새로 생긴 알림을 기기로 보낸다. 응답은 기다리지 않는다
+  app.addHook('onSend', async (req, reply) => {
+    if (req.url.startsWith('/api/') && !['GET', 'HEAD'].includes(req.method) && reply.statusCode < 400) keepAlive(pushDue((e, m) => req.log.error(e, m)).catch((e) => req.log.error(e, 'push job failed')))
+  })
+
   app.get('/api/health', async () => ({ ok: !!(await one('SELECT 1')) }))
-  for (const r of [authRoutes, zaloRoutes, publicRoutes, customerRoutes, partnerRoutes, adminRoutes, operatorRoutes, fileRoutes, checkPublicRoutes, checkCustomerRoutes, checkExpertRoutes, checkInspectionRoutes, checkAfterRoutes, checkChecklistRoutes, checkAdminRoutes, checkPayoutRoutes, checkShareRoutes, checkStatsRoutes, checkConsultRoutes, check3dRoutes, checkShowroomRoutes, checkTermsRoutes]) await app.register(r)
+  for (const r of [authRoutes, zaloRoutes, publicRoutes, customerRoutes, partnerRoutes, adminRoutes, operatorRoutes, fileRoutes, checkPublicRoutes, checkCustomerRoutes, checkExpertRoutes, checkInspectionRoutes, checkAfterRoutes, checkChecklistRoutes, checkAdminRoutes, checkPayoutRoutes, checkShareRoutes, checkStatsRoutes, checkConsultRoutes, check3dRoutes, checkShowroomRoutes, checkTermsRoutes, pushRoutes]) await app.register(r)
 
   const dist = resolve(import.meta.dirname, '../dist')
   if (existsSync(dist)) {

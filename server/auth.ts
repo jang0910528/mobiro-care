@@ -313,6 +313,7 @@ export default async function (app: FastifyInstance) {
       await db.query(`UPDATE check_bookings SET address='—',seller_name='',seller_phone='',notes='',listing_url=NULL,refund_account='' WHERE user_id=$1`, [u.id])
       await db.query('DELETE FROM notifications WHERE user_id=$1', [u.id])
       await db.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1', [u.id])
+      await db.query('DELETE FROM push_subs WHERE user_id=$1', [u.id])
       await audit(db, u.id, 'user.delete_self', u.id, {}, req.ip)
       await closeShares(db, u.id)
       return forgetCustomer(db, u.id)

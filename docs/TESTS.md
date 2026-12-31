@@ -20,6 +20,7 @@
 | CHECK 관리자 3D 쇼룸 브라우저 흐름 | `node test/ui/rooms.ts` | 7단계 모두 통과 |
 | CHECK 약관·동의 문구 고치기와 가입 화면 반영 | `node test/ui/terms.ts` | 통과 |
 | CHECK 새 신청·예약 요청 알림: 관리자 종, 상세로 이동 | `node test/ui/alerts.ts` | 통과 |
+| CHECK 푸시 알림: 켜기, 실제 일꾼이 띄우기, 시험 알림, 끄기, 켤 수 없는 창의 안내(정식판 Chromium 사용. 구글·애플 서버를 거친 실제 도착은 시험하지 않음) | `node test/ui/push.ts` | 통과 |
 | CHECK 승인된 전문가: 알림에서 활동 지역과 시간 첫 입력, 저장한 뒤에는 내 정보에서만 수정 | `node test/ui/start.ts` | 통과 |
 | CHECK 고객 홈: 배너와 입력 칸 높이, 바로가기 다섯 칸의 크기, 3D 배너, 실제 후기만 보임 | `node test/ui/home.ts` | 통과 |
 | CHECK 언어: 처음에는 베트남어, 마이와 내 정보에서만 변경, 영어 화면에 남은 베트남어·한국어 | `node test/ui/lang.ts` (운영 주소도 `CHECK_URL`로 가능하며, 비밀번호가 없으면 로그인 전 화면만 봄) | 4단계 모두 통과 |
