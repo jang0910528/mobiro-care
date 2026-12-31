@@ -2574,5 +2574,6 @@
  "cv.home": "Đánh giá của khách",
  "cv.home_d": "Đánh giá do khách hàng đã kiểm tra xe tự viết.",
  "cv.year": "Đời {y}",
- "cv.none": "Chưa có đánh giá nào."
+ "cv.none": "Chưa có đánh giá nào.",
+ "nt.check_review_ask": "Lần kiểm tra {code} thế nào? Hãy để lại đánh giá thật lòng cho những khách hàng sau."
 }

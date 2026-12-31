@@ -29,4 +29,8 @@ export async function runCheckJobs(): Promise<void> {
   await each(`slot_start < now()-interval '30 minutes'`, 'confirmed', (db, b) => pro(db, b, 'check_pro_start_late'))
   await each(`EXISTS (SELECT 1 FROM check_inspections i WHERE i.booking_id=check_bookings.id AND i.report_due < now()+interval '12 hours')`, 'reporting', (db, b) => pro(db, b, 'check_pro_report_soon'))
   await each(`slot_start BETWEEN now() AND now()+interval '24 hours'`, 'confirmed', async (db, b) => { await cust(db, b, 'check_booking_tomorrow'); await pro(db, b, 'check_pro_tomorrow') })
+  // 완료 하루 뒤 후기를 부탁한다. 만족한 고객만 고르지 않고 모두에게 한 번씩. 오래된 예약에는 뒤늦게 보내지 않는다
+  await each(`(SELECT max(v.at) FROM check_booking_events v WHERE v.booking_id=check_bookings.id AND v.to_status='completed') BETWEEN now()-interval '14 days' AND now()-interval '1 day'
+    AND NOT EXISTS (SELECT 1 FROM check_reviews r WHERE r.booking_id=check_bookings.id) AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.dedupe_key='check_review_ask:'||check_bookings.id)`, 'completed',
+    (db, b) => notify(db, b.user_id, 'check_review_ask', { code: b.code }, `/bookings/${b.id}#review`, `check_review_ask:${b.id}`))
 }

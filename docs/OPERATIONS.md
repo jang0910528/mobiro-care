@@ -149,7 +149,7 @@ DATABASE_URL=<빈 새 DB> UPLOAD_DIR=<빈 새 폴더> scripts/restore.sh /백업
 ## 점검
 
 - `/api/health`는 DB 연결까지 확인합니다. 외부 감시 서비스를 연결하세요.
-- 서버는 1분마다 자동 거래 완료, 견적 마감, 방문·정비 알림과 CHECK의 응답·입금 기한, 검수 시작·리포트 기한 알림을 처리합니다. 로그의 `job failed`, `check job failed`를 감시하세요.
+- 서버는 1분마다 자동 거래 완료, 견적 마감, 방문·정비 알림과 CHECK의 응답·입금 기한, 검수 시작·리포트 기한 알림, 완료 하루 뒤의 후기 부탁(예약마다 한 번)을 처리합니다. 로그의 `job failed`, `check job failed`를 감시하세요.
 - `APP_SECRET`을 바꾸면 발송 중인 인증번호와 이미 만든 리포트 공유 링크가 무효가 됩니다.
 
 ## Vercel에 올린 사이트

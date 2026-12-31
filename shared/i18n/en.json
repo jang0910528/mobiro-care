@@ -1403,5 +1403,6 @@
  "cv.home": "Inspection reviews",
  "cv.home_d": "Written by customers whose inspection is complete.",
  "cv.year": "{y} model",
- "cv.none": "No reviews yet."
+ "cv.none": "No reviews yet.",
+ "nt.check_review_ask": "How was inspection {code}? Leave an honest review to help the next customer."
 }

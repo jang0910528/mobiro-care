@@ -366,6 +366,20 @@ describe('문제 제기', () => {
 })
 describe('후기와 추천', () => {
   const review = (x: { c: Client; id: string }, over = {}) => x.c.post(`/check/bookings/${x.id}/review`, { rating: 4, keywords: ['thorough'], body: 'Rất kỹ', share_result: false, ...over })
+  it('완료 하루 뒤 후기를 쓰지 않은 고객에게 한 번만 부탁한다', async () => {
+    const x = await published(), y = await published(), old = await published(), open = await published()
+    const asked = async (b: { id: string }) => (await q(`SELECT link,params->>'code' AS code FROM notifications WHERE type='check_review_ask' AND link LIKE $1`, [`/bookings/${b.id}%`]))
+    const done = (b: { id: string }, ago: string) => q(`UPDATE check_booking_events SET at=now()-$2::interval WHERE booking_id=$1 AND to_status='completed'`, [b.id, ago])
+    await done(x, '23 hours'); await done(y, '25 hours'); await done(old, '15 days'); await done(open, '25 hours')
+    assert.equal((await review(y)).status, 200)
+    assert.equal((await open.c.post(`/check/bookings/${open.id}/dispute`, { reason: 'Lốp khác báo cáo', photos: [] })).status, 200)
+    await runCheckJobs()
+    assert.deepEqual([await asked(x), await asked(y), await asked(old), await asked(open)].map((n) => n.length), [0, 0, 0, 0])
+    await done(x, '25 hours'); await Promise.all([runCheckJobs(), runCheckJobs()]); await runCheckJobs()
+    assert.deepEqual(await asked(x), [{ link: `/bookings/${x.id}#review`, code: (await row(x.id)).code }])
+    // 다음 시험의 평점에 섞이지 않게 지운다
+    await q('DELETE FROM check_reviews WHERE booking_id=$1', [y.id])
+  })
   it('완료된 예약에 한 번 쓰고 이름과 등급 공개를 지킨다', async () => {
     const r = await ready()
     err(await review(r), 409, 'invalid_transition')
