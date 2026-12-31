@@ -4,32 +4,29 @@ import { Link, useSearchParams } from 'react-router'
 import { carTitle, CONSULT_KINDS } from '../../../shared/check.ts'
 import { api, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Form, Load, Sheet, Status } from '../ui.tsx'
-import { PERIODS, Summary } from './summary.tsx'
+import { Summary, useAsked, type Asked, type Detail } from './summary.tsx'
 import { H, Table } from './ui.tsx'
 
 const COUNTS = ['requested', 'confirmed', 'completed', 'cancelled_customer', 'cancelled_expert', 'cancelled_other', 'no_show', 'completion'], MONEY = ['paid', 'refunded', 'expert_share', 'mobiro_share', 'pending']
-const COLS: Record<string, string[]> = { region: [...COUNTS, ...MONEY], expert: [...COUNTS, 'accept_minutes', 'report_hours', 'rating', 'disputes', 'dispute_refunds', ...MONEY], model: ['requested', 'completed', 'grades', 'defects'] }
-export function Stats({ detail }: { detail: Parameters<typeof Summary>[0]['detail'] }) {
-  const { t, L, lang, money } = useApp()
-  const ask = useSearchParams()[0], [f, set] = useState({ by: 'region', ...(PERIODS[ask.get('period') ?? ''] ?? PERIODS.d30)(), test: ask.get('test') === '1' ? '1' : '0' })
-  const s = new URLSearchParams(f).toString(), q = useApi(f.from && f.to ? `/admin/check/stats?${s}` : null)
+const COLS: Record<string, string[]> = { region: [...COUNTS, ...MONEY], model: ['requested', 'completed', 'grades', 'defects'] }
+export function Stats({ detail }: { detail: Detail }) {
+  const { t } = useApp(), [f, put] = useAsked()
+  return <><H title={t('ckst.title')} /><Summary f={f} put={put} detail={detail} parts={<Parts f={f} />} /></>
+}
+/** 지역별, 차종별 표. 신청한 날로 센다. 전문가별은 전문가 실적 화면에 있다 */
+function Parts({ f }: { f: Asked }) {
+  const { t, L, lang, money } = useApp(), [by, setBy] = useState('region'), s = new URLSearchParams({ by, ...f }).toString(), q = useApi(`/admin/check/stats?${s}`)
   const cell = (r: Row, k: string) => {
     if (k === 'pending') return money(r.refund_due + r.working)
     if (MONEY.includes(k)) return money(r[k])
     if (k === 'grades') return r.grades && Object.entries(r.grades).filter(([, n]) => n).map(([g, n]) => `${g === 'hold' ? t('ckst.hold') : g} ${n}`).join(', ')
     if (k === 'defects') return r.defects?.map((d: Row) => `${d[`name_${lang}`]} ${d.n}`).join(', ')
-    if (k === 'rating') return r.rating == null ? '-' : `${r.rating} (${r.reviews})`
     return r[k] == null ? '-' : k === 'completion' ? `${r[k]}%` : r[k].toLocaleString('vi-VN')
   }
-  const line = (r: Row, name: string) => <>{<th scope="row">{name}</th>}{COLS[f.by].map((k) => <td key={k} className={['grades', 'defects'].includes(k) ? 'wide' : 'n'}>{cell(r, k)}</td>)}</>
-  return <><H title={t('ckst.title')} />
-    <div className="kpick">{Object.entries(PERIODS).map(([k, of]) => { const p = of(); return <button key={k} type="button" className="chip" aria-pressed={p.from === f.from && p.to === f.to} onClick={() => set({ ...f, ...p })}>{t(`ks.p_${k}`)}</button> })}</div>
-    <div className="filters"><input type="date" aria-label={t('ckst.from')} value={f.from} max={f.to} onChange={(e) => set({ ...f, from: e.target.value })} /><span aria-hidden>~</span><input type="date" aria-label={t('ckst.to')} value={f.to} min={f.from} onChange={(e) => set({ ...f, to: e.target.value })} /><label className="chip"><input type="checkbox" checked={f.test === '1'} onChange={(e) => set({ ...f, test: e.target.checked ? '1' : '0' })} />{t('cpo.test_only')}</label></div>
-    <Summary from={f.from} to={f.to} test={f.test} detail={detail} tests={() => set({ ...f, test: '1' })} />
-    <div className="split kpart"><h2>{t('ks.parts')}</h2><a className="link" href={`/api/admin/check/stats.csv?${s}`} download>{t('csv')}</a></div>
-    <div className="filters"><select aria-label={t('ckst.by')} value={f.by} onChange={(e) => set({ ...f, by: e.target.value })}>{['region', 'model', 'expert'].map((x) => <option key={x} value={x}>{t(`ckst.by_${x}`)}</option>)}</select></div>
-    <p className="note">{t('ckst.how')}</p>
-    <Load q={q}>{(d) => d.rows.length ? <Table kind="stats"><thead><tr><th>{t(`ckst.by_${f.by}`)}</th>{COLS[f.by].map((k) => <th key={k} className={['grades', 'defects'].includes(k) ? '' : 'n'}>{t(`ckst.${k}`)}</th>)}</tr></thead><tbody>{d.rows.map((r: Row) => <tr key={r.id}>{line(r, r.name ?? L(r, 'name'))}</tr>)}</tbody>{f.by !== 'model' && <tfoot><tr>{line(d.total, t('ckst.total'))}</tr></tfoot>}</Table> : <p className="state">{t('empty.data')}</p>}</Load></>
+  const line = (r: Row, name: string) => <>{<th scope="row">{name}</th>}{COLS[by].map((k) => <td key={k} className={['grades', 'defects'].includes(k) ? 'wide' : 'n'}>{cell(r, k)}</td>)}</>
+  return <><div className="split"><h2>{t('ks.v_parts')}</h2><div className="kact"><select aria-label={t('ckst.by')} value={by} onChange={(e) => setBy(e.target.value)}>{['region', 'model'].map((x) => <option key={x} value={x}>{t(`ckst.by_${x}`)}</option>)}</select><a className="link" href={`/api/admin/check/stats.csv?${s}`} download>{t('csv')}</a></div></div>
+    <Load q={q}>{(d) => d.rows.length ? <Table kind="stats"><thead><tr><th>{t(`ckst.by_${by}`)}</th>{COLS[by].map((k) => <th key={k} className={['grades', 'defects'].includes(k) ? '' : 'n'}>{t(`ckst.${k}`)}</th>)}</tr></thead><tbody>{d.rows.map((r: Row) => <tr key={r.id}>{line(r, r.name ?? L(r, 'name'))}</tr>)}</tbody>{by !== 'model' && <tfoot><tr>{line(d.total, t('ckst.total'))}</tr></tfoot>}</Table> : <p className="state">{t('empty.data')}</p>}</Load>
+    <details className="khow"><summary>{t('ks.how_title')}</summary><p>{t('ckst.how')}</p></details></>
 }
 
 export function ConsultAdmin() {

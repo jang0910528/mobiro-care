@@ -302,6 +302,8 @@
 | `GET /api/admin/check/summary` | 운영 관리자 | 기간의 예약, 수납, 환불·취소, 매출 현황 |  |
 | `GET /api/admin/check/summary/entries` | 운영 관리자 | 기간의 입금·환불 내역 |  |
 | `GET /api/admin/check/summary/entries.csv` | 운영 관리자 | 입금·환불 내역 CSV |  |
+| `GET /api/admin/check/summary/experts` | 운영 관리자 | 전문가 실적: 기간의 건수, 매출, 지급, 평점 |  |
+| `GET /api/admin/check/summary/experts.csv` | 운영 관리자 | 전문가 실적 CSV |  |
 | `GET /api/admin/check/summary/jobs` | 운영 관리자 | 전문가 지급의 근거가 되는 끝난 예약과 고객 |  |
 | `GET /api/admin/check/summary/jobs.csv` | 운영 관리자 | 전문가 지급 근거 CSV |  |
 | `GET /api/admin/check/summary.csv` | 운영 관리자 | 현황 CSV |  |

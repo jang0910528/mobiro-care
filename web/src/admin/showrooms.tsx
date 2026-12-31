@@ -9,14 +9,14 @@ import en from '../../../shared/i18n/en.json'
 import { api, isoDay, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Form, Load, Sheet } from '../ui.tsx'
 import { AiPanel } from './more.tsx'
-import { H, Table } from './ui.tsx'
+import { H, Table, Subs } from './ui.tsx'
 import './showrooms.css'
 
 const Room = lazy(() => import('../check/showroom/Showroom.tsx').then((m) => ({ default: m.AdminRoom })))
 const TABS = ['list', 'models', 'example', 'stats'] as const
 export function Showrooms() {
   const { t } = useApp(), [sp, setSp] = useSearchParams(), tab = TABS.find((x) => x === sp.get('tab')) ?? 'list'
-  return <><H title={t('sa.title')} /><div className="satabs" role="tablist">{TABS.map((x) => <button key={x} type="button" role="tab" aria-selected={x === tab} onClick={() => setSp(x === 'list' ? {} : { tab: x })}>{t(`sa.t_${x}`)}</button>)}</div>
+  return <><H title={t('sa.title')} /><Subs now={tab} go={(x) => setSp(x === 'list' ? {} : { tab: x })} list={TABS.map((x) => [x, t(`sa.t_${x}`)] as const)} />
     {tab === 'list' ? <List /> : tab === 'models' ? <Models /> : tab === 'example' ? <Example /> : <Usage />}</>
 }
 const State = ({ s }: { s: string }) => { const { t } = useApp(); return <b className={'sastate ' + s}>{t(`sa.s_${s}`)}</b> }

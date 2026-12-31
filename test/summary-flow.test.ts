@@ -50,7 +50,7 @@ describe('현황', () => {
     assert.ok(rows.some((r: any) => r.kind === 'refund' && r.amount < 0) && rows.some((r: any) => r.fix && r.amount < 0) && rows.every((r: any) => r.customer && r.expert && r.bank_ref && r.booking_id)); assert.ok(rows.at(-1).account)
   })
   it('전문가마다 건수, 미지급, 지급 완료와 그 근거를 보여 준다', async () => {
-    await published(adm, e); const at = `from=${TODAY}&to=${TODAY}`, mine = async () => (await sum()).experts.find((x: any) => x.id === e.expertId), was = await mine()
+    await published(adm, e); const at = `from=${TODAY}&to=${TODAY}`, mine = async () => (await adm.ok('GET', `/admin/check/summary/experts?${at}`)).rows.find((x: any) => x.id === e.expertId), was = await mine()
     assert.deepEqual([was.jobs, was.paid_out, was.unpaid, was.cost - was.pay], [2, 0, was.pay, was.sales]); assert.equal(was.travel, (await one('SELECT sum(travel_fee)::bigint n FROM check_bookings WHERE expert_id=$1 AND status=$2 AND NOT is_test', [e.expertId, 'completed']))!.n); assert.ok(was.travel > 0)
     assert.equal(was.pay, (was.cost - was.travel) * (1 - (await one(`SELECT value FROM settings WHERE key='check_commission_rate'`))!.value / 100) + was.travel) // 출장비는 전액 전문가에게
      assert.equal(was.unpaid_n, 2)
