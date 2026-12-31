@@ -8,7 +8,7 @@ const km = (a: Row, b: Row) => { const r = Math.PI / 180, x = (b.lng - a.lng) * 
 
 /** 지역 고르기. 휴대전화의 위치로 가장 가까운 지역을 골라 준다. 좌표는 이 화면에서만 쓰고 서버로 보내지 않는다.
  *  ask: 고른 지역이 없으면 화면을 열 때 바로 위치를 묻는다. 없으면 전에 허락한 사람에게만 저절로 채운다 */
-export function RegionField({ label, value, onChange, ids, required, ask }: { label: string; value: string; onChange: (v: string) => void; ids?: number[]; required?: boolean; ask?: boolean }) {
+export function RegionField({ label, value, onChange, ids, required, ask, bare }: { bare?: boolean; label: string; value: string; onChange: (v: string) => void; ids?: number[]; required?: boolean; ask?: boolean }) {
   const { t, L, boot } = useApp()
   const [note, setNote] = useState(''), [busy, setBusy] = useState(false)
   const now = useRef({ value, onChange }), began = useRef(false)
@@ -34,6 +34,6 @@ export function RegionField({ label, value, onChange, ids, required, ask }: { la
     navigator.permissions?.query({ name: 'geolocation' }).then((p) => { if (p.state === 'granted' && !now.current.value) locate(true) }).catch(() => {})
     // eslint-disable-next-line
   }, [])
-  return <div className="nearby"><label className="field">{label}<RegionSelect required={required} value={value} ids={ids} onChange={(v) => { setNote(''); onChange(v) }} /></label>
+  return <div className="nearby"><label className="field">{bare ? <span className="sr">{label}</span> : label}<RegionSelect blank={bare ? t('ck.pick_where') : undefined} required={required} value={value} ids={ids} onChange={(v) => { setNote(''); onChange(v) }} /></label>
     <button type="button" disabled={busy} onClick={() => locate()}><LocateFixed size={18} aria-hidden />{t(busy ? 'ck.near_wait' : 'ck.near_do')}</button><small role="status">{note}</small></div>
 }

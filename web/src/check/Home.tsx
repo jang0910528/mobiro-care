@@ -21,6 +21,7 @@ import under from './parts/under.webp'
 import accompany from './parts/mode_accompany.webp'
 import proxy from './parts/mode_proxy.webp'
 import tire from './parts/tire.webp'
+import { ReviewStrip } from './Reviews.tsx'
 import { RegionField } from './Where.tsx'
 import { readTrip, saveTrip, tripQuery } from './trip.ts'
 import { CLASS_MARK } from '../../../shared/check.ts'
@@ -39,18 +40,19 @@ export function ClassPrice({ m, c }: { m: Row; c: Row }) {
   return <p className="carprice" role="status"><i>{CLASS_MARK[c.code]}</i><span><b>{L(c, 'name')}</b>{m.ev && <small className="ev"><Zap size={13} aria-hidden /> {t('ck.ev_only')}</small>}</span>{c.price == null ? <Link className="link" to="/support">{t('ck.contact')}</Link> : <span className="sum"><b>{money(c.price)}</b><small>{t('ck.travel_apart')}</small></span>}</p>
 }
 /** 제조사를 고르면 모델이 열린다 */
-export function ModelSelect({ models, classes, value, onChange, required }: { models: Row[]; classes?: Row[]; value: string; onChange: (id: string) => void; required?: boolean }) {
+export function ModelSelect({ models, classes, value, onChange, required, bare }: { bare?: boolean; models: Row[]; classes?: Row[]; value: string; onChange: (id: string) => void; required?: boolean }) {
   const { t } = useApp()
   const picked = models.find((m) => String(m.id) === value)
   const [make, setMake] = useState('')
   const now = picked?.make ?? make
   const makes = useMemo(() => [...new Set(models.map((m) => m.make as string))], [models])
   return <>
-    <label className="field">{t('f.make')}<select name="make" required={required} value={now} onChange={(e) => { setMake(e.target.value); onChange('') }}><option value="">{t('ck.pick_make')}</option>{makes.map((m) => <option key={m}>{m}</option>)}</select></label>
-    <label className="field">{t('f.model')}<select name="model" required={required || !!now} disabled={!now} value={value} onChange={(e) => onChange(e.target.value)}><option value="">{t('ck.pick_model')}</option>{models.filter((m) => m.make === now).map((m) => <option key={m.id} value={m.id}>{m.model}</option>)}</select></label>
+    <label className="field">{bare ? <span className="sr">{t('f.make')}</span> : t('f.make')}<select name="make" required={required} value={now} onChange={(e) => { setMake(e.target.value); onChange('') }}><option value="">{t('ck.pick_make')}</option>{makes.map((m) => <option key={m}>{m}</option>)}</select></label>
+    <label className="field">{bare ? <span className="sr">{t('f.model')}</span> : t('f.model')}<select name="model" required={required || !!now} disabled={!now} value={value} onChange={(e) => onChange(e.target.value)}><option value="">{t('ck.pick_model')}</option>{models.filter((m) => m.make === now).map((m) => <option key={m.id} value={m.id}>{m.model}</option>)}</select></label>
     {picked && classes && <ClassPrice m={picked} c={classes.find((c) => c.code === picked.class)!} />}
   </>
 }
+/** 칸 안의 안내가 제목을 겸한다. 제목은 화면 낭독기만 읽는다 */
 export function Finder({ title }: { title?: string }) {
   const { t } = useApp()
   const nav = useNavigate()
@@ -62,9 +64,9 @@ export function Finder({ title }: { title?: string }) {
     nav('/experts?' + (s.size ? s : 'all=1'))
   }
   return <form className="finder" onSubmit={go}>{title && <h2>{title}</h2>}
-    <ModelSelect classes={cat.data?.classes} models={cat.data?.models ?? []} value={v.model} onChange={(model) => set({ model })} />
-    <RegionField label={t('ck.where')} value={v.region} onChange={(region) => set({ region })} />
-    <label className="field">{t('ck.when')}<span className={'datebox' + (v.date ? '' : ' empty')}><input type="date" name="date" min={isoDay()} max={isoDay(60)} value={v.date} onChange={(e) => set({ date: e.target.value })} />{!v.date && <span className="ph" aria-hidden>{t('ck.pick_date')}</span>}<Calendar size={20} strokeWidth={1.8} aria-hidden /></span></label>
+    <ModelSelect bare classes={cat.data?.classes} models={cat.data?.models ?? []} value={v.model} onChange={(model) => set({ model })} />
+    <RegionField bare label={t('ck.where')} value={v.region} onChange={(region) => set({ region })} />
+    <label className="field"><span className="sr">{t('ck.when')}</span><span className={'datebox' + (v.date ? '' : ' empty')}><input type="date" name="date" min={isoDay()} max={isoDay(60)} value={v.date} onChange={(e) => set({ date: e.target.value })} />{!v.date && <span className="ph" aria-hidden>{t('ck.pick_when')}</span>}<Calendar size={20} strokeWidth={1.8} aria-hidden /></span></label>
     <Btn type="submit">{t('ck.find')}</Btn>
   </form>
 }
@@ -137,8 +139,9 @@ export default function Home() {
     <div className="intro"><img src={hero} width={2000} height={667} alt="" /><div><h1>{t('ck.hero')}</h1><p>{t('ck.hero_sub')}</p></div></div>
     <Finder title={t('ck.finder')} />
     <nav className="quick" aria-label={t('ck.quick')}>{quick.map(([to, k, i]) => <Link key={k} to={to}>{i < 0 ? <><i className="car3d" style={{ backgroundImage: `url(${carIcon})` }} aria-hidden /><em>{t('sr.new')}</em></> : <i style={{ backgroundImage: `url(${icons})`, backgroundPositionX: `${i * 25}%` }} aria-hidden />}<span>{t(k)}</span></Link>)}</nav>
-    <section className="ways"><h2>{t('ck.modes')}</h2>{([['accompany', UsersRound], ['proxy', ClipboardCheck]] as const).map(([m, I]) => <div key={m}><i aria-hidden><I size={24} strokeWidth={1.8} /></i><span><b>{t(`ck.mode_${m}`)}</b><span className="small muted">{t(`ck.mode_${m}_d`)}</span></span></div>)}</section>
-    <Link className="try3d" to="/showroom" ref={banner}><div><h2>{t('sr.b_title')}</h2><p>{t('sr.b_d')}</p><span className="btn">{t('sr.b_go')} <ArrowRight size={18} aria-hidden /></span></div><span className="shot" aria-hidden><img src={own3d ? fileUrl(own3d) : car3d} width={1100} height={620} alt="" loading="lazy" />{!own3d && ([['ok', 44.5, 33], ['caution', 57.5, 52], ['repair', 41, 74]] as const).map(([l, x, y]) => <i key={l} className={'lv ' + l} style={{ left: x + '%', top: y + '%' }}>{l === 'ok' ? <Check size={13} strokeWidth={3} /> : l === 'caution' ? <TriangleAlert size={13} strokeWidth={2.4} /> : <Wrench size={13} strokeWidth={2.4} />}</i>)}</span></Link>
+    <section className="ways"><h2>{t('ck.modes')}</h2>{([['accompany', UsersRound], ['proxy', ClipboardCheck]] as const).map(([m, I]) => <div key={m}><i aria-hidden><I size={22} strokeWidth={1.8} /></i><span><b>{t(`ck.mode_${m}`)}</b><span className="small muted">{t(`ck.mode_${m}_d`)}</span></span></div>)}</section>
+    <Link className="try3d" to="/showroom" ref={banner}><div><h2>{t('sr.b_title')}</h2><p>{t('sr.b_d')}</p><span className="go">{t('sr.b_go')} <ArrowRight size={16} aria-hidden /></span></div><span className="shot" aria-hidden><img src={own3d ? fileUrl(own3d) : car3d} width={1100} height={620} alt="" loading="lazy" />{!own3d && ([['ok', 44.5, 33], ['caution', 57.5, 52], ['repair', 41, 74]] as const).map(([l, x, y]) => <i key={l} className={'lv ' + l} style={{ left: x + '%', top: y + '%' }}>{l === 'ok' ? <Check size={11} strokeWidth={3} /> : l === 'caution' ? <TriangleAlert size={11} strokeWidth={2.4} /> : <Wrench size={11} strokeWidth={2.4} />}</i>)}</span></Link>
+    <ReviewStrip />
     <ExpertStrip />
     <div className="cards">
       <section><h2>{t('ck.how')}</h2><Steps /></section>

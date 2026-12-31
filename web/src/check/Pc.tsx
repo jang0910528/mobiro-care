@@ -4,6 +4,8 @@ import { useSyncExternalStore, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useApp } from '../lib.tsx'
 import { BellLink } from '../shell.tsx'
+import './check.css' // pc.css가 늘 뒤에 오게 한다
+import './showroom/banner.css'
 import './pc.css'
 
 const wide = matchMedia('(min-width: 1024px)')

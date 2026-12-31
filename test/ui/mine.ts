@@ -32,7 +32,7 @@ const fits = async (p: any, name: string) => {
   const bad = await p.evaluate(() => {
     const out: string[] = []
     if (document.documentElement.scrollWidth > innerWidth) out.push('가로 스크롤')
-    for (const e of document.querySelectorAll<HTMLElement>('.mcard *, .fold *, .bfoot *, .xcard *, .expert *, .finder *, .job.card *')) if (!/^(SELECT|OPTION|OPTGROUP|INPUT)$/.test(e.tagName) && !(e instanceof SVGElement) && e.clientWidth && e.scrollWidth > e.clientWidth + 1) out.push(`${e.className || e.tagName} 넘침: ${e.innerText?.slice(0, 40)}`)
+    for (const e of document.querySelectorAll<HTMLElement>('.mcard *, .fold *, .bfoot *, .xcard *, .expert *, .finder *, .job.card *')) if (!/^(SELECT|OPTION|OPTGROUP|INPUT)$/.test(e.tagName) && e.className !== 'sr' && !(e instanceof SVGElement) && e.clientWidth && e.scrollWidth > e.clientWidth + 1) out.push(`${e.className || e.tagName} 넘침: ${e.innerText?.slice(0, 40)}`)
     for (const c of document.querySelectorAll('.mfoot')) { const [a, b] = [c.querySelector('b')!, c.querySelector('.mact')].map((x) => x?.getBoundingClientRect()); if (a && b && a.right > b.left && a.bottom > b.top) out.push('금액과 단추가 겹침') }
     return out
   })

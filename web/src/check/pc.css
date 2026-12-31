@@ -14,10 +14,11 @@
   .home > .top { display: none }
 
   /* 고객: 홈 */
-  .home { max-width: 1200px; padding-top: 24px } .home > .intro { margin-top: 0; aspect-ratio: auto; height: 380px; border-radius: 28px; padding-left: 56px } .home > .block + .intro { margin-top: 24px } .home .intro > div { width: 33% } .home .intro h1 { font-size: clamp(1.75rem, 3vw, 2.5rem) } .home .intro p { font-size: clamp(1rem, 1.4vw, 1.1875rem) }
-  .home > .finder { position: relative; z-index: 1; margin: -52px 48px 0; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 24px 28px; box-shadow: 0 0 0 1px #e3e9f6, 0 14px 40px rgb(30 60 140 / .12) } .home > .finder .nearby { align-content: start }
-  .home > .quick { gap: 16px; padding-top: 28px } .home > .quick a { font-size: 1rem; border-radius: 18px } .home .block { margin-top: 36px } .home > .ways { margin-top: 28px; padding: 24px 28px } .home .cards { gap: 24px; margin-top: 20px } .home .cards > section { padding: 28px } .home :is(.blockhead h2, .cards h2) { font-size: 1.5rem }
+  .home { max-width: 1200px; padding-top: 24px } .home > .intro { margin-top: 0; aspect-ratio: auto; height: 300px; border-radius: 28px; padding-left: 56px } .home > .block + .intro { margin-top: 24px } .home .intro > div { width: 33% } .home .intro h1 { font-size: clamp(1.75rem, 3vw, 2.5rem) } .home .intro p { font-size: clamp(1rem, 1.4vw, 1.1875rem) }
+  .home > .finder { position: relative; z-index: 1; margin: -52px 48px 0; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 14px; padding: 22px 28px 14px; box-shadow: 0 0 0 1px #e3e9f6, 0 14px 40px rgb(30 60 140 / .12) } .home > .finder .nearby { align-content: start } .home > .finder .btn { grid-column: auto; align-self: start; padding-inline: 26px; white-space: nowrap } .home > .finder .carprice { order: 1; margin-bottom: 10px }
+  .home > .quick { gap: 16px; padding-top: 28px } .home > .quick a { font-size: 1rem; border-radius: 18px; padding: 14px 6px } .home > .quick i { width: 64px; height: 58px } .home .block { margin-top: 36px } .home > .ways { margin-top: 28px; padding: 24px 28px } .home .cards { gap: 24px; margin-top: 20px } .home .cards > section { padding: 28px } .home :is(.blockhead h2, .cards h2) { font-size: 1.5rem }
   .home .xstrip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; overflow: visible } .home > .block:has(> .mpic, > .job.card) { margin-top: 0 }
+  .app main .heardhome { margin-top: 36px } .rstrip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; overflow: visible } .rstrip.one { grid-template-columns: minmax(0, 1fr) } .rhome:nth-child(n + 4), .rdots { display: none } .rhome:hover { background: #f7f9ff }
   .home .faq section { display: grid; grid-template-columns: 1fr 1fr; column-gap: 48px; align-items: start; padding: 8px 28px } .home .faq details:nth-last-child(2):nth-child(odd) { border-bottom: 0 }
 
   /* 고객: 전문가 찾기와 프로필 */
@@ -29,7 +30,7 @@
   /* 고객: 3D 쇼룸은 차를 왼쪽에 붙여 두고 결과만 움직인다 */
   .app:has(.showroom) { --w: 1280px } .showroom { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); column-gap: 12px; align-items: start } .showroom .sleft { position: sticky; top: 80px } .showroom .sright > :first-child { margin-top: 0 }
   .showroom .carhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px } .showroom .carhead dl { width: 100% } .showroom .views { flex-wrap: wrap } .showcar:not(.full) { height: clamp(380px, calc(100vh - 400px), 600px) }
-  .showcar .spot { position: absolute; animation: none; inset: 14px 14px 14px auto; width: 332px; max-height: none; border-radius: 18px } .home > .try3d { margin-top: 28px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); padding: 0 0 0 44px; min-height: 320px } .try3d h2 { font-size: 1.875rem } .try3d p { font-size: 1.0625rem }
+  .showcar .spot { position: absolute; animation: none; inset: 14px 14px 14px auto; width: 332px; max-height: none; border-radius: 18px } .home > .try3d { margin-top: 28px; grid-template-columns: minmax(0, 1fr) 320px; padding: 14px 40px 14px 36px } .try3d h2 { font-size: 1.5rem } .try3d p { font-size: 1rem } .try3d .go { font-size: 1rem }
 
   /* 고객: 예약 신청은 한 줄로 좁게 읽는다 */
   .app:has(.stepper) { --w: 860px } .app:has(.stepper) .dock { position: sticky; bottom: 16px; margin: 16px; border-radius: 20px; box-shadow: 0 0 0 1px #dfe4f1, 0 10px 30px rgb(30 45 90 / .12) }

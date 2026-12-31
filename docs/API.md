@@ -166,6 +166,7 @@
 | `GET /api/check/catalog` | 공개 | 차급별 가격, 차종, 부가 서비스 가격, 취소 수수료 |  |
 | `GET /api/check/experts` | 공개 | 조건(차종, 지역, 날짜)에 맞는 승인된 전문가와 예상 금액 | `{ model: z.coerce.number().int().optional(), make: z.string().trim().max(40).optional(), region: z.coerce.number().int().optional(), date: day.optional(), ev: z.string().optional(), sort: z.enum(['recommended', 'career', 'new']).default('recommended') }` |
 | `GET /api/check/experts/:id` | 공개 | 전문가 소개 |  |
+| `GET /api/check/reviews` | 공개 | 검수를 마친 고객이 남긴 후기 최신순 60건. 이름은 첫 글자만, 숨긴 후기와 시험 예약은 빠진다 |  |
 | `GET /api/check/experts/:id/days` | 공개 | 60일 안에서 빈 시간이 있는 날 |  |
 | `GET /api/check/experts/:id/slots` | 공개 | 날짜별 예약 가능 시간 | `{ date: day }` |
 

@@ -1,0 +1,48 @@
+// 고객 홈: 낮은 배너와 입력 칸, 같은 크기의 바로가기 다섯 개, 작은 3D 배너, 실제 후기만 보이는 후기 자리. 데모 서버 필요: DATABASE_URL. 데모 후기를 잠시 실제 후기로 바꾸므로 lang.ts와 함께 돌리지 않는다
+import { createRequire } from 'node:module'
+import { mkdirSync } from 'node:fs'
+import pg from 'pg'
+const { chromium } = createRequire(import.meta.url)('playwright')
+const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', OUT = process.env.SHOTS || 'test/ui/shots'
+mkdirSync(OUT, { recursive: true })
+const db = new pg.Client(process.env.DATABASE_URL); await db.connect()
+const browser = await chromium.launch(), problems: string[] = [], need = (ok: unknown, m: string) => { if (!ok) problems.push(m) }
+const SIZES = [[320, 'vi'], [320, 'ko'], [390, 'ko'], [390, 'vi'], [390, 'en'], [768, 'vi'], [1360, 'ko']] as const
+const open = async (width: number, lang: string, path = '/') => {
+  const p = await (await browser.newContext({ viewport: { width, height: 844 }, serviceWorkers: 'block' })).newPage(); p.setDefaultTimeout(10_000)
+  p.on('pageerror', (e: Error) => problems.push('JS 오류: ' + e.message)); await p.addInitScript((l: string) => localStorage.setItem('lang', l), lang)
+  const got = p.waitForResponse((r: any) => r.url().endsWith('/api/check/reviews')); await p.goto(CHECK + path); await got; return p
+}
+try {
+  // 시험 예약의 후기만 있으면 후기 자리가 없다
+  await Promise.all(SIZES.map(async ([w, lang]) => {
+    const n = `${lang}-${w}`, p = await open(w, lang); await p.locator('.xcard').first().waitFor()
+    need(await p.locator('.heardhome').count() === 0, `${n}: 실제 후기가 없는데 후기 자리가 보임`)
+    const m = await p.evaluate(() => {
+      const box = (e: Element) => { const b = e.getBoundingClientRect(); return { x: b.left, y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height), b: b.bottom } }, one = (s: string) => box(document.querySelector(s)!)
+      return { over: document.documentElement.scrollWidth - innerWidth, intro: one('.intro'), text: one('.intro > div'), finder: one('.finder'), try3d: one('.try3d'), tiles: [...document.querySelectorAll('.quick a')].map(box), icons: [...document.querySelectorAll('.quick a > i')].map(box),
+        words: [...document.querySelectorAll<HTMLElement>('.quick a > span')].filter((e) => e.scrollWidth > e.clientWidth + 1).length, shown: [...document.querySelectorAll('.finder .field > .sr')].filter((e) => e.getBoundingClientRect().width > 1).length }
+    })
+    need(m.over <= 0, `${n}: 가로로 넘침 ${m.over}`); need(m.text.b <= m.intro.b, `${n}: 배너 글이 넘침`); need(m.shown === 0, `${n}: 입력 칸 제목이 보임`)
+    need(new Set(m.tiles.map((x: any) => `${x.y} ${x.h}`)).size === 1 && Math.max(...m.tiles.map((x: any) => x.w)) - Math.min(...m.tiles.map((x: any) => x.w)) <= 1, `${n}: 바로가기 크기가 다름 ${JSON.stringify(m.tiles)}`)
+    need(new Set(m.icons.map((x: any) => `${x.y} ${x.w} ${x.h}`)).size === 1, `${n}: 바로가기 아이콘 줄이 다름`); need(!m.words, `${n}: 바로가기 글이 잘림`)
+    if (w < 600) { need(m.intro.h <= 140, `${n}: 배너가 높음 ${m.intro.h}`); need(m.finder.h <= 360, `${n}: 예약 영역이 높음 ${m.finder.h}`); need(m.try3d.h <= 190, `${n}: 3D 배너가 큼 ${m.try3d.h}`) }
+    // 제목이 보이지 않아도 이름으로 찾을 수 있다
+    if (n === 'ko-390') for (const x of ['제조사', '모델', '차량 소재지', '방문 희망일']) need(await p.locator('.finder').getByLabel(x, { exact: false }).count() >= 1, `${x} 칸에 이름이 없음`)
+    await p.screenshot({ path: `${OUT}/h-home-${n}.png`, fullPage: true }); await p.context().close()
+  }))
+  const none = await open(390, 'ko', '/reviews'); await none.getByText('아직 올라온 후기가 없습니다.').waitFor(); await none.context().close()
+  // 실제 예약의 후기는 그대로 나온다
+  const total = (await db.query(`UPDATE check_bookings b SET is_test=false FROM check_reviews r WHERE r.booking_id=b.id AND b.is_test RETURNING r.id`)).rows.length
+  need(total > 1, '데모 후기가 두 건보다 적음')
+  await Promise.all(SIZES.map(async ([w, lang]) => {
+    const n = `${lang}-${w}`, p = await open(w, lang); await p.locator('.rhome').first().waitFor()
+    need(await p.locator('.rhome').count() === Math.min(total, 6), `${n}: 후기 수가 다름`); need(/^\S\*\* · /.test(await p.locator('.rhome .by').first().innerText()), `${n}: 이름을 가리지 않음`)
+    need(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n}: 후기가 가로로 넘침`)
+    if (w < 600) { await p.locator('.rstrip').evaluate((e: HTMLElement) => e.scrollTo({ left: e.scrollWidth, behavior: 'instant' })); await p.locator('.rdots i.on:last-child').waitFor({ state: 'attached' }) }
+    await p.screenshot({ path: `${OUT}/h-reviews-${n}.png`, fullPage: true })
+    await p.locator('.heardhome .blockhead a').click(); await p.locator('.rall .creview').first().waitFor(); need(p.url().endsWith('/reviews') && await p.locator('.rall .creview').count() === total, `${n}: 전체 보기가 다름`)
+    need(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n}: 후기 목록이 넘침`); await p.screenshot({ path: `${OUT}/h-all-${n}.png` }); await p.context().close()
+  }))
+} finally { await db.query('UPDATE check_bookings b SET is_test=true FROM check_reviews r WHERE r.booking_id=b.id'); await browser.close(); await db.end() }
+console.log(problems.length ? 'FAIL\n' + problems.join('\n') : 'home OK'); process.exit(problems.length ? 1 : 0)

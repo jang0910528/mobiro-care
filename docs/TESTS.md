@@ -18,6 +18,7 @@
 | 관리자 PC와 휴대폰 화면 | `node test/ui/admin.ts` | 3단계 모두 통과(메뉴 28개를 폭 390, 320에서 모두 확인) |
 | 운영자 초대, 가입, 사용 중지 | 메일 시험 서버(`test/fake-mail.ts`)를 띄운 뒤 `node test/ui/operators.ts` | 3단계 모두 통과 |
 | CHECK 관리자 3D 쇼룸 브라우저 흐름 | `node test/ui/rooms.ts` | 7단계 모두 통과 |
+| CHECK 고객 홈: 배너와 입력 칸 높이, 바로가기 다섯 칸의 크기, 3D 배너, 실제 후기만 보임 | `node test/ui/home.ts` | 통과 |
 | CHECK 언어: 처음에는 베트남어, 마이와 내 정보에서만 변경, 영어 화면에 남은 베트남어·한국어 | `node test/ui/lang.ts` (운영 주소도 `CHECK_URL`로 가능하며, 비밀번호가 없으면 로그인 전 화면만 봄) | 4단계 모두 통과 |
 | 미리보기 빌드와 점검 | `npm run build:preview`, `node preview/walk.ts` | 통과 |
 | 백업·복구 | `scripts/backup.sh`, `restore.sh` | 2026-12-28에 55개 테이블 전체의 내용 일치, 업로드 파일 복구. 복구한 DB에서도 발행한 리포트와 지급 기록의 수정 차단 |

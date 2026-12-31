@@ -15,6 +15,7 @@ import { Auth } from './SignIn.tsx'
 import { CustomerReport, ExampleReport } from './Report.tsx'
 import { Shared } from './Share.tsx'
 import { Legal, Me, Support } from '../customer/Me.tsx'
+import Reviews from './Reviews.tsx'
 import { Safe } from './Safe.tsx'
 import { tidyWorker } from './store.ts'
 import { dropTrip } from './trip.ts'
@@ -73,6 +74,7 @@ function Shell() {
       <Route path="/" element={<Home />} />
       <Route path="/guide" element={<Guide />} />
       <Route path="/refund" element={<Refund />} />
+      <Route path="/reviews" element={<Reviews />} />
       <Route path="/price" element={<PriceList />} />
       <Route path="/experts" element={<Experts />} />
       <Route path="/experts/:id" element={<Expert />} />

@@ -12,6 +12,10 @@ const STATS = `(SELECT json_build_object('rating',round(avg(r.rating),1),'review
 const RATING = `(SELECT avg(r.rating) FROM check_reviews r WHERE r.expert_id=e.id AND r.status<>'hidden') DESC NULLS LAST`
 const RECENT = `(SELECT count(*) FROM check_bookings b JOIN check_inspections i ON i.booking_id=b.id WHERE b.expert_id=e.id AND b.status='completed' AND i.published_at>now()-interval '90 days') DESC`
 const REGIONS = `(SELECT json_agg(json_build_object('region_id',r.region_id,'travel_fee',r.travel_fee,'name_ko',g.name_ko,'name_vi',g.name_vi,'city',g.city) ORDER BY g.sort) FROM check_expert_regions r JOIN regions g ON g.id=r.region_id WHERE r.expert_id=e.id AND g.active) AS regions`
+// 이름은 첫 글자만, 등급은 고객이 동의했을 때만 보인다
+const REVIEW = `SELECT r.id,r.rating,r.keywords,r.body,r.reply,r.created_at,left(cu.name,1)||'**' AS author,b.vehicle->>'make' AS make,CASE WHEN starts_with(lower(b.vehicle->>'model'),lower(b.vehicle->>'make')) THEN '' ELSE (b.vehicle->>'make')||' ' END||(b.vehicle->>'model') AS model,
+    (i.vehicle->>'year')::int AS year,CASE WHEN r.share_result THEN p.content->'result'->>'grade' END AS grade, CASE WHEN r.share_result THEN (p.content->'result'->'counts'->>'defect')::int END AS defects
+  FROM check_reviews r JOIN check_bookings b ON b.id=r.booking_id JOIN users cu ON cu.id=r.user_id LEFT JOIN check_inspections i ON i.booking_id=b.id LEFT JOIN LATERAL (SELECT content FROM check_reports WHERE booking_id=b.id ORDER BY edition DESC LIMIT 1) p ON true`
 
 export default async function (app: FastifyInstance) {
   app.get('/api/check/catalog', async () => {
@@ -58,12 +62,10 @@ export default async function (app: FastifyInstance) {
   })
   app.get('/api/check/experts/:id', async (req) => ({
     expert: must(await one(`SELECT ${CARD},${STATS},${REGIONS},e.hours FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1 AND ${LIVE_EXPERT}`, [idOf(req)])),
-    // 이름은 첫 글자만, 등급은 고객이 동의했을 때만 보인다
-    reviews: await q(`SELECT r.id,r.rating,r.keywords,r.body,r.reply,r.created_at,left(cu.name,1)||'**' AS author,b.vehicle->>'make' AS make,CASE WHEN starts_with(lower(b.vehicle->>'model'),lower(b.vehicle->>'make')) THEN '' ELSE (b.vehicle->>'make')||' ' END||(b.vehicle->>'model') AS model,
-        CASE WHEN r.share_result THEN p.content->'result'->>'grade' END AS grade, CASE WHEN r.share_result THEN (p.content->'result'->'counts'->>'defect')::int END AS defects
-      FROM check_reviews r JOIN check_bookings b ON b.id=r.booking_id JOIN users cu ON cu.id=r.user_id LEFT JOIN LATERAL (SELECT content FROM check_reports WHERE booking_id=b.id ORDER BY edition DESC LIMIT 1) p ON true
-      WHERE r.expert_id=$1 AND r.status<>'hidden' ORDER BY r.created_at DESC LIMIT 50`, [idOf(req)]),
+    reviews: await q(`${REVIEW} WHERE r.expert_id=$1 AND r.status<>'hidden' ORDER BY r.created_at DESC LIMIT 50`, [idOf(req)]),
   }))
+  // 홈의 후기. 검수를 마친 고객이 글을 남긴 것만, 별점으로 고르지 않고 최신순으로 보인다. 시험 예약은 뺀다
+  app.get('/api/check/reviews', async () => ({ reviews: await q(`${REVIEW} WHERE r.status<>'hidden' AND NOT b.is_test AND btrim(r.body)<>'' ORDER BY r.created_at DESC LIMIT 60`) }))
   app.get('/api/check/experts/:id/days', async (req) => ({ days: await checkDays(pool, must(await one(`SELECT e.* FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1 AND ${LIVE_EXPERT}`, [idOf(req)]))) }))
   app.get('/api/check/experts/:id/slots', async (req) => {
     const { date } = z.object({ date: day }).parse(req.query)

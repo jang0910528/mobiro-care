@@ -14,7 +14,7 @@ const a = await open(1360), at = (tab = '') => a.goto(CHECK + '/admin/check/show
 const toast = () => a.locator('.toast').last().waitFor()
 
 await run('손님이 체험하면 통계에 잡힌다', async () => {
-  const g = await open(390); await g.goto(CHECK + '/'); await g.locator('.try3d').scrollIntoViewIfNeeded(); await g.waitForRequest((r: any) => r.url().endsWith('/showroom-events') && r.postData()?.includes('"home"')).catch(() => need(0, '배너 노출이 기록되지 않음')).catch(() => {})
+  const g = await open(390), shown = g.waitForRequest((r: any) => r.url().endsWith('/showroom-events') && r.postData()?.includes('"home"')).catch(() => need(0, '배너 노출이 기록되지 않음')).catch(() => {}); await g.goto(CHECK + '/'); await g.locator('.try3d').scrollIntoViewIfNeeded(); await shown
   await g.locator('.try3d').click(); await g.locator('.showcar[data-state=ready]').waitFor(); await g.locator('.mark3d[aria-label^="왼쪽 앞 타이어,"]').click(); await g.locator('.spot').waitFor(); await g.keyboard.press('Escape'); await g.locator('.views button', { hasText: '결함만 보기' }).click(); await g.waitForTimeout(1200); await g.goto(CHECK + '/guide'); await g.waitForTimeout(400)
 })
 await run('목록과 고객 화면 미리보기', async () => {

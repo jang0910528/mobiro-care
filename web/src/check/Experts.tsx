@@ -66,7 +66,7 @@ function Gear({ code }: { code: string }) {
   const I = GEAR_ICON[code] ?? Wrench
   return <li>{GEAR_IMAGE[code] ? <img src={GEAR_IMAGE[code]} width={300} height={240} alt="" /> : <span><I size={40} strokeWidth={1.5} aria-hidden /></span>}{t('eq.' + code)}</li>
 }
-function Review({ r }: { r: Row }) {
+export function Review({ r }: { r: Row }) {
   const { t, date } = useApp()
   return <article className="creview"><div className="rline"><span className="five" role="img" aria-label={`${r.rating}/5`}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={24} className={n <= r.rating ? 'on' : ''} aria-hidden />)}</span><time className="muted">{date(r.created_at)}</time></div>
     <p className="rcar"><MakeLogo make={r.make ?? ''} /><b>{r.model}</b></p>

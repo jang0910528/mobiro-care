@@ -379,6 +379,17 @@ describe('후기와 추천', () => {
     assert.ok(pub.expert.stats.completed >= 2)
     assert.deepEqual(pub.reviews.map((v: any) => [v.author, v.model, v.grade]), [['P**', 'Toyota Vios', 'A'], ['P**', 'Toyota Vios', null]])
     assert.ok(!JSON.stringify(pub.reviews).includes('Phạm Hoa') && !('user_id' in pub.reviews[0]) && !('booking_id' in pub.reviews[0]))
+    // 홈의 후기: 실제 예약에 쓴 글만, 최신순으로, 이름은 가리고
+    const seen = async () => (await new Client().ok('GET', '/check/reviews')).reviews
+    const all = await seen()
+    assert.deepEqual(all.slice(0, 2).map((v: any) => [v.author, v.make, v.model, v.year, v.rating, v.body, v.grade]), [['P**', 'Toyota', 'Toyota Vios', 2022, 5, 'Rất kỹ', 'A'], ['P**', 'Toyota', 'Toyota Vios', 2022, 4, 'Rất kỹ', null]])
+    assert.ok(!JSON.stringify(all).includes('Phạm Hoa') && !('user_id' in all[0]) && !('booking_id' in all[0]))
+    const back = async (sql: string) => { await q(sql, [x.id]); const n = (await seen()).length; return n }
+    assert.equal(await back(`UPDATE check_bookings SET is_test=true WHERE id=$1`), all.length - 1)
+    assert.equal(await back(`UPDATE check_bookings SET is_test=false WHERE id=$1`), all.length)
+    assert.equal(await back(`UPDATE check_reviews SET body='  ' WHERE booking_id=$1`), all.length - 1)
+    assert.equal(await back(`UPDATE check_reviews SET body='Rất kỹ', status='hidden' WHERE booking_id=$1`), all.length - 1)
+    assert.equal(await back(`UPDATE check_reviews SET status='visible' WHERE booking_id=$1`), all.length)
     const id = pub.reviews[1].id, other = await expert(adm)
     err(await other.post(`/check/pro/reviews/${id}/reply`, { reply: 'Cảm ơn' }), 404, 'not_found')
     await e.ok('POST', `/check/pro/reviews/${id}/reply`, { reply: 'Cảm ơn anh' })
