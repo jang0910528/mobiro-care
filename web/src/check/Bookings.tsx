@@ -37,11 +37,11 @@ function Hint({ b }: { b: Row }) {
   const text = b.dispute_step ? t(`ck.now_disputed_${b.dispute_step}`) : b.status === 'accepted' && b.transfer_reported_at ? t('ck.pay_checking') : NEXT[b.status] && t('ck.next_step', { v: t(`csm.${NEXT[b.status]}`) })
   return text ? <span className="mnext"><ArrowRight size={16} aria-hidden /><span>{text}</span></span> : null
 }
-/** 홈에 보이는 진행 중인 예약. 다음 단계도 보여 준다 */
+/** 홈에 보이는 진행 중인 예약. 차와 상태, 일시, 다음 단계를 세 줄로 보여 준다 */
 export function BookingCard({ b }: { b: Row }) {
   const { date } = useApp()
-  return <Link to={`/bookings/${b.id}`} className="job card"><span className="mpic"><MakeLogo make={b.vehicle.make} /></span><span className="grow"><State s={b.status} /><b className="name">{carName(b)}</b>
-    <span className="small muted withicon"><CalendarDays size={17} aria-hidden />{date(b.slot_start, { time: true })}</span><Hint b={b} /></span><ChevronRight size={22} className="muted" aria-hidden /></Link>
+  return <Link to={`/bookings/${b.id}`} className="job card now"><span className="mpic"><MakeLogo make={b.vehicle.make} /></span><span className="grow"><span className="ntop"><b className="name">{carName(b)}</b><State s={b.status} /></span>
+    <span className="small muted withicon"><CalendarDays size={16} aria-hidden />{date(b.slot_start, { time: true })}</span><Hint b={b} /></span><ChevronRight size={22} className="muted" aria-hidden /></Link>
 }
 const OVER = ['completed', 'cancelled', 'no_show']
 /** 카드 어디를 눌러도 상세로 가고, 할 일 단추만 따로 눌린다 */

@@ -165,6 +165,7 @@ try {
   })
   await step('화면 크기와 두 언어', async () => {
     await c.goto(CHECK + '/guide'); await c.locator('.gprep').first().waitFor(); if (await c.locator('.glooks > div').count() !== 5 || await c.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('.gmodes img')].some((i) => !i.naturalWidth))) problems.push('이용 안내의 그림이나 검수 항목이 빠짐')
+    await c.goto(CHECK + '/'); await c.locator('.job.card.now').waitFor(); { const h = (await c.locator('.job.card.now').boundingBox())!.height, x = await c.locator('.job.card.now .grow').evaluate((e: HTMLElement) => e.children.length); need(h <= 96 && x === 3, `홈의 진행 중인 검수 카드가 세 줄이 아님 ${h} ${x}`) }
     await c.goto(CHECK + '/bookings'); await c.locator('.mcard').first().waitFor(); const mc = await c.locator('.mgroup').first().innerText(); if (!mc.includes('진행 중인 검수') || !mc.includes('Toyota Vios') || !mc.includes('1.090.000')) problems.push('내 예약 카드 내용이 다름: ' + mc); await check(c, 'k8-mine', true)
     const urls = ['/', '/guide', '/refund', '/price', '/experts', expertPath, '/bookings', '/me', '/support', '/notifications', '/legal', bookingPath]
     const state = await c.context().storageState()
