@@ -75,7 +75,7 @@ export function viewFor(b: Row, role: 'customer' | 'expert' | 'admin'): Row {
   const share = expertShare({ inspection: b.price_inspection, contract: b.price_contract, travel: b.travel_fee, rate: b.commission_rate })
   if (role === 'admin') return { ...x, user_phone, expert_phone, share }
   if (role === 'customer') {
-    const { commission_rate, pay_override, pay_reason, revising_at, revise_requested_at, revise_note, ...mine } = x
+    const { commission_rate, pay_override, pay_reason, travel_pay, revising_at, revise_requested_at, revise_note, ...mine } = x
     return { ...mine, expert_phone: open ? expert_phone : null }
   }
   const { refund_due, refund_account, transfer_reported_at, refund_agreed, ...job } = x

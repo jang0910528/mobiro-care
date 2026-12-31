@@ -113,9 +113,11 @@ function Money() {
 /** 예약 상세의 전문가 지급액. 관리자가 사유를 적고 바꿀 수 있다 */
 export function PayBox({ b, pay, done }: { b: Row; pay: Row; done: (p: Promise<unknown>) => Promise<void> }) {
   const { t, money, date } = useApp()
-  const [edit, setEdit] = useState(false)
+  const [edit, setEdit] = useState(false), trip = pay.travel_fee > 0 && !pay.payout
   const put = (amount: number | null, reason: string) => done(secure('POST', `/admin/check/bookings/${b.id}/pay`, { amount, reason })).then(() => setEdit(false))
   return <><h3>{t('cpo.box')}</h3><div className="split"><span>{pay.payout ? t('cpo.s_paid', { at: date(pay.payout.at) }) : t(`cpo.s_${pay.state}`, { at: date(pay.ready_at) })}{pay.custom && <small className="muted"> {t('cpo.custom')} {pay.reason}</small>}</span><b>{money(pay.amount)}</b></div>
+    {pay.travel != null && <p className="muted">{t('ks.travel', { v: money(pay.travel) })}{pay.reason && `, ${pay.reason}`}</p>}
+    {trip && <div className="next calm"><h3>{t('cpo.trip')}</h3><p className="muted">{t(pay.travel == null ? 'cpo.trip_how' : 'cpo.trip_set', { v: money(pay.travel ?? 0) })}</p><Form submit={t('cpo.trip_save')} init={{ amount: pay.travel ?? '' }} fields={[{ k: 'amount', label: t('cpo.trip_amount'), type: 'money', req: true, hint: t('cpo.trip_hint', { v: money(pay.travel_fee) }) }, { k: 'reason', label: t('f.reason'), req: true, hint: t('cpo.seen') }]} onSubmit={(v) => done(secure('POST', `/admin/check/bookings/${b.id}/travel-pay`, v))} /></div>}
     {pay.payout ? <p className="muted">{t('cpo.box_paid', { ref: pay.payout.bank_ref || '-' })}</p> : pay.state !== 'disputed' && pay.kept > 0 && <><button type="button" className="link" onClick={() => setEdit(!edit)}>{t('cpo.edit')}</button>
       {edit && <Form submit={t('save')} init={{ mode: 'set', amount: pay.amount }} fields={[...(pay.custom ? [{ k: 'mode', label: t('cpo.mode'), type: 'select' as const, req: true, opts: [['set', t('cpo.mode_set')], ['rule', t('cpo.mode_rule')]] as [string, string][] }] : []), { k: 'amount', label: t('cpo.amount'), type: 'money', req: true, hint: t('cka.will_refund_hint', { v: money(pay.kept) }), show: (v) => v.mode !== 'rule' }, { k: 'reason', label: t('f.reason'), req: true, hint: t('cpo.seen') }]} onSubmit={(v) => put(v.mode === 'rule' ? null : v.amount, v.reason)} />}</>}</>
 }

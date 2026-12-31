@@ -2677,7 +2677,7 @@
  "ks.by_expert": "Chuyên gia hủy",
  "ks.by_other": "Hủy khác",
  "ks.refund_due": "Còn phải hoàn",
- "ks.how": "Lịch hẹn và tiền được tính theo ngày phát sinh. Doanh thu Mobiro là tổng chi phí trừ phần trả chuyên gia, tính vào ngày lịch hoàn thành hoặc bị hủy. Tổng chi phí đã trừ tiền đã hoàn và sẽ hoàn cho khách. Lịch đang thực hiện hoặc đang xử lý khiếu nại sẽ được tính khi kết thúc. Số tiền còn phải hoàn là số hiện tại, không theo kỳ. Phí di chuyển được trả toàn bộ cho chuyên gia, không trừ phí Mobiro.",
+ "ks.how": "Lịch hẹn và tiền được tính theo ngày phát sinh. Doanh thu Mobiro là tổng chi phí trừ phần trả chuyên gia, tính vào ngày lịch hoàn thành hoặc bị hủy. Tổng chi phí đã trừ tiền đã hoàn và sẽ hoàn cho khách. Lịch đang thực hiện hoặc đang xử lý khiếu nại sẽ được tính khi kết thúc. Số tiền còn phải hoàn là số hiện tại, không theo kỳ. Phí di chuyển được trả toàn bộ cho chuyên gia, không trừ phí Mobiro. Với lịch bị hủy, chỉ tính phí di chuyển do nhân viên nhập trong chi tiết lịch hẹn.",
  "ks.whole": "Cả kỳ",
  "ks.chart_money": "Tiền thu và tiền hoàn",
  "ks.chart_bookings": "Yêu cầu và hủy lịch",
@@ -2727,5 +2727,12 @@
  "ks.st_revising": "Chưa trả, đang bổ sung báo cáo",
  "ks.st_none": "Không có tiền phải trả",
  "ks.st_test": "Dữ liệu thử, không trả tiền",
- "ks.travel": "gồm toàn bộ phí di chuyển {v}"
+ "ks.travel": "gồm phí di chuyển {v}",
+ "cpo.trip": "Trả phí di chuyển",
+ "cpo.trip_how": "Lịch bị hủy không tự động tính phí di chuyển. Nếu chuyên gia đã đến nơi, hãy nhập số tiền sẽ trả.",
+ "cpo.trip_set": "Đã cộng phí di chuyển {v} vào số tiền trả. Có thể sửa, nhập 0 để bỏ.",
+ "cpo.trip_amount": "Phí di chuyển sẽ trả",
+ "cpo.trip_hint": "Tối đa bằng phí di chuyển của lịch này: {v}. Vẫn trả được khi đã hoàn toàn bộ tiền cho khách, doanh thu Mobiro giảm tương ứng.",
+ "cpo.trip_save": "Lưu phí di chuyển",
+ "err.travel_exceeds": "Không thể nhập nhiều hơn phí di chuyển của lịch này."
 }

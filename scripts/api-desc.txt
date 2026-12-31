@@ -179,6 +179,7 @@ POST /api/admin/check/payouts/:id/reverse|지급 묶음 되돌리기(:id는 지�
 POST /api/admin/check/experts/:id/bank-check|계좌 확인 또는 다시 입력 요청
 POST /api/admin/check/experts/:id/debit|다음 지급에서 뺄 금액. 음수는 줄이기
 POST /api/admin/check/bookings/:id/pay|전문가 지급액 정하기. null이면 규칙대로
+POST /api/admin/check/bookings/:id/travel-pay|취소되었거나 검수하지 못한 예약의 출장비를 직접 정하기
 GET /api/admin/check/money|월별 돈 맞추기
 GET /api/admin/check/money.csv|월별 입출금 CSV
 GET /api/check/pro/bookings/:id/inspection|현장 준비에 필요한 체크리스트와 지금까지의 기록

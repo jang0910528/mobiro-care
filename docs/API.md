@@ -357,6 +357,7 @@
 | `POST /api/admin/check/experts/:id/bank-check` | 운영 관리자 + 비밀번호 재확인 | 계좌 확인 또는 다시 입력 요청 |  |
 | `POST /api/admin/check/experts/:id/debit` | 운영 관리자 + 비밀번호 재확인 | 다음 지급에서 뺄 금액. 음수는 줄이기 | `{ amount: z.number().int().min(-100_000_000_000).max(100_000_000_000).refine((v) => v !== 0), reason, sent: z.boolean() }` |
 | `POST /api/admin/check/bookings/:id/pay` | 운영 관리자 + 비밀번호 재확인 | 전문가 지급액 정하기. null이면 규칙대로 | `{ amount: money.nullable(), reason }` |
+| `POST /api/admin/check/bookings/:id/travel-pay` | 운영 관리자 + 비밀번호 재확인 | 취소되었거나 검수하지 못한 예약의 출장비를 직접 정하기 | `{ amount: money, reason }` |
 | `GET /api/admin/check/money` | 운영 관리자 | 월별 돈 맞추기 |  |
 | `GET /api/admin/check/money.csv` | 운영 관리자 | 월별 입출금 CSV |  |
 

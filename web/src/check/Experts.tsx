@@ -41,7 +41,8 @@ export function Experts() {
   const q = useApi('/check/experts?' + sp)
   // 연달아 눌러도 앞의 변경이 되돌아오지 않게 지금 주소를 기준으로 바꾼다
   const put = (o: Record<string, string>) => { const n = new URLSearchParams(location.search); for (const [k, v] of Object.entries(o)) if (v) n.set(k, v); else n.delete(k); saveTrip(Object.fromEntries(Object.entries(o).filter(([k, v]) => (WHERE as readonly string[]).includes(k) && (v || sp.has(k))))); setSp(n, { replace: true }) }
-  useEffect(() => { saveTrip(Object.fromEntries(tripQuery(p))) }, [sp]) // eslint-disable-line
+  // 연달아 바꾸면 앞 화면이 늦게 그려진다. 지금 주소와 다르면 저장하지 않아야 뺀 조건이 되살아나지 않는다
+  useEffect(() => { if (new URLSearchParams(location.search).toString() === sp.toString()) saveTrip(Object.fromEntries(tripQuery(p))) }, [sp]) // eslint-disable-line
   const m = cat.data?.models.find((x: Row) => String(x.id) === p.model)
   const makes = [...new Set((cat.data?.models ?? []).map((x: Row) => x.make as string))] as string[]
   // 홈에서 고르고 온 차와 날짜는 단추로 보여 주고, 눌러서 뺀다

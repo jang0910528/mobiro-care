@@ -18,8 +18,10 @@ const nextMonth = (m: string) => addDays(m + '-28', 4).slice(0, 7)
 /** 예약에 남은 돈: 받은 돈에서 돌려준 돈과 돌려줄 돈을 뺀 것. 예약 금액을 넘는 돈은 payFor가 뺀다 */
 const keptOf = (b: Row) => b.paid - b.refunded - b.refund_due
 const within = (b: Row) => Math.max(0, Math.min(keptOf(b), b.total))
-const amountOf = (b: Row) => payFor({ share: expertShare({ inspection: b.price_inspection, contract: b.price_contract, travel: b.travel_fee, rate: b.commission_rate }), total: b.total, kept: keptOf(b), override: b.pay_override })
-const JOBS = `SELECT b.id,b.code,b.status,b.vehicle,b.slot_start,b.expert_id,b.is_test=e.is_test AS payable,b.total,b.price_inspection,b.price_contract,b.travel_fee,b.commission_rate,b.refund_due,b.pay_override,b.pay_reason,
+/** 취소되었거나 검수하지 못한 예약은 출장비를 자동으로 넣지 않고, 담당자가 적은 금액(travel_pay)을 남은 돈과 관계없이 더한다 */
+const byHand = (b: Row) => ['cancelled', 'no_show'].includes(b.status)
+const amountOf = (b: Row): number => byHand(b) && b.pay_override == null ? payFor({ share: expertShare({ inspection: b.price_inspection, contract: b.price_contract, travel: 0, rate: b.commission_rate }), total: b.total, kept: keptOf(b), override: null }) + (b.travel_pay ?? 0) : payFor({ share: expertShare({ inspection: b.price_inspection, contract: b.price_contract, travel: b.travel_fee, rate: b.commission_rate }), total: b.total, kept: keptOf(b), override: b.pay_override })
+const JOBS = `SELECT b.id,b.code,b.status,b.vehicle,b.slot_start,b.expert_id,b.is_test=e.is_test AS payable,b.total,b.price_inspection,b.price_contract,b.travel_fee,b.commission_rate,b.refund_due,b.pay_override,b.pay_reason,b.travel_pay,
     m.paid,m.refunded,i.dispute_until,i.revise_requested_at,d.resolved_at,(SELECT max(r.at) FROM check_reports r WHERE r.booking_id=b.id AND r.edition>1) AS revised_at,
     (SELECT max(v.at) FROM check_booking_events v WHERE v.booking_id=b.id) AS moved_at,x.payout_id,x.amount AS paid_out,x.kept AS paid_kept
   FROM check_bookings b JOIN check_experts e ON e.id=b.expert_id
@@ -32,17 +34,17 @@ function jobOf(b: Row, now = new Date()): Row {
   const ready = b.revised_at && b.status === 'completed' && b.revised_at > at ? b.revised_at : at
   const amount = b.paid_out ?? (b.payable ? amountOf(b) : 0)
   const state = b.payout_id ? 'paid' : !b.payable ? 'none' : b.status === 'disputed' ? 'disputed' : b.status === 'completed' && b.revise_requested_at ? 'revising' : amount === 0 ? 'none' : ready > now ? 'window' : 'ready'
-  return { id: b.id, code: b.code, status: b.status, vehicle: b.vehicle, slot_start: b.slot_start, expert_id: b.expert_id, total: b.total, kept: within(b), state, amount, reason: b.pay_override == null ? '' : b.pay_reason, custom: b.pay_override != null, ready_at: ['disputed', 'revising', 'none'].includes(state) ? null : ready }
+  return { id: b.id, code: b.code, status: b.status, vehicle: b.vehicle, slot_start: b.slot_start, expert_id: b.expert_id, total: b.total, kept: within(b), state, amount, reason: b.pay_override == null && !(byHand(b) && b.travel_pay != null) ? '' : b.pay_reason, travel: byHand(b) && b.pay_override == null ? b.travel_pay : null, custom: b.pay_override != null, ready_at: ['disputed', 'revising', 'none'].includes(state) ? null : ready }
 }
 /** 아직 지급하지 않은 예약. 시험용 예약은 시험용 전문가에게만 해당한다 */
 const unpaid = async (db: Db, expertId?: string): Promise<Row[]> =>
-  (await q(`${JOBS} WHERE b.status=ANY($1) AND x.payout_id IS NULL AND b.is_test=e.is_test AND m.paid-m.refunded-b.refund_due>0 AND ($2::uuid IS NULL OR b.expert_id=$2) ORDER BY b.slot_start`, [ENDED, expertId ?? null], db)).map((b) => jobOf(b)).filter((j) => j.amount > 0)
+  (await q(`${JOBS} WHERE b.status=ANY($1) AND x.payout_id IS NULL AND b.is_test=e.is_test AND (m.paid-m.refunded-b.refund_due>0 OR b.travel_pay>0) AND ($2::uuid IS NULL OR b.expert_id=$2) ORDER BY b.slot_start`, [ENDED, expertId ?? null], db)).map((b) => jobOf(b)).filter((j) => j.amount > 0)
 /** 예약 상세에 보여 주는 지급 상태. 끝나지 않은 예약이면 null */
 export async function payOf(db: Db, id: string): Promise<Row | null> {
   const b = await one(`${JOBS} WHERE b.id=$1`, [id], db)
   if (!b || !ENDED.includes(b.status)) return null
   const j = jobOf(b), p = b.payout_id && await one('SELECT id,at,bank_ref FROM check_payouts WHERE id=$1', [b.payout_id], db)
-  return { state: j.state, amount: j.amount, kept: j.kept, reason: j.reason, custom: j.custom, ready_at: j.ready_at, payday: j.state === 'window' || j.state === 'ready' ? payday(j.ready_at, (await settings(db)).check_payout_weekday) : null, payout: p || null }
+  return { state: j.state, amount: j.amount, kept: j.kept, reason: j.reason, custom: j.custom, travel: j.travel, ...(byHand(b) ? { travel_fee: b.travel_fee } : {}), ready_at: j.ready_at, payday: j.state === 'window' || j.state === 'ready' ? payday(j.ready_at, (await settings(db)).check_payout_weekday) : null, payout: p || null }
 }
 /** 끝난 예약들의 지급 상태를 한꺼번에. 목록 카드에 쓴다 */
 export async function paysOf(db: Db, ids: string[]): Promise<Map<string, Row>> {
@@ -58,7 +60,7 @@ export async function guardPaid(db: Db, id: string): Promise<void> {
 export async function setPay(db: Db, b: Row, amount: number | null, reason: string): Promise<void> {
   const { paid, refunded } = await moneyOf(db, b.id), { refund_due } = must(await one('SELECT refund_due FROM check_bookings WHERE id=$1', [b.id], db))
   if (amount != null && amount > Math.min(paid - refunded - refund_due, b.total)) fail(409, 'pay_exceeds')
-  await db.query('UPDATE check_bookings SET pay_override=$2, pay_reason=$3 WHERE id=$1', [b.id, amount, amount == null ? '' : reason])
+  await db.query('UPDATE check_bookings SET pay_override=$2, pay_reason=CASE WHEN $2::bigint IS NULL AND travel_pay IS NOT NULL THEN pay_reason ELSE $3 END WHERE id=$1', [b.id, amount, amount == null ? '' : reason])
   await guardPaid(db, b.id)
 }
 
@@ -79,7 +81,7 @@ export async function endedBetween(from: Date, to: Date, test: boolean, expert?:
     WHERE z.moved_at>=$1 AND z.moved_at<$2 ORDER BY z.moved_at DESC,z.code`, [from, to, test, expert ?? null])
   return rows.map((b) => {
     const cost = keptOf(b), pay = b.paid_out ?? amountOf(b), j = jobOf(b)
-    return { id: b.id, code: b.code, status: b.status, vehicle: b.vehicle, customer: b.customer, expert_id: b.expert_id, expert: b.expert, at: b.moved_at, cost, pay, sales: cost - pay, travel: cost >= b.total && b.pay_override == null ? b.travel_fee : 0, state: b.payout_id ? 'paid' : !b.payable ? 'test' : j.state, ready_at: j.ready_at, paid_at: b.paid_at, bank_ref: b.bank_ref ?? '' }
+    return { id: b.id, code: b.code, status: b.status, vehicle: b.vehicle, customer: b.customer, expert_id: b.expert_id, expert: b.expert, at: b.moved_at, cost, pay, sales: cost - pay, travel: b.pay_override != null ? 0 : byHand(b) ? b.travel_pay ?? 0 : cost >= b.total ? b.travel_fee : 0, state: b.payout_id ? 'paid' : !b.payable ? 'test' : j.state, ready_at: j.ready_at, paid_at: b.paid_at, bank_ref: b.bank_ref ?? '' }
   }).filter((x) => x.cost || x.pay)
 }
 
@@ -257,6 +259,21 @@ export default async function (app: FastifyInstance) {
       await setPay(db, b, x.amount, x.reason)
       await notify(db, await expertUser(db, b.expert_id), 'check_pay_changed', { code: b.code, note: x.reason }, `/pro/bookings/${b.id}`)
       await audit(db, u.id, 'check_booking.pay', b.id, { before: b.pay_override, ...x }, req.ip)
+    })
+    return { ok: true }
+  })
+  // 취소된 예약의 출장비. 총액을 따로 정해 두었으면 풀고 규칙대로 계산한 금액에 더한다
+  app.post('/api/admin/check/bookings/:id/travel-pay', async (req) => {
+    const u = needElevated(req, ...A)
+    const x = z.object({ amount: money, reason }).parse(req.body)
+    await tx(async (db) => {
+      const b = await lockCheck(db, idOf(req))
+      if (!byHand(b)) fail(409, 'invalid_transition')
+      if (x.amount > b.travel_fee) fail(409, 'travel_exceeds')
+      await db.query('UPDATE check_bookings SET travel_pay=$2, pay_override=NULL, pay_reason=$3 WHERE id=$1', [b.id, x.amount, x.reason])
+      await guardPaid(db, b.id)
+      await notify(db, await expertUser(db, b.expert_id), 'check_pay_changed', { code: b.code, note: x.reason }, `/pro/bookings/${b.id}`)
+      await audit(db, u.id, 'check_booking.travel_pay', b.id, { before: b.travel_pay, ...x }, req.ip)
     })
     return { ok: true }
   })

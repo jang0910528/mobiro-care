@@ -73,5 +73,5 @@ export function PayLine({ pay, off }: { pay: Row | null; off?: boolean }) {
   const { t, money, date } = useApp()
   const open = !pay || ['disputed', 'revising'].includes(pay.state)
   const line = off && pay?.amount === 0 ? t('cp.off_zero') : pay ? pay.payout ? t('cpo.s_paid', { at: date(pay.payout.at) }) : t(`cpo.s_${pay.state}`, { at: date(pay.ready_at) }) : ''
-  return <><p className="paybox"><span>{t('cp.final')}</span><b>{open ? t('cp.pay_checking') : money(pay.amount)}</b></p>{line && <p className="ehint">{line}{pay?.payday && ` · ${t('cpo.on', { at: date(pay.payday) })}`}</p>}{pay?.custom && <p className="ehint">{t('cpo.custom')} {pay.reason}</p>}</>
+  return <><p className="paybox"><span>{t('cp.final')}</span><b>{open ? t('cp.pay_checking') : money(pay.amount)}</b></p>{line && <p className="ehint">{line}{pay?.payday && ` · ${t('cpo.on', { at: date(pay.payday) })}`}</p>}{pay && pay.travel > 0 && <p className="ehint">{t('ks.travel', { v: money(pay.travel) })}{pay.reason && `, ${pay.reason}`}</p>}{pay?.custom && <p className="ehint">{t('cpo.custom')} {pay.reason}</p>}</>
 }

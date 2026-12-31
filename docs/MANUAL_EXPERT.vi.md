@@ -50,6 +50,6 @@ Phí kiểm tra và phí hỗ trợ hợp đồng trừ phí sử dụng MOBIRO 
 2. Sau khi phát hành báo cáo và hết thời hạn khiếu nại (thường 7 ngày), tiền được trả vào ngày thanh toán kế tiếp (thường là thứ Ba). Nếu có khiếu nại hoặc yêu cầu bổ sung, tiền được trả sau khi giải quyết xong.
 3. Mục **Thanh toán** cho biết số tiền sắp nhận, từng lịch theo trạng thái **Chưa trả**, **Đang xử lý** (khiếu nại hoặc cần bổ sung), **Đã trả**, các lần chuyển khoản kèm mã giao dịch, và tệp CSV theo tháng.
 
-Với lịch bị hoàn tiền, bạn nhận theo tỷ lệ số tiền còn giữ. Nếu Mobiro đổi số tiền, giữ lại hoặc khấu trừ, lý do sẽ hiện cùng khoản đó.
+Với lịch bị hoàn tiền, bạn nhận theo tỷ lệ số tiền còn giữ. Phí di chuyển của lịch bị hủy không tự động được tính; Mobiro sẽ nhập số tiền trả, ví dụ khi bạn đã đến nơi. Nếu Mobiro đổi số tiền, giữ lại hoặc khấu trừ, lý do sẽ hiện cùng khoản đó.
 
 Nếu đổi kinh nghiệm hoặc chứng chỉ, hồ sơ sẽ được duyệt lại và bạn tạm thời không nhận lịch mới. Các lịch đã nhận vẫn tiếp tục.
