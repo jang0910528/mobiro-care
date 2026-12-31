@@ -1412,5 +1412,7 @@
  "cp.first_saved": "Saved. You can make changes in Account.",
  "cp.first_go": "Enter areas and hours",
  "cp.fee_high": "The travel fee can be at most {max} per area.",
- "err.travel_fee_high": "The travel fee is over the limit. Please lower it in your areas and hours."
+ "err.travel_fee_high": "The travel fee is over the limit. Please lower it in your areas and hours.",
+ "nt.check_admin_applied": "A new expert application needs review. Please check the documents.",
+ "nt.check_admin_requested": "New booking request {code}. ({car})"
 }

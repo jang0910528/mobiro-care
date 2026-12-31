@@ -22,6 +22,7 @@ export function Auth({ children, why }: { children: ReactNode; why?: string }) {
 function Go({ to, children }: { to: string; children: ReactNode }) {
   // 저장된 링크에서 /pro로 시작하는 것은 전문가 화면이다
   const here = /^\/expert(\/|$)/.test(location.pathname), pro = /^\/pro(\/|$)/.test(to), at = pro ? to.slice(4) : to
+  if (/^\/admin(\/|$)/.test(to)) return <a href={to}>{children}</a>
   return here === pro ? <Link to={at || '/'}>{children}</Link> : <a href={(pro ? '/expert' : '') + at}>{children}</a>
 }
 export function Alerts() {

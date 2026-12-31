@@ -17,7 +17,7 @@ function useGroups() {
   const { pathname } = useLocation()
   // 운영자 지정은 최고 관리자에게만 보인다
   const list = GROUPS.filter((g) => g.k !== 'check' || boot.check?.url).map((g) => ({ ...g, items: g.items.filter(([to]) => to !== '/operators' || me!.role === 'super_admin') }))
-  return { list, now: pathname.startsWith('/check') ? 'check' : GROUPS[2].items.some(([to]) => pathname.startsWith(to)) ? 'shared' : 'care' }
+  return { list, now: /^\/(check|alerts)/.test(pathname) ? 'check' : GROUPS[2].items.some(([to]) => pathname.startsWith(to)) ? 'shared' : 'care' }
 }
 /** 체크에서 처리할 일의 수. 화면을 옮길 때마다 다시 센다 */
 function useTodo(on: boolean) {

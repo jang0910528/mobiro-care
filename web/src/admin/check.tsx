@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useSearchParams } from 'react-router'
 import { api, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Files, Form, Load, Sheet, Status, Timeline } from '../ui.tsx'
@@ -11,6 +11,13 @@ import { BODIES } from '../../../shared/showroom.ts'
 import { Showrooms } from './showrooms.tsx'
 import { ModelEdit } from './model3d.tsx'
 
+/** 열어 둔 상세. 알림과 메일의 주소에 있는 id로도 열리고, 닫으면 주소에서도 지운다 */
+function useOpened() {
+  const [sp, setSp] = useSearchParams(), at = sp.get('id') ?? '', [id, setId] = useState(at), list = new URLSearchParams(sp)
+  useEffect(() => { if (at) setId(at) }, [at])
+  list.delete('id')
+  return { id, setId, list: list.toString(), close: () => { setId(''); if (at) setSp(list, { replace: true }) } }
+}
 const carOf = (b: Row) => [carTitle(b.vehicle), b.seen_year ?? b.vehicle.year].filter(Boolean).join(' ')
 const Info = ({ rows }: { rows: [string, React.ReactNode][] }) => { const { t } = useApp(); return <dl className="info">{rows.filter(([, v]) => v || v === 0).map(([k, v]) => <div key={k} className="pair"><dt>{t(k)}</dt><dd>{v}</dd></div>)}</dl> }
 
@@ -33,12 +40,11 @@ function Filters({ ns, statuses }: { ns: string; statuses: string[] }) {
 }
 function Experts() {
   const { t, date } = useApp()
-  const [sp] = useSearchParams()
-  const q = useApi<Row[]>(`/admin/check/experts?${sp}`)
-  const [id, setId] = useState('')
+  const { id, setId, list, close } = useOpened()
+  const q = useApi<Row[]>(`/admin/check/experts?${list}`)
   return <><H title={t('cka.experts')} /><Filters ns="ss" statuses={['applied', 'reviewing', 'needs_info', 'approved', 'rejected', 'suspended']} />
     <Load q={q} empty={<p>{t('empty.data')}</p>}>{(d: Row[]) => <Table><thead><tr>{['c.name', 'f.phone', 'f.status', 'cp.years', 'f.region', 'c.created_at'].map((k) => <th key={k}>{t(k)}</th>)}<th /></tr></thead><tbody>{d.map((e) => <tr key={e.id}><td>{e.name}{e.is_test && <small className="muted"> {t('test')}</small>}</td><td>{e.phone}</td><td><Status s={e.status} ns="ss" /></td><td className="n">{e.career_years}</td><td><span className="cut">{e.regions ?? '-'}</span></td><td>{date(e.created_at)}</td><td><button type="button" className="link" onClick={() => setId(e.id)}>{t('open_detail')}</button></td></tr>)}</tbody></Table>}</Load>
-    {id && <Expert id={id} close={() => setId('')} reload={q.reload} />}</>
+    {id && <Expert key={id} id={id} close={close} reload={q.reload} />}</>
 }
 function Expert({ id, close, reload }: { id: string; close: () => void; reload: () => void }) {
   const { t, L, money, date, toast } = useApp()
@@ -56,12 +62,11 @@ function BookingTable({ rows, open }: { rows: Row[]; open: (id: string) => void 
 }
 function Bookings() {
   const { t } = useApp()
-  const [sp] = useSearchParams()
-  const q = useApi<Row[]>(`/admin/check/bookings?${sp}`)
-  const [id, setId] = useState('')
+  const { id, setId, list, close } = useOpened()
+  const q = useApi<Row[]>(`/admin/check/bookings?${list}`)
   return <><H title={t('cka.bookings')} /><Filters ns="cst" statuses={['requested', 'accepted', 'confirmed', 'inspecting', 'reporting', 'completed', 'disputed', 'cancelled', 'no_show']} />
     <Load q={q} empty={<p>{t('empty.data')}</p>}>{(d: Row[]) => <BookingTable rows={d} open={setId} />}</Load>
-    {id && <Booking id={id} close={() => setId('')} reload={q.reload} />}</>
+    {id && <Booking key={id} id={id} close={close} reload={q.reload} />}</>
 }
 function Booking({ id, close, reload }: { id: string; close: () => void; reload: () => void }) {
   const { t, L, money, date, toast } = useApp()

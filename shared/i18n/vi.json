@@ -2585,5 +2585,8 @@
  "cp.fee_high": "Phí đi lại tối đa là {max} mỗi khu vực.",
  "err.travel_fee_high": "Phí đi lại vượt mức tối đa. Hãy giảm phí trong mục khu vực và giờ hoạt động.",
  "cka.travel_max": "Phí đi lại tối đa",
- "cka.travel_max_hint": "Mức cao nhất chuyên gia được thu cho mỗi khu vực. Nếu giảm, mức mới áp dụng cho các lịch đặt sau; lịch đã đặt giữ nguyên."
+ "cka.travel_max_hint": "Mức cao nhất chuyên gia được thu cho mỗi khu vực. Nếu giảm, mức mới áp dụng cho các lịch đặt sau; lịch đã đặt giữ nguyên.",
+ "nt.check_admin_applied": "Có hồ sơ chuyên gia cần duyệt. Hãy kiểm tra giấy tờ.",
+ "nt.check_admin_requested": "Có yêu cầu đặt lịch mới {code}. ({car})",
+ "an.alerts_how": "Hồ sơ chuyên gia và yêu cầu đặt lịch mới sẽ hiện ở đây và được gửi tới email đăng nhập của bạn."
 }

@@ -1,4 +1,4 @@
-import { LogOut } from 'lucide-react'
+import { Bell, LogOut } from 'lucide-react'
 import { StrictMode, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router'
@@ -6,7 +6,7 @@ import ko from '../../../shared/i18n/ko.json'
 import vi from '../../../shared/i18n/vi.json'
 import en from '../../../shared/i18n/en.json'
 import { api, ApiError, AppProvider, isoDay, useAction, useApi, useApp, type Row } from '../lib.tsx'
-import { Btn, Files, Form, ICON_NAMES, Lang, Load, Login, Sheet, Status, Timeline, type F } from '../ui.tsx'
+import { Btn, Files, Form, ICON_NAMES, Lang, Load, Login, Notifications, Sheet, Status, Timeline, type F } from '../ui.tsx'
 import { CheckAdmin } from './check.tsx'
 import { Menu, MenuPage, Tabs } from './menu.tsx'
 import { Join, Operators } from './operators.tsx'
@@ -188,6 +188,18 @@ function SettingsView() {
   return <><H title={t('an.settings')} /><Load q={q}>{(d) => <div className="panel"><Form submit={t('save')} init={d} fields={[...['bid_window_minutes', 'bid_radius_km', 'commission_due_days', 'auto_close_hours', 'overdue_visit_hours', 'commission_tax_percent'].map((k): F => ({ k, label: t('set.' + k), hint: t('set.' + k + '_how'), type: 'num', req: true, half: true })), { k: 'commission_on_discount', label: t('set.commission_on_discount'), type: 'check', hint: t('set.commission_on_discount_how') }]} onSubmit={async (v) => { await secure('PUT', '/admin/settings', v); toast(t('ok.saved')) }} />{me!.role !== 'super_admin' && <p className="note">{t('set.super_only')}</p>}</div>}</Load></>
 }
 
+/** 새 전문가 심사 신청과 예약 요청 */
+function Alerts() {
+  const { t, refresh } = useApp(), q = useApi<Row[]>('/notifications')
+  useEffect(() => { if (q.data?.some((n) => !n.read_at)) api('POST', '/notifications/read').then(refresh).catch(() => {}) }, [q.data, refresh])
+  return <><H title={t('notifications')} /><p className="lead">{t('an.alerts_how')}</p><Load q={q} empty={<p>{t('empty.notifications')}</p>}>{(d: Row[]) => <div className="alist">{d.map((n) => n.link.startsWith('/admin/') ? <Link key={n.id} to={n.link.slice(6)}><Notifications items={[n]} /></Link> : <div key={n.id}><Notifications items={[n]} /></div>)}</div>}</Load></>
+}
+/** 화면을 켜 둔 동안 1분마다 새 알림을 센다 */
+function AlertBell() {
+  const { t, unread, refresh } = useApp()
+  useEffect(() => { const id = setInterval(() => document.visibilityState === 'visible' && refresh().catch(() => {}), 60_000); return () => clearInterval(id) }, [refresh])
+  return <Link to="/alerts" className="abell" aria-label={t('notifications') + (unread ? ` ${unread}` : '')}><Bell size={22} aria-hidden />{unread > 0 && <em className="acount">{unread > 9 ? '9+' : unread}</em>}</Link>
+}
 function Shell() {
   const { t, lang, me, boot, refresh } = useApp()
   const { run } = useAction()
@@ -207,6 +219,6 @@ function Shell() {
   if (invited) return <Join k={invited} done={() => setParams({}, { replace: true })} />
   const closed = key && setup.data && <p className="note warn">{t('err.setup_closed')}</p>
   if (!me || !['admin', 'super_admin'].includes(me.role)) return <div className="gate"><header><span className="logo">MOBIRO<span>Admin</span></span><Lang /></header><div className="panel narrow"><h1>{t('admin.login')}</h1>{closed}{me ? <><p>{t('err.forbidden')}</p><nav className="inline">{out}</nav></> : <Login emailOnly />}</div></div>
-  return <div className="desk adm"><aside><span className="logo">MOBIRO<span>Admin</span></span><Menu /><div className="side"><Lang short />{out}</div></aside><main><Routes><Route path="/" element={<Dashboard />} />{Object.keys(LIST).map((k) => <Route key={k} path={'/' + k} element={<ListView key={k} name={k} />} />)}<Route path="/check/*" element={<CheckAdmin />} /><Route path="/policies" element={<Policies />} />{['banners', 'notices', 'categories', 'regions'].map((k) => <Route key={k} path={'/' + k} element={<Content key={k} kind={k} />} />)}<Route path="/translations" element={<Translations />} /><Route path="/settings" element={<SettingsView />} />{me.role === 'super_admin' && <Route path="/operators" element={<Operators />} />}<Route path="/menu" element={<MenuPage out={out} />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></main><Tabs /><Elevate /></div>
+  return <div className="desk adm"><aside><div className="atop"><span className="logo">MOBIRO<span>Admin</span></span><AlertBell /></div><Menu /><div className="side"><Lang short />{out}</div></aside><main><Routes><Route path="/" element={<Dashboard />} />{Object.keys(LIST).map((k) => <Route key={k} path={'/' + k} element={<ListView key={k} name={k} />} />)}<Route path="/check/*" element={<CheckAdmin />} /><Route path="/alerts" element={<Alerts />} /><Route path="/policies" element={<Policies />} />{['banners', 'notices', 'categories', 'regions'].map((k) => <Route key={k} path={'/' + k} element={<Content key={k} kind={k} />} />)}<Route path="/translations" element={<Translations />} /><Route path="/settings" element={<SettingsView />} />{me.role === 'super_admin' && <Route path="/operators" element={<Operators />} />}<Route path="/menu" element={<MenuPage out={out} />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></main><Tabs /><Elevate /></div>
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><AppProvider><BrowserRouter basename="/admin"><Shell /></BrowserRouter></AppProvider></StrictMode>)

@@ -18,6 +18,7 @@
 | 관리자 PC와 휴대폰 화면 | `node test/ui/admin.ts` | 3단계 모두 통과(메뉴 28개를 폭 390, 320에서 모두 확인) |
 | 운영자 초대, 가입, 사용 중지 | 메일 시험 서버(`test/fake-mail.ts`)를 띄운 뒤 `node test/ui/operators.ts` | 3단계 모두 통과 |
 | CHECK 관리자 3D 쇼룸 브라우저 흐름 | `node test/ui/rooms.ts` | 7단계 모두 통과 |
+| CHECK 새 신청·예약 요청 알림: 관리자 종, 상세로 이동 | `node test/ui/alerts.ts` | 통과 |
 | CHECK 승인된 전문가: 알림에서 활동 지역과 시간 첫 입력, 저장한 뒤에는 내 정보에서만 수정 | `node test/ui/start.ts` | 통과 |
 | CHECK 고객 홈: 배너와 입력 칸 높이, 바로가기 다섯 칸의 크기, 3D 배너, 실제 후기만 보임 | `node test/ui/home.ts` | 통과 |
 | CHECK 언어: 처음에는 베트남어, 마이와 내 정보에서만 변경, 영어 화면에 남은 베트남어·한국어 | `node test/ui/lang.ts` (운영 주소도 `CHECK_URL`로 가능하며, 비밀번호가 없으면 로그인 전 화면만 봄) | 4단계 모두 통과 |
