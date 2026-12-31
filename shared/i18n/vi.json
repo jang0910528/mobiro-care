@@ -887,8 +887,8 @@
  "ck.when": "Ngày đi xem xe",
  "ck.find": "Tìm chuyên gia",
  "ck.finder": "Bạn định xem xe nào?",
- "ck.hero": "Mua xe cũ,\nđừng lo một mình.",
- "ck.hero_sub": "Chuyên gia MOBIRO luôn đi cùng bạn.",
+ "ck.hero": "Mua xe cũ,\ncó chuyên gia đi cùng",
+ "ck.hero_sub": "Từ tai nạn, ngập nước đến tình trạng xe",
  "ck.pick_make": "Chọn hãng",
  "ck.pick_model": "Chọn dòng",
  "ck.pick_region": "Chọn khu vực",
@@ -2812,5 +2812,7 @@
  "cka.regular_hint": "Đây là số tiền thực thu khi ưu đãi kết thúc.",
  "err.regular_below": "Giá gốc không được thấp hơn giá ưu đãi.",
  "err.promo_past": "Vui lòng chọn ngày cuối từ hôm nay trở đi.",
- "ck.promo_home": "Mừng ra mắt, giảm {v}"
+ "ck.promo_open": "Mừng ra mắt",
+ "ck.promo_cut": "giảm {v}",
+ "ck.promo_see": "Xem giá"
 }

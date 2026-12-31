@@ -887,8 +887,8 @@
  "ck.when": "방문 희망일",
  "ck.find": "전문가 찾기",
  "ck.finder": "어떤 차량을 보러 가시나요?",
- "ck.hero": "중고차 구매,\n혼자 고민하지 마세요.",
- "ck.hero_sub": "모비로 전문가가 함께합니다.",
+ "ck.hero": "중고차 구매,\n정비 전문가와 함께",
+ "ck.hero_sub": "사고·침수 흔적부터 차량 상태까지",
  "ck.pick_make": "제조사 선택",
  "ck.pick_model": "모델 선택",
  "ck.pick_region": "지역 선택",
@@ -2812,5 +2812,7 @@
  "cka.regular_hint": "할인이 끝나면 실제로 받는 금액입니다.",
  "err.regular_below": "정상가는 할인가보다 낮을 수 없습니다.",
  "err.promo_past": "마지막 날은 오늘이나 그 뒤로 골라 주세요.",
- "ck.promo_home": "오픈 기념 {v} 할인"
+ "ck.promo_open": "오픈 기념",
+ "ck.promo_cut": "{v} 할인",
+ "ck.promo_see": "가격 보기"
 }

@@ -1,4 +1,4 @@
-import { ArrowRight, BadgeCheck, Calendar, CalendarDays, CarFront, Check, ChevronDown, ChevronRight, ClipboardCheck, Engine, Star, TriangleAlert, UserRound, UsersRound, Wallet, Wrench, Zap } from 'lucide-react'
+import { ArrowRight, BadgeCheck, Calendar, CalendarDays, CarFront, Check, ChevronDown, ChevronRight, ClipboardCheck, Engine, Star, Ticket, TriangleAlert, UserRound, UsersRound, Wallet, Wrench, Zap } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type UIEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { fileUrl, isoDay, useApi, useApp, type Row } from '../lib.tsx'
@@ -45,12 +45,12 @@ function usePromo(d: Row | null | undefined) {
   if (!d?.promo || !cut.length) return null
   const top = Math.max(...off), marks = cut.map((c: Row) => CLASS_MARK[c.code]), all = Object.values(CLASS_MARK) as string[], row = marks.length > 1 && all.indexOf(marks.at(-1)) - all.indexOf(marks[0]) === marks.length - 1
   const v = off.every((x: number) => x === top) ? money(top) : t('ck.promo_max', { v: money(top) }), range = row ? marks[0] + t('ck.promo_to') + marks.at(-1) : marks.join(', ')
-  return { home: t('ck.promo_home', { v }), badge: t('ck.promo_badge', { range, v }), line: t('ck.promo_line', { range, v }), note: d.promo.until ? t('ck.promo_until', { date: date(d.promo.until) }) : t('ck.promo_note') }
+  return { cut: t('ck.promo_cut', { v }), badge: t('ck.promo_badge', { range, v }), line: t('ck.promo_line', { range, v }), note: d.promo.until ? t('ck.promo_until', { date: date(d.promo.until) }) : t('ck.promo_note') }
 }
-/** 홈 배너 안의 할인 표시. 누르면 가격표로 간다. 불러오는 동안에도 자리를 잡아 화면이 밀리지 않게 한다 */
+/** 홈 배너 바로 아래의 할인 줄. 누르면 가격표로 간다. 불러오는 동안에도 자리를 잡아 화면이 밀리지 않게 한다 */
 function HomePromo() {
   const { t } = useApp(), q = useCatalog(), p = usePromo(q.data)
-  return p ? <Link className="ipromo" to="/price">{p.home}</Link> : q.data || q.error ? null : <span className="ipromo wait" aria-hidden>{t('ck.promo_title')}</span>
+  return p ? <Link className="ipromo" to="/price"><Ticket size={28} strokeWidth={1.8} aria-hidden /><span className="what">{t('ck.promo_open')} <b>{p.cut}</b></span><span className="see">{t('ck.promo_see')}<ChevronRight size={20} aria-hidden /></span></Link> : q.data || q.error ? null : <span className="ipromo wait" aria-hidden />
 }
 /** 고른 차의 차급과 검수비. 가격이 없는 차급은 따로 문의받는다 */
 export function ClassPrice({ m, c }: { m: Row; c: Row }) {
@@ -166,7 +166,8 @@ export default function Home() {
   return <main className="home">
     <header className="top"><b className="logo">MOBIRO <span>CHECK</span></b><Link to="/me" className={'topacct' + (me ? '' : ' in')}>{me ? <><i aria-hidden><UserRound size={18} strokeWidth={2} /></i><span><b>{me.name}</b><small>{t('ck.signed_in')}</small></span></> : <b>{t('login')}</b>}</Link>{me && <BellLink />}</header>
     {me && <Ongoing />}
-    <div className="intro"><img src={hero} width={2000} height={667} alt="" /><div><h1>{t('ck.hero')}</h1><p>{t('ck.hero_sub')}</p><HomePromo /></div></div>
+    <div className="intro"><img src={hero} width={2000} height={667} alt="" /><div><b className="hmark">MOBIRO CHECK</b><h1>{t('ck.hero')}</h1><p>{t('ck.hero_sub')}</p></div></div>
+    <HomePromo />
     <Finder title={t('ck.finder')} />
     <nav className="quick" aria-label={t('ck.quick')}>{quick.map(([to, k, i]) => <Link key={k} to={to}>{i < 0 ? <><i className="car3d" style={{ backgroundImage: `url(${carIcon})` }} aria-hidden /><em>{t('sr.new')}</em></> : <i style={{ backgroundImage: `url(${icons})`, backgroundPositionX: `${i * 25}%` }} aria-hidden />}<span>{t(k)}</span></Link>)}</nav>
     <section className="ways"><h2>{t('ck.modes')}</h2>{([['accompany', UsersRound], ['proxy', ClipboardCheck]] as const).map(([m, I]) => <div key={m}><i aria-hidden><I size={22} strokeWidth={1.8} /></i><span><b>{t(`ck.mode_${m}`)}</b><span className="small muted">{t(`ck.mode_${m}_d`)}</span></span></div>)}</section>

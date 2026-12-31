@@ -42,7 +42,7 @@ await c.route(/\/Map-.*\.js/, async (r: any) => { await new Promise((ok) => setT
 try {
   await step('고객: 조건을 골라 전문가를 찾는다', async () => {
     await c.goto(CHECK + '/'); await c.locator('.finder').waitFor(); await check(c, 'k1-home', true)
-    need(/오픈 기념\s200\.000\s₫\s할인/.test(await c.locator('.intro .ipromo').innerText()), '홈 배너에 할인 표시가 없음'); await c.locator('.intro .ipromo').click(); await c.waitForURL(/\/price$/); await c.goBack()
+    need(/오픈 기념\s200\.000\s₫\s할인/.test(await c.locator('.intro + .ipromo').innerText()), '홈 배너 아래에 할인 줄이 없음'); await c.locator('.intro + .ipromo').click(); await c.waitForURL(/\/price$/); await c.goBack()
     await c.locator('.quick a[href="/price"]').click(); await c.locator('table.tariff tr').first().waitFor(); await check(c, 'k1-price'); await c.goBack(); await c.locator('.finder').waitFor()
     const part = async () => [await c.locator('.carmap [aria-pressed=true]').innerText(), await c.locator('.ptabs [aria-pressed=true]').innerText(), await c.locator('.part b').innerText(), (await c.locator('.part img:visible').getAttribute('src'))!].join('|')
     const seen = new Set<string>()

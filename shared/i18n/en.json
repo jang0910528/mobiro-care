@@ -263,8 +263,8 @@
  "ck.when": "Preferred date",
  "ck.find": "Find an expert",
  "ck.finder": "Which car are you going to see?",
- "ck.hero": "Buying a used car?\nDon't decide alone.",
- "ck.hero_sub": "A MOBIRO expert is with you.",
+ "ck.hero": "Buying a used car?\nBring an expert",
+ "ck.hero_sub": "From accident and flood signs to overall condition",
  "ck.pick_make": "Pick a make",
  "ck.pick_model": "Pick a model",
  "ck.pick_region": "Choose an area",
@@ -1459,5 +1459,7 @@
  "ck.promo_to": "–",
  "err.regular_below": "The regular price cannot be lower than the offer price.",
  "err.promo_past": "Choose today or a later date as the last day.",
- "ck.promo_home": "Launch offer: {v} off"
+ "ck.promo_open": "Launch offer",
+ "ck.promo_cut": "{v} off",
+ "ck.promo_see": "See prices"
 }
