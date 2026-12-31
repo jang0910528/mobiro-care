@@ -163,6 +163,16 @@ describe('가격과 전문가 찾기', () => {
     const adm = await admin(), e = await expert(adm, { certificates: '' })
     assert.equal((await new Client().get(`/check/experts/${e.expertId}`)).json.expert.certificates, '')
   })
+  it('승인 알림은 활동 지역과 시간이 없으면 예약 탭의 입력 양식으로 보낸다', async () => {
+    const adm = await admin(), approve = async (over: any) => {
+      const c = await customer('Chuyên gia mới'), doc = (await c.upload('expert_cert', await png())).json.id
+      const { id } = await c.ok('POST', '/check/pro/apply', { ...expertProfile, certs: [doc], ...over })
+      await adm.ok('POST', `/admin/check/experts/${id}`, { status: 'approved' })
+      return (await one(`SELECT n.type,n.link FROM notifications n JOIN check_experts e ON e.user_id=n.user_id WHERE e.id=$1 AND n.type LIKE 'check_expert_approved%'`, [id]))
+    }
+    assert.deepEqual({ ...await approve({}) }, { type: 'check_expert_approved_setup', link: '/pro/bookings' })
+    assert.deepEqual({ ...await approve({ schedule: { hours: { 2: ['09:00', '17:00'] }, closed_dates: [], regions: [{ region_id: 5, travel_fee: 0 }] } }) }, { type: 'check_expert_approved', link: '/pro' })
+  })
   it('조건에 맞는 승인된 전문가만 찾는다', async () => {
     const adm = await admin()
     const [vios, vf8] = [await model('Vios'), await model('VF 8')]

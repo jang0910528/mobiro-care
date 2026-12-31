@@ -2576,5 +2576,10 @@
  "cv.year": "Đời {y}",
  "cv.none": "Chưa có đánh giá nào.",
  "nt.check_review_ask": "Lần kiểm tra {code} thế nào? Hãy để lại đánh giá thật lòng cho những khách hàng sau.",
- "ck.all_brands": "Tất cả các hãng"
+ "ck.all_brands": "Tất cả các hãng",
+ "nt.check_expert_approved_setup": "Bạn đã được duyệt làm chuyên gia. Nhấn để nhập khu vực và giờ hoạt động, sau đó bạn có thể nhận lịch.",
+ "cp.first_title": "Bạn đã được duyệt. Hãy nhập khu vực và giờ hoạt động.",
+ "cp.first_text": "Sau khi lưu, khách hàng sẽ thấy hồ sơ và có thể đặt lịch với bạn. Muốn sửa về sau, hãy vào Hồ sơ.",
+ "cp.first_saved": "Đã lưu. Bạn có thể sửa trong Hồ sơ.",
+ "cp.first_go": "Nhập khu vực và giờ"
 }

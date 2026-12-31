@@ -46,7 +46,7 @@ function Dash({ e, regions, photo }: { e: Row; regions: Row[]; photo?: string })
     <div className="pcount" role="tablist" aria-label={t('cp.h_steps')}>{GROUPS.map((k) => { const I = BOX[k]; return <button key={k} type="button" role="tab" className={k} aria-selected={on === k} onClick={() => setSp({ tab: k }, { replace: true })}><I size={20} strokeWidth={2} aria-hidden /><span>{t(`cp.b_${k}`)}</span><b>{list.data?.filter((b) => groupOf(b) === k).length ?? '-'}</b></button> })}</div></section>
     <Banner e={e} />
     {['needs_info', 'rejected'].includes(e.status) && <div className="apply"><Link className="btn wide" to="/profile/edit">{t('cp.fix')}</Link></div>}
-    {e.status !== 'suspended' && !ready(e, regions) && <div className="next"><b>{t('cp.need_schedule')}</b><Link className="btn" to="/profile/schedule">{t('cp.schedule')}</Link></div>}
+    {e.status !== 'suspended' && !ready(e, regions) && <div className="next"><b>{t('cp.need_schedule')}</b><Link className="btn" to="/bookings">{t('cp.first_go')}</Link></div>}
     {/* 진행은 아래 목록이 '확인할 업무'와 '다가오는 검수'로 나뉘어 제목이 따로 있다 */}
     {on !== 'work' && <section className="pnew"><div className="between"><h2>{t(`cp.h_${on}`)}</h2><Renew go={list.reload} label={t('renew_do')} /></div>
       {on === 'new' && asks > 1 && <div className="psort" role="group" aria-label={t('cp.h_sort')}>{(Object.keys(SORTS) as Sort[]).map((k) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{t(`cp.s_${k}`)}</button>)}</div>}</section>}
@@ -54,7 +54,8 @@ function Dash({ e, regions, photo }: { e: Row; regions: Row[]; photo?: string })
       : <section className="pempty"><EmptyArt /><b>{t('cp.h_empty')}</b><p>{t('cp.h_empty_d')}</p><p className="ptip"><Bell size={19} aria-hidden />{t('cp.h_tip')}</p></section>} />}</Load>
     <LocalJobs /></>
 }
-const ready = (e: Row, regions: Row[]) => regions.length > 0 && Object.keys(e.hours).length > 0
+/** 활동 지역과 시간을 다 적었는지. 적기 전에는 고객에게 보이지 않는다 */
+export const ready = (e: Row, regions: Row[]) => regions.length > 0 && Object.keys(e.hours).length > 0
 
 /** 고객 계정 등으로 이미 로그인한 사람이 다른 계정으로 바꿀 수 있게 한다 */
 function Account() {

@@ -58,7 +58,9 @@ export default async function (app: FastifyInstance) {
       const e = must(await one('SELECT * FROM check_experts WHERE id=$1 FOR UPDATE', [idOf(req)], db))
       await db.query(`UPDATE check_experts SET status=$2, review_note=$3, approved_at=CASE WHEN $2='approved' THEN COALESCE(approved_at,now()) ELSE approved_at END WHERE id=$1`, [e.id, b.status, b.note])
       await audit(db, u.id, 'check_expert.review', e.id, { before: e.status, after: b.status, note: b.note }, req.ip)
-      if (b.status !== e.status) await notify(db, e.user_id, `check_expert_${b.status}`, { note: b.note }, '/pro')
+      // 활동 지역과 시간을 아직 안 적은 사람은 승인 알림에서 바로 예약 탭의 입력 양식으로 간다
+      const setup = b.status === 'approved' && !(Object.keys(e.hours).length && await one('SELECT 1 FROM check_expert_regions WHERE expert_id=$1', [e.id], db))
+      if (b.status !== e.status) await notify(db, e.user_id, setup ? 'check_expert_approved_setup' : `check_expert_${b.status}`, { note: b.note }, setup ? '/pro/bookings' : '/pro')
     })
     return { ok: true }
   })

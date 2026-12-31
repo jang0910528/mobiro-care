@@ -20,17 +20,21 @@ import { BANKS } from '../../../shared/banks.ts'
 import { BankPage, PayLine, Payouts } from './Payouts.tsx'
 import { ApplyForm, Banner, by, JobList, Renew, Who } from './pro-parts.tsx'
 import { Badge, DueChip, groupOf, JobCard, Trail, useLeft, useOff } from './ProCard.tsx'
-import { ProHome } from './ProHome.tsx'
+import { ProHome, ready } from './ProHome.tsx'
 import { Safe } from './Safe.tsx'
 import { PcSide, usePc } from './Pc.tsx'
 const ShowroomPreview = lazy(() => import('./showroom/Showroom.tsx').then((m) => ({ default: m.ShowroomPreview })))
 
 /** 접수된 예약만 본다: 답을 기다리는 신청과 입금 대기. 입금이 확인되면 진행 탭으로 넘어간다 */
 function Jobs() {
-  const { t } = useApp()
+  const { t, toast } = useApp()
   const list = useApi<Row[]>('/check/pro/bookings')
   usePolling(list.reload)
   const none = list.error?.code === 'no_expert'
+  const mine = useApi('/check/pro/profile'), e = mine.data?.expert
+  // 승인된 뒤 처음 한 번만 여기서 받는다. 저장하면 사라지고, 고치는 곳은 내 정보다
+  if (e?.approved_at && e.status !== 'suspended' && !ready(e, mine.data.regions)) return <Page title={t('cp.jobs_title')} back={false} action={<BellLink />}><div className="next"><b>{t('cp.first_title')}</b><span>{t('cp.first_text')}</span></div>
+    <div className="apply"><ScheduleForm prev={{ ...e, regions: mine.data.regions }} save={async (v) => { await api('PUT', '/check/pro/schedule', v); toast(t('cp.first_saved')); mine.reload(); scrollTo(0, 0) }} /></div></Page>
   return <Page title={t('cp.jobs_title')} back={false} action={<BellLink />}>{list.error && !none && <LocalJobs />}
     <Load q={none ? { ...list, data: [], error: undefined } : list}>{(d: Row[]) => <><p className="pfresh"><Bell size={20} aria-hidden /><span>{t('cp.new_count')}</span><b>{d.filter((b) => b.status === 'requested').length}</b></p>
       <JobList d={d} on="new" reload={list.reload} empty={<section className="pempty pcal"><CalendarArt /><b>{t('cp.none_new')}</b><p>{t('cp.none_new_d')}</p><Renew line go={list.reload} label={t('cp.renew_jobs')} /></section>} /></>}</Load></Page>
