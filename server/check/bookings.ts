@@ -2,12 +2,15 @@ import { CONFIRM_DAYS, canBookToday, canMoveCheck, CHECK_GAP_HOURS, CHECK_HOURS,
 import type { User } from '../bookings.ts'
 import { addDays, fail, localDate, localToUtc, must, notify, one, q, settings, track, type Db, type Row } from '../core.ts'
 
+/** 출장비는 한도까지만 보이고 붙는다. 한도를 내리면 이미 적어 둔 금액에도 새 예약부터 적용된다 */
+export const travelFee = (t: string) => `LEAST(${t}.travel_fee,(SELECT (value#>>'{}')::bigint FROM settings WHERE key='check_travel_max'))`
+
 export type Quote = { class: string; inspection: number; contract: number; travel: number; total: number }
 /** 지금 기준의 금액. 예약할 때 이 값을 예약에 고정한다 */
 export async function quote(db: Db, p: { modelId: number; regionId: number; expertId: string; contract: boolean }): Promise<Quote> {
   const m = must(await one('SELECT m.class, c.price FROM check_models m JOIN check_classes c ON c.code=m.class WHERE m.id=$1 AND m.active', [p.modelId], db), 'model_not_found')
   if (m.price == null) fail(409, 'price_not_set')
-  const r = must(await one('SELECT travel_fee FROM check_expert_regions WHERE expert_id=$1 AND region_id=$2', [p.expertId, p.regionId], db), 'region_not_served')
+  const r = must(await one(`SELECT ${travelFee('r')} AS travel_fee FROM check_expert_regions r WHERE expert_id=$1 AND region_id=$2`, [p.expertId, p.regionId], db), 'region_not_served')
   const addon = p.contract ? (await settings(db)).check_contract_price ?? fail(400, 'contract_unavailable') : 0
   const x = { inspection: m.price, contract: addon as number, travel: r.travel_fee }
   return { class: m.class, ...x, total: total(x) }

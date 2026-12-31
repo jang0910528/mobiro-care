@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { must, one, pool, q, settings, type Row } from '../core.ts'
 import { day, idOf } from '../http.ts'
-import { checkDays, checkSlots } from './bookings.ts'
+import { checkDays, checkSlots, travelFee } from './bookings.ts'
 
 export const LIVE_EXPERT = `e.status='approved' AND u.status='active'`
 // 공개 정보만 고른다. 연락처와 계좌는 여기에 넣지 않는다
@@ -11,7 +11,7 @@ const CARD = `e.id,u.name,e.intro,e.notice,e.career_years,e.career,e.certificate
 const STATS = `(SELECT json_build_object('rating',round(avg(r.rating),1),'reviews',count(*),'completed',(SELECT count(*) FROM check_bookings b WHERE b.expert_id=e.id AND b.status='completed')) FROM check_reviews r WHERE r.expert_id=e.id AND r.status<>'hidden') AS stats`
 const RATING = `(SELECT avg(r.rating) FROM check_reviews r WHERE r.expert_id=e.id AND r.status<>'hidden') DESC NULLS LAST`
 const RECENT = `(SELECT count(*) FROM check_bookings b JOIN check_inspections i ON i.booking_id=b.id WHERE b.expert_id=e.id AND b.status='completed' AND i.published_at>now()-interval '90 days') DESC`
-const REGIONS = `(SELECT json_agg(json_build_object('region_id',r.region_id,'travel_fee',r.travel_fee,'name_ko',g.name_ko,'name_vi',g.name_vi,'city',g.city) ORDER BY g.sort) FROM check_expert_regions r JOIN regions g ON g.id=r.region_id WHERE r.expert_id=e.id AND g.active) AS regions`
+const REGIONS = `(SELECT json_agg(json_build_object('region_id',r.region_id,'travel_fee',${travelFee('r')},'name_ko',g.name_ko,'name_vi',g.name_vi,'city',g.city) ORDER BY g.sort) FROM check_expert_regions r JOIN regions g ON g.id=r.region_id WHERE r.expert_id=e.id AND g.active) AS regions`
 // 이름은 첫 글자만, 등급은 고객이 동의했을 때만 보인다
 const REVIEW = `SELECT r.id,r.rating,r.keywords,r.body,r.reply,r.created_at,left(cu.name,1)||'**' AS author,b.vehicle->>'make' AS make,CASE WHEN starts_with(lower(b.vehicle->>'model'),lower(b.vehicle->>'make')) THEN '' ELSE (b.vehicle->>'make')||' ' END||(b.vehicle->>'model') AS model,
     (i.vehicle->>'year')::int AS year,CASE WHEN r.share_result THEN p.content->'result'->>'grade' END AS grade, CASE WHEN r.share_result THEN (p.content->'result'->'counts'->>'defect')::int END AS defects
@@ -22,14 +22,14 @@ export default async function (app: FastifyInstance) {
     const s = await settings()
     return {
       classes: await q('SELECT code,name_ko,name_vi,price FROM check_classes ORDER BY sort'), models: await q('SELECT id,make,model,class,ev FROM check_models WHERE active ORDER BY sort, make, model'),
-      contractPrice: s.check_contract_price, cancelFee: s.check_cancel_fee,
+      contractPrice: s.check_contract_price, cancelFee: s.check_cancel_fee, travelMax: s.check_travel_max,
     }
   })
   app.get('/api/check/experts', async (req) => {
     const f = z.object({ model: z.coerce.number().int().optional(), make: z.string().trim().max(40).optional(), region: z.coerce.number().int().optional(), date: day.optional(), ev: z.string().optional(), sort: z.enum(['recommended', 'career', 'new']).default('recommended') }).parse(req.query)
     const m = f.model ? must(await one('SELECT m.*, c.price FROM check_models m JOIN check_classes c ON c.code=m.class WHERE m.id=$1 AND m.active', [f.model]), 'model_not_found') : null
     const find = async (region?: number, date?: string) => {
-      const rows = await q(`SELECT ${CARD},${STATS},${REGIONS},x.travel_fee,e.hours,e.closed_dates FROM check_experts e JOIN users u ON u.id=e.user_id LEFT JOIN check_expert_regions x ON x.expert_id=e.id AND x.region_id=$1
+      const rows = await q(`SELECT ${CARD},${STATS},${REGIONS},${travelFee('x')} AS travel_fee,e.hours,e.closed_dates FROM check_experts e JOIN users u ON u.id=e.user_id LEFT JOIN check_expert_regions x ON x.expert_id=e.id AND x.region_id=$1
         WHERE ${LIVE_EXPERT} AND ($1::int IS NULL OR x.region_id IS NOT NULL) AND EXISTS (SELECT 1 FROM check_expert_regions r WHERE r.expert_id=e.id)
           AND ($2::text IS NULL OR NOT $2=ANY(e.excluded_classes)) AND (NOT $3::bool OR e.ev)
           AND ($5::text IS NULL OR '*'=ANY(e.brands) OR EXISTS (SELECT 1 FROM unnest(e.brands) b WHERE regexp_replace(lower(b),'[^a-z0-9]','','g')=regexp_replace(lower($5),'[^a-z0-9]','','g')))

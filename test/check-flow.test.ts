@@ -173,6 +173,20 @@ describe('가격과 전문가 찾기', () => {
     assert.deepEqual({ ...await approve({}) }, { type: 'check_expert_approved_setup', link: '/pro/bookings' })
     assert.deepEqual({ ...await approve({ schedule: { hours: { 2: ['09:00', '17:00'] }, closed_dates: [], regions: [{ region_id: 5, travel_fee: 0 }] } }) }, { type: 'check_expert_approved', link: '/pro' })
   })
+  it('출장비는 한도까지만 받는다. 한도를 내리면 이미 적은 금액도 새 예약에서는 한도까지만 붙는다', async () => {
+    const adm = await admin(), e = await expert(adm, {}, { regions: [{ region_id: 5, travel_fee: 200_000 }] }), vios = await model('Vios')
+    const put = (travel_fee: number) => e.put('/check/pro/schedule', { hours: { 2: ['09:00', '17:00'] }, closed_dates: [], regions: [{ region_id: 5, travel_fee }] })
+    err(await put(200_001), 400, 'travel_fee_high')
+    assert.equal((await new Client().get('/check/catalog')).json.travelMax, 200_000)
+    await elevate(adm); await adm.ok('PUT', '/admin/settings', { check_travel_max: 120_000 })
+    try {
+      const seen = (await new Client().get(`/check/experts?model=${vios}&region=5`)).json.experts.find((x: any) => x.id === e.expertId)
+      assert.deepEqual([seen.travel_fee, seen.price, seen.regions[0].travel_fee], [120_000, 1_020_000, 120_000])
+      assert.equal((await e.ok('GET', '/check/pro/profile')).regions[0].travel_fee, 120_000)
+      assert.equal((await quote(pool, { modelId: vios, regionId: 5, expertId: e.expertId, contract: false })).travel, 120_000)
+      err(await put(150_000), 400, 'travel_fee_high')
+    } finally { await adm.ok('PUT', '/admin/settings', { check_travel_max: 200_000 }) }
+  })
   it('조건에 맞는 승인된 전문가만 찾는다', async () => {
     const adm = await admin()
     const [vios, vf8] = [await model('Vios'), await model('VF 8')]

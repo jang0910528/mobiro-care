@@ -112,16 +112,21 @@ function Fields({ c, prev, had, hadCerts, apply, done }: { c: Row; prev: Row; ha
 export const ApplyHow = () => { const { t } = useApp(); return <div className="ahow"><ShieldCheck size={34} aria-hidden /><p><b>{t('cp.how')}</b><span>{t('cp.how2')}</span></p></div> }
 
 /** 갈 수 있는 지역과 지역마다 받을 출장비 */
-function RegionFees({ fees, setFees }: { fees: Fees; setFees: (f: Fees) => void }) {
+function RegionFees({ fees, setFees, max }: { fees: Fees; setFees: (f: Fees) => void; max: number }) {
   const { t, L, boot } = useApp()
   // 처음에 고른 지역이 있는 도시만 펼친다. 고르는 동안 저절로 접히지 않게 다시 계산하지 않는다
   const [first] = useState(() => boot.regions.filter((r: Row) => r.id in fees).map((r: Row) => r.city))
   return <>{['HCM', 'HN'].map((city) => { const list = boot.regions.filter((r: Row) => r.city === city), n = list.filter((r: Row) => r.id in fees).length
-    return <details key={city} open={first.includes(city)}><summary>{t(`ck.city_${city.toLowerCase()}`)}{n > 0 && ` (${n})`}</summary>{list.map((r: Row) => <div className="fee" key={r.id}><label className="check"><input type="checkbox" checked={r.id in fees} onChange={(e) => { const n = { ...fees }; if (e.target.checked) n[r.id] = 0; else delete n[r.id]; setFees(n) }} /><span>{L(r, 'name')}</span></label>{r.id in fees && <input inputMode="numeric" aria-label={`${L(r, 'name')} ${t('ck.travel_fee')}`} value={fees[r.id].toLocaleString('vi-VN')} onChange={(e) => setFees({ ...fees, [r.id]: Number(e.target.value.replace(/\D/g, '').slice(0, 9)) })} />}</div>)}</details> })}</>
+    return <details key={city} open={first.includes(city)}><summary>{t(`ck.city_${city.toLowerCase()}`)}{n > 0 && ` (${n})`}</summary>{list.map((r: Row) => <div className="fee" key={r.id}><label className="check"><input type="checkbox" checked={r.id in fees} onChange={(e) => { const n = { ...fees }; if (e.target.checked) n[r.id] = 0; else delete n[r.id]; setFees(n) }} /><span>{L(r, 'name')}</span></label>{r.id in fees && <input inputMode="numeric" aria-invalid={fees[r.id] > max || undefined} aria-label={`${L(r, 'name')} ${t('ck.travel_fee')}`} value={fees[r.id].toLocaleString('vi-VN')} onChange={(e) => setFees({ ...fees, [r.id]: Number(e.target.value.replace(/\D/g, '').slice(0, 9)) })} />}</div>)}</details> })}</>
 }
 /** 활동 시간, 활동 지역, 쉬는 날 */
-export function ScheduleForm({ prev, save }: { prev: Row; save: (v: { hours: Row; closed_dates: string[]; regions: { region_id: number; travel_fee: number }[] }) => Promise<unknown> }) {
-  const { t, date } = useApp()
+type Plan = { prev: Row; save: (v: { hours: Row; closed_dates: string[]; regions: { region_id: number; travel_fee: number }[] }) => Promise<unknown> }
+export function ScheduleForm(p: Plan) {
+  const cat = useCatalog()
+  return <Load q={cat}>{(c) => <PlanForm {...p} max={c.travelMax} />}</Load>
+}
+function PlanForm({ prev, save, max }: Plan & { max: number }) {
+  const { t, date, money } = useApp()
   const [hours, setHours] = useState<Row>(Object.keys(prev.hours ?? {}).length ? prev.hours : HOURS)
   const [fees, setFees] = useState<Fees>(Object.fromEntries((prev.regions ?? []).map((r: Row) => [r.region_id, r.travel_fee])))
   const [off, setOff] = useState<string[]>(prev.closed_dates ?? []), [day, setDay] = useState('')
@@ -129,13 +134,13 @@ export function ScheduleForm({ prev, save }: { prev: Row; save: (v: { hours: Row
   const { busy, run } = useAction()
   const send = (e: React.FormEvent) => {
     e.preventDefault()
-    const miss = !Object.keys(hours).length ? t('cp.need_hours') : !Object.keys(fees).length ? t('cp.need_region') : ''
+    const miss = !Object.keys(hours).length ? t('cp.need_hours') : !Object.keys(fees).length ? t('cp.need_region') : Object.values(fees).some((x) => x > max) ? t('cp.fee_high', { max: money(max) }) : ''
     setBad(miss)
     if (!miss) run(() => save({ hours, closed_dates: day && !off.includes(day) ? [...off, day].sort() : off, regions: Object.entries(fees).map(([k, x]) => ({ region_id: Number(k), travel_fee: x })) }).then(() => { if (day) { setOff((o) => [...new Set([...o, day])].sort()); setDay('') } }))
   }
   return <form className="aform" onSubmit={send}>
     <article><h2>{t('ck.hours')}<span className="req" aria-hidden> *</span></h2><p className="small muted">{t('cp.hours_hint')}</p><div className="field"><Hours hours={hours} setHours={setHours} /></div></article>
-    <article><h2>{t('cp.g_regions')}<span className="req" aria-hidden> *</span></h2><p className="small muted">{t('cp.regions_hint')}</p><div className="field"><RegionFees fees={fees} setFees={setFees} /></div></article>
+    <article><h2>{t('cp.g_regions')}<span className="req" aria-hidden> *</span></h2><p className="small muted">{t('cp.regions_hint', { max: money(max) })}</p><div className="field"><RegionFees fees={fees} setFees={setFees} max={max} /></div></article>
     <article><h2>{t('cp.off_days')}</h2><p className="small muted">{t('cp.off_hint')}</p>
       {off.length > 0 && <div className="chips">{off.map((d) => <button type="button" className="chip" key={d} aria-label={`${date(d)} ${t('remove')}`} onClick={() => setOff(off.filter((x) => x !== d))}>{date(d)}<X size={15} aria-hidden /></button>)}</div>}
       <div className="aoff field"><input type="date" aria-label={t('cp.off_days')} value={day} onChange={(e) => setDay(e.target.value)} /><Btn kind="line" disabled={!day} onClick={() => { setOff([...new Set([...off, day])].sort()); setDay('') }}>{t('add')}</Btn></div></article>

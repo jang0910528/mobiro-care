@@ -1326,7 +1326,7 @@
  "cp.fee": "Phí sử dụng MOBIRO",
  "cp.earn_note": "Phí đi lại không bị tính phí sử dụng MOBIRO.",
  "cp.off_days": "Ngày nghỉ",
- "cp.regions_hint": "Chọn khu vực bạn đi được và nhập phí đi lại (₫). Nhập 0 nếu miễn phí.",
+ "cp.regions_hint": "Chọn khu vực bạn đi được và nhập phí đi lại, tối đa {max} mỗi khu vực. Nhập 0 nếu miễn phí.",
  "cp.review_note": "Nếu đổi kinh nghiệm hoặc chứng chỉ, hồ sơ sẽ được duyệt lại và tạm thời không nhận lịch mới.",
  "cp.back_customer": "Về trang khách hàng",
  "cp.to_customer": "Sang trang khách hàng",
@@ -2581,5 +2581,9 @@
  "cp.first_title": "Bạn đã được duyệt. Hãy nhập khu vực và giờ hoạt động.",
  "cp.first_text": "Sau khi lưu, khách hàng sẽ thấy hồ sơ và có thể đặt lịch với bạn. Muốn sửa về sau, hãy vào Hồ sơ.",
  "cp.first_saved": "Đã lưu. Bạn có thể sửa trong Hồ sơ.",
- "cp.first_go": "Nhập khu vực và giờ"
+ "cp.first_go": "Nhập khu vực và giờ",
+ "cp.fee_high": "Phí đi lại tối đa là {max} mỗi khu vực.",
+ "err.travel_fee_high": "Phí đi lại vượt mức tối đa. Hãy giảm phí trong mục khu vực và giờ hoạt động.",
+ "cka.travel_max": "Phí đi lại tối đa",
+ "cka.travel_max_hint": "Mức cao nhất chuyên gia được thu cho mỗi khu vực. Nếu giảm, mức mới áp dụng cho các lịch đặt sau; lịch đã đặt giữ nguyên."
 }

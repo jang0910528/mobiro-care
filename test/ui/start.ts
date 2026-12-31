@@ -1,4 +1,4 @@
-// 승인된 전문가의 첫 입력: 승인 알림에서 예약 탭의 양식으로 가서 활동 지역과 시간을 한 번 저장하고, 그 뒤로는 내 정보에서만 고친다. 데모 서버 필요: DATABASE_URL. chuyengia2의 지역과 시간을 지우고 다시 넣는다
+// 승인된 전문가의 첫 입력: 승인 알림에서 예약 탭의 양식으로 가서 활동 지역과 시간을 한 번 저장하고, 그 뒤로는 내 정보에서만 고친다. 데모 서버 필요: DATABASE_URL. chuyengia2의 지역과 시간을 지우고 다시 넣으므로 check와 함께 돌리지 않는다
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 import pg from 'pg'
@@ -26,7 +26,8 @@ try {
   await p.getByRole('link', { name: '활동 지역과 시간 입력' }).waitFor(); await p.locator('.bell').first().click()
   await p.getByText('눌러서 활동 지역과 시간을 입력하면').click(); await p.waitForURL('**/expert/bookings'); await p.locator('.aform').waitFor(); await p.screenshot({ path: OUT + '/start-390-ko.png', fullPage: true })
   await p.getByRole('button', { name: '저장', exact: true }).click(); await p.getByText('활동 지역을 하나 이상 선택해 주세요.').waitFor()
-  await p.locator('.aform details summary').first().click(); await p.locator('.aform details .fee input[type=checkbox]').first().check(); await p.getByRole('button', { name: '저장', exact: true }).click()
+  await p.locator('.aform details summary').first().click(); await p.locator('.aform details .fee input[type=checkbox]').first().check(); const fee = p.locator('.aform details .fee input[inputmode=numeric]').first()
+  await fee.fill('200001'); await p.getByRole('button', { name: '저장', exact: true }).click(); await p.getByText('출장비는 지역마다 최대').waitFor(); await p.screenshot({ path: OUT + '/start-fee.png', fullPage: true }); await fee.fill('200000'); await p.getByRole('button', { name: '저장', exact: true }).click()
   await p.getByText('저장했어요. 수정은 내 정보에서').waitFor(); await p.locator('.pfresh').waitFor(); need(!await p.locator('.aform').count(), '저장한 뒤에도 예약 탭에 양식이 남음')
   await p.reload(); await p.locator('.pfresh').waitFor(); await p.waitForTimeout(600); need(!await p.locator('.aform').count(), '다시 열면 예약 탭에 양식이 나옴'); await p.screenshot({ path: OUT + '/start-saved.png' })
   await p.locator('.tabs a').first().click(); await p.getByText('활동 중', { exact: true }).waitFor(); need(!await p.getByRole('link', { name: '활동 지역과 시간 입력' }).count(), '저장한 뒤에도 홈에 입력 안내가 남음')

@@ -1,8 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { CHECK_ROW, checkEvents, lockCheck, moveCheck, refundFor, viewFor } from './bookings.ts'
+import { CHECK_ROW, checkEvents, lockCheck, moveCheck, refundFor, travelFee, viewFor } from './bookings.ts'
 import { ALL_BRANDS, CHECK_ACTIVE, CHECK_CLASSES, CHECK_EQUIPMENT, CHECK_TZ, EXPERT_MIN_YEARS } from '../../shared/check.ts'
-import { addDays, audit, fail, localToUtc, must, one, pool, q, track, tx, type Db, type Row } from '../core.ts'
+import { addDays, audit, fail, localToUtc, must, one, pool, q, settings, track, tx, type Db, type Row } from '../core.ts'
 import { attach, fileIds, filesOf } from '../files.ts'
 import { afterOf } from './after.ts'
 import { bank, payOf, paysOf, saveBank } from './payouts.ts'
@@ -19,6 +19,8 @@ const schedule = z.object({
   regions: z.array(z.object({ region_id: z.number().int(), travel_fee: money })).min(1).max(60).refine((r) => new Set(r.map((x) => x.region_id)).size === r.length),
 })
 async function saveSchedule(db: Db, id: string, b: z.infer<typeof schedule>) {
+  const { check_travel_max: max } = await settings(db)
+  if (b.regions.some((r) => r.travel_fee > max)) fail(400, 'travel_fee_high')
   await db.query('UPDATE check_experts SET hours=$2, closed_dates=$3 WHERE id=$1', [id, JSON.stringify(b.hours), b.closed_dates])
   // 운영팀이 중지한 지역도 이미 등록한 전문가의 설정은 남겨 둔다
   const held = new Set((await q('SELECT region_id FROM check_expert_regions WHERE expert_id=$1', [id], db)).map((r) => r.region_id))
@@ -35,7 +37,7 @@ export async function expertOf(req: FastifyRequest) {
   const u = need(req)
   return { u, expert: must(await one('SELECT * FROM check_experts WHERE user_id=$1', [u.id]), 'no_expert') }
 }
-export const expertRegions = (id: string) => q('SELECT r.region_id, r.travel_fee, g.name_ko, g.name_vi FROM check_expert_regions r JOIN regions g ON g.id=r.region_id WHERE r.expert_id=$1 ORDER BY g.sort', [id])
+export const expertRegions = (id: string) => q(`SELECT r.region_id, ${travelFee('r')} AS travel_fee, g.name_ko, g.name_vi FROM check_expert_regions r JOIN regions g ON g.id=r.region_id WHERE r.expert_id=$1 ORDER BY g.sort`, [id])
 
 export default async function (app: FastifyInstance) {
   app.post('/api/check/pro/apply', async (req) => {
