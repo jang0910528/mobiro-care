@@ -38,7 +38,6 @@ export default async function (app: FastifyInstance) {
       const s = await settings(db)
       if (s.check_open !== true || !s.check_bank) fail(409, 'check_not_open')
       const e = must(await one(`SELECT e.* FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1 AND ${LIVE_EXPERT}`, [b.expert_id], db), 'expert_unavailable')
-      if (e.user_id === u.id) fail(400, 'own_booking')
       await regionFor('check', b.region_id, db)
       const p = await quote(db, { modelId: b.model_id, regionId: b.region_id, expertId: e.id, contract: b.contract })
       const m = must(await one('SELECT * FROM check_models WHERE id=$1', [b.model_id], db))
@@ -50,7 +49,9 @@ export default async function (app: FastifyInstance) {
       const row = {
         code: code('K'), user_id: u.id, expert_id: e.id, vehicle, listing_url: b.listing_url || null, region_id: b.region_id, address: b.address, lat: b.lat ?? null, lng: b.lng ?? null, seller_name: b.seller_name, seller_phone: b.seller_phone,
         mode: b.mode, contract: b.contract, notes: b.notes, slot_start: slot.start, slot_end: slot.end, price_inspection: p.inspection, price_contract: p.contract, travel_fee: p.travel, total: p.total,
-        commission_rate: s.check_commission_rate, cancel_fee: s.check_cancel_fee, accept_by: acceptBy(new Date(), slot.start), idempotency_key: b.key, is_test: u.is_test || e.is_test,
+        commission_rate: s.check_commission_rate, cancel_fee: s.check_cancel_fee, accept_by: acceptBy(new Date(), slot.start), idempotency_key: b.key, 
+        // 전문가가 자기에게 신청한 것은 시험 예약이다. 매출, 통계, 평점에 넣지 않는다
+        is_test: u.is_test || e.is_test || e.user_id === u.id,
       }
       const cols = Object.keys(row)
       const { id } = must(await one(`INSERT INTO check_bookings (${cols.join(',')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(',')}) RETURNING id`, Object.values(row), db))

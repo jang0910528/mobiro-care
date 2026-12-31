@@ -293,7 +293,6 @@ describe('예약 신청과 수락', () => {
     err(await send({ expected_total: 1 }), 409, 'price_changed')
     err(await send({ region_id: 1 }), 404, 'region_not_served')
     err(await send({ time: '10:30' }), 409, 'slot_unavailable')
-    err(await e.post('/check/bookings', await checkOrder(e.expertId)), 400, 'own_booking')
     await q(`UPDATE settings SET value='null' WHERE key='check_contract_price'`)
     err(await send({}), 400, 'contract_unavailable')
     await openCheck()

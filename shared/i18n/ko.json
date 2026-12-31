@@ -820,7 +820,6 @@
  "err.check_not_open": "아직 예약을 받지 않습니다. 곧 시작합니다.",
  "err.expert_unavailable": "지금 예약할 수 없는 전문가입니다. 다른 전문가를 선택해 주세요.",
  "err.expert_inactive": "승인 상태가 아니어서 예약을 수락할 수 없습니다.",
- "err.own_booking": "본인에게는 검수를 신청할 수 없습니다.",
  "nt.check_pro_requested": "새 검수 신청 {code}이(가) 들어왔습니다. 답변 기한을 확인하고 답해 주세요.",
  "nt.check_booking_accepted": "전문가가 {code} 검수를 수락했습니다. 입금하면 예약이 확정됩니다.",
  "nt.check_booking_confirmed": "{code} 입금을 확인했습니다. 예약이 확정되었습니다.",

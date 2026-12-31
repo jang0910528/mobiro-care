@@ -8,9 +8,11 @@ export const LIVE_EXPERT = `e.status='approved' AND u.status='active'`
 // 공개 정보만 고른다. 연락처와 계좌는 여기에 넣지 않는다
 const CARD = `e.id,u.name,e.intro,e.notice,e.career_years,e.career,e.certificates,e.brands,e.equipment,e.excluded_classes,e.ev,e.approved_at,
   (SELECT f.id FROM files f WHERE f.kind='expert_photo' AND f.ref_id=e.id ORDER BY f.created_at DESC LIMIT 1) AS photo`
-const STATS = `(SELECT json_build_object('rating',round(avg(r.rating),1),'reviews',count(*),'completed',(SELECT count(*) FROM check_bookings b WHERE b.expert_id=e.id AND b.status='completed')) FROM check_reviews r WHERE r.expert_id=e.id AND r.status<>'hidden') AS stats`
-const RATING = `(SELECT avg(r.rating) FROM check_reviews r WHERE r.expert_id=e.id AND r.status<>'hidden') DESC NULLS LAST`
-const RECENT = `(SELECT count(*) FROM check_bookings b JOIN check_inspections i ON i.booking_id=b.id WHERE b.expert_id=e.id AND b.status='completed' AND i.published_at>now()-interval '90 days') DESC`
+// 전문가가 자기에게 신청해 본 시험 예약의 후기는 세지 않는다
+const REAL = `EXISTS (SELECT 1 FROM check_bookings t WHERE t.id=r.booking_id AND t.is_test=e.is_test)`
+const STATS = `(SELECT json_build_object('rating',round(avg(r.rating),1),'reviews',count(*),'completed',(SELECT count(*) FROM check_bookings b WHERE b.expert_id=e.id AND b.status='completed' AND b.is_test=e.is_test)) FROM check_reviews r WHERE ${REAL} AND r.expert_id=e.id AND r.status<>'hidden') AS stats`
+const RATING = `(SELECT avg(r.rating) FROM check_reviews r WHERE ${REAL} AND r.expert_id=e.id AND r.status<>'hidden') DESC NULLS LAST`
+const RECENT = `(SELECT count(*) FROM check_bookings b JOIN check_inspections i ON i.booking_id=b.id WHERE b.expert_id=e.id AND b.status='completed' AND b.is_test=e.is_test AND i.published_at>now()-interval '90 days') DESC`
 const REGIONS = `(SELECT json_agg(json_build_object('region_id',r.region_id,'travel_fee',${travelFee('r')},'name_ko',g.name_ko,'name_vi',g.name_vi,'city',g.city) ORDER BY g.sort) FROM check_expert_regions r JOIN regions g ON g.id=r.region_id WHERE r.expert_id=e.id AND g.active) AS regions`
 // 이름은 첫 글자만, 등급은 고객이 동의했을 때만 보인다
 const REVIEW = `SELECT r.id,r.rating,r.keywords,r.body,r.reply,r.created_at,left(cu.name,1)||'**' AS author,b.vehicle->>'make' AS make,CASE WHEN starts_with(lower(b.vehicle->>'model'),lower(b.vehicle->>'make')) THEN '' ELSE (b.vehicle->>'make')||' ' END||(b.vehicle->>'model') AS model,
@@ -62,7 +64,7 @@ export default async function (app: FastifyInstance) {
   })
   app.get('/api/check/experts/:id', async (req) => ({
     expert: must(await one(`SELECT ${CARD},${STATS},${REGIONS},e.hours FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1 AND ${LIVE_EXPERT}`, [idOf(req)])),
-    reviews: await q(`${REVIEW} WHERE r.expert_id=$1 AND r.status<>'hidden' ORDER BY r.created_at DESC LIMIT 50`, [idOf(req)]),
+    reviews: await q(`${REVIEW} WHERE r.expert_id=$1 AND b.is_test=(SELECT is_test FROM check_experts WHERE id=$1) AND r.status<>'hidden' ORDER BY r.created_at DESC LIMIT 50`, [idOf(req)]),
   }))
   // 홈의 후기. 검수를 마친 고객이 글을 남긴 것만, 별점으로 고르지 않고 최신순으로 보인다. 시험 예약은 뺀다
   app.get('/api/check/reviews', async () => ({ reviews: await q(`${REVIEW} WHERE r.status<>'hidden' AND NOT b.is_test AND btrim(r.body)<>'' ORDER BY r.created_at DESC LIMIT 60`) }))

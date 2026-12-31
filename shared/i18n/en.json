@@ -203,7 +203,6 @@
  "err.check_not_open": "We are not taking bookings yet. We will start soon.",
  "err.expert_unavailable": "This expert cannot be booked right now. Please choose another.",
  "err.expert_inactive": "You are not approved, so you cannot accept bookings.",
- "err.own_booking": "You cannot book an inspection with yourself.",
  "nt.check_pro_requested": "New inspection request {code}. Check the deadline and reply.",
  "err.refund_changed": "The refund amount has changed. Please check again.",
  "err.refund_account_required": "Please enter the account for your refund.",

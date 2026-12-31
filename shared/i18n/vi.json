@@ -820,7 +820,6 @@
  "err.check_not_open": "Dịch vụ chưa mở đặt lịch. Sẽ sớm bắt đầu.",
  "err.expert_unavailable": "Chuyên gia này hiện không nhận lịch. Vui lòng chọn chuyên gia khác.",
  "err.expert_inactive": "Hồ sơ chưa ở trạng thái được duyệt nên không thể nhận lịch.",
- "err.own_booking": "Bạn không thể tự đặt lịch với chính mình.",
  "nt.check_pro_requested": "Có yêu cầu kiểm tra mới {code}. Vui lòng xem hạn và phản hồi.",
  "nt.check_booking_accepted": "Chuyên gia đã nhận lịch {code}. Hãy chuyển khoản để xác nhận.",
  "nt.check_booking_confirmed": "Đã nhận thanh toán {code}. Lịch hẹn đã được xác nhận.",
