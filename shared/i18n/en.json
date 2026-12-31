@@ -975,7 +975,7 @@
  "cpo.debit_left": "To be deducted from the next payout: {v}",
  "cpo.reversed": "Reversed {at}.",
  "cpo.my_none": "Add an account to get paid",
- "cpo.my_waiting": "Your account is being verified. Once verified, we pay into it on payout day.",
+ "cpo.my_waiting": "Your account is saved. We verify it before your first payout, then pay into it on payout day.",
  "cpo.my_rejected": "Please enter your account again",
  "cpo.bank_set": "Add account",
  "cpo.bank_note": "MOBIRO checks this account and then pays into it. If you change it, we check it again. Customers cannot see it.",

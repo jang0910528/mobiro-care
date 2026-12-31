@@ -81,10 +81,12 @@ const historyOf = (where: string, args: unknown[]) => q(`SELECT p.id,p.expert_id
   FROM check_payouts p JOIN check_experts e ON e.id=p.expert_id JOIN users u ON u.id=e.user_id WHERE ${where} ORDER BY p.at DESC LIMIT 200`, args)
 const lockExpert = async (db: Db, id: string) => must(await one('SELECT * FROM check_experts WHERE id=$1 FOR UPDATE', [id], db))
 const isDue = (j: Row, weekday: number) => j.state === 'ready' && payday(j.ready_at, weekday) <= localDate(new Date(), CHECK_TZ)
-/** 할 일 건수: 정산일이 지난 지급이 있는 전문가와 확인을 기다리는 계좌 */
+/** 할 일 건수: 정산일이 지난 지급이 있는 전문가와, 보낼 돈이 있는데 확인하지 않은 계좌 */
 export async function payoutTodo(): Promise<Row> {
-  const w = (await settings()).check_payout_weekday as number
-  return { payouts: new Set((await unpaid(pool)).filter((j) => isDue(j, w)).map((j) => j.expert_id)).size, accounts: must(await one(`SELECT count(*) AS n FROM check_experts WHERE approved_at IS NOT NULL AND bank_account IS NOT NULL AND bank_confirmed_at IS NULL AND bank_note=''`)).n }
+  const w = (await settings()).check_payout_weekday as number, jobs = await unpaid(pool)
+  // 계좌는 신청할 때 적어 두기만 한다. 보낼 돈이 생긴 전문가의 계좌만 확인할 일이 된다
+  const accounts = must(await one(`SELECT count(*) AS n FROM check_experts WHERE id=ANY($1) AND bank_account IS NOT NULL AND bank_confirmed_at IS NULL AND bank_note=''`, [[...new Set(jobs.map((j) => j.expert_id))]])).n
+  return { payouts: new Set(jobs.filter((j) => isDue(j, w)).map((j) => j.expert_id)).size, accounts }
 }
 
 export const bank = z.object({ bin: z.string().refine((v) => v in BANKS), account: z.string().regex(/^[0-9A-Za-z]{4,19}$/), holder: text(80, 2) })
@@ -138,7 +140,7 @@ export default async function (app: FastifyInstance) {
     need(req, ...A)
     const w = (await settings()).check_payout_weekday as number, by = new Map<string, Row[]>()
     for (const j of await unpaid(pool)) by.set(j.expert_id, [...(by.get(j.expert_id) ?? []), j])
-    const rows = await q(`SELECT e.*,u.name,coalesce(u.phone,u.contact_phone) AS phone,${DEBIT} AS debit FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=ANY($1) OR (e.approved_at IS NOT NULL AND e.bank_account IS NOT NULL AND e.bank_confirmed_at IS NULL AND e.bank_note='') OR ${DEBIT}>0`, [[...by.keys()]])
+    const rows = await q(`SELECT e.*,u.name,coalesce(u.phone,u.contact_phone) AS phone,${DEBIT} AS debit FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=ANY($1) OR ${DEBIT}>0`, [[...by.keys()]])
     const sum = (l: Row[]) => l.reduce((n, j) => n + j.amount, 0)
     return { weekday: w, today: localDate(new Date(), CHECK_TZ), experts: rows.map((e) => {
       const jobs = by.get(e.id) ?? [], ready = jobs.filter((j) => j.state === 'ready')

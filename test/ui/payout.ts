@@ -44,16 +44,16 @@ try {
     await e.goto(CHECK + '/expert/payouts'); await has(e, '정산받을 계좌를 등록하세요', '계좌 안내'); await check(e, 'p1-empty')
     await e.getByRole('link', { name: '계좌 등록하기' }).click()
     await field(e, /은행 이름/).selectOption({ label: 'Techcombank' }); await field(e, /계좌번호/).fill('1903 5566 77'); await field(e, /예금주/).fill('CHUYEN GIA 1'); await check(e, 'p2-bank')
-    await e.getByRole('button', { name: '저장' }).click(); await has(e, /계좌 인증을 기다리고 있습니다/, '확인 대기'); await has(e, /Techcombank, 1903556677/, '등록한 계좌')
+    await e.getByRole('button', { name: '저장' }).click(); await has(e, /첫 정산 전에 모비로가 확인/, '확인 대기'); await has(e, /Techcombank, 1903556677/, '등록한 계좌')
   })
-  await step('관리자: 할 일에서 계좌를 확인한다', async () => {
+  await step('관리자: 보낼 돈이 없는 계좌는 목록에 없고, 전문가 상세에서 미리 확인할 수 있다', async () => {
     await login(a, CARE + '/admin', 'admin@demo.care'); await admin('')
     await check(a, 'p3-todo'); await a.locator('.todo a', { hasText: '계좌 확인' }).click()
-    await row('Chuyên gia Demo 1').waitFor(); await check(a, 'p4-due')
-    await row('Chuyên gia Demo 1').getByRole('button').click(); await sheet.getByRole('button', { name: '계좌 확인' }).click()
+    await a.locator('.tabs3').waitFor(); await row('Chuyên gia Demo 3').waitFor(); await check(a, 'p4-due'); if (await row('Chuyên gia Demo 1').count()) problems.push('보낼 돈이 없는 전문가가 지급 목록에 나옴')
+    await admin('/experts'); await row('Chuyên gia Demo 1').getByRole('button').click(); await sheet.getByRole('link', { name: '계좌 보기' }).click(); await sheet.getByRole('button', { name: '계좌 확인' }).click()
     await a.locator('input[type=password]').fill(PW); await a.getByRole('button', { name: /^확인$/ }).click()
     await has(sheet, '확인됨', '계좌 확인 결과')
-    await e.reload(); await has(e, /인증된 계좌입니다/, '확인된 계좌'); if (await e.getByText('계좌 인증을 기다리고 있습니다').count()) problems.push('확인 뒤에도 전문가 화면이 대기 중')
+    await e.reload(); await has(e, /인증된 계좌입니다/, '확인된 계좌'); if (await e.getByText('첫 정산 전에 모비로가 확인').count()) problems.push('확인 뒤에도 전문가 화면이 대기 중')
   })
   await step('관리자: QR로 송금하고 지급을 등록한다', async () => {
     await admin('/payouts'); await row('Chuyên gia Demo 3').getByRole('button').click()

@@ -1825,7 +1825,7 @@
  "cpo.weekday": "Ngày trả tiền chuyên gia",
  "cpo.weekday_hint": "Trả vào ngày này hằng tuần.",
  "cpo.my_none": "Hãy đăng ký tài khoản nhận tiền",
- "cpo.my_waiting": "Tài khoản đang chờ xác minh. Sau khi xác minh, tiền sẽ được trả vào tài khoản này.",
+ "cpo.my_waiting": "Đã lưu tài khoản. Mobiro sẽ xác minh trước lần thanh toán đầu tiên rồi trả vào tài khoản này.",
  "cpo.my_rejected": "Vui lòng nhập lại tài khoản",
  "cpo.bank_set": "Đăng ký tài khoản",
  "cpo.bank_note": "Mobiro xác nhận rồi mới trả vào tài khoản này. Mỗi lần đổi sẽ xác nhận lại. Khách không thấy thông tin này.",
@@ -2620,5 +2620,6 @@
  "tm.is_final": "Chính thức",
  "tm.short": "Hãy điền câu đồng ý và nội dung {lang}. Nội dung cần ít nhất 20 ký tự.",
  "tm.only": "Bạn chỉ sửa {langs}. Người xem ngôn ngữ khác vẫn thấy nội dung cũ. Vẫn lưu?",
- "err.terms_page": "Hãy sửa điều khoản và câu đồng ý ở trang Điều khoản & đồng ý của MOBIRO CHECK."
+ "err.terms_page": "Hãy sửa điều khoản và câu đồng ý ở trang Điều khoản & đồng ý của MOBIRO CHECK.",
+ "cpo.see_account": "Xem tài khoản"
 }

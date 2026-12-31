@@ -78,6 +78,13 @@ describe('계좌', () => {
     assert.equal((await adm.ok('GET', '/admin/check/todo')).accounts, before + 1)
     err(await send(e, await form(e)), 409, 'bank_unconfirmed')
   })
+  it('지급할 돈이 없으면 계좌를 적어도 할 일과 지급 목록에 나오지 않고, 첫 검수가 끝나면 나온다', async () => {
+    const e = await pro(false), todo = async () => (await adm.ok('GET', '/admin/check/todo')).accounts, listed = async () => (await adm.ok('GET', '/admin/check/payouts')).experts.some((x: any) => x.id === e.expertId), before = await todo()
+    await e.ok('PUT', '/check/pro/bank', BANK); assert.equal(await todo(), before); assert.equal(await listed(), false)
+    assert.equal((await adm.ok('GET', `/admin/check/payouts/${e.expertId}`)).bank.state, 'waiting') // 미리 확인하고 싶으면 전문가 상세에서 연다
+    await done(e, "now()+interval '2 days'"); assert.equal(await todo(), before + 1); assert.equal(await listed(), true)
+    await adm.ok('POST', `/admin/check/experts/${e.expertId}/bank-check`, { ok: true, ...BANK }); assert.equal(await todo(), before)
+  })
   it('프로필을 저장해도 예전에 글로 적은 계좌는 남고, 전문가에게 보인다', async () => {
     const e = await pro(false)
     await q(`UPDATE check_experts SET bank_info='VCB 0011 cũ' WHERE id=$1`, [e.expertId])

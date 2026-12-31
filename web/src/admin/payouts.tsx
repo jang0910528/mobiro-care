@@ -2,6 +2,7 @@
 import QR from 'qrcode'
 import { useEffect, useState } from 'react'
 import { carTitle, payday, vietQr } from '../../../shared/check.ts'
+import { useSearchParams } from 'react-router'
 import { ApiError, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Form, Load, Sheet, type F } from '../ui.tsx'
 import { H, secure, Table } from './ui.tsx'
@@ -9,13 +10,13 @@ import { H, secure, Table } from './ui.tsx'
 const carOf = (v: Row) => [carTitle(v), v.year].filter(Boolean).join(' ')
 export function Payouts() {
   const { t, money, date } = useApp()
-  const [tab, setTab] = useState<'due' | 'history' | 'money'>('due'), [id, setId] = useState('')
+  const [tab, setTab] = useState<'due' | 'history' | 'money'>('due'), [sp, setSp] = useSearchParams(), [id, setId] = useState(sp.get('expert') ?? '')
   const q = useApi('/admin/check/payouts')
   return <><H title={t('cpo.title')} /><div className="chips tabs3" role="group" aria-label={t('cpo.title')}>{(['due', 'history', 'money'] as const).map((k) => <button key={k} type="button" className="chip" aria-pressed={tab === k} onClick={() => setTab(k)}>{t(`cpo.tab_${k}`)}</button>)}</div>
     {tab === 'due' && <Load q={q}>{(d) => <><p className="lead">{t('cpo.how', { day: t(`wd.${d.weekday}`), date: date(payday(new Date(Date.now() - 864e5), d.weekday)) })}</p>
       {d.experts.length ? <Table><thead><tr><th>{t('actor.expert')}</th><th>{t('cpo.account')}</th><th className="n">{t('cpo.count')}</th><th className="n">{t('cpo.gross')}</th><th className="n">{t('cpo.debit')}</th><th className="n">{t('cpo.later')}</th><th /></tr></thead><tbody>{d.experts.map((e: Row) => <tr key={e.id}><td>{e.name}{e.is_test && <small className="muted"> {t('test')}</small>}{e.due && <small className="warn-text"> {t('cpo.due')}</small>}</td><td className={e.bank === 'ok' ? '' : 'warn-text'}>{t(`cpo.b_${e.bank}`)}</td><td className="n">{e.count}</td><td className="n">{money(e.total)}</td><td className="n">{e.debit ? money(e.debit) : '-'}</td><td className="n">{e.waiting ? money(e.waiting_total) : '-'}</td><td><button type="button" className="link" onClick={() => setId(e.id)}>{t('open_detail')}</button></td></tr>)}</tbody></Table> : <p className="state">{t('cpo.none')}</p>}</>}</Load>}
     {tab === 'history' && <History />}{tab === 'money' && <Money />}
-    {id && <Expert id={id} close={() => setId('')} reload={q.reload} />}</>
+    {id && <Expert id={id} close={() => { setId(''); if (sp.has('expert')) setSp({}, { replace: true }) }} reload={q.reload} />}</>
 }
 export function BankCheck({ id, bank, old, done }: { id: string; bank: Row; old: string; done: () => void }) {
   const { t, toast } = useApp()
