@@ -20,8 +20,8 @@ describe('현황', () => {
     assert.deepEqual([t.paid_n, t.paid, t.refund_n, t.refunded, t.refund_due], [2, 2_400_000, 0, 0, 1_200_000])
     await adm.ok('POST', `/admin/check/bookings/${c.id}/refund`, { amount: 1_200_000, bank_ref: key() })
     t = (await sum()).total
-    assert.deepEqual([t.refund_n, t.refunded, t.refund_due, t.sales], [1, 1_200_000, 0, 1_200_000])
-    assert.equal(t.expert_share + t.mobiro_share, 1_200_000); assert.ok(t.mobiro_share > 0 && t.expert_share > t.mobiro_share)
+    assert.deepEqual([t.refund_n, t.refunded, t.refund_due, t.sales], [1, 1_200_000, 0, t.cost - t.pay])
+    assert.deepEqual([t.jobs, t.cost], [1, 1_200_000]); assert.ok(t.sales > 0 && t.pay > t.sales)
     const no = await book('requested'); await e.ok('POST', `/check/pro/bookings/${no.id}/decline`, { reason: 'Bận' }); assert.deepEqual([(await sum()).total.cancelled, (await sum()).total.cancelled_expert], [2, 1])
   })
   it('잘못 적은 입금을 고치면 맞는 금액만 센다', async () => {
@@ -34,13 +34,33 @@ describe('현황', () => {
     const x = await book('requested'); await q(`UPDATE check_bookings SET created_at='2024-02-29T17:00:00Z' WHERE id=$1`, [x.id])
     const m = await sum('2024-01-15', '2024-04-02'); assert.equal(m.unit, 'month'); assert.deepEqual(m.rows.map((r: any) => [r.at, r.requested]), [['2024-01', 0], ['2024-02', 0], ['2024-03', 1], ['2024-04', 0]])
     assert.equal((await sum('2024-02-01', '2024-02-29')).total.requested, 0); assert.equal((await sum('2024-03-01', '2024-03-31')).rows.length, 31)
-    const all = await sum('2024-01-01', TODAY); for (const k of ['requested', 'confirmed', 'completed', 'cancelled', 'paid', 'refunded', 'sales']) assert.equal(all.rows.reduce((n: number, r: any) => n + r[k], 0), all.total[k], k)
+    const all = await sum('2024-01-01', TODAY); for (const k of ['requested', 'confirmed', 'completed', 'cancelled', 'paid', 'refunded', 'jobs', 'cost', 'pay', 'sales']) assert.equal(all.rows.reduce((n: number, r: any) => n + r[k], 0), all.total[k], k)
   })
   it('시험용은 따로 보고, 자기에게 한 시험 예약도 몫을 보여 준다', async () => {
     const { checkOrder } = await import('./helpers.ts'), { id } = await e.ok('POST', '/check/bookings', await checkOrder(e.expertId, { time: '08:00' }))
     await e.ok('POST', `/check/pro/bookings/${id}/accept`); const was = (await sum()).total; await pay(id); assert.equal((await sum()).total.paid, was.paid)
     await q(`UPDATE check_bookings SET status='completed' WHERE id=$1`, [id]); await q(`INSERT INTO check_booking_events (booking_id,to_status,actor_role) VALUES ($1,'completed','admin')`, [id])
-    const t = (await sum(TODAY, TODAY, '&test=1')).total; assert.deepEqual([t.paid, t.completed, t.sales], [1_200_000, 1, 1_200_000]); assert.ok(t.mobiro_share > 0 && t.expert_share > 0)
+    const t = (await sum(TODAY, TODAY, '&test=1')).total; assert.deepEqual([t.paid, t.completed, t.cost], [1_200_000, 1, 1_200_000]); assert.ok(t.sales > 0 && t.pay > 0)
+    assert.equal((await adm.ok('GET', `/admin/check/summary/jobs?from=${TODAY}&to=${TODAY}&test=1`))[0].state, 'test')
+  })
+  it('입금 내역은 고객, 계좌, 거래번호와 함께 나오고 환불과 정정은 음수다', async () => {
+    const { rows, more } = await adm.ok('GET', `/admin/check/summary/entries?from=${TODAY}&to=${TODAY}`), t = (await sum()).total
+    assert.equal(more, false); assert.equal(rows.reduce((n: number, r: any) => n + r.amount, 0), t.paid - t.refunded)
+    assert.ok(rows.some((r: any) => r.kind === 'refund' && r.amount < 0) && rows.some((r: any) => r.fix && r.amount < 0) && rows.every((r: any) => r.customer && r.expert && r.bank_ref && r.booking_id)); assert.ok(rows.at(-1).account)
+  })
+  it('전문가마다 건수, 미지급, 지급 완료와 그 근거를 보여 준다', async () => {
+    await published(adm, e); const at = `from=${TODAY}&to=${TODAY}`, mine = async () => (await sum()).experts.find((x: any) => x.id === e.expertId), was = await mine()
+    assert.deepEqual([was.jobs, was.paid_out, was.unpaid, was.cost - was.pay], [2, 0, was.pay, was.sales]); assert.equal(was.travel, (await one('SELECT sum(travel_fee)::bigint n FROM check_bookings WHERE expert_id=$1 AND status=$2 AND NOT is_test', [e.expertId, 'completed']))!.n); assert.ok(was.travel > 0)
+    assert.equal(was.pay, (was.cost - was.travel) * (1 - (await one(`SELECT value FROM settings WHERE key='check_commission_rate'`))!.value / 100) + was.travel) // 출장비는 전액 전문가에게
+     assert.equal(was.unpaid_n, 2)
+    const jobs = await adm.ok('GET', `/admin/check/summary/jobs?${at}&expert=${e.expertId}`); assert.equal(jobs.length, 2); assert.ok(jobs.every((j: any) => j.customer && j.code && j.state !== 'paid')); assert.equal(jobs.reduce((n: number, j: any) => n + j.pay, 0), was.pay)
+    await q(`UPDATE check_inspections SET dispute_until=now()-interval '1 hour' WHERE booking_id=$1`, [jobs[0].id])
+    const { id } = (await one(`INSERT INTO check_payouts (expert_id,gross,offset_amount,deduction,bank,bank_ref,is_test) VALUES ($1,$2,0,0,'{}','FT-PAY',false) RETURNING id`, [e.expertId, jobs[0].pay]))!
+    await q('INSERT INTO check_payout_items (payout_id,booking_id,amount,kept) VALUES ($1,$2,$3,$4)', [id, jobs[0].id, jobs[0].pay, jobs[0].cost])
+    const now = await mine(); assert.deepEqual([now.paid_n, now.paid_out, now.unpaid_n, now.unpaid], [1, jobs[0].pay, 1, was.pay - jobs[0].pay]); const t = (await sum()).total; assert.equal(t.paid_out + t.unpaid, t.pay)
+    const paid = (await adm.ok('GET', `/admin/check/summary/jobs?${at}&expert=${e.expertId}`)).find((j: any) => j.id === jobs[0].id); assert.deepEqual([paid.state, paid.bank_ref], ['paid', 'FT-PAY']); assert.ok(paid.paid_at)
+    const csv = await app.inject({ url: `/api/admin/check/summary/jobs.csv?${at}`, headers: { cookie: adm.cookie } }); assert.match(csv.body, /FT-PAY/)
+    for (const u of ['jobs', 'jobs.csv', 'entries', 'entries.csv']) assert.equal((await e.get(`/admin/check/summary/${u}?${at}`)).status, 403)
   })
   it('관리자만 보고 거꾸로 된 기간과 너무 긴 기간은 거부한다', async () => {
     assert.equal((await e.get('/admin/check/summary?from=2026-01-01&to=2026-01-02')).status, 403)

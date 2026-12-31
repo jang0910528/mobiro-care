@@ -71,14 +71,16 @@ export async function splitBetween(from: Date, to: Date, test: boolean): Promise
   }))
 }
 
-/** 현황: 기간에 끝난 예약에 남은 돈을 전문가 몫과 모비로 몫으로 나눈다. 시험 예약은 정산하지 않지만 나뉘는 금액은 보여 준다 */
-export async function endedBetween(from: Date, to: Date, test: boolean): Promise<{ expert_share: number; mobiro_share: number }> {
-  const out = { expert_share: 0, mobiro_share: 0 }
-  for (const b of await q(`SELECT * FROM (${JOBS} WHERE b.is_test=$3 AND b.status IN ('completed','cancelled','no_show') AND m.paid<>0) z WHERE moved_at>=$1 AND moved_at<$2`, [from, to, test])) {
-    const pay = b.paid_out ?? amountOf(b)
-    out.expert_share += pay; out.mobiro_share += keptOf(b) - pay
-  }
-  return out
+/** 현황: 기간에 끝난 예약마다 총 비용(돌려준 돈과 돌려줄 돈을 뺀 받은 돈)과 전문가 지급분, 지급 근거. 둘의 차이가 모비로 매출이다.
+ *  출장비는 전액 지급분에 들어가며, 전액을 받고 규칙대로 지급하는 예약에만 따로 적는다. 시험 예약은 정산하지 않지만 나뉘는 금액은 보여 준다. 문제 확인 중인 예약은 결정된 뒤에 들어온다 */
+export async function endedBetween(from: Date, to: Date, test: boolean, expert?: string): Promise<Row[]> {
+  const rows = await q(`SELECT z.*,cu.name AS customer,eu.name AS expert,p.at AS paid_at,p.bank_ref FROM (${JOBS} WHERE b.is_test=$3 AND b.status IN ('completed','cancelled','no_show') AND m.paid<>0 AND ($4::uuid IS NULL OR b.expert_id=$4)) z
+      JOIN check_bookings bk ON bk.id=z.id JOIN users cu ON cu.id=bk.user_id JOIN check_experts e ON e.id=z.expert_id JOIN users eu ON eu.id=e.user_id LEFT JOIN check_payouts p ON p.id=z.payout_id
+    WHERE z.moved_at>=$1 AND z.moved_at<$2 ORDER BY z.moved_at DESC,z.code`, [from, to, test, expert ?? null])
+  return rows.map((b) => {
+    const cost = keptOf(b), pay = b.paid_out ?? amountOf(b), j = jobOf(b)
+    return { id: b.id, code: b.code, status: b.status, vehicle: b.vehicle, customer: b.customer, expert_id: b.expert_id, expert: b.expert, at: b.moved_at, cost, pay, sales: cost - pay, travel: cost >= b.total && b.pay_override == null ? b.travel_fee : 0, state: b.payout_id ? 'paid' : !b.payable ? 'test' : j.state, ready_at: j.ready_at, paid_at: b.paid_at, bank_ref: b.bank_ref ?? '' }
+  }).filter((x) => x.cost || x.pay)
 }
 
 /* ── 전문가별 ── */

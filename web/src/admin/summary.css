@@ -17,3 +17,4 @@
 }
 @media (max-width: 359px) { .ksum .kbig { font-size: 1.0625rem } }
 .ksum + .note, .desk.adm > main > .filters + .note { margin-bottom: 14px }
+.kpick > .link { flex: none; margin-left: auto; padding-left: 12px } .kbasis small { display: block } .ok-text { color: #1b7a45 }
