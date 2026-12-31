@@ -9,6 +9,7 @@ import { PayBox, Payouts } from './payouts.tsx'
 import { ALL_BRANDS, carTitle } from '../../../shared/check.ts'
 import { BODIES } from '../../../shared/showroom.ts'
 import { Showrooms } from './showrooms.tsx'
+import { Sales } from './sales.tsx'
 import { Terms } from './terms.tsx'
 import { ModelEdit } from './model3d.tsx'
 
@@ -129,5 +130,5 @@ function CheckSettings() {
   ]} onSubmit={async ({ bin, bank, account, name, ...v }) => { await secure('PUT', '/admin/settings', { ...v, check_bank: bin || bank || account || name ? { bin, bank, account, name } : null }); toast(t('ok.saved')); q.reload() }} />{me!.role !== 'super_admin' && <p className="note">{t('set.super_only')}</p>}</div>}</Load><AiPanel /><Storage /></>
 }
 export function CheckAdmin() {
-  return <Routes><Route path="/" element={<Todo />} /><Route path="/bookings" element={<Bookings />} /><Route path="/experts" element={<Experts />} /><Route path="/payouts" element={<Payouts />} /><Route path="/reviews" element={<Reviews />} /><Route path="/checklist" element={<Checklists />} /><Route path="/prices" element={<Prices />} /><Route path="/consults" element={<ConsultAdmin />} /><Route path="/stats" element={<Stats />} /><Route path="/showrooms" element={<Showrooms />} /><Route path="/showrooms/model/:id" element={<ModelEdit />} /><Route path="/terms" element={<Terms />} /><Route path="/settings" element={<CheckSettings />} /><Route path="*" element={<Navigate to="/check" replace />} /></Routes>
+  return <Routes><Route path="/" element={<Todo />} /><Route path="/bookings" element={<Bookings />} /><Route path="/experts" element={<Experts />} /><Route path="/sales" element={<Sales detail={(id, close, reload) => <Booking key={id} id={id} close={close} reload={reload} />} />} /><Route path="/payouts" element={<Payouts />} /><Route path="/reviews" element={<Reviews />} /><Route path="/checklist" element={<Checklists />} /><Route path="/prices" element={<Prices />} /><Route path="/consults" element={<ConsultAdmin />} /><Route path="/stats" element={<Stats />} /><Route path="/showrooms" element={<Showrooms />} /><Route path="/showrooms/model/:id" element={<ModelEdit />} /><Route path="/terms" element={<Terms />} /><Route path="/settings" element={<CheckSettings />} /><Route path="*" element={<Navigate to="/check" replace />} /></Routes>
 }

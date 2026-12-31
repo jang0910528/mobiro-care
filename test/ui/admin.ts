@@ -11,7 +11,7 @@ const open = async (width: number, lang = 'ko') => {
 }
 const settle = async (p: any) => { await p.locator('.adm h1').waitFor(); await p.waitForFunction(() => !document.querySelector('.adm main .skeleton, .adm main [aria-busy=true]')); await p.waitForLoadState('networkidle') }
 const check = async (p: any, name: string) => {
-  const r = await p.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, keys: document.body.innerText.match(/\b(an|cka|cpo|f|c|sa|ckst|csa|tm)\.[a-z_]+\b/)?.[0], out: innerWidth < 861 ? [...document.querySelectorAll('.adm main .grid td')].filter((x) => x.getClientRects().length && x.getBoundingClientRect().right > innerWidth + 1).length : 0 }))
+  const r = await p.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, keys: document.body.innerText.match(/\b(an|cka|cpo|cks|f|c|sa|ckst|csa|tm)\.[a-z_]+\b/)?.[0], out: innerWidth < 861 ? [...document.querySelectorAll('.adm main .grid td')].filter((x) => x.getClientRects().length && x.getBoundingClientRect().right > innerWidth + 1).length : 0 }))
   need(r.over <= 0, `${name}: 가로 스크롤 ${r.over}`); need(!r.out, `${name}: 화면 밖으로 나간 칸 ${r.out}`); need(!r.keys || /translations/.test(p.url()), `${name}: 번역 누락 ${r.keys}`)
   await p.screenshot({ path: `${OUT}/admin-${name}.png` })
 }
@@ -22,7 +22,7 @@ let menu: string[] = []
 const pc = () => run('PC: 왼쪽 메뉴와 표, 옆에서 열리는 상세', async () => {
   const p = await open(1440); await p.goto(CHECK + '/admin/check'); await settle(p)
   need(!(await p.locator('.atabs').isVisible()), 'PC에 아래 탭이 보임'); need(await p.locator('aside .agroups').isVisible(), 'PC에 왼쪽 메뉴가 없음'); need(Number(await p.locator('aside .acount').innerText()) > 0, '할 일의 수가 없음')
-  menu = await p.locator('aside .gitems a').evaluateAll((x: any[]) => x.map((y) => y.getAttribute('href'))); need(menu.length === 29, `PC 메뉴가 29개가 아님: ${menu.length}`)
+  menu = await p.locator('aside .gitems a').evaluateAll((x: any[]) => x.map((y) => y.getAttribute('href'))); need(menu.length === 30, `PC 메뉴가 30개가 아님: ${menu.length}`)
   await p.locator('.grid tbody tr').nth(2).click({ position: { x: 20, y: 20 } }); const s = p.locator('dialog.sheet'); await s.locator('.info').waitFor(); await check(p, 'pc-todo'); await p.keyboard.press('Escape'); await s.waitFor({ state: 'detached' })
   await p.goto(CHECK + '/admin/check/bookings'); await settle(p); need(await p.locator('.grid thead').evaluate((x: any) => x.offsetHeight > 20), 'PC에서 표 머리가 안 보임')
   await row(p).click({ position: { x: 20, y: 20 } }); await s.locator('.info').waitFor(); const at = await s.boundingBox(); need(at!.x > 700 && at!.height >= 899 && Math.round(at!.x + at!.width) === 1440, 'PC의 상세가 오른쪽에서 열리지 않음'); await check(p, 'pc-detail'); await p.context().close()
@@ -34,7 +34,7 @@ const phone = (w: number, lang: string) => run(`휴대폰 ${w} ${lang}: 아래 �
   for (const [i, u] of [[1, 'bookings'], [2, 'experts'], [3, 'payouts']] as const) { await tabs.nth(i).click(); await p.waitForURL(RegExp(`/check/${u}`)); await p.locator(`.atabs a.active[href$="/${u}"]`).waitFor(); await settle(p); await check(p, `m${w}-${u}`) }
   await tabs.nth(1).click(); await row(p).waitFor(); const card = await row(p).boundingBox(); need(card!.width <= w - 24 && card!.height > 120, '예약이 카드로 나오지 않음')
   await row(p).click({ position: { x: 20, y: 20 } }); await p.locator('dialog .info').waitFor(); await check(p, `m${w}-detail`); await p.keyboard.press('Escape'); await p.locator('dialog').waitFor({ state: 'detached' })
-  await tabs.nth(4).click(); await p.locator('.amenu').first().waitFor(); const all = await p.locator('.amenu a').evaluateAll((x: any[]) => x.map((y) => y.getAttribute('href'))); await check(p, `m${w}-menu`); need(all.length === 29, `전체 메뉴가 29개가 아님: ${all.length}`)
+  await tabs.nth(4).click(); await p.locator('.amenu').first().waitFor(); const all = await p.locator('.amenu a').evaluateAll((x: any[]) => x.map((y) => y.getAttribute('href'))); await check(p, `m${w}-menu`); need(all.length === 30, `전체 메뉴가 30개가 아님: ${all.length}`)
   for (const u of all) { await p.goto(CHECK + u); await settle(p); await check(p, `m${w}${u.replace(/\W+/g, '_')}`) }
   if (w === 390) {
     need(JSON.stringify(all) === JSON.stringify(menu), 'PC와 휴대폰의 메뉴가 다름')

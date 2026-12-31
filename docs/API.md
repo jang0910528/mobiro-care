@@ -331,6 +331,13 @@
 | `POST /api/admin/check/checklists/:version/apply` | 운영 관리자 | 초안 적용 |  |
 | `GET /api/admin/check/storage` | 운영 관리자 | 사진 용량 |  |
 
+## CHECK 입금·매출
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `GET /api/admin/check/sales` | 운영 관리자 | 기간의 수납·매출 합계와 입금 내역 |  |
+| `GET /api/admin/check/sales.csv` | 운영 관리자 | 입금 내역 또는 날짜별 합계 CSV |  |
+
 ## CHECK 정산
 
 | 메서드·경로 | 권한 | 설명 | 입력 |
@@ -365,7 +372,7 @@
 | `GET /api/admin/check/bookings/:id` | 운영 관리자 | 예약 상세와 장부. 열람 기록이 남음 | `{ amount: money.min(1), bank_ref: text(80, 3), note: text(300).default('') }` |
 | `POST /api/admin/check/bookings/:id/payment` | 운영 관리자 | 확인한 입금 등록. 전액이면 확정 |  |
 | `POST /api/admin/check/bookings/:id/refund` | 운영 관리자 + 비밀번호 재확인 | 송금한 환불 등록 |  |
-| `POST /api/admin/check/bookings/:id/reverse` | 운영 관리자 + 비밀번호 재확인 | 잘못 등록한 기록을 반대 금액으로 정정. amount를 주면 올바른 금액으로 다시 등록 | `{ ledger_id: z.number().int(), note: text(300, 2), amount: money.min(1).nullish(), bank_ref: text(80, 3).nullish() }` |
+| `POST /api/admin/check/bookings/:id/reverse` | 운영 관리자 + 비밀번호 재확인 | 잘못 등록한 기록을 반대 금액으로 정정. amount를 주면 올바른 금액으로 다시 등록 | `{ ledger_id: z.number().int(), note: text(300, 2), amount: money.min(1).nullish(), bank_ref: text(80, 3).nullish(), to_account: text(200).nullish() }` |
 | `POST /api/admin/check/bookings/:id/not-arrived` | 운영 관리자 | 입금 신고가 은행 내역에 없을 때 신고를 정리 |  |
 | `POST /api/admin/check/bookings/:id/cancel` | 운영 관리자 + 비밀번호 재확인 | 취소 또는 환불 대상 금액 수정 | `{ reason: text(300, 2), refund: money }` |
 | `POST /api/admin/check/bookings/:id/no-show` | 운영 관리자 | 전문가 불참 처리 | `{ note: text(300, 1) }` |

@@ -71,6 +71,13 @@ export async function splitBetween(from: Date, to: Date, test: boolean): Promise
   }))
 }
 
+/** 기간에 끝난 예약의 매출: 고객에게 돌려줄 돈을 뺀 남은 돈과 그중 전문가 몫. 처음 끝난 때를 매출일로 본다. 문제 제기 중인 예약은 결정된 뒤에 넣는다 */
+export async function salesOf(from: Date, to: Date, test: boolean): Promise<{ at: Date; sales: number; expert: number }[]> {
+  const rows = await q(`SELECT * FROM (SELECT j.*, coalesce((SELECT min(v.at) FROM check_booking_events v WHERE v.booking_id=j.id AND v.to_status IN ('completed','cancelled','no_show')),j.slot_start) AS ended_at
+    FROM (${JOBS} WHERE b.is_test=$3 AND b.status IN ('completed','cancelled','no_show') AND m.paid<>0) j) x WHERE ended_at>=$1 AND ended_at<$2`, [from, to, test])
+  return rows.map((b) => ({ at: b.ended_at, sales: keptOf(b), expert: jobOf(b).amount as number })).filter((x) => x.sales || x.expert)
+}
+
 /* ── 전문가별 ── */
 const bankState = (e: Row): string => (!e.bank_account ? 'none' : e.bank_confirmed_at ? 'ok' : e.bank_note ? 'rejected' : 'waiting')
 const bankOf = (e: Row) => ({ bin: e.bank_bin, account: e.bank_account, holder: e.bank_holder, bank: BANKS[e.bank_bin] ?? null, state: bankState(e), note: e.bank_note })

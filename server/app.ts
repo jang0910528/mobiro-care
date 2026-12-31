@@ -28,6 +28,7 @@ import checkAdminRoutes from './check/admin.ts'
 import checkPayoutRoutes from './check/payouts.ts'
 import checkShareRoutes from './check/share.ts'
 import checkConsultRoutes from './check/consult.ts'
+import checkSalesRoutes from './check/sales.ts'
 import checkStatsRoutes from './check/stats.ts'
 import check3dRoutes from './check/models3d.ts'
 import checkShowroomRoutes from './check/showrooms.ts'
@@ -85,7 +86,7 @@ export async function build(opts: { logger?: boolean; stream?: { write: (line: s
   })
 
   app.get('/api/health', async () => ({ ok: !!(await one('SELECT 1')) }))
-  for (const r of [authRoutes, zaloRoutes, publicRoutes, customerRoutes, partnerRoutes, adminRoutes, operatorRoutes, fileRoutes, checkPublicRoutes, checkCustomerRoutes, checkExpertRoutes, checkInspectionRoutes, checkAfterRoutes, checkChecklistRoutes, checkAdminRoutes, checkPayoutRoutes, checkShareRoutes, checkStatsRoutes, checkConsultRoutes, check3dRoutes, checkShowroomRoutes, checkTermsRoutes, pushRoutes]) await app.register(r)
+  for (const r of [authRoutes, zaloRoutes, publicRoutes, customerRoutes, partnerRoutes, adminRoutes, operatorRoutes, fileRoutes, checkPublicRoutes, checkCustomerRoutes, checkExpertRoutes, checkInspectionRoutes, checkAfterRoutes, checkChecklistRoutes, checkAdminRoutes, checkPayoutRoutes, checkShareRoutes, checkSalesRoutes, checkStatsRoutes, checkConsultRoutes, check3dRoutes, checkShowroomRoutes, checkTermsRoutes, pushRoutes]) await app.register(r)
 
   const dist = resolve(import.meta.dirname, '../dist')
   if (existsSync(dist)) {

@@ -341,6 +341,36 @@ describe('목록과 돈 맞추기', () => {
   })
 })
 
+describe('입금·매출', () => {
+  it('수납은 등록한 날, 매출은 끝난 날로 세고 진행 중인 예약은 매출에 넣지 않는다', async () => {
+    const at = (d: string) => adm.ok('GET', `/admin/check/sales?from=${d}&to=${d}`), today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+    const was = await at(today), old = await at('2026-01-15'), e = await pro(), x = await done(e), y = await paid(e)
+    await q(`INSERT INTO check_booking_events (booking_id,to_status,actor_role,at) VALUES ($1,'completed','expert','2026-01-15T03:00:00Z'),($1,'completed','admin',now())`, [x.id]) // 처음 끝난 때를 쓴다
+    const now = await at(today), then = await at('2026-01-15')
+    assert.deepEqual([now.sum.received - was.sum.received, now.sum.sales - was.sum.sales], [1_800_000, 0])
+    assert.deepEqual(['jobs', 'sales', 'expert', 'mobiro', 'received'].map((k) => then.sum[k] - old.sum[k]), [1, 900_000, 675_000, 225_000, 0])
+    assert.deepEqual([now.unit, now.entries[0].booking_id, now.entries[0].amount], ['day', y.id, 900_000]); assert.ok(now.entries[0].to_account)
+    await adm.ok('POST', `/admin/check/bookings/${y.id}/cancel`, { reason: 'Khách bận', refund: 800_000 }) // 돌려주지 않는 100.000₫만 매출
+    const off = await at(today); assert.equal(off.sum.sales - now.sum.sales, 100_000)
+    await adm.ok('POST', `/admin/check/bookings/${y.id}/refund`, { amount: 800_000, bank_ref: key() })
+    const back = await at(today); assert.deepEqual([back.sum.refunded - off.sum.refunded, back.sum.sales, back.entries[0].amount], [800_000, off.sum.sales, -800_000])
+    assert.equal(back.sum.received - back.sum.refunded, back.rows.reduce((n: number, r: any) => n + r.received - r.refunded, 0))
+  })
+  it('기다리는 입금의 건수와 모자란 금액, 달마다 묶기, CSV, 권한', async () => {
+    const was = (await adm.ok('GET', '/admin/check/sales')).wait, e = await pro()
+    const x = await checkBooking(e, 'accepted', { contract: false, expected_total: 900_000, date: new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10) })
+    await adm.ok('POST', `/admin/check/bookings/${x.id}/payment`, { amount: 300_000, bank_ref: key() })
+    const w1 = (await adm.ok('GET', '/admin/check/sales')).wait; assert.deepEqual([w1.waiting - was.waiting, w1.waiting_due - was.waiting_due], [1, 600_000])
+    await x.c.ok('POST', `/check/bookings/${x.id}/transfer-reported`)
+    const w2 = (await adm.ok('GET', '/admin/check/sales')).wait; assert.deepEqual([w2.waiting - was.waiting, w2.reported - was.reported, w2.reported_due - was.reported_due], [0, 1, 600_000])
+    const year = await adm.ok('GET', '/admin/check/sales?from=2026-01-01&to=2099-12-31'); assert.equal(year.unit, 'month'); assert.ok(year.rows.every((r: any) => r.date.length === 7))
+    const lines = (await adm.get('/admin/check/sales.csv?from=2026-01-01&to=2099-12-31')).text.trim().split('\n').slice(1); assert.ok(lines.length >= year.entries.length)
+    assert.equal((await adm.get('/admin/check/sales.csv?view=days')).status, 200)
+    for (const u of ['/admin/check/sales', '/admin/check/sales.csv']) assert.equal((await e.get(u)).status, 403, u)
+    assert.equal((await adm.get('/admin/check/sales?from=2026-02-01&to=2026-01-01')).status, 400)
+  })
+})
+
 describe('되받지 못한 돈', () => {
   /** 은행 잔액을 따로 계산해 장부와 비교한다 */
   const books = async () => (await adm.ok('GET', '/admin/check/money')).now
