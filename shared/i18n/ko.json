@@ -1365,6 +1365,8 @@
  "cka.left": "더 받을 금액",
  "cka.kept": "보관 중인 금액",
  "cka.no_account": "고객이 환불 계좌를 아직 알려주지 않았습니다.",
+ "cka.to_account": "입금받은 계좌",
+ "cka.to_account_hint": "고객에게 안내한 계좌로 채워 둡니다. 다른 계좌로 받았을 때만 고치세요.",
  "cka.bank_ref": "은행 거래번호",
  "cka.bank_ref_hint": "은행 내역에 적힌 번호 그대로. 같은 번호는 두 번 등록할 수 없습니다.",
  "cka.will_refund": "환불할 금액",

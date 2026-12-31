@@ -1365,6 +1365,8 @@
  "cka.left": "Còn thiếu",
  "cka.kept": "Đang giữ",
  "cka.no_account": "Khách chưa cung cấp tài khoản nhận hoàn tiền.",
+ "cka.to_account": "Tài khoản nhận tiền",
+ "cka.to_account_hint": "Đã điền sẵn tài khoản hướng dẫn cho khách. Chỉ sửa khi tiền vào tài khoản khác.",
  "cka.bank_ref": "Mã giao dịch ngân hàng",
  "cka.bank_ref_hint": "Đúng như sao kê. Không thể nhập trùng mã.",
  "cka.will_refund": "Số tiền sẽ hoàn",

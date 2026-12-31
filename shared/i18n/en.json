@@ -707,6 +707,8 @@
  "err.moved_to_check": "Please book pre-purchase inspections in MOBIRO CHECK.",
  "err.check_not_ready": "A payment account and at least one inspection fee are needed to take bookings.",
  "ck.refund_done": "Refunded",
+ "cka.to_account": "Receiving account",
+ "cka.to_account_hint": "Filled in with the account shown to the customer. Change it only if the money arrived in another account.",
  "cka.bank_ref": "Bank transaction number",
  "cka.bank": "Bank name",
  "cka.account": "Account number",

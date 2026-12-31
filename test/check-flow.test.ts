@@ -398,6 +398,19 @@ describe('선입금·취소·환불', () => {
     assert.equal((await row(id)).refund_due, 0)
     err(await c.post(`/admin/check/bookings/${id}/payment`, { amount: 1, bank_ref: 'x', note: '' }), 403, 'forbidden')
   })
+  it('받은 계좌는 안내한 계좌로 채우고 담당자가 고칠 수 있다', async () => {
+    await fresh()
+    const { c, id } = await checkBooking(e, 'accepted'), at = `/admin/check/bookings/${id}`
+    const p = (await c.get(`/check/bookings/${id}`)).json.payment, ours = `${p.bank} ${p.account} ${p.name}`
+    assert.equal((await adm.get(at)).json.our_account, ours)
+    await adm.ok('POST', `${at}/payment`, { amount: 200_000, bank_ref: ref() })
+    await adm.ok('POST', `${at}/payment`, { amount: 1_000_000, bank_ref: ref(), to_account: 'MBBank 999 KHAC' })
+    const l = (await adm.get(at)).json.ledger
+    assert.deepEqual(l.map((x: any) => x.to_account), [ours, 'MBBank 999 KHAC'])
+    await adm.ok('POST', `${at}/reverse`, { ledger_id: l[1].id, note: 'Sai tài khoản', amount: 1_000_000, to_account: ours })
+    assert.deepEqual((await adm.get(at)).json.ledger.map((x: any) => x.to_account), [ours, 'MBBank 999 KHAC', 'MBBank 999 KHAC', ours])
+    assert.equal((await one(`SELECT value FROM settings WHERE key='check_bank'`))!.value.account, p.account) // 고객에게 안내하는 계좌는 그대로
+  })
   it('부족하면 기다리고 넘치면 초과분만 환불한다', async () => {
     await fresh()
     const a = await checkBooking(e, 'accepted')
