@@ -8,6 +8,7 @@ import { appliedMail } from '../mail.ts'
 import { attach, fileIds, filesOf } from '../files.ts'
 import { afterOf } from './after.ts'
 import { bank, payOf, paysOf, saveBank } from './payouts.ts'
+import { agreedPro, agreePro } from './terms.ts'
 import { day, idOf, money, need, regionFor, text, uuid } from '../http.ts'
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
@@ -47,13 +48,15 @@ export const expertRegions = (id: string) => q(`SELECT r.region_id, ${travelFee(
 export default async function (app: FastifyInstance) {
   app.post('/api/check/pro/apply', async (req) => {
     const u = need(req)
-    const { certs, docs, photo, schedule: plan, bank: account, ...b } = profile.extend({ certs: fileIds, docs: fileIds, photo: uuid.nullish(), schedule: schedule.nullish(), bank: bank.nullish() }).parse(req.body)
+    const { certs, docs, photo, schedule: plan, bank: account, agree, ...b } = profile.extend({ certs: fileIds, docs: fileIds, photo: uuid.nullish(), schedule: schedule.nullish(), bank: bank.nullish(), agree: z.literal(true).optional() }).parse(req.body)
     const cols = Object.keys(b) as (keyof typeof b)[]
     let to: To[] = []
     const done = await tx(async (db) => {
       await db.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE', [u.id])
       const mine = await one('SELECT id,status FROM check_experts WHERE user_id=$1', [u.id], db)
       if (mine && !['needs_info', 'rejected'].includes(mine.status)) fail(409, 'already_applied')
+      // 고객으로 가입한 사람은 전문가용 약관을 아직 보지 않았다
+      if (!await agreedPro(u.id, db)) { if (!agree) fail(400, 'agree_required'); await agreePro(db, u.id) }
       const id: string = mine
         ? (await db.query(`UPDATE check_experts SET status='applied', ${cols.map((c, i) => `${c}=$${i + 2}`).join(',')} WHERE id=$1`, [mine.id, ...cols.map((c) => b[c])]), mine.id)
         : must(await one(`INSERT INTO check_experts (user_id,is_test,${cols.join(',')}) VALUES ($1,$2,${cols.map((_, i) => `$${i + 3}`).join(',')}) RETURNING id`, [u.id, u.is_test, ...cols.map((c) => b[c])], db)).id
@@ -71,6 +74,7 @@ export default async function (app: FastifyInstance) {
     mailReview(req, to, done.id)
     return done
   })
+  app.get('/api/check/pro/agreed', async (req) => ({ agreed: await agreedPro(need(req).id) }))
   app.get('/api/check/pro/profile', async (req) => {
     const { expert } = await expertOf(req)
     return { expert, regions: await expertRegions(expert.id), certs: await filesOf('expert_cert', expert.id), docs: await filesOf('expert_doc', expert.id), photos: await filesOf('expert_photo', expert.id) }

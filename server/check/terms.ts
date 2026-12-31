@@ -7,7 +7,10 @@ import { LANGS, type Lang } from '../../shared/lang.ts'
 import { audit, cfg, fail, must, one, pool, q, tx, type Db } from '../core.ts'
 import { need, needElevated } from '../http.ts'
 
-export const DOCS = ['terms', 'privacy', 'marketing'] as const
+/** pro_는 전문가용이다. 소식 받기는 사람마다 하나라서 고객과 전문가가 함께 쓴다 */
+export const DOCS = ['terms', 'privacy', 'pro_terms', 'pro_privacy', 'marketing'] as const
+const PRO = ['pro_terms', 'pro_privacy'] as const, PRO_FIRST = '2026-12-31-draft'
+const first = (doc: Doc) => (doc.startsWith('pro_') ? PRO_FIRST : cfg.termsVersion)
 type Doc = (typeof DOCS)[number]
 type Texts = Record<Lang, { agree: string; body: string }>
 type Now = { version: string; draft: boolean; texts: Texts; saved: boolean }
@@ -22,11 +25,16 @@ async function current(doc: Doc, db: Db = pool): Promise<Now> {
   if (r) return { ...(r as Omit<Now, 'saved'>), saved: true }
   const k = keys(doc), over = new Map((await q('SELECT key,lang,value FROM translations WHERE key=ANY($1)', [Object.values(k)], db)).map((x) => [`${x.lang}:${x.key}`, x.value as string]))
   const of = (l: Lang, key: string) => over.get(`${l}:${key}`) ?? BASE[l][key]
-  return { version: cfg.termsVersion, draft: true, saved: false, texts: Object.fromEntries(LANGS.map((l) => [l, { agree: of(l, k.agree), body: of(l, k.body) }])) as Texts }
+  return { version: first(doc), draft: true, saved: false, texts: Object.fromEntries(LANGS.map((l) => [l, { agree: of(l, k.agree), body: of(l, k.body) }])) as Texts }
 }
 /** 가입하거나 소식 받기를 바꿀 때 동의 기록에 남길 버전 */
 export const termsVersion = async (doc: Doc, check: boolean, db: Db = pool): Promise<string> =>
-  (check && (await one('SELECT version FROM check_terms WHERE doc=$1 ORDER BY id DESC LIMIT 1', [doc], db))?.version) || cfg.termsVersion
+  (check && (await one('SELECT version FROM check_terms WHERE doc=$1 ORDER BY id DESC LIMIT 1', [doc], db))?.version) || first(doc)
+/** 전문가용 약관과 개인정보 동의를 남긴다 */
+export async function agreePro(db: Db, user: string) {
+  for (const doc of PRO) await db.query('INSERT INTO consents (user_id,type,version,granted) VALUES ($1,$2,$3,true)', [user, doc, await termsVersion(doc, true, db)])
+}
+export const agreedPro = async (user: string, db: Db = pool) => Number((await one(`SELECT count(DISTINCT type) n FROM consents WHERE user_id=$1 AND type=ANY($2) AND granted`, [user, PRO], db))!.n) === PRO.length
 /** 고친 글을 화면 문구로 바꿔 준다. final은 초안 안내를 뺀 문서다 */
 export async function termsForBoot() {
   const rows = await q('SELECT DISTINCT ON (doc) doc,draft,texts FROM check_terms ORDER BY doc,id DESC')

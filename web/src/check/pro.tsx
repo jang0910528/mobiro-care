@@ -1,10 +1,11 @@
-import { Banknote, Bell, CalendarClock, CalendarDays, ChevronDown, ChevronRight, CircleX, ClipboardList, Globe, House, IdCard, Landmark, ListChecks, LogOut, MapPin, Monitor, Phone, RotateCcw, Search, ShieldCheck, type LucideIcon } from 'lucide-react'
+import { FileText, Banknote, Bell, CalendarClock, CalendarDays, ChevronDown, ChevronRight, CircleX, ClipboardList, Globe, House, IdCard, Landmark, ListChecks, LogOut, MapPin, Monitor, Phone, RotateCcw, Search, ShieldCheck, type LucideIcon } from 'lucide-react'
 import { StrictMode, useEffect, useLayoutEffect, useRef, useState, type ReactNode, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router'
 import { api, AppProvider, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { LOCALE } from '../../../shared/lang.ts'
 import { Alerts, BellLink, Page } from '../shell.tsx'
+import { Legal } from '../customer/Me.tsx'
 import { usePush } from '../push.tsx'
 import { Btn, Form, Lang, Load, Sheet } from '../ui.tsx'
 import '../style.css'
@@ -134,7 +135,7 @@ function Profile() {
       : <Load q={q}>{({ expert: e, regions, photos }) => { const days = Object.keys(e.hours).length, bank = !e.bank_account ? 'none' : e.bank_confirmed_at ? 'ok' : e.bank_note ? 'rejected' : 'waiting'
         return <><Who e={e} photo={photos.at(-1)?.id} pick={async (photo) => { await api('PUT', '/check/pro/photo', { photo }); q.reload() }} /><Banner e={e} />
           {menu([['/profile/edit', IdCard, 'cp.m_form', t(['needs_info', 'rejected'].includes(e.status) ? 'cp.fix' : 'cp.st_form_d'), false], ['/profile/schedule', CalendarClock, 'cp.st_schedule', regions.length && days ? t('cp.m_regions', { a: regions.length, b: days }) : t('cp.m_unset'), false], ['/profile/bank', Landmark, 'cp.st_bank', bank === 'none' ? t('cp.m_unset') : `${BANKS[e.bank_bin]} ****${e.bank_account.slice(-4)} · ${t(`cp.acct_${bank}`)}`, bank === 'ok']])}</> }}</Load>}</div>
-    <div className="apply"><div className="menu icons pset"><div><Globe size={22} aria-hidden /><span><b>{t('cp.lang')}</b></span><Lang /></div><a href="/"><Monitor size={22} aria-hidden /><span><b>{t('cp.to_customer')}</b></span><ChevronRight size={20} aria-hidden /></a>
+    <div className="apply"><div className="menu icons pset"><div><Globe size={22} aria-hidden /><span><b>{t('cp.lang')}</b></span><Lang /></div><Link to="/legal"><FileText size={22} aria-hidden /><span><b>{t('legal')}</b></span><ChevronRight size={20} aria-hidden /></Link><a href="/"><Monitor size={22} aria-hidden /><span><b>{t('cp.to_customer')}</b></span><ChevronRight size={20} aria-hidden /></a>
       <button type="button" className="out" disabled={busy} onClick={() => leaveSafely(t).then((ok) => ok && run(async () => { await api('POST', '/auth/logout'); await refresh() }))}><LogOut size={22} aria-hidden /><span><b>{t('logout')}</b></span><ChevronRight size={20} aria-hidden /></button></div></div></main></>
 }
 /** 신청서와 프로필 고치기 */
@@ -190,6 +191,7 @@ function Shell() {
     <Route path="/profile/edit" element={<EditProfile />} />
     <Route path="/profile/schedule" element={<Schedule />} />
     <Route path="/profile/bank" element={<BankPage />} />
+    <Route path="/legal" element={<Legal pro />} />
     <Route path="/notifications" element={<Alerts push="expert" />} />
     <Route path="*" element={<Navigate to="/" replace />} />
   </Routes>{!pc && menu}</div>

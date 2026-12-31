@@ -1,8 +1,8 @@
 import { Camera, Check, FileText, Lock, Plus, ShieldCheck, Upload, UserRound, X } from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { ALL_BRANDS, CHECK_EQUIPMENT, EXPERT_MIN_YEARS } from '../../../shared/check.ts'
-import { api, ApiError, fileUrl, upload, useAction, useApp, type Row } from '../lib.tsx'
-import { Btn, Files, Hours, Load, Sheet } from '../ui.tsx'
+import { api, ApiError, fileUrl, upload, useAction, useApi, useApp, type Row } from '../lib.tsx'
+import { Agree, Btn, Files, Hours, Load, Sheet } from '../ui.tsx'
 import { Brand } from './Brand.tsx'
 import { dropDraft, readDraft, saveDraft } from './draft.ts'
 import { useCatalog } from './Home.tsx'
@@ -23,6 +23,8 @@ function Fields({ c, prev, had, hadCerts, apply, done }: { c: Row; prev: Row; ha
   const [v, setV] = useState<Row>(() => ({ intro: '', career_years: '', career: '', certificates: '', notice: '', photo: '', ev: false, not_dealer: false, ...prev, brands: prev.brands ?? [], equipment: prev.equipment ?? [], excluded_classes: prev.excluded_classes ?? [], certs: [], docs: [], ...(first ? readDraft(me!.id).form : {}) }))
   const [bad, setBad] = useState<{ msg: string; fields: string[] }>({ msg: '', fields: [] })
   const [up, setUp] = useState('')
+  // 고객으로 가입한 사람은 전문가용 약관을 신청할 때 처음 본다
+  const asked = useApi<{ agreed: boolean }>(apply ? '/check/pro/agreed' : null), must = apply && asked.data?.agreed === false, [agree, setAgree] = useState<Row>({})
   const [more, setMore] = useState(false)
   const { busy, run } = useAction()
   useEffect(() => { if (first) saveDraft(me!.id, { form: v }) }, [v])
@@ -56,7 +58,7 @@ function Fields({ c, prev, had, hadCerts, apply, done }: { c: Row; prev: Row; ha
       try {
         const body = { ...v, career_years: Number(v.career_years), photo: v.photo || null, certs: v.certs.map((x: Row) => x.id), docs: v.docs.map((x: Row) => x.id) }
         const { schedule, bank } = first ? readDraft(me!.id) : {}
-        await (apply ? api('POST', '/check/pro/apply', { ...body, schedule, bank }) : api('PUT', '/check/pro/profile', body))
+        await (apply ? api('POST', '/check/pro/apply', { ...body, schedule, bank, ...(must && { agree: true }) }) : api('PUT', '/check/pro/profile', body))
         if (first) dropDraft(me!.id)
         done()
       } catch (err) {
@@ -103,6 +105,7 @@ function Fields({ c, prev, had, hadCerts, apply, done }: { c: Row; prev: Row; ha
         {field('notice', t('cp.notice'), <textarea {...at('notice')} rows={2} maxLength={1000} />)}
         <label className="check"><input type="checkbox" checked={v.not_dealer} required onChange={(e) => set('not_dealer', e.target.checked)} /><span>{t('cp.not_dealer')}</span></label>
       </article>
+      {must && <article><Agree docs={['pro_terms', 'pro_privacy'].map((k) => ({ k, doc: k, req: true, label: t(`consent.s_${k}`) }))} v={agree} put={(o) => setAgree((x) => ({ ...x, ...o }))} /></article>}
       {bad.msg && <p className="error" role="alert">{bad.msg}</p>}
       <Btn type="submit" className="wide" busy={busy} disabled={!!up}>{t(apply ? 'cp.send' : 'save')}</Btn>
     </form>

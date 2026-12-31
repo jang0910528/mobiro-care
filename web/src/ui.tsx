@@ -80,8 +80,6 @@ export function Form({ fields, init = {}, submit, onSubmit, children, foot }: { 
   const id = useId()
   const set = (k: string, x: any) => setV((o) => ({ ...o, [k]: x }))
   const shown = fields.filter((f) => !f.show || f.show(v)), docs = shown.filter((f) => f.doc)
-  const isDraft = useDraft()
-  const [doc, setDoc] = useState('')
   const send = (e: React.FormEvent) => {
     e.preventDefault()
     setBad(null)
@@ -134,17 +132,13 @@ export function Form({ fields, init = {}, submit, onSubmit, children, foot }: { 
   return (
     <form className="form" onSubmit={send}>
       {shown.map((f) => f.view ? <div key={f.k}>{f.view(v)}</div> : f.type === 'check'
-        ? f.doc ? f === docs[0] && <div key={f.k} className="agree" role="group" aria-label={t('consent.h')}><h3>{t('consent.h')}</h3>
-            <label className="check all"><input type="checkbox" checked={docs.every((d) => v[d.k])} onChange={(e) => { const on = e.target.checked; setV((o) => ({ ...o, ...Object.fromEntries(docs.map((d) => [d.k, on])) })) }} /><span><b>{t('consent.all')}</b> <small>{t('consent.all_d')}</small></span></label>
-            {docs.map((d) => <div key={d.k}><label className="check"><input type="checkbox" checked={v[d.k]} required={d.req} onChange={(e) => set(d.k, e.target.checked)} /><span><b className={d.req ? 'must' : ''}>{t(d.req ? 'consent.req' : 'consent.opt')}</b> {d.label}</span></label><button type="button" className="see" aria-label={`${t('legal.' + d.doc)} ${t('consent.see')}`} onClick={() => setDoc(d.doc!)}><ChevronRight size={22} aria-hidden /></button></div>)}
-            <p>{t('consent.opt_note')}</p></div>
+        ? f.doc ? f === docs[0] && <Agree key={f.k} docs={docs} v={v} put={(o) => setV((x) => ({ ...x, ...o }))} />
         : <label key={f.k} className="check"><input type="checkbox" checked={v[f.k]} required={f.req} onChange={(e) => set(f.k, e.target.checked)} /><span>{f.label}{f.hint && <small>{f.hint}</small>}</span></label>
         : <div key={f.k} className={'field' + (f.half ? ' half' : '') + (bad?.fields.includes(f.k) ? ' bad' : '')}><label htmlFor={id + f.k}>{f.label}{f.req && <span className="req" aria-hidden> *</span>}</label>{f.icon ? <span className="withicon">{f.icon}{input(f)}</span> : input(f)}{f.hint && <small id={id + f.k + 'h'}>{f.hint}</small>}</div>)}
       {children?.(v, set)}
       {bad?.msg && <p className="error" role="alert">{bad.msg}</p>}
       {foot}
       <Btn type="submit" busy={busy} disabled={!!uploading} className="wide">{submit}</Btn>
-      {doc && <Sheet title={t('legal.' + doc)} onClose={() => setDoc('')}><LegalText body={t(`ck.legal_${doc}_body`)} draft={isDraft(doc)} /><Btn className="wide" onClick={() => setDoc('')}>{t('close')}</Btn></Sheet>}
     </form>
   )
 }
@@ -161,7 +155,18 @@ export function Files({ list }: { list: Row[] }) {
 
 /* ── 로그인·가입: 세 화면이 함께 쓴다 ── */
 /** 가입할 때 늘 받는 것: 쓸 언어와 약관 동의. docs면 전체 선택과 약관마다 보기 버튼이 붙는다(CHECK) */
-export const joinFields = (t: (k: string) => string, docs = false): F[] => [{ k: 'lang', label: t('f.lang'), type: 'select', req: true, opts: langsOf(docs ? 'check' : undefined).map((l): [string, string] => [l, LANG_NAME[l]]), icon: docs && <Globe size={22} aria-hidden /> }, ...(['terms', 'privacy', 'marketing'] as const).map((k): F => ({ k, type: 'check', req: k !== 'marketing', label: t((docs ? 'consent.s_' : 'consent.') + k), doc: docs ? k : undefined }))]
+type AgreeDoc = { k: string; label?: ReactNode; req?: boolean; doc?: string }
+/** 약관 동의 칸: 전체 동의, 항목마다 [보기] */
+export function Agree({ docs, v, put }: { docs: AgreeDoc[]; v: Row; put: (o: Row) => void }) {
+  const { t } = useApp(), isDraft = useDraft(), [doc, setDoc] = useState(''), opt = docs.some((d) => !d.req)
+  return <div className="agree" role="group" aria-label={t('consent.h')}><h3>{t('consent.h')}</h3>
+    <label className="check all"><input type="checkbox" checked={docs.every((d) => v[d.k])} onChange={(e) => put(Object.fromEntries(docs.map((d) => [d.k, e.target.checked])))} /><span><b>{t('consent.all')}</b>{opt && <> <small>{t('consent.all_d')}</small></>}</span></label>
+    {docs.map((d) => <div key={d.k}><label className="check"><input type="checkbox" checked={!!v[d.k]} required={d.req} onChange={(e) => put({ [d.k]: e.target.checked })} /><span><b className={d.req ? 'must' : ''}>{t(d.req ? 'consent.req' : 'consent.opt')}</b> {d.label}</span></label><button type="button" className="see" aria-label={`${t('legal.' + d.doc)} ${t('consent.see')}`} onClick={() => setDoc(d.doc!)}><ChevronRight size={22} aria-hidden /></button></div>)}
+    {opt && <p>{t('consent.opt_note')}</p>}
+    {doc && <Sheet title={t('legal.' + doc)} onClose={() => setDoc('')}><LegalText body={t(`ck.legal_${doc}_body`)} draft={isDraft(doc)} /><Btn className="wide" onClick={() => setDoc('')}>{t('close')}</Btn></Sheet>}</div>
+}
+/** docs는 CHECK의 약관 동의 칸을 쓴다는 뜻이고, 'pro'면 전문가용 글을 보인다 */
+export const joinFields = (t: (k: string) => string, docs: boolean | 'pro' = false): F[] => { const nameOf = (k: string) => (docs === 'pro' && k !== 'marketing' ? 'pro_' : '') + k; return [{ k: 'lang', label: t('f.lang'), type: 'select', req: true, opts: langsOf(docs ? 'check' : undefined).map((l): [string, string] => [l, LANG_NAME[l]]), icon: docs && <Globe size={22} aria-hidden /> }, ...(['terms', 'privacy', 'marketing'] as const).map((k): F => ({ k, type: 'check', req: k !== 'marketing', label: t((docs ? 'consent.s_' : 'consent.') + nameOf(k)), doc: docs ? nameOf(k) : undefined }))] }
 export function Login({ done, emailOnly, legal }: { done?: () => void; emailOnly?: boolean; legal?: string }) {
   const { t, lang, boot, refresh } = useApp()
   const [step, setStep] = useState<Row>({ s: emailOnly ? 'email' : 'phone' })
