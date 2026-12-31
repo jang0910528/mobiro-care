@@ -6,7 +6,7 @@ import { H, secure, Table } from './ui.tsx'
 import { AiPanel, ConsultAdmin, Stats } from './more.tsx'
 import { Checklists, Quality, Reviews, Storage } from './quality.tsx'
 import { PayBox, Payouts } from './payouts.tsx'
-import { carTitle } from '../../../shared/check.ts'
+import { ALL_BRANDS, carTitle } from '../../../shared/check.ts'
 import { BODIES } from '../../../shared/showroom.ts'
 import { Showrooms } from './showrooms.tsx'
 import { ModelEdit } from './model3d.tsx'
@@ -45,7 +45,7 @@ function Expert({ id, close, reload }: { id: string; close: () => void; reload: 
   const q = useApi(`/admin/check/experts/${id}`)
   return <Sheet title={t('cka.expert')} onClose={close}><Load q={q}>{({ expert: e, regions, certs, docs, photos, history }) => <>
     <h3>{e.name}</h3><Status s={e.status} ns="ss" />{e.review_note && <blockquote>{e.review_note}</blockquote>}
-    <Info rows={[['f.phone', e.phone && <a href={`tel:${e.phone}`}>{e.phone}</a>], ['cp.years', e.career_years], ['cp.career', <span className="pre">{e.career}</span>], ['cp.certs', e.certificates && <span className="pre">{e.certificates}</span>], ['cp.intro', <span className="pre">{e.intro}</span>], ['cp.notice', e.notice], ['ck.brands', e.brands.join(', ')], ['ck.equipment', e.equipment.map((x: string) => t(`eq.${x}`)).join(', ')], ['cp.ev', t(e.ev ? 'yes' : 'no')], ['cp.bank', e.bank_account ? <Link className="link" to="/check/payouts">{t('cpo.title')}</Link> : e.bank_info], ['ck.travel', regions.map((r: Row) => `${L(r, 'name')} ${money(r.travel_fee)}`).join(', ')]]} />
+    <Info rows={[['f.phone', e.phone && <a href={`tel:${e.phone}`}>{e.phone}</a>], ['cp.years', e.career_years], ['cp.career', <span className="pre">{e.career}</span>], ['cp.certs', e.certificates && <span className="pre">{e.certificates}</span>], ['cp.intro', <span className="pre">{e.intro}</span>], ['cp.notice', e.notice], ['ck.brands', e.brands.map((b: string) => b === ALL_BRANDS ? t('ck.all_brands') : b).join(', ')], ['ck.equipment', e.equipment.map((x: string) => t(`eq.${x}`)).join(', ')], ['cp.ev', t(e.ev ? 'yes' : 'no')], ['cp.bank', e.bank_account ? <Link className="link" to="/check/payouts">{t('cpo.title')}</Link> : e.bank_info], ['ck.travel', regions.map((r: Row) => `${L(r, 'name')} ${money(r.travel_fee)}`).join(', ')]]} />
     <h3>{t('cp.cert_file')}</h3>{certs.length ? <Files list={certs} /> : <p className="muted">{t('none')}</p>}<h3>{t('cp.docs')}</h3>{docs.length ? <Files list={docs} /> : <p className="muted">{t('none')}</p>}{photos.length > 0 && <><h3>{t('cp.photo')}</h3><Files list={photos} /></>}
     <h3>{t('shop.review')}</h3><Form submit={t('save')} init={{ status: e.status === 'approved' ? '' : 'approved' }} fields={[{ k: 'status', label: t('f.status'), type: 'select', req: true, opts: ['reviewing', 'approved', 'needs_info', 'rejected', 'suspended'].filter((x) => x !== e.status).map((x) => [x, t('ss.' + x)]) }, { k: 'note', label: t('shop.note'), type: 'area', hint: t('shop.note_hint') }]} onSubmit={async (v) => { await api('POST', `/admin/check/experts/${id}`, v); toast(t('ok.saved')); close(); reload() }} />
     <h3>{t('history')}</h3><ul className="plain">{history.map((h: Row, i: number) => <li key={i}>{date(h.at, { time: true })} {h.actor} {typeof h.detail.after === 'string' ? t('ss.' + h.detail.after) : t('cka.edited')} {h.detail.note}</li>)}</ul></>}</Load></Sheet>

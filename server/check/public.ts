@@ -32,8 +32,8 @@ export default async function (app: FastifyInstance) {
       const rows = await q(`SELECT ${CARD},${STATS},${REGIONS},x.travel_fee,e.hours,e.closed_dates FROM check_experts e JOIN users u ON u.id=e.user_id LEFT JOIN check_expert_regions x ON x.expert_id=e.id AND x.region_id=$1
         WHERE ${LIVE_EXPERT} AND ($1::int IS NULL OR x.region_id IS NOT NULL) AND EXISTS (SELECT 1 FROM check_expert_regions r WHERE r.expert_id=e.id)
           AND ($2::text IS NULL OR NOT $2=ANY(e.excluded_classes)) AND (NOT $3::bool OR e.ev)
-          AND ($5::text IS NULL OR EXISTS (SELECT 1 FROM unnest(e.brands) b WHERE regexp_replace(lower(b),'[^a-z0-9]','','g')=regexp_replace(lower($5),'[^a-z0-9]','','g')))
-        ORDER BY ${{ recommended: `EXISTS (SELECT 1 FROM unnest(e.brands) b WHERE lower(b)=lower($4)) DESC, ${RATING}, ${RECENT}, e.career_years DESC, e.approved_at`, career: '($4::text IS NULL), e.career_years DESC, e.approved_at', new: '($4::text IS NULL), e.approved_at DESC' }[f.sort]} LIMIT 100`,
+          AND ($5::text IS NULL OR '*'=ANY(e.brands) OR EXISTS (SELECT 1 FROM unnest(e.brands) b WHERE regexp_replace(lower(b),'[^a-z0-9]','','g')=regexp_replace(lower($5),'[^a-z0-9]','','g')))
+        ORDER BY ${{ recommended: `EXISTS (SELECT 1 FROM unnest(e.brands) b WHERE lower(b)=lower($4)) DESC, ($4::text IS NOT NULL AND '*'=ANY(e.brands)) DESC, ${RATING}, ${RECENT}, e.career_years DESC, e.approved_at`, career: '($4::text IS NULL), e.career_years DESC, e.approved_at', new: '($4::text IS NULL), e.approved_at DESC' }[f.sort]} LIMIT 100`,
         [region ?? null, m?.class ?? null, f.ev === '1' || !!m?.ev, m?.make ?? null, f.make || null])
       const experts = []
       for (const { hours, closed_dates, ...e } of rows) {

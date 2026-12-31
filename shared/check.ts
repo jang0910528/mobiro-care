@@ -1,5 +1,7 @@
 // MOBIRO CHECK 규칙. 서버가 판정하고 화면은 표시용으로만 참조한다.
 export type CheckStatus = 'requested' | 'accepted' | 'confirmed' | 'inspecting' | 'reporting' | 'completed' | 'cancelled' | 'no_show' | 'disputed'
+/** 전문가의 제조사 목록에 이것만 있으면 전 브랜드를 본다. 나중에 늘어난 제조사도 들어간다 */
+export const ALL_BRANDS = '*'
 export type CheckActor = 'customer' | 'expert' | 'admin' | 'system'
 
 const T: Record<CheckStatus, Partial<Record<CheckStatus, CheckActor[]>>> = {

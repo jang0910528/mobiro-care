@@ -1,6 +1,6 @@
 import { Camera, Check, FileText, Lock, Plus, ShieldCheck, Upload, UserRound, X } from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
-import { CHECK_EQUIPMENT, EXPERT_MIN_YEARS } from '../../../shared/check.ts'
+import { ALL_BRANDS, CHECK_EQUIPMENT, EXPERT_MIN_YEARS } from '../../../shared/check.ts'
 import { api, ApiError, fileUrl, upload, useAction, useApp, type Row } from '../lib.tsx'
 import { Btn, Files, Hours, Load, Sheet } from '../ui.tsx'
 import { Brand } from './Brand.tsx'
@@ -33,8 +33,10 @@ function Fields({ c, prev, had, hadCerts, apply, done }: { c: Row; prev: Row; ha
   // 목록이 생기기 전에 직접 적은 이름도 대소문자만 다르면 같은 제조사로 본다
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
   const has = (m: string) => v.brands.some((b: string) => same(b, m))
+  // 전 브랜드와 낱개는 함께 고르지 않는다
+  const all = v.brands.includes(ALL_BRANDS), every = <Chip key={ALL_BRANDS} label={<Brand name={ALL_BRANDS} />} on={all} flip={() => set('brands', all ? [] : [ALL_BRANDS])} />
   const lead = ['Toyota', 'Hyundai', 'VinFast'].filter((m) => makes.includes(m))
-  const brand = (m: string) => <Chip key={m} label={<Brand name={m} />} on={has(m)} flip={() => set('brands', has(m) ? v.brands.filter((b: string) => !same(b, m)) : [...v.brands, m])} />
+  const brand = (m: string) => <Chip key={m} label={<Brand name={m} />} on={has(m)} flip={() => set('brands', has(m) ? v.brands.filter((b: string) => !same(b, m)) : [...(all ? [] : v.brands), m])} />
 
   const pick = async (k: 'certs' | 'docs' | 'photo', files: FileList | null) => {
     if (!files?.length) return
@@ -65,6 +67,8 @@ function Fields({ c, prev, had, hadCerts, apply, done }: { c: Row; prev: Row; ha
   }
   const at = (k: string) => ({ id: id + k, value: v[k], 'aria-invalid': bad.fields.includes(k) || undefined, onChange: (e: React.ChangeEvent<any>) => set(k, e.target.value) })
   const field = (k: string, label: string, input: ReactNode, o: { req?: boolean; hint?: string; row?: boolean } = {}) => <div className={'field' + (o.row ? ' arow' : '') + (bad.fields.includes(k) ? ' bad' : '')}><label htmlFor={id + k}>{label}{o.req && <span className="req" aria-hidden> *</span>}</label>{input}{o.hint && <small id={id + k + 'h'}>{o.hint}</small>}</div>
+  // 같은 글을 뒤에 깔아 칸의 높이를 정한다. 아이폰은 field-sizing을 몰라 예시와 긴 글이 잘린다
+  const grow = (k: string, ph: string, input: ReactNode) => <span className="grow" data-text={(v[k] || ph) + ' '}>{input}</span>
   const choices = (k: string, label: ReactNode, hint: string, list: ReactNode) => <div className="field"><span className="label" id={id + k}>{label}</span>{hint && <small>{hint}</small>}<div className="chips" role="group" aria-labelledby={id + k}>{list}</div></div>
   const files = (k: 'certs' | 'docs', label: ReactNode, hint: string, add: string, old: Row[], req: boolean) => <div className={'field' + (bad.fields.includes(k) ? ' bad' : '')}>
     <span className="label"><span>{label}{req && <span className="req" aria-hidden> *</span>}</span><span className="abadge grey"><Lock size={15} aria-hidden />{t('cp.docs_only')}</span></span>
@@ -85,14 +89,14 @@ function Fields({ c, prev, had, hadCerts, apply, done }: { c: Row; prev: Row; ha
       <article>
         <h2>{t('cp.g_career')}</h2>
         {field('career_years', t('cp.years'), <span className="ayears"><input {...at('career_years')} type="number" inputMode="numeric" step="1" min={EXPERT_MIN_YEARS} max={70} required /><span aria-hidden>{t('cp.year_unit')}</span></span>, { req: true, row: true })}
-        {field('career', t('cp.career'), <textarea {...at('career')} className="one" rows={1} required minLength={2} maxLength={2000} placeholder={t('cp.career_hint')} />, { req: true, row: true })}
-        {field('certificates', t('cp.certs'), <textarea {...at('certificates')} className="one" rows={1} required={apply} minLength={apply ? 2 : undefined} maxLength={1000} placeholder={t('cp.certs_ph')} />, { req: apply, row: true })}
+        {field('career', t('cp.career'), grow('career', t('cp.career_hint'), <textarea {...at('career')} rows={1} required minLength={2} maxLength={2000} placeholder={t('cp.career_hint')} />), { req: true, row: true })}
+        {field('certificates', t('cp.certs'), grow('certificates', t('cp.certs_ph'), <textarea {...at('certificates')} rows={1} required={apply} minLength={apply ? 2 : undefined} maxLength={1000} placeholder={t('cp.certs_ph')} />), { req: apply, row: true })}
         {files('certs', t('cp.cert_file'), t('cp.cert_hint'), t('cp.cert_add'), hadCerts, apply)}
         {files('docs', <>{t('cp.docs')} <span className="amany">({t('cp.optional')})</span></>, t('cp.docs_hint'), t('cp.docs_add'), had, false)}
       </article>
       <article>
         <h2>{t('cp.g_tools')}</h2>
-        {choices('b', <>{t('cp.brands')} {many}</>, '', <>{[...lead, ...v.brands.filter((b: string) => !lead.some((m) => same(m, b)))].map(brand)}<button type="button" className="chip more" onClick={() => setMore(true)}><Plus size={18} aria-hidden />{t('add')}</button></>)}
+        {choices('b', <>{t('cp.brands')} {many}</>, '', <>{every}{[...lead, ...v.brands.filter((b: string) => b !== ALL_BRANDS && !lead.some((m) => same(m, b)))].map(brand)}<button type="button" className="chip more" onClick={() => setMore(true)}><Plus size={18} aria-hidden />{t('add')}</button></>)}
         {choices('equipment', <>{t('cp.tools')} {many}</>, '', CHECK_EQUIPMENT.map((x) => <Chip key={x} label={t('eq.' + x)} on={v.equipment.includes(x)} flip={() => flip('equipment', x)} />))}
         {choices('excluded_classes', t('cp.excluded'), t('cp.excluded_hint'), c.classes.map((x: Row) => <Chip key={x.code} label={L(x, 'name')} on={v.excluded_classes.includes(x.code)} flip={() => flip('excluded_classes', x.code)} />))}
         <label className="aswitch"><b>{t('cp.ev')}</b><input type="checkbox" role="switch" checked={v.ev} onChange={(e) => set('ev', e.target.checked)} /></label>
@@ -102,7 +106,7 @@ function Fields({ c, prev, had, hadCerts, apply, done }: { c: Row; prev: Row; ha
       {bad.msg && <p className="error" role="alert">{bad.msg}</p>}
       <Btn type="submit" className="wide" busy={busy} disabled={!!up}>{t(apply ? 'cp.send' : 'save')}</Btn>
     </form>
-    {more && <Sheet title={t('cp.brands')} onClose={() => setMore(false)}><div className="aform"><div className="chips">{makes.map(brand)}</div><Btn onClick={() => setMore(false)}>{t('cp.brands_done')}</Btn></div></Sheet>}
+    {more && <Sheet title={t('cp.brands')} onClose={() => setMore(false)}><div className="aform"><div className="chips">{every}{makes.map(brand)}</div><Btn onClick={() => setMore(false)}>{t('cp.brands_done')}</Btn></div></Sheet>}
   </>
 }
 export const ApplyHow = () => { const { t } = useApp(); return <div className="ahow"><ShieldCheck size={34} aria-hidden /><p><b>{t('cp.how')}</b><span>{t('cp.how2')}</span></p></div> }

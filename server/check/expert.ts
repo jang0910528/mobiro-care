@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { CHECK_ROW, checkEvents, lockCheck, moveCheck, refundFor, viewFor } from './bookings.ts'
-import { CHECK_ACTIVE, CHECK_CLASSES, CHECK_EQUIPMENT, CHECK_TZ, EXPERT_MIN_YEARS } from '../../shared/check.ts'
+import { ALL_BRANDS, CHECK_ACTIVE, CHECK_CLASSES, CHECK_EQUIPMENT, CHECK_TZ, EXPERT_MIN_YEARS } from '../../shared/check.ts'
 import { addDays, audit, fail, localToUtc, must, one, pool, q, track, tx, type Db, type Row } from '../core.ts'
 import { attach, fileIds, filesOf } from '../files.ts'
 import { afterOf } from './after.ts'
@@ -11,7 +11,7 @@ import { day, idOf, money, need, regionFor, text, uuid } from '../http.ts'
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 const profile = z.object({
   intro: text(1000, 5), notice: text(1000).default(''), career_years: z.number().int().min(EXPERT_MIN_YEARS).max(70), career: text(2000, 2), certificates: text(1000).default(''),
-  brands: z.array(text(40, 1)).max(40).default([]), equipment: z.array(z.enum(CHECK_EQUIPMENT)).max(20).default([]), excluded_classes: z.array(z.enum(CHECK_CLASSES)).max(4).default([]),
+  brands: z.array(text(40, 1)).max(40).default([]).transform((b) => b.includes(ALL_BRANDS) ? [ALL_BRANDS] : b), equipment: z.array(z.enum(CHECK_EQUIPMENT)).max(20).default([]), excluded_classes: z.array(z.enum(CHECK_CLASSES)).max(4).default([]),
   ev: z.boolean().default(false), not_dealer: z.literal(true),
 })
 const schedule = z.object({

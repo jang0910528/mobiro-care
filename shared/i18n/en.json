@@ -660,7 +660,7 @@
  "cp.intro_hint": "Don't include phone numbers or messenger addresses.",
  "cp.years": "Repair experience",
  "cp.career": "Workplaces and duties",
- "cp.career_hint": "e.g. Technician, Toyota service center (2015–2023)",
+ "cp.career_hint": "e.g. Toyota mechanic (2015–2023)",
  "cp.certs": "Name of certificate",
  "cp.docs": "Proof of education or work",
  "cp.docs_hint": "If you have a diploma or proof of employment, please attach it too.",
@@ -1404,5 +1404,6 @@
  "cv.home_d": "Written by customers whose inspection is complete.",
  "cv.year": "{y} model",
  "cv.none": "No reviews yet.",
- "nt.check_review_ask": "How was inspection {code}? Leave an honest review to help the next customer."
+ "nt.check_review_ask": "How was inspection {code}? Leave an honest review to help the next customer.",
+ "ck.all_brands": "All makes"
 }

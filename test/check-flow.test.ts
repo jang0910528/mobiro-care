@@ -178,6 +178,12 @@ describe('가격과 전문가 찾기', () => {
     // 제조사는 그 차를 주로 본다고 적은 전문가만 남긴다. 띄어쓰기와 기호는 따지지 않는다
     const benz = await expert(adm, { brands: ['mercedes benz'] })
     assert.deepEqual(await find('make=Mercedes-Benz'), [benz.expertId])
+    // 전 브랜드를 고른 전문가는 어떤 제조사로 찾아도 나온다. 그 제조사를 직접 고른 전문가가 앞이다
+    const every = await expert(adm, { brands: ['Kia', '*', 'Honda'], career_years: 40 })
+    assert.deepEqual((await new Client().get(`/check/experts/${every.expertId}`)).json.expert.brands, ['*'])
+    assert.deepEqual(await find('make=Mercedes-Benz'), [every.expertId, benz.expertId].sort((a) => a === every.expertId ? -1 : 1))
+    const some = await find(`model=${vios}&region=5`)
+    assert.ok(some.indexOf(toyota.expertId) < some.indexOf(every.expertId) && some.indexOf(every.expertId) < some.indexOf(honda.expertId))
     const hondas = await find('make=Honda&region=5')
     assert.ok(hondas.includes(honda.expertId) && !hondas.includes(toyota.expertId))
     assert.deepEqual((await new Client().get(`/check/experts?region=${hn}`)).json.experts[0].regions.map((x: any) => x.city), ['HN'])

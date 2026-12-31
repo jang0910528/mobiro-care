@@ -1284,7 +1284,7 @@
  "cp.intro_hint": "Không ghi số điện thoại hoặc tài khoản nhắn tin.",
  "cp.years": "Số năm kinh nghiệm",
  "cp.career": "Nơi làm việc và công việc",
- "cp.career_hint": "Ví dụ: Kỹ thuật viên trung tâm Toyota (2015–2023)",
+ "cp.career_hint": "Ví dụ: Thợ máy Toyota (2015–2023)",
  "cp.certs": "Tên chứng chỉ",
  "cp.docs": "Bằng cấp, xác nhận công tác",
  "cp.docs_hint": "Nếu có, hãy gửi thêm bằng tốt nghiệp hoặc giấy xác nhận công tác.",
@@ -2575,5 +2575,6 @@
  "cv.home_d": "Đánh giá do khách hàng đã kiểm tra xe tự viết.",
  "cv.year": "Đời {y}",
  "cv.none": "Chưa có đánh giá nào.",
- "nt.check_review_ask": "Lần kiểm tra {code} thế nào? Hãy để lại đánh giá thật lòng cho những khách hàng sau."
+ "nt.check_review_ask": "Lần kiểm tra {code} thế nào? Hãy để lại đánh giá thật lòng cho những khách hàng sau.",
+ "ck.all_brands": "Tất cả các hãng"
 }
