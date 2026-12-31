@@ -193,7 +193,7 @@ try {
     await n.getByRole('button', { name: '추가', exact: true }).click(); need(await n.locator('.sheet .chip').count() > 25, '차종 목록의 제조사가 나오지 않음'); await n.locator('.sheet').getByRole('button', { name: 'Kia' }).click(); await check(n, 'e1-brands'); await n.getByRole('button', { name: '선택 완료' }).click()
     need(await n.locator('.aform').getByRole('button', { name: 'Kia', pressed: true }).count() === 1, '고른 제조사가 표시되지 않음')
     await n.getByRole('button', { name: '도장 두께 측정기' }).click(); await n.getByRole('switch', { name: '전기차 검수 가능' }).check(); await n.getByLabel(/딜러로 일하지/).check()
-    await n.getByRole('button', { name: '심사 신청하기' }).click(); await n.getByText('정비 자격증을 올려 주세요').waitFor()
+    await n.getByRole('button', { name: '심사 신청하기' }).click(); await n.getByText('정비 자격증 또는 경력증명서를 올려 주세요').waitFor()
     await n.locator('input[type=file][multiple]').first().setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') })
     await n.locator('.thumb').waitFor(); await check(n, 'e1-filled', true); await n.getByRole('button', { name: '심사 신청하기' }).click()
     await n.getByText('승인을 기다리고 있어요').waitFor(); need(await n.locator('.pwait [aria-current=step]').innerText() === '신청서 접수' && !await n.locator('.phero').count(), '승인 전에 홈이 나옴'); await n.getByText('전문가 신청 정보가 없습니다').waitFor({ state: 'detached', timeout: 3000 }); await check(n, 'e2-applied', true); need(!await n.getByText('활동 지역과 시간을 등록해야').count(), '함께 낸 지역이 저장되지 않음')

@@ -66,7 +66,7 @@ function Fields({ c, prev, had, hadCerts, apply, done }: { c: Row; prev: Row; ha
     })
   }
   const at = (k: string) => ({ id: id + k, value: v[k], 'aria-invalid': bad.fields.includes(k) || undefined, onChange: (e: React.ChangeEvent<any>) => set(k, e.target.value) })
-  const field = (k: string, label: string, input: ReactNode, o: { req?: boolean; hint?: string; row?: boolean } = {}) => <div className={'field' + (o.row ? ' arow' : '') + (bad.fields.includes(k) ? ' bad' : '')}><label htmlFor={id + k}>{label}{o.req && <span className="req" aria-hidden> *</span>}</label>{input}{o.hint && <small id={id + k + 'h'}>{o.hint}</small>}</div>
+  const field = (k: string, label: ReactNode, input: ReactNode, o: { req?: boolean; hint?: string; row?: boolean } = {}) => <div className={'field' + (o.row ? ' arow' : '') + (bad.fields.includes(k) ? ' bad' : '')}><label htmlFor={id + k}>{label}{o.req && <span className="req" aria-hidden> *</span>}</label>{input}{o.hint && <small id={id + k + 'h'}>{o.hint}</small>}</div>
   // 같은 글을 뒤에 깔아 칸의 높이를 정한다. 아이폰은 field-sizing을 몰라 예시와 긴 글이 잘린다
   const grow = (k: string, ph: string, input: ReactNode) => <span className="grow" data-text={(v[k] || ph) + ' '}>{input}</span>
   const choices = (k: string, label: ReactNode, hint: string, list: ReactNode) => <div className="field"><span className="label" id={id + k}>{label}</span>{hint && <small>{hint}</small>}<div className="chips" role="group" aria-labelledby={id + k}>{list}</div></div>
@@ -90,7 +90,7 @@ function Fields({ c, prev, had, hadCerts, apply, done }: { c: Row; prev: Row; ha
         <h2>{t('cp.g_career')}</h2>
         {field('career_years', t('cp.years'), <span className="ayears"><input {...at('career_years')} type="number" inputMode="numeric" step="1" min={EXPERT_MIN_YEARS} max={70} required /><span aria-hidden>{t('cp.year_unit')}</span></span>, { req: true, row: true })}
         {field('career', t('cp.career'), grow('career', t('cp.career_hint'), <textarea {...at('career')} rows={1} required minLength={2} maxLength={2000} placeholder={t('cp.career_hint')} />), { req: true, row: true })}
-        {field('certificates', t('cp.certs'), grow('certificates', t('cp.certs_ph'), <textarea {...at('certificates')} rows={1} required={apply} minLength={apply ? 2 : undefined} maxLength={1000} placeholder={t('cp.certs_ph')} />), { req: apply, row: true })}
+        {field('certificates', <>{t('cp.certs')} <span className="amany">({t('cp.optional')})</span></>, grow('certificates', t('cp.certs_ph'), <textarea {...at('certificates')} rows={1} maxLength={1000} placeholder={t('cp.certs_ph')} />), { row: true })}
         {files('certs', t('cp.cert_file'), t('cp.cert_hint'), t('cp.cert_add'), hadCerts, apply)}
         {files('docs', <>{t('cp.docs')} <span className="amany">({t('cp.optional')})</span></>, t('cp.docs_hint'), t('cp.docs_add'), had, false)}
       </article>

@@ -77,11 +77,10 @@ describe('전문가 가입과 심사', () => {
     const c = await customer('Lê Minh')
     err(await c.get('/check/pro/profile'), 404, 'no_expert')
     const doc = (await c.upload('expert_cert', await png())).json.id
-    // 정비 자격증이 없으면 다른 서류가 있어도 신청할 수 없고, 다른 서류를 자격증으로 낼 수도 없다
+    // 정비 자격증이나 경력증명서가 없으면 다른 서류가 있어도 신청할 수 없고, 다른 서류를 자격증으로 낼 수도 없다
     const other = (await c.upload('expert_doc', await png())).json.id
     err(await c.post('/check/pro/apply', { ...expertProfile, docs: [other] }), 400, 'cert_required')
     err(await c.post('/check/pro/apply', { ...expertProfile, certs: [other] }), 400, 'invalid_file')
-    err(await c.post('/check/pro/apply', { ...expertProfile, certs: [doc], certificates: '' }), 400, 'invalid_input')
     err(await c.post('/check/pro/apply', { ...expertProfile, certs: [doc], career_years: 2 }), 400, 'invalid_input')
     err(await c.post('/check/pro/apply', { ...expertProfile, certs: [doc], not_dealer: false }), 400, 'invalid_input')
     // 지역·시간·계좌를 함께 내고, 하나라도 틀리면 신청 전체가 저장되지 않는다
@@ -159,6 +158,10 @@ describe('가격과 전문가 찾기', () => {
     const cat = (await new Client().get('/check/catalog')).json
     assert.equal(cat.classes.find((c: any) => c.code === 'small').price, 900_000)
     assert.ok(!cat.models.some((x: any) => x.model === 'Rush'))
+  })
+  it('경력증명서만 있는 사람은 자격증 이름 없이 신청한다', async () => {
+    const adm = await admin(), e = await expert(adm, { certificates: '' })
+    assert.equal((await new Client().get(`/check/experts/${e.expertId}`)).json.expert.certificates, '')
   })
   it('조건에 맞는 승인된 전문가만 찾는다', async () => {
     const adm = await admin()

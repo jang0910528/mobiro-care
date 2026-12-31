@@ -40,7 +40,7 @@ export const expertRegions = (id: string) => q('SELECT r.region_id, r.travel_fee
 export default async function (app: FastifyInstance) {
   app.post('/api/check/pro/apply', async (req) => {
     const u = need(req)
-    const { certs, docs, photo, schedule: plan, bank: account, ...b } = profile.extend({ certificates: text(1000, 2), certs: fileIds, docs: fileIds, photo: uuid.nullish(), schedule: schedule.nullish(), bank: bank.nullish() }).parse(req.body)
+    const { certs, docs, photo, schedule: plan, bank: account, ...b } = profile.extend({ certs: fileIds, docs: fileIds, photo: uuid.nullish(), schedule: schedule.nullish(), bank: bank.nullish() }).parse(req.body)
     const cols = Object.keys(b) as (keyof typeof b)[]
     return tx(async (db) => {
       await db.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE', [u.id])
@@ -51,7 +51,7 @@ export default async function (app: FastifyInstance) {
         : must(await one(`INSERT INTO check_experts (user_id,is_test,${cols.join(',')}) VALUES ($1,$2,${cols.map((_, i) => `$${i + 3}`).join(',')}) RETURNING id`, [u.id, u.is_test, ...cols.map((c) => b[c])], db)).id
       await attach(db, certs, u.id, 'expert_cert', id)
       await attach(db, docs, u.id, 'expert_doc', id)
-      // 정비 자격증은 꼭 있어야 한다. 졸업·근무 증명은 선택
+      // 정비 자격증이나 경력증명서 가운데 하나는 꼭 있어야 한다. 졸업증명서와 기타 서류는 선택
       if (!(await one(`SELECT 1 FROM files WHERE kind='expert_cert' AND ref_id=$1`, [id], db))) fail(400, 'cert_required')
       if (photo) await attach(db, [photo], u.id, 'expert_photo', id)
       if (plan) await saveSchedule(db, id, plan)
