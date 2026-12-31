@@ -16,4 +16,18 @@ export async function setBank(raw: string): Promise<string> {
     return `회사 계좌 등록: ${s.bank} ****${s.account.slice(-4)} ${s.name}`
   })
 }
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) { console.log(await setBank(process.env.CHECK_BANK ?? '')); process.exit(0) }
+/** 예약 받기를 켠다. 배포할 때 CHECK_OPEN=yes를 준 그 한 번만. 관리자 화면과 같은 조건을 지킨다 */
+export async function openCheck(): Promise<string> {
+  return tx(async (db) => {
+    const s = (await one(`SELECT (SELECT value FROM settings WHERE key='check_bank') AS bank, (SELECT count(*)::int FROM check_classes WHERE price IS NOT NULL) AS prices, (SELECT count(*)::int FROM check_experts WHERE status='approved') AS experts`, [], db))!
+    if (!s.bank || !s.prices) throw new Error('예약을 받으려면 입금 계좌와 한 개 이상의 검수비가 필요합니다')
+    await db.query(`UPDATE settings SET value='true', updated_at=now() WHERE key='check_open'`)
+    await audit(db, null, 'settings.check_open', '', { open: true, by: 'deploy' })
+    return `예약 받기를 켰습니다: 검수비 ${s.prices}개, 승인 전문가 ${s.experts}명`
+  })
+}
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  if (process.env.CHECK_BANK) console.log(await setBank(process.env.CHECK_BANK))
+  if (process.env.CHECK_OPEN === 'yes') console.log(await openCheck())
+  process.exit(0)
+}
