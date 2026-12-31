@@ -1,0 +1,19 @@
+/* 현황: 예약, 수납, 환불·취소, 매출 */
+.ksum { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 0 0 18px }
+.ksum > * { display: block; background: #fff; border-radius: 18px; box-shadow: var(--card); padding: 16px 18px; min-width: 0 }
+.ksum .kname { color: #5a6475; font-size: .9375rem } .ksum .kbig { display: block; margin: 2px 0 8px; color: #0b1b45; font-size: 1.5rem; font-weight: 700; line-height: 1.3; letter-spacing: -.02em }
+.ksum dl { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid #edf0f6; font-size: .875rem } .ksum dl div { display: flex; justify-content: space-between; gap: 10px } .ksum dt { color: #5a6475 } .ksum dd { text-align: right; white-space: nowrap } .ksum .due dd { color: var(--bad); font-weight: 600 }
+.kcharts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; margin: 0 0 18px }
+.kchart { background: #fff; border-radius: 18px; box-shadow: var(--card); padding: 16px 18px; min-width: 0 } .kchart h3 { margin: 0 }
+.kread { display: flex; flex-wrap: wrap; gap: 2px 14px; min-height: 44px; margin: 4px 0 8px; color: #3c4557; font-size: .875rem; align-content: flex-start } .kread b { flex: 0 0 100%; font-weight: 500 } .kread span { display: inline-flex; align-items: center; gap: 6px } .kread i { width: 10px; height: 10px; border-radius: 3px; background: var(--c) }
+.kplot { display: flex; align-items: stretch; height: 150px; border-bottom: 1px solid #cfd6e4; background: linear-gradient(#edf0f6, #edf0f6) 0 0/100% 1px no-repeat, linear-gradient(#edf0f6, #edf0f6) 0 50%/100% 1px no-repeat }
+.kplot > div { flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: center; gap: 2px } .kplot > .on { background: rgb(47 93 240 / .08) } .kplot i { flex: 0 1 14px; min-width: 2px; border-radius: 4px 4px 0 0; background: var(--c) }
+.kaxis { display: flex; justify-content: space-between; margin-top: 6px; color: #5a6475; font-size: .8125rem }
+.kpick { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px }
+.kpart { margin-top: 26px }
+@media (max-width: 860px) {
+  .ksum { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px } .ksum > * { padding: 13px 14px } .ksum .kbig { font-size: 1.1875rem } .ksum.full > * { grid-column: 1/-1 } .ksum.full .kbig { font-size: 1.5rem }
+  .kpick { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none } .kpick .chip { flex: none }
+}
+@media (max-width: 359px) { .ksum .kbig { font-size: 1.0625rem } }
+.ksum + .note, .desk.adm > main > .filters + .note { margin-bottom: 14px }

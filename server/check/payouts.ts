@@ -71,6 +71,16 @@ export async function splitBetween(from: Date, to: Date, test: boolean): Promise
   }))
 }
 
+/** 현황: 기간에 끝난 예약에 남은 돈을 전문가 몫과 모비로 몫으로 나눈다. 시험 예약은 정산하지 않지만 나뉘는 금액은 보여 준다 */
+export async function endedBetween(from: Date, to: Date, test: boolean): Promise<{ expert_share: number; mobiro_share: number }> {
+  const out = { expert_share: 0, mobiro_share: 0 }
+  for (const b of await q(`SELECT * FROM (${JOBS} WHERE b.is_test=$3 AND b.status IN ('completed','cancelled','no_show') AND m.paid<>0) z WHERE moved_at>=$1 AND moved_at<$2`, [from, to, test])) {
+    const pay = b.paid_out ?? amountOf(b)
+    out.expert_share += pay; out.mobiro_share += keptOf(b) - pay
+  }
+  return out
+}
+
 /* ── 전문가별 ── */
 const bankState = (e: Row): string => (!e.bank_account ? 'none' : e.bank_confirmed_at ? 'ok' : e.bank_note ? 'rejected' : 'waiting')
 const bankOf = (e: Row) => ({ bin: e.bank_bin, account: e.bank_account, holder: e.bank_holder, bank: BANKS[e.bank_bin] ?? null, state: bankState(e), note: e.bank_note })

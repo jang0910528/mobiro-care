@@ -16,6 +16,8 @@ import { BODIES } from '../../shared/showroom.ts'
 
 const A = ['admin', 'super_admin']
 const filters = z.object({ q: z.string().max(80).default(''), status: z.string().max(200).default('') })
+/** 고객에게 안내하는 회사 계좌. 입금을 등록할 때 미리 채운다 */
+const ourAccount = async (db: Db): Promise<string> => { const b = (await settings(db)).check_bank as Row | null; return b ? `${b.bank} ${b.account} ${b.name}` : '' }
 const like = (s: string) => (s ? `%${s.replace(/[%_\\]/g, '\\$&')}%` : null)
 
 /** 관리자가 처리해야 하는 예약. 건수와 목록이 같은 조건을 쓴다 */
@@ -111,7 +113,7 @@ export default async function (app: FastifyInstance) {
     const u = need(req, ...A)
     const b = must(await one(`${CHECK_ROW} WHERE b.id=$1`, [idOf(req)]))
     await audit(pool, u.id, 'pii.read_check_booking', b.id, {}, req.ip)
-    return { booking: viewFor(b, 'admin'), events: await checkEvents(b.id), money: await moneyOf(pool, b.id), pay: await payOf(pool, b.id), shares: await sharesOf(b.id), ...await afterOf(b.id),
+    return { booking: viewFor(b, 'admin'), events: await checkEvents(b.id), money: await moneyOf(pool, b.id), pay: await payOf(pool, b.id), shares: await sharesOf(b.id), bank: await ourAccount(pool), ...await afterOf(b.id),
       ledger: await q('SELECT l.*, u.name AS actor, EXISTS (SELECT 1 FROM check_ledger r WHERE r.reverses_id=l.id) AS reversed FROM check_ledger l LEFT JOIN users u ON u.id=l.created_by WHERE booking_id=$1 ORDER BY l.id', [b.id]) }
   })
 
@@ -127,9 +129,10 @@ export default async function (app: FastifyInstance) {
   const entry = z.object({ amount: money.min(1), bank_ref: text(80, 3), note: text(300).default('') })
   app.post('/api/admin/check/bookings/:id/payment', async (req) => {
     const u = need(req, ...A)
-    const x = entry.parse(req.body)
+    const x = entry.extend({ account: text(200).optional() }).parse(req.body)
     await tx(async (db) => {
       const b = await lockCheck(db, idOf(req))
+      x.account ||= await ourAccount(db)
       if (b.status === 'requested') fail(409, 'invalid_transition')
       await addLedger(db, b, 'payment', x, u.id)
       await audit(db, u.id, 'check_ledger.payment', b.id, x, req.ip)
@@ -158,14 +161,14 @@ export default async function (app: FastifyInstance) {
   app.post('/api/admin/check/bookings/:id/reverse', async (req) => {
     const u = needElevated(req, ...A)
     // amount를 주면 같은 거래를 올바른 금액으로 다시 등록한다
-    const x = z.object({ ledger_id: z.number().int(), note: text(300, 2), amount: money.min(1).nullish(), bank_ref: text(80, 3).nullish() }).parse(req.body)
+    const x = z.object({ ledger_id: z.number().int(), note: text(300, 2), amount: money.min(1).nullish(), bank_ref: text(80, 3).nullish(), account: text(200).nullish() }).parse(req.body)
     await tx(async (db) => {
       const b = await lockCheck(db, idOf(req))
       const l = must(await one('SELECT * FROM check_ledger WHERE id=$1 AND booking_id=$2 AND reverses_id IS NULL', [x.ledger_id, b.id], db))
       if (l.kind === 'payout') fail(409, 'payout_reverse_only') // 여러 예약을 묶어 보낸 돈이라 묶음째 되돌린다
-      await db.query('INSERT INTO check_ledger (booking_id,kind,amount,bank_ref,reverses_id,note,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7)', [b.id, l.kind, -l.amount, l.bank_ref, l.id, x.note, u.id])
+      await db.query('INSERT INTO check_ledger (booking_id,kind,amount,bank_ref,reverses_id,note,created_by,account) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [b.id, l.kind, -l.amount, l.bank_ref, l.id, x.note, u.id, l.account])
       await db.query('DELETE FROM check_bank_refs WHERE ledger_id=$1', [l.id])
-      if (x.amount) await addLedger(db, b, l.kind, { amount: x.amount, bank_ref: x.bank_ref || l.bank_ref, note: x.note }, u.id)
+      if (x.amount) await addLedger(db, b, l.kind, { amount: x.amount, bank_ref: x.bank_ref || l.bank_ref, note: x.note, account: x.account || l.account }, u.id)
       const net = await netPaid(db, b.id), change = (x.amount ?? 0) - l.amount
       if (net < 0) fail(409, l.kind === 'refund' ? 'refund_exceeds' : 'reverse_refund_first')
       if (b.status === 'accepted') {

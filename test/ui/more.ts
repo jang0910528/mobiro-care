@@ -97,7 +97,7 @@ try {
     const g = await open(390); await g.goto(`${CHECK}/s/${token}`); await has(g, /닫힌 링크입니다/, '관리자가 닫은 링크'); await g.context().close()
   })
   await step('관리자: 통계와 번역, AI 사용을 본다', async () => {
-    await admin('/stats'); await a.getByLabel('시험용만 보기').check(); await a.locator('.stats tbody tr').first().waitFor(); await check(a, 'x11-stats')
+    await admin('/stats'); await a.getByLabel('시험용만 보기').check(); await a.locator('.kplot > div').first().waitFor(); need(await a.locator('.ksum.full > div').count() === 4 && await a.locator('.ksdays tbody tr').count() > 0, '현황이 없음'); await a.locator('.kplot > div').last().hover(); need(await a.locator('.kplot .on').count() === 1, '막대의 값이 안 나옴'); await a.getByRole('button', { name: '최근 90일' }).click(); await a.getByRole('heading', { name: '월별' }).waitFor(); await a.getByRole('button', { name: '최근 30일' }).click(); await a.getByRole('heading', { name: '날짜별' }).waitFor(); await a.locator('.stats tbody tr').first().waitFor(); await check(a, 'x11-stats')
     for (const x of ['model', 'expert']) { await a.getByLabel('묶는 기준').selectOption(x); await a.locator('.stats thead th', { hasText: x === 'model' ? '차종' : '전문가' }).first().waitFor(); await check(a, 'x12-' + x) }
     const [d] = await Promise.all([a.waitForEvent('download'), a.getByRole('link', { name: 'CSV' }).click()]); need(/check-stats-expert/.test(d.suggestedFilename()), 'CSV 이름 ' + d.suggestedFilename())
     await admin('/bookings?q=K-DEMO7'); await a.locator('.grid tbody .link').first().click(); await sheet.getByRole('button', { name: '리포트 보기' }).click(); await a.locator('dialog .next.calm', { hasText: '자동 번역' }).waitFor(); await check(a, 'x13-translation')

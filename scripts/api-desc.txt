@@ -200,6 +200,8 @@ POST /api/check/bookings/:id/shares/:share/renew|공유 링크 다시 발급. �
 DELETE /api/admin/check/bookings/:id/shares/:share|관리자가 공유 링크를 닫는다. 고객에게 알린다
 GET /api/check/shared/:token|공유받은 3D 쇼룸과 리포트. 로그인 필요 없음
 GET /api/check/shared/:token/photos/:file|공유받은 리포트의 사진. 고른 사진만
+GET /api/admin/check/summary|기간의 예약, 수납, 환불·취소, 매출 현황
+GET /api/admin/check/summary.csv|현황 CSV
 GET /api/admin/check/stats|지역·차종·전문가별 통계
 GET /api/admin/check/stats.csv|통계 CSV
 POST /api/check/bookings/:id/consult|대출·보험 상담 신청

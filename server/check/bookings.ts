@@ -103,8 +103,8 @@ export async function moneyOf(db: Db, id: string): Promise<{ paid: number; refun
 /** 받은 돈에서 돌려준 돈을 뺀 금액 */
 export const netPaid = async (db: Db, id: string) => { const m = await moneyOf(db, id); return m.paid - m.refunded }
 
-export async function addLedger(db: Db, b: Row, kind: 'payment' | 'refund', x: { amount: number; bank_ref: string; note: string }, by: string) {
-  const { id } = must(await one('INSERT INTO check_ledger (booking_id,kind,amount,bank_ref,note,created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [b.id, kind, x.amount, x.bank_ref, x.note, by], db))
+export async function addLedger(db: Db, b: Row, kind: 'payment' | 'refund', x: { amount: number; bank_ref: string; note: string; account?: string }, by: string) {
+  const { id } = must(await one('INSERT INTO check_ledger (booking_id,kind,amount,bank_ref,note,created_by,account) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id', [b.id, kind, x.amount, x.bank_ref, x.note, by, x.account ?? ''], db))
   await db.query('INSERT INTO check_bank_refs VALUES ($1,$2,$3)', [kind, x.bank_ref, id]) // 같은 은행 거래면 409 duplicate
   return id as number
 }
