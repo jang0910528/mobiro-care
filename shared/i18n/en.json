@@ -1447,5 +1447,16 @@
  "ck.n_reviews": "{n}",
  "ck.card_years": "{n} years in repair",
  "ks.travel": "includes {v} travel fee",
- "err.travel_exceeds": "You cannot enter more than this booking's travel fee."
+ "err.travel_exceeds": "You cannot enter more than this booking's travel fee.",
+ "ck.regular": "Regular price",
+ "ck.deal": "Offer price",
+ "ck.promo_badge": "{v} off class {range}",
+ "ck.promo_line": "{v} off the inspection fee for class {range} cars",
+ "ck.promo_title": "MOBIRO CHECK launch offer",
+ "ck.promo_note": "We will let you know before this offer ends.",
+ "ck.promo_until": "This offer runs until {date}. After that, the regular price applies.",
+ "ck.promo_max": "up to {v}",
+ "ck.promo_to": "–",
+ "err.regular_below": "The regular price cannot be lower than the offer price.",
+ "err.promo_past": "Choose today or a later date as the last day."
 }

@@ -233,3 +233,8 @@
 .app main .legal section, .legal section { margin: 0; padding: 12px 0; box-shadow: none; background: none; border: 0; border-radius: 0 } .legal h3 { margin: 0 0 6px; font-size: 1.0625rem; color: #0b1b45 } .legal p { margin: 0 0 6px; line-height: 1.6; overflow-wrap: anywhere } .legalbox { border-bottom: 1px solid var(--line) } .legalbox summary { padding: 16px 0; font-size: 1.125rem; font-weight: 700; color: #0b1b45; cursor: pointer }
 .mypic { cursor: pointer; width: 72px; height: 72px; background: none } .mypic:focus-within { outline: 3px solid var(--mint); outline-offset: 2px } .mypic .meface { width: 72px; height: 72px; border-radius: 50% } .mypic > img { width: 72px; height: 72px } .mypic i { width: 30px; height: 30px } .mecard .link { padding: 4px 0; min-height: 32px } .pid .mypic { width: auto; height: auto }
 .app .aform .fee input[aria-invalid] { border-color: #b3261e }
+
+/* 할인: 정상가는 작은 회색 취소선, 할인가는 굵은 파랑 */
+.deal { display: inline-grid; justify-items: end; line-height: 1.25 } .deal del { color: #667085; font-size: .9375rem; font-weight: 400; text-decoration-thickness: 1.5px } .app .deal b { color: #2f5fef; font-weight: 700 } .classes .deal b { font-size: 1.1875rem } :is(.sum, .amount) .deal { justify-items: start } .carprice .sum .deal { justify-items: end }
+.classhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 6px } .app .classhead h2 { margin: 0 } .off { background: #e3eafe; color: #2450d6; border-radius: 99px; padding: 5px 13px; font-size: .9375rem; font-weight: 700; white-space: nowrap }
+.classes .promo td { flex: 1; display: grid; gap: 2px; padding: 12px 0; text-align: left; white-space: normal; font-weight: 400; color: #1c2740 } .classes .promo small { color: #5a6475; font-size: .875rem }

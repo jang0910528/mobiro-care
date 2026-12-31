@@ -34,10 +34,23 @@ export function RegionSelect({ value, onChange, ids, blank, ...p }: { value: str
   const list = boot.regions.filter((r: Row) => !ids || ids.includes(r.id))
   return <select name="region" {...p} value={value} onChange={(e) => onChange(e.target.value)}><option value="">{blank ?? t('ck.pick_region')}</option>{['HCM', 'HN'].map((c) => { const rs = list.filter((r: Row) => r.city === c); return rs.length > 0 && <optgroup key={c} label={t(`ck.city_${c.toLowerCase()}`)}>{rs.map((r: Row) => <option key={r.id} value={r.id}>{L(r, 'name')}</option>)}</optgroup> })}</select>
 }
+/** 할인 중이면 정상가에 줄을 긋고 할인가를 파랗게 보인다 */
+export function Cost({ price, regular }: { price: number; regular?: number | null }) {
+  const { t, money } = useApp()
+  return regular ? <span className="deal"><del><span className="sr">{t('ck.regular')} </span>{money(regular)}</del><b><span className="sr">{t('ck.deal')} </span>{money(price)}</b></span> : <b>{money(price)}</b>
+}
+/** 할인하는 등급과 금액. 등급마다 금액이 다르면 가장 큰 금액을 '최대'로 적는다 */
+function usePromo(d: Row) {
+  const { t, money, date } = useApp(), cut = d.classes.filter((c: Row) => c.regular), off = cut.map((c: Row) => c.regular - c.price)
+  if (!d.promo || !cut.length) return null
+  const top = Math.max(...off), marks = cut.map((c: Row) => CLASS_MARK[c.code]), all = Object.values(CLASS_MARK) as string[], row = marks.length > 1 && all.indexOf(marks.at(-1)) - all.indexOf(marks[0]) === marks.length - 1
+  const v = off.every((x: number) => x === top) ? money(top) : t('ck.promo_max', { v: money(top) }), range = row ? marks[0] + t('ck.promo_to') + marks.at(-1) : marks.join(', ')
+  return { badge: t('ck.promo_badge', { range, v }), line: t('ck.promo_line', { range, v }), note: d.promo.until ? t('ck.promo_until', { date: date(d.promo.until) }) : t('ck.promo_note') }
+}
 /** 고른 차의 차급과 검수비. 가격이 없는 차급은 따로 문의받는다 */
 export function ClassPrice({ m, c }: { m: Row; c: Row }) {
-  const { t, L, money } = useApp()
-  return <p className="carprice" role="status"><i>{CLASS_MARK[c.code]}</i><span><b>{L(c, 'name')}</b>{m.ev && <small className="ev"><Zap size={13} aria-hidden /> {t('ck.ev_only')}</small>}</span>{c.price == null ? <Link className="link" to="/support">{t('ck.contact')}</Link> : <span className="sum"><b>{money(c.price)}</b><small>{t('ck.travel_apart')}</small></span>}</p>
+  const { t, L } = useApp()
+  return <p className="carprice" role="status"><i>{CLASS_MARK[c.code]}</i><span><b>{L(c, 'name')}</b>{m.ev && <small className="ev"><Zap size={13} aria-hidden /> {t('ck.ev_only')}</small>}</span>{c.price == null ? <Link className="link" to="/support">{t('ck.contact')}</Link> : <span className="sum"><Cost price={c.price} regular={c.regular} /><small>{t('ck.travel_apart')}</small></span>}</p>
 }
 /** 제조사를 고르면 모델이 열린다 */
 export function ModelSelect({ models, classes, value, onChange, required, bare }: { bare?: boolean; models: Row[]; classes?: Row[]; value: string; onChange: (id: string) => void; required?: boolean }) {
@@ -92,7 +105,9 @@ function CarParts() {
 }
 function Prices({ d }: { d: Row }) {
   const { t, L, money } = useApp()
-  return <><table className="tariff classes"><tbody>{d.classes.map((c: Row) => <tr key={c.code}><th scope="row"><i>{CLASS_MARK[c.code]}</i>{L(c, 'name')}</th><td>{c.price == null ? <Link className="link" to="/support">{t('ck.contact')}</Link> : money(c.price)}</td></tr>)}
+  const promo = usePromo(d)
+  return <><div className="classhead"><h2>{t('ck.class_prices')}</h2>{promo && <span className="off">{promo.badge}</span>}</div><table className="tariff classes"><tbody>{d.classes.map((c: Row) => <tr key={c.code}><th scope="row"><i>{CLASS_MARK[c.code]}</i>{L(c, 'name')}</th><td>{c.price == null ? <Link className="link" to="/support">{t('ck.contact')}</Link> : <Cost price={c.price} regular={c.regular} />}</td></tr>)}
+    {promo && <tr className="promo"><td><b>{t('ck.promo_title')}</b><span>{promo.line}</span><small>※ {promo.note}</small></td></tr>}
     {d.contractPrice != null && <tr><th scope="row"><span>{t('ck.contract')}<small>{t('ck.contract_d')}</small></span></th><td>+{money(d.contractPrice)}</td></tr>}</tbody></table><p className="note">{t('ck.travel_note')}</p></>
 }
 /** 차급마다 어떤 차가 들어가는지. 가격표에는 넣지 않고 따로 펼쳐 본다 */
@@ -173,7 +188,7 @@ export function PriceList() {
   const q = useCatalog()
   const [model, setModel] = useState<string>(() => readTrip().model)
   return <Page title={t('ck.price')}><Load q={q}>{(d) => <><section className="mycar"><h2>{t('ck.my_price')}</h2><div className="form"><ModelSelect models={d.models} classes={d.classes} value={model} onChange={(id) => { setModel(id); saveTrip({ model: id }) }} /></div></section>
-    <section><h2>{t('ck.class_prices')}</h2><Prices d={d} /></section><ClassCars d={d} />
+    <section><Prices d={d} /></section><ClassCars d={d} />
     <section><Link className="btn wide" to="/experts">{t('ck.find')}</Link></section></>}</Load></Page>
 }
 export function Refund() {

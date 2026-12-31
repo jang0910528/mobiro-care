@@ -172,7 +172,7 @@
 
 | 메서드·경로 | 권한 | 설명 | 입력 |
 |---|---|---|---|
-| `GET /api/check/catalog` | 공개 | 차급별 가격, 차종, 부가 서비스 가격, 취소 수수료 |  |
+| `GET /api/check/catalog` | 공개 | 차급별 지금 가격과 정상가, 할인 여부, 차종, 부가 서비스 가격, 취소 수수료 |  |
 | `GET /api/check/experts` | 공개 | 조건(차종, 지역, 날짜)에 맞는 승인된 전문가와 예상 금액 | `{ model: z.coerce.number().int().optional(), make: z.string().trim().max(40).optional(), region: z.coerce.number().int().optional(), date: day.optional(), ev: z.string().optional(), sort: z.enum(['recommended', 'career', 'new']).default('recommended') }` |
 | `GET /api/check/experts/:id` | 공개 | 전문가 소개 |  |
 | `GET /api/check/reviews` | 공개 | 검수를 마친 고객이 남긴 후기 최신순 60건. 이름은 첫 글자만, 숨긴 후기와 시험 예약은 빠진다 |  |
@@ -372,7 +372,8 @@
 | `GET /api/admin/check/experts/:id` | 운영 관리자 | 전문가 상세와 서류. 열람 기록이 남음 |  |
 | `POST /api/admin/check/experts/:id` | 운영 관리자 | 심사 결과와 정지 | `{ status: z.enum(['reviewing', 'needs_info', 'approved', 'rejected', 'suspended']), note: text(1000).default('') }` |
 | `GET /api/admin/check/prices` | 운영 관리자 | 차급별 검수비와 차종 |  |
-| `PUT /api/admin/check/classes/:code` | 운영 관리자 + 비밀번호 재확인 | 검수비 변경. null이면 신청받지 않음 | `{ price: money.min(1).nullable() }` |
+| `PUT /api/admin/check/classes/:code` | 운영 관리자 + 비밀번호 재확인 | 할인가(price)와 정상가(regular_price) 변경. price가 null이면 신청받지 않음 | `{ price: money.min(1).nullable(), regular_price: money.min(1).nullable().optional() }` |
+| `PUT /api/admin/check/promo` | 운영 관리자 + 비밀번호 재확인 | 할인 켜기·끄기와 마지막 날(until, null이면 끌 때까지) | `{ on: z.boolean(), until: day.nullable() }` |
 | `POST /api/admin/check/models` | 운영 관리자 | 차종 추가 |  |
 | `PUT /api/admin/check/models/:id` | 운영 관리자 | 차종 수정 |  |
 | `GET /api/admin/check/bookings` | 운영 관리자 | 예약 목록. todo로 처리할 일만 조회 |  |

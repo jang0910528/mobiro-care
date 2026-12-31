@@ -7,15 +7,15 @@ import { Page } from '../shell.tsx'
 import { SignIn } from './SignIn.tsx'
 import { Btn, Load, Login } from '../ui.tsx'
 import { Face } from './Experts.tsx'
-import { ClassPrice, ModelSelect, RefundRules, useCatalog } from './Home.tsx'
+import { ClassPrice, Cost, ModelSelect, RefundRules, useCatalog } from './Home.tsx'
 import { RegionField } from './Where.tsx'
 import { dropTrip, readTrip, saveTrip, tripQuery } from './trip.ts'
 import { CHECK_HOURS, carTitle } from '../../../shared/check.ts'
 import { booked } from './showroom/visits.ts'
 
-export function Breakdown({ inspection, contract, travel, total }: { inspection: number; contract: number; travel: number; total: number }) {
+export function Breakdown({ inspection, regular, contract, travel, total }: { regular?: number | null; inspection: number; contract: number; travel: number; total: number }) {
   const { t, money } = useApp()
-  return <table className="tariff breakdown"><tbody><tr><th scope="row">{t('ck.inspection_fee')}</th><td>{money(inspection)}</td></tr>{contract > 0 && <tr><th scope="row">{t('ck.contract')}</th><td>{money(contract)}</td></tr>}<tr><th scope="row">{t('ck.travel_fee')}</th><td>{travel ? money(travel) : t('ck.free')}</td></tr><tr className="grand"><th scope="row">{t('ck.total')}</th><td>{money(total)}</td></tr></tbody></table>
+  return <table className="tariff breakdown"><tbody><tr><th scope="row">{t('ck.inspection_fee')}</th><td><Cost price={inspection} regular={regular} /></td></tr>{contract > 0 && <tr><th scope="row">{t('ck.contract')}</th><td>{money(contract)}</td></tr>}<tr><th scope="row">{t('ck.travel_fee')}</th><td>{travel ? money(travel) : t('ck.free')}</td></tr><tr className="grand"><th scope="row">{t('ck.total')}</th><td>{money(total)}</td></tr></tbody></table>
 }
 /** 60일 안의 날을 고르는 달력. 빈 시간이 없는 날은 고를 수 없다 */
 function Month({ days, value, onPick }: { days: string[]; value: string; onPick: (d: string) => void }) {
@@ -120,11 +120,11 @@ export function Book() {
           <label className="field">{t('ck.ask')}<textarea name="notes" rows={3} maxLength={1000} placeholder={t('ck.ask_hint')} value={v.notes} onChange={on('notes')} /></label></section>}
         {step === 3 && m && area && <><section><h2>{t('ck.check_once')}</h2><dl className="info">
           {([['ck.expert', <span className="withface"><Face e={e} />{e.name}</span>], ['ck.s_vehicle', carTitle(m)], ['ck.s_time', `${date(day, { long: true })} ${v.time}`], ['ck.s_place', `${v.address}, ${L(area, 'name')}`], ['ck.modes', t(`ck.mode_${v.mode}`)]] as const).map(([k, x]) => <div className="pair" key={k}><dt>{t(k)}</dt><dd>{x}</dd></div>)}</dl>
-          {total != null && <Breakdown inspection={cls.price} contract={contract} travel={area.travel_fee} total={total} />}<p className="note">{t('ck.pay_later')}</p></section>
+          {total != null && <Breakdown inspection={cls.price} regular={cls.regular} contract={contract} travel={area.travel_fee} total={total} />}<p className="note">{t('ck.pay_later')}</p></section>
           <section><h2>{t('ck.refund_rules')}</h2><RefundRules /></section></>}
         {bad && <p className="error pad" role="alert">{bad}</p>}
       </form>
       {step === 3 && !me && <section><h2>{t('ck.login_to_book')}</h2><SignIn /></section>}
-      <div className="dock">{total != null && <div className="sum"><small>{t('ck.total')}</small><b>{money(total)}</b></div>}<Btn type="submit" form="book" busy={busy} disabled={(step === 0 && !!refused) || (step === 3 && (!me || total == null))}>{t(step === 3 ? 'ck.request' : 'ck.next')}</Btn></div></>
+      <div className="dock">{total != null && <div className="sum"><small>{t('ck.total')}</small><Cost price={total} regular={cls.regular && cls.regular - cls.price + total} /></div>}<Btn type="submit" form="book" busy={busy} disabled={(step === 0 && !!refused) || (step === 3 && (!me || total == null))}>{t(step === 3 ? 'ck.request' : 'ck.next')}</Btn></div></>
   }}</Load>}</Load></Page>
 }

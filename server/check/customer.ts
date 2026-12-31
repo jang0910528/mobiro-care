@@ -48,7 +48,7 @@ export default async function (app: FastifyInstance) {
       const vehicle = { model_id: m.id, make: m.make, model: m.model, class: m.class, ev: m.ev, year: b.year ?? null, fuel: m.ev ? 'ev' : b.fuel ?? null, mileage: b.mileage ?? null }
       const row = {
         code: code('K'), user_id: u.id, expert_id: e.id, vehicle, listing_url: b.listing_url || null, region_id: b.region_id, address: b.address, lat: b.lat ?? null, lng: b.lng ?? null, seller_name: b.seller_name, seller_phone: b.seller_phone,
-        mode: b.mode, contract: b.contract, notes: b.notes, slot_start: slot.start, slot_end: slot.end, price_inspection: p.inspection, price_contract: p.contract, travel_fee: p.travel, total: p.total,
+        mode: b.mode, contract: b.contract, notes: b.notes, slot_start: slot.start, slot_end: slot.end, price_inspection: p.inspection, price_regular: p.regular, price_contract: p.contract, travel_fee: p.travel, total: p.total,
         commission_rate: s.check_commission_rate, cancel_fee: s.check_cancel_fee, accept_by: acceptBy(new Date(), slot.start), idempotency_key: b.key, 
         // 전문가가 자기에게 신청한 것은 시험 예약이다. 매출, 통계, 평점에 넣지 않는다
         is_test: u.is_test || e.is_test || e.user_id === u.id,

@@ -6,7 +6,7 @@ import { H, secure, Table } from './ui.tsx'
 import { AiPanel, ConsultAdmin, Stats } from './more.tsx'
 import { Checklists, Quality, Reviews, Storage } from './quality.tsx'
 import { PayBox, Payouts } from './payouts.tsx'
-import { ALL_BRANDS, carTitle } from '../../../shared/check.ts'
+import { ALL_BRANDS, carTitle, CLASS_MARK } from '../../../shared/check.ts'
 import { BODIES } from '../../../shared/showroom.ts'
 import { Showrooms } from './showrooms.tsx'
 import { Performance } from './performance.tsx'
@@ -107,15 +107,17 @@ function Booking({ id, close, reload }: { id: string; close: () => void; reload:
   }}</Load></Sheet>
 }
 function Prices() {
-  const { t, L, money, toast } = useApp()
+  const { t, L, money, date, toast } = useApp()
   const q = useApi('/admin/check/prices')
   const [all, setAll] = useState(false), [cls, setCls] = useState<Row | null>(null), [m, setM] = useState<Row | null>(null), [term, setTerm] = useState('')
   const saved = () => { setCls(null); setM(null); toast(t('ok.saved')); q.reload() }
   return <><H title={t('cka.prices')} /><Load q={q}>{(d) => <>
-    <p className="lead">{t('cka.prices_how')}</p><Table kind="slim"><thead><tr><th>{t('cka.class')}</th><th className="n">{t('ck.inspection_fee')}</th><th /></tr></thead><tbody>{d.classes.map((c: Row) => <tr key={c.code}><td>{L(c, 'name')}</td><td className="n">{c.price ? money(c.price) : <span className="warn-text">{t('cka.no_price')}</span>}</td><td><button type="button" className="link" onClick={() => setCls(c)}>{t('edit')}</button></td></tr>)}</tbody></Table>
+    <div className="panel promo"><div className="split"><h2>{t('cka.promo')}</h2><span className={'status ' + (d.promo.live ? 'ok' : 'off')}>{t(d.promo.live ? 'cka.promo_live' : 'cka.promo_off')}</span></div><p className="muted">{t(d.promo.live ? 'cka.promo_live_d' : 'cka.promo_off_d')}{d.promo.live && d.promo.until && ` ${t('ck.promo_until', { date: date(d.promo.until) })}`}</p>
+      <Form key={`${d.promo.on}${d.promo.until}`} submit={t('save')} init={d.promo} fields={[{ k: 'on', label: t('cka.promo_on'), type: 'check', hint: t('cka.promo_on_hint') }, { k: 'until', label: t('cka.promo_until'), type: 'date', hint: t('cka.promo_until_hint') }]} onSubmit={async (v) => { await secure('PUT', '/admin/check/promo', { on: v.on, until: v.until || null }); saved() }} /></div>
+    <h2>{t('ck.class_prices')}</h2><p className="lead">{t('cka.prices_how')}</p><Table kind="slim"><thead><tr><th>{t('cka.class')}</th><th className="n">{t('ck.regular')}</th><th className="n">{t('ck.deal')}</th><th /></tr></thead><tbody>{d.classes.map((c: Row) => <tr key={c.code}><td>{CLASS_MARK[c.code]} {L(c, 'name')}</td>{c.price ? <><td className="n">{d.promo.live ? <del className="muted">{money(c.regular_price ?? c.price)}</del> : <b>{money(c.regular_price ?? c.price)}</b>}</td><td className="n">{d.promo.live ? <b>{money(c.price)}</b> : <span className="muted">{money(c.price)}</span>}</td></> : <><td className="n"><span className="warn-text">{t('cka.no_price')}</span></td><td className="n">-</td></>}<td><button type="button" className="link" onClick={() => setCls(c)}>{t('edit')}</button></td></tr>)}</tbody></Table>
     <div className="split"><h2>{t('cka.models')}</h2><Btn kind="line" onClick={() => setM({ class: 'mid', ev: false, active: true })}>{t('add')}</Btn></div><div className="filters"><input type="search" aria-label={t('search')} placeholder={t('search')} value={term} onChange={(e) => setTerm(e.target.value)} /></div>
     <Table kind="short models"><thead><tr><th>{t('f.make')}</th><th>{t('f.model')}</th><th>{t('cka.class')}</th><th>{t('cka.ev')}</th><th>{t('f.active')}</th><th /></tr></thead><tbody>{d.models.filter((x: Row) => `${x.make} ${x.model}`.toLowerCase().includes(term.toLowerCase())).slice(0, all || term ? 999 : 40).map((x: Row) => <tr key={x.id} className={x.active ? '' : 'ended'}><td>{x.make}</td><td>{x.model}</td><td>{L(d.classes.find((c: Row) => c.code === x.class), 'name')}</td><td>{x.ev ? t('yes') : ''}</td><td>{t(x.active ? 'yes' : 'no')}</td><td><button type="button" className="link" onClick={() => setM(x)}>{t('edit')}</button></td></tr>)}</tbody></Table>{!all && !term && d.models.length > 40 && <Btn kind="line" onClick={() => setAll(true)}>{t('ck.see_all')} ({d.models.length})</Btn>}
-    {cls && <Sheet title={L(cls, 'name')} onClose={() => setCls(null)}><Form submit={t('save')} init={cls} fields={[{ k: 'price', label: t('ck.inspection_fee'), type: 'money', hint: t('cka.price_hint') }]} onSubmit={async (v) => { await secure('PUT', `/admin/check/classes/${cls.code}`, v); saved() }} /></Sheet>}
+    {cls && <Sheet title={L(cls, 'name')} onClose={() => setCls(null)}><Form submit={t('save')} init={cls} fields={[{ k: 'regular_price', label: t('ck.regular'), type: 'money', hint: t('cka.regular_hint') }, { k: 'price', label: t('ck.deal'), type: 'money', hint: t('cka.price_hint') }]} onSubmit={async (v) => { await secure('PUT', `/admin/check/classes/${cls.code}`, v); saved() }} /></Sheet>}
     {m && <Sheet title={t(m.id ? 'edit' : 'add')} onClose={() => setM(null)}><Form submit={t('save')} init={m} fields={[{ k: 'make', label: t('f.make'), req: true, half: true }, { k: 'model', label: t('f.model'), req: true, half: true }, { k: 'class', label: t('cka.class'), type: 'select', req: true, opts: d.classes.map((c: Row) => [c.code, L(c, 'name')]) }, { k: 'body', label: t('sa.body'), type: 'select', hint: t('sa.body_hint'), opts: BODIES.map((x) => [x, t(`sa.b_${x}`)]) }, { k: 'ev', label: t('cka.ev'), type: 'check' }, { k: 'active', label: t('f.active'), type: 'check' }]} onSubmit={async (v) => { await api(m.id ? 'PUT' : 'POST', '/admin/check/models' + (m.id ? `/${m.id}` : ''), v); saved() }} /></Sheet>}
   </>}</Load></>
 }

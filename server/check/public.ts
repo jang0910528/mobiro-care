@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { must, one, pool, q, settings, type Row } from '../core.ts'
 import { day, idOf } from '../http.ts'
-import { checkDays, checkSlots, travelFee } from './bookings.ts'
+import { checkDays, checkSlots, priceNow, PROMO, travelFee } from './bookings.ts'
 
 export const LIVE_EXPERT = `e.status='approved' AND u.status='active'`
 // 공개 정보만 고른다. 연락처와 계좌는 여기에 넣지 않는다
@@ -21,15 +21,16 @@ const REVIEW = `SELECT r.id,r.rating,r.keywords,r.body,r.reply,r.created_at,left
 
 export default async function (app: FastifyInstance) {
   app.get('/api/check/catalog', async () => {
-    const s = await settings()
+    const s = await settings(), live = must(await one(`SELECT ${PROMO} AS live`)).live
     return {
-      classes: await q('SELECT code,name_ko,name_vi,price FROM check_classes ORDER BY sort'), models: await q('SELECT id,make,model,class,ev FROM check_models WHERE active ORDER BY sort, make, model'),
+      promo: live ? { until: s.check_promo_until ?? null } : null,
+      classes: await q(`SELECT code,name_ko,name_vi,${priceNow('c')} FROM check_classes c ORDER BY sort`), models: await q('SELECT id,make,model,class,ev FROM check_models WHERE active ORDER BY sort, make, model'),
       contractPrice: s.check_contract_price, cancelFee: s.check_cancel_fee, travelMax: s.check_travel_max,
     }
   })
   app.get('/api/check/experts', async (req) => {
     const f = z.object({ model: z.coerce.number().int().optional(), make: z.string().trim().max(40).optional(), region: z.coerce.number().int().optional(), date: day.optional(), ev: z.string().optional(), sort: z.enum(['recommended', 'career', 'new']).default('recommended') }).parse(req.query)
-    const m = f.model ? must(await one('SELECT m.*, c.price FROM check_models m JOIN check_classes c ON c.code=m.class WHERE m.id=$1 AND m.active', [f.model]), 'model_not_found') : null
+    const m = f.model ? must(await one(`SELECT m.*, ${priceNow('c')} FROM check_models m JOIN check_classes c ON c.code=m.class WHERE m.id=$1 AND m.active`, [f.model]), 'model_not_found') : null
     const find = async (region?: number, date?: string) => {
       const rows = await q(`SELECT ${CARD},${STATS},${REGIONS},${travelFee('x')} AS travel_fee,e.hours,e.closed_dates FROM check_experts e JOIN users u ON u.id=e.user_id LEFT JOIN check_expert_regions x ON x.expert_id=e.id AND x.region_id=$1
         WHERE ${LIVE_EXPERT} AND ($1::int IS NULL OR x.region_id IS NOT NULL) AND EXISTS (SELECT 1 FROM check_expert_regions r WHERE r.expert_id=e.id)
@@ -40,7 +41,8 @@ export default async function (app: FastifyInstance) {
       const experts = []
       for (const { hours, closed_dates, ...e } of rows) {
         if (date && !(await checkSlots(pool, { id: e.id, hours, closed_dates }, date)).some((s) => s.free)) continue
-        experts.push({ ...e, price: m?.price != null && region ? m.price + e.travel_fee : null })
+        const add = (v: number | null | undefined) => v != null && region ? v + e.travel_fee : null
+        experts.push({ ...e, price: add(m?.price), regular: add(m?.regular) })
       }
       return experts
     }

@@ -59,6 +59,8 @@ try {
     if (!(await c.locator('.finder .carprice').innerText()).includes('790.000')) throw new Error('모델을 골라도 검수비가 나오지 않음')
     await c.goto(CHECK + '/price'); await c.locator('.mycar select[name=make]').selectOption('VinFast'); await c.locator('.mycar select[name=model]').selectOption({ label: 'VF 8' })
     const vf8 = await c.locator('.carprice').innerText(); if (!vf8.includes('1.290.000') || !vf8.includes('전기차 전담')) throw new Error('VF 8의 차급이나 가격이 다름: ' + vf8)
+    if (!vf8.includes('1.490.000')) problems.push('고른 차에 정상가가 없음: ' + vf8)
+    const shown = await c.locator('.classes del').allInnerTexts(); if (shown.map((x: string) => x.replace(/[^\d.]/g, '')).join() !== '990.000,1.190.000,1.490.000,2.090.000') problems.push('정상가가 다름: ' + shown); if (!/A~D등급\s200\.000\s₫\s할인/.test(await c.locator('.off').innerText())) problems.push('할인 표시가 없음'); await c.getByText('본 프로모션은 종료 전 사전 안내드립니다.').waitFor()
     if ((await c.locator('.tariff').innerText()).includes('Vios')) throw new Error('가격표에 차종이 남아 있음')
     await c.locator('.classcars summary').first().click(); await check(c, 'k2-price', true)
     await c.locator('.mycar select[name=make]').selectOption('Porsche'); await c.locator('.mycar select[name=model]').selectOption({ label: '911' }); await c.locator('.carprice a').waitFor()
@@ -251,6 +253,11 @@ try {
     await a.goto(CARE + '/admin/check/bookings'); await mine().click(); await a.locator('.ledger').first().waitFor(); await check(a, 'a8-ledger', true)
     await a.getByLabel(/지급할 출장비/).fill('50000'); await a.locator('form', { has: a.getByRole('button', { name: '출장비 저장' }) }).getByLabel(/사유/).fill('현장에 도착함'); await a.getByRole('button', { name: '출장비 저장' }).click(); await a.getByText('출장비 50.000 ₫ 포함').first().waitFor({ timeout: 8000 }).catch(() => problems.push('출장비가 저장되지 않음')); await check(a, 'a8-trip', true)
     await a.setViewportSize({ width: 390, height: 844 }); for (const u of ['', '/bookings', '/prices', '/settings']) { await a.goto(`${CARE}/admin/check${u}`); await a.locator('h1').waitFor(); await check(a, 'a9-m' + u.replace('/', '-')) }
+    // 할인을 끄면 고객 화면에 정상가만 남고, 마지막 날을 넣으면 날짜가 보인다
+    const promo = a.locator('.panel.promo'), see = await open(390); await a.goto(CARE + '/admin/check/prices'); await promo.getByLabel(/할인하기/).uncheck(); await promo.getByRole('button', { name: '저장' }).click(); await promo.getByText('할인 안 함').waitFor()
+    await see.goto(CHECK + '/price'); await see.locator('.classes').waitFor(); need(!await see.locator('.classes del').count() && !await see.locator('.off').count() && (await see.locator('.classes').innerText()).includes('990.000'), '할인을 꺼도 정상가로 안 바뀜'); await check(see, 'k2-price-off')
+    const last = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10); await promo.getByLabel(/할인하기/).check(); await promo.getByLabel(/마지막 날/).fill(last); await promo.getByRole('button', { name: '저장' }).click(); await promo.getByText('할인 중', { exact: true }).waitFor(); await see.reload(); await see.getByText(/할인은 .*까지입니다/).waitFor(); await check(a, 'a9-promo')
+    await promo.getByLabel(/마지막 날/).fill(''); await promo.getByRole('button', { name: '저장' }).click(); await promo.getByText(/까지입니다/).waitFor({ state: 'detached' })
     const care = await open(390); await care.goto(CARE); const to = await care.locator('.cats a', { hasText: '구매 전 점검' }).getAttribute('href'); if (!to?.startsWith(CHECK)) problems.push('Care 홈이 CHECK로 연결되지 않음: ' + to)
     await a.context().close()
   })

@@ -5,7 +5,7 @@ import { fileUrl, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { Btn, Load, Stars } from '../ui.tsx'
 import { Brand, MakeLogo } from './Brand.tsx'
-import { RegionSelect, useCatalog } from './Home.tsx'
+import { Cost, RegionSelect, useCatalog } from './Home.tsx'
 import paintGauge from './parts/paint_gauge.webp'
 import scanner from './parts/scanner.webp'
 import treadGauge from './parts/tread_gauge.webp'
@@ -31,7 +31,7 @@ export function ExpertRow({ e, to }: { e: Row; to: string }) {
     <Brands list={e.brands} max={4} />
     {['HCM', 'HN'].map((c) => { const rs = (e.regions ?? []).filter((r: Row) => r.city === c); return rs.length > 0 && <span className="area" key={c}><MapPin size={20} aria-hidden /><span><b>{t(`ck.city_${c.toLowerCase()}`)}</b> · {rs.slice(0, 4).map((r: Row) => district(L(r, 'name'))).join(', ')}{rs.length > 4 && ` ${t('ck.more_n', { n: rs.length - 4 })}`}</span></span> })}
     {e.first_day && <span className="firstday"><CalendarDays size={20} aria-hidden /><span>{t('ck.first_day')} <b>{date(e.first_day, { long: true })}</b></span></span>}
-    {e.price != null && <span className="cost"><small className="muted">{t('ck.travel_included')}</small><b>{money(e.price)}</b></span>}</Link>
+    {e.price != null && <span className="cost"><small className="muted">{t('ck.travel_included')}</small><Cost price={e.price} regular={e.regular} /></span>}</Link>
 }
 export function Experts() {
   const { t, L, date, boot } = useApp()

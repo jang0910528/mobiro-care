@@ -148,7 +148,7 @@ describe('가격과 전문가 찾기', () => {
     await assert.rejects(quote(pool, { ...p, modelId: await model('911'), contract: false }), /price_not_set/)
     err(await adm.put('/admin/check/classes/small', { price: 900_000 }), 403, 'elevation_required')
     await openCheck()
-    assert.deepEqual(await quote(pool, p), { class: 'small', inspection: 900_000, contract: 200_000, travel: 100_000, total: 1_200_000 })
+    assert.deepEqual(await quote(pool, p), { class: 'small', regular: 990_000, inspection: 900_000, contract: 200_000, travel: 100_000, total: 1_200_000 })
     await elevate(adm)
     await adm.ok('PUT', '/admin/check/classes/small', { price: 950_000 })
     assert.equal((await quote(pool, { ...p, contract: false })).total, 1_050_000)

@@ -1,11 +1,11 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import type { User } from '../bookings.ts'
-import { audit, must, fail, notify, one, pool, q, settings, tx, type Db, type Row } from '../core.ts'
-import { CHECK_CLASSES, CHECK_OPEN_CONTACT, payBy } from '../../shared/check.ts'
+import { audit, localDate, must, fail, notify, one, pool, q, settings, tx, type Db, type Row } from '../core.ts'
+import { CHECK_CLASSES, CHECK_OPEN_CONTACT, CHECK_TZ, payBy } from '../../shared/check.ts'
 import { filesOf } from '../files.ts'
-import { idOf, money, need, needElevated, text } from '../http.ts'
-import { addLedger, CHECK_ROW, checkEvents, DISPUTE_STEP, lockCheck, moneyOf, moveCheck, netPaid, viewFor } from './bookings.ts'
+import { day, idOf, money, need, needElevated, text } from '../http.ts'
+import { addLedger, CHECK_ROW, checkEvents, DISPUTE_STEP, lockCheck, moneyOf, moveCheck, netPaid, PROMO, viewFor } from './bookings.ts'
 import { afterOf } from './after.ts'
 import { aiTodo } from './ai.ts'
 import { consultTodo } from './consult.ts'
@@ -70,17 +70,31 @@ export default async function (app: FastifyInstance) {
   // 가격과 차종
   app.get('/api/admin/check/prices', async (req) => {
     need(req, ...A)
-    return { classes: await q('SELECT * FROM check_classes ORDER BY sort'), models: await q('SELECT * FROM check_models ORDER BY sort, make, model') }
+    const s = await settings()
+    return { promo: { on: s.check_promo_on === true, until: s.check_promo_until ?? null, live: must(await one(`SELECT ${PROMO} AS live`)).live }, classes: await q('SELECT * FROM check_classes ORDER BY sort'), models: await q('SELECT * FROM check_models ORDER BY sort, make, model') }
   })
   app.put('/api/admin/check/classes/:code', async (req) => {
     const u = needElevated(req, ...A)
     const code = z.enum(CHECK_CLASSES).parse((req.params as any).code)
-    const { price } = z.object({ price: money.min(1).nullable() }).parse(req.body)
+    const { price, regular_price } = z.object({ price: money.min(1).nullable(), regular_price: money.min(1).nullable().optional() }).parse(req.body)
     await tx(async (db) => {
-      const before = must(await one('SELECT price FROM check_classes WHERE code=$1 FOR UPDATE', [code], db)).price
-      await db.query('UPDATE check_classes SET price=$2 WHERE code=$1', [code, price])
+      const before = must(await one('SELECT price,regular_price FROM check_classes WHERE code=$1 FOR UPDATE', [code], db))
+      const regular = price == null ? null : regular_price === undefined ? before.regular_price : regular_price
+      if (regular != null && regular < price!) fail(400, 'regular_below')
+      await db.query('UPDATE check_classes SET price=$2, regular_price=$3 WHERE code=$1', [code, price, regular])
       if (price == null && (await settings(db)).check_open && !await one('SELECT 1 FROM check_classes WHERE price IS NOT NULL', [], db)) fail(409, 'check_not_ready')
-      await audit(db, u.id, 'check_price.update', code, { before, after: price }, req.ip)
+      await audit(db, u.id, 'check_price.update', code, { before, after: { price, regular_price: regular } }, req.ip)
+    })
+    return { ok: true }
+  })
+  // 할인을 켜고 끄고, 마지막 날을 정한다. 끄거나 마지막 날이 지나면 새 예약은 정상가다
+  app.put('/api/admin/check/promo', async (req) => {
+    const u = needElevated(req, ...A), b = z.object({ on: z.boolean(), until: day.nullable() }).parse(req.body)
+    if (b.on && b.until && b.until < localDate(new Date(), CHECK_TZ)) fail(400, 'promo_past')
+    await tx(async (db) => {
+      const s = await settings(db)
+      for (const [k, v] of [['check_promo_on', b.on], ['check_promo_until', b.until]] as const) await db.query('INSERT INTO settings (key,value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value', [k, JSON.stringify(v)])
+      await audit(db, u.id, 'check_promo.update', 'promo', { before: { on: s.check_promo_on ?? false, until: s.check_promo_until ?? null }, after: b }, req.ip)
     })
     return { ok: true }
   })
