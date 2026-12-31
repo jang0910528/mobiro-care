@@ -41,7 +41,9 @@ async function summary(x: Query) {
     if (j.pay) { e[done ? 'paid_n' : 'unpaid_n']++; if (!done) e.unpaid += j.pay }
   }
   const now = must(await one('SELECT count(*) FILTER (WHERE refund_due>0) AS refund_due_n, coalesce(sum(refund_due),0)::bigint AS refund_due FROM check_bookings WHERE is_test=$1', [test]))
-  return { from: x.from, to: x.to, unit, total: { ...total, unpaid: total.pay - total.paid_out, ...now } as Row, experts: [...experts.values()].sort((a, b) => b.cost - a.cost || (a.id < b.id ? -1 : 1)), rows: [...rows].map(([at, r]) => ({ at, ...r }) as Row) }
+  // 시험용이라 빠진 예약이 있으면 알려 준다. 시험만 해 본 때에 모두 0으로 보여 고장으로 오해하지 않게
+  const { tests } = must(await one('SELECT count(*)::int AS tests FROM check_bookings WHERE is_test AND NOT $1 AND created_at>=$2 AND created_at<$3', [test, ...range]))
+  return { from: x.from, to: x.to, unit, tests, total: { ...total, unpaid: total.pay - total.paid_out, ...now } as Row, experts: [...experts.values()].sort((a, b) => b.cost - a.cost || (a.id < b.id ? -1 : 1)), rows: [...rows].map(([at, r]) => ({ at, ...r }) as Row) }
 }
 
 /** 고객과 주고받은 돈 한 건씩. 환불은 나간 돈이라 음수이고, 정정은 반대 금액으로 함께 나온다 */

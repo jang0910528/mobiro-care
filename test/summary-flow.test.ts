@@ -42,6 +42,7 @@ describe('현황', () => {
     await q(`UPDATE check_bookings SET status='completed' WHERE id=$1`, [id]); await q(`INSERT INTO check_booking_events (booking_id,to_status,actor_role) VALUES ($1,'completed','admin')`, [id])
     const t = (await sum(TODAY, TODAY, '&test=1')).total; assert.deepEqual([t.paid, t.completed, t.cost], [1_200_000, 1, 1_200_000]); assert.ok(t.sales > 0 && t.pay > 0)
     assert.equal((await adm.ok('GET', `/admin/check/summary/jobs?from=${TODAY}&to=${TODAY}&test=1`))[0].state, 'test')
+    assert.deepEqual([(await sum()).tests, (await adm.ok('GET', `/admin/check/summary?from=${TODAY}&to=${TODAY}&test=1`)).tests], [1, 0])
   })
   it('입금 내역은 고객, 계좌, 거래번호와 함께 나오고 환불과 정정은 음수다', async () => {
     const { rows, more } = await adm.ok('GET', `/admin/check/summary/entries?from=${TODAY}&to=${TODAY}`), t = (await sum()).total

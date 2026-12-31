@@ -1,6 +1,6 @@
 // CHECK 현황: 기간의 예약, 수납, 환불·취소, 매출을 숫자와 막대그래프, 날짜별 표로 보인다
 import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { isoDay, useApi, useApp, type Row } from '../lib.tsx'
 import { carTitle } from '../../../shared/check.ts'
 import { Load, Sheet } from '../ui.tsx'
@@ -28,11 +28,12 @@ function useTiles() {
 }
 const Inside = ({ x }: { x: Tile }) => { const { t } = useApp(); return <><span className="kname">{t(`ks.${x.k}`)}</span><b className="kbig">{x.big}</b><dl>{x.rows.map(([k, v, due]) => <div key={k} className={due ? 'due' : ''}><dt>{t(`ks.${k}`)}</dt><dd>{v}</dd></div>)}</dl></> }
 
+const VIEW_OF: Record<string, string> = { bookings: 'days', paid: 'entries', refunds: 'entries', sales: 'experts' }
 /** 할 일 화면의 이번 달 현황. 누르면 통계가 열린다 */
 export function ThisMonth() {
   const { t } = useApp(), tiles = useTiles(), q = useApi(`/admin/check/summary?${new URLSearchParams(PERIODS.month())}`)
   return <><div className="split"><h2>{t('ks.month_title')}</h2><Link className="link" to="/check/stats?period=month">{t('ks.more')}</Link></div>
-    <Load q={q}>{(d) => <div className="ksum">{tiles(d.total).map((x) => <Link key={x.k} to="/check/stats?period=month"><Inside x={{ ...x, rows: x.rows.filter(([k]) => ['confirmed', 'completed', 'paid_n', 'cancelled', 'refund_due', 'cost', 'pay'].includes(k)) }} /></Link>)}</div>}</Load></>
+    <Load q={q}>{(d) => <div className="ksum">{tiles(d.total).map((x) => <Link key={x.k} to={`/check/stats?period=month&view=${VIEW_OF[x.k]}`}><Inside x={{ ...x, rows: x.rows.filter(([k]) => ['confirmed', 'completed', 'paid_n', 'cancelled', 'refund_due', 'cost', 'pay'].includes(k)) }} /></Link>)}</div>}</Load>{q.data?.tests > 0 && <p className="note">{t('ks.tests', { n: q.data.tests })} <Link className="link" to="/check/stats?period=month&test=1">{t('cpo.test_only')}</Link></p>}</>
 }
 
 /** 한 축에 두 가지를 나란히 세운 막대. 막대를 가리키거나 누르면 위 줄에 그날의 값이 나온다 */
@@ -65,11 +66,11 @@ function Basis({ e, s, close }: { e: Row; s: string; close: () => void }) {
     <h3>{t('ks.basis')}</h3><Load q={q}>{(d: Row[]) => <ol className="entries kbasis">{d.map((j) => <li key={j.id}><div className="split"><b>{j.customer}</b><b>{money(j.pay)}</b></div><small>{date(j.at)}, {j.code}, {carTitle(j.vehicle)}, {t(`cst.${j.status}`)}</small><small>{t('ks.split', { cost: money(j.cost), sales: money(j.sales) })}{j.travel > 0 && `, ${t('ks.travel', { v: money(j.travel) })}`}</small><small className={j.state === 'paid' ? 'ok-text' : 'warn-text'}>{state(j)}</small></li>)}</ol>}</Load>
     <Link className="link" to={`/check/payouts?expert=${e.id}`}>{t('ks.go_pay')}</Link></Sheet>
 }
-export function Summary({ from, to, test, detail }: Period & { test: string; detail: Detail }) {
-  const { t, money, date } = useApp(), tiles = useTiles(), [view, setView] = useState<(typeof VIEWS)[number]>('days'), s = new URLSearchParams({ from, to, test }).toString()
+export function Summary({ from, to, test, detail, tests }: Period & { test: string; detail: Detail; tests: () => void }) {
+  const { t, money, date } = useApp(), tiles = useTiles(), ask = useSearchParams()[0].get('view'), [view, setView] = useState<(typeof VIEWS)[number]>(VIEWS.find((v) => v === ask) ?? 'days'), s = new URLSearchParams({ from, to, test }).toString()
   const q = useApi(from && to ? `/admin/check/summary?${s}` : null), when = (d: Row, r: Row) => (d.unit === 'day' ? date(r.at) : `${r.at.slice(5)}/${r.at.slice(0, 4)}`)
   return <Load q={q}>{(d) => { const rows = d.rows.filter((r: Row) => [...COLS, ...MONEY].some((k) => r[k])).reverse(); return <>
-    <div className="ksum full">{tiles(d.total).map((x) => <div key={x.k}><Inside x={x} /></div>)}</div><p className="note">{t('ks.how')}</p>
+    <div className="ksum full">{tiles(d.total).map((x) => <div key={x.k}><Inside x={x} /></div>)}</div>{d.tests > 0 && <p className="note warn">{t('ks.tests', { n: d.tests })} <button type="button" className="link" onClick={tests}>{t('cpo.test_only')}</button></p>}<p className="note">{t('ks.how')}</p>
     {rows.length > 0 && <div className="kcharts"><Bars title={t('ks.chart_money')} d={d} series={[{ k: 'paid', c: BLUE }, { k: 'refunded', c: ORANGE }]} show={money} /><Bars title={t('ks.chart_bookings')} d={d} series={[{ k: 'requested', c: BLUE }, { k: 'cancelled', c: ORANGE }]} show={(v) => t('ks.n', { n: v })} /></div>}
     <div className="kpick" role="group" aria-label={t('ks.view')}>{VIEWS.map((k) => <button key={k} type="button" className="chip" aria-pressed={view === k} onClick={() => setView(k)}>{t(k === 'days' ? (d.unit === 'day' ? 'ks.by_day' : 'ks.by_month') : `ks.v_${k}`)}</button>)}<a className="link" href={`/api/admin/check/summary${{ days: '', entries: '/entries', experts: '/jobs' }[view]}.csv?${s}`} download>{t('ks.save')}</a></div>
     {view === 'entries' ? <Entries key={s} s={s} detail={detail} /> : view === 'experts' ? <Experts rows={d.experts} s={s} /> : rows.length ? <Table kind="ksdays"><thead><tr><th>{t('ks.when')}</th>{[...COLS, ...MONEY].map((k) => <th key={k} className="n">{t(`ks.c_${k}`)}</th>)}</tr></thead><tbody>{rows.map((r: Row) => <tr key={r.at}><th scope="row">{when(d, r)}</th>{COLS.map((k) => <td key={k} className="n">{r[k]}</td>)}{MONEY.map((k) => <td key={k} className="n">{money(r[k])}</td>)}</tr>)}</tbody></Table> : <p className="state">{t('empty.data')}</p>}</> }}</Load>

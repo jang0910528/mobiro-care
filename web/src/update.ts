@@ -19,7 +19,7 @@ const losing = () => /^\/book(\/|$)/.test(location.pathname) || !!document.query
 export function useUpdate(on: boolean) {
   useEffect(() => {
     if (!on || !import.meta.env.PROD) return
-    const shell = /^\/expert(?=\/|$)/.test(location.pathname) ? '/expert' : '/'
+    const shell = /^\/(expert|admin)(?=\/|$)/.exec(location.pathname)?.[0] ?? '/'
     let touched = false, last = 0
     const check = async () => {
       // 현장 검수 중에는 화면을 바꾸지 않는다

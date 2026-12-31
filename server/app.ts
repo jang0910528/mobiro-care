@@ -90,7 +90,8 @@ export async function build(opts: { logger?: boolean; stream?: { write: (line: s
 
   const dist = resolve(import.meta.dirname, '../dist')
   if (existsSync(dist)) {
-    await app.register(statics, { root: dist, index: false, preCompressed: true, setHeaders: (res: any, path) => void (res.setHeader ?? res.header).call(res, 'cache-control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache') })
+    // 크기와 날짜로 만든 표시(ETag, Last-Modified)를 쓰지 않는다. 배포한 파일은 날짜가 모두 같고, 새 버전도 크기가 같으면 '바뀐 것 없음'이라고 답해 옛 화면이 남는다
+    await app.register(statics, { root: dist, index: false, preCompressed: true, etag: false, lastModified: false, setHeaders: (res: any, path) => void (res.setHeader ?? res.header).call(res, 'cache-control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache') })
     const page = (req: FastifyRequest, reply: FastifyReply) => {
       // 관리자는 CHECK과 Care를 함께 보므로 두 주소에서 모두 열린다
       const url = req.url, check = isCheck(req), area = /^\/(partner|admin|expert)(?=\/|\?|$)/.exec(url)?.[1]

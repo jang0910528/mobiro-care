@@ -226,7 +226,9 @@ try {
     const a = await open(1280, 860); await a.goto(CARE + '/admin/'); await mailLogin(a, 'admin@demo.care')
     const code = /K-[A-Z0-9]{6,}/.exec(await c.locator('main').innerText())![0], mine = () => a.locator('tr', { hasText: code }).getByRole('button', { name: '상세', includeHidden: true })
     const dialog = a.locator('dialog, [role=dialog]').last()
-    await a.goto(CARE + '/admin/check'); await a.locator('.todo').waitFor(); await a.locator('.ksum a').nth(3).waitFor(); await check(a, 'a1-todo'); await a.locator('.todo a', { hasText: '입금 확인' }).click()
+    // 관리자도 열어 둔 창이 새 버전으로 저절로 한 번 바뀐다
+    const updates = async (p: any) => { let n = 0; const count = (r: any) => { if (r.isNavigationRequest()) n++ }; await p.route('**/admin', (r: any) => r.request().isNavigationRequest() ? r.continue() : r.fulfill({ contentType: 'text/html', body: '<script src="/assets/new.js"></script>' })); await p.waitForTimeout(10_200); p.on('request', count); await p.evaluate(() => dispatchEvent(new Event('focus'))); await p.waitForTimeout(1500); p.off('request', count); await p.unroute('**/admin'); need(n === 1, `관리자가 새 버전으로 ${n}번 다시 열림`); await p.locator('.todo').waitFor() }
+    await a.goto(CARE + '/admin/check'); await a.locator('.todo').waitFor(); await a.locator('.ksum a').nth(3).waitFor(); await check(a, 'a1-todo'); await updates(a); await a.locator('.todo a', { hasText: '입금 확인' }).click()
     await mine().click(); await a.locator('.ledger').first().waitFor(); await check(a, 'a2-booking', true)
     if (!(await dialog.innerText()).includes('1.090.000')) problems.push('받을 금액이 보이지 않음')
     need(/^\S.* \d{6,}/.test(await a.getByLabel(/입금 받은 계좌/).inputValue()), '회사 계좌가 채워지지 않음'); await a.getByLabel(/거래번호/).fill('FT-UI-1'); await a.getByRole('button', { name: '입금 등록' }).click(); await a.locator('.toast:not(.bad)').waitFor()

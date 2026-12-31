@@ -2734,5 +2734,6 @@
  "cpo.trip_amount": "Phí di chuyển sẽ trả",
  "cpo.trip_hint": "Tối đa bằng phí di chuyển của lịch này: {v}. Vẫn trả được khi đã hoàn toàn bộ tiền cho khách, doanh thu Mobiro giảm tương ứng.",
  "cpo.trip_save": "Lưu phí di chuyển",
- "err.travel_exceeds": "Không thể nhập nhiều hơn phí di chuyển của lịch này."
+ "err.travel_exceeds": "Không thể nhập nhiều hơn phí di chuyển của lịch này.",
+ "ks.tests": "Có {n} lịch hẹn thử không tính trong các số này."
 }
