@@ -2811,5 +2811,6 @@
  "cka.promo_until_hint": "Để trống nếu chưa có ngày kết thúc. Khi nhập ngày, khách sẽ thấy ngày này và từ hôm sau tự động áp dụng giá gốc.",
  "cka.regular_hint": "Đây là số tiền thực thu khi ưu đãi kết thúc.",
  "err.regular_below": "Giá gốc không được thấp hơn giá ưu đãi.",
- "err.promo_past": "Vui lòng chọn ngày cuối từ hôm nay trở đi."
+ "err.promo_past": "Vui lòng chọn ngày cuối từ hôm nay trở đi.",
+ "ck.promo_home": "Mừng ra mắt, giảm {v}"
 }

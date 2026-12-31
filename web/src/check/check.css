@@ -238,3 +238,9 @@
 .deal { display: inline-grid; justify-items: end; line-height: 1.25 } .deal del { color: #667085; font-size: .9375rem; font-weight: 400; text-decoration-thickness: 1.5px } .app .deal b { color: #2f5fef; font-weight: 700 } .classes .deal b { font-size: 1.1875rem } :is(.sum, .amount) .deal { justify-items: start } .carprice .sum .deal { justify-items: end }
 .classhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 6px } .app .classhead h2 { margin: 0 } .off { background: #e3eafe; color: #2450d6; border-radius: 99px; padding: 5px 13px; font-size: .9375rem; font-weight: 700; white-space: nowrap }
 .classes .promo td { flex: 1; display: grid; gap: 2px; padding: 12px 0; text-align: left; white-space: normal; font-weight: 400; color: #1c2740 } .classes .promo small { color: #5a6475; font-size: .875rem }
+
+/* 홈 배너 안의 할인 표시 */
+.app .ipromo { position: relative; z-index: 1; display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 99px; background: #2f5fef; color: #fff; font-size: .8125rem; font-weight: 700; line-height: 1.5; white-space: nowrap; text-decoration: none } .ipromo::after { content: ''; position: absolute; inset: -9px -6px } .ipromo.wait { visibility: hidden; width: 0; padding-inline: 0; overflow: hidden }
+@media (min-width: 600px) { .app .ipromo { margin-top: 14px; padding: 7px 18px; font-size: clamp(.875rem, 1.5vw, 1.0625rem) } }
+@media (max-width: 360px) { .app .ipromo { padding-inline: 9px; font-size: .75rem } }
+@media (max-width: 599px) { .home > .intro:has(.ipromo) { padding-block: 9px } .app .ipromo { margin-top: 5px; padding-block: 3px } }

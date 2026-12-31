@@ -1458,5 +1458,6 @@
  "ck.promo_max": "up to {v}",
  "ck.promo_to": "–",
  "err.regular_below": "The regular price cannot be lower than the offer price.",
- "err.promo_past": "Choose today or a later date as the last day."
+ "err.promo_past": "Choose today or a later date as the last day.",
+ "ck.promo_home": "Launch offer: {v} off"
 }

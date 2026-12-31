@@ -42,6 +42,7 @@ await c.route(/\/Map-.*\.js/, async (r: any) => { await new Promise((ok) => setT
 try {
   await step('고객: 조건을 골라 전문가를 찾는다', async () => {
     await c.goto(CHECK + '/'); await c.locator('.finder').waitFor(); await check(c, 'k1-home', true)
+    need(/오픈 기념\s200\.000\s₫\s할인/.test(await c.locator('.intro .ipromo').innerText()), '홈 배너에 할인 표시가 없음'); await c.locator('.intro .ipromo').click(); await c.waitForURL(/\/price$/); await c.goBack()
     await c.locator('.quick a[href="/price"]').click(); await c.locator('table.tariff tr').first().waitFor(); await check(c, 'k1-price'); await c.goBack(); await c.locator('.finder').waitFor()
     const part = async () => [await c.locator('.carmap [aria-pressed=true]').innerText(), await c.locator('.ptabs [aria-pressed=true]').innerText(), await c.locator('.part b').innerText(), (await c.locator('.part img:visible').getAttribute('src'))!].join('|')
     const seen = new Set<string>()
@@ -255,7 +256,7 @@ try {
     await a.setViewportSize({ width: 390, height: 844 }); for (const u of ['', '/bookings', '/prices', '/settings']) { await a.goto(`${CARE}/admin/check${u}`); await a.locator('h1').waitFor(); await check(a, 'a9-m' + u.replace('/', '-')) }
     // 할인을 끄면 고객 화면에 정상가만 남고, 마지막 날을 넣으면 날짜가 보인다
     const promo = a.locator('.panel.promo'), see = await open(390); await a.goto(CARE + '/admin/check/prices'); await promo.getByLabel(/할인하기/).uncheck(); await promo.getByRole('button', { name: '저장' }).click(); await promo.getByText('할인 안 함').waitFor()
-    await see.goto(CHECK + '/price'); await see.locator('.classes').waitFor(); need(!await see.locator('.classes del').count() && !await see.locator('.off').count() && (await see.locator('.classes').innerText()).includes('990.000'), '할인을 꺼도 정상가로 안 바뀜'); await check(see, 'k2-price-off')
+    await see.goto(CHECK + '/price'); await see.locator('.classes').waitFor(); need(!await see.locator('.classes del').count() && !await see.locator('.off').count() && (await see.locator('.classes').innerText()).includes('990.000'), '할인을 꺼도 정상가로 안 바뀜'); await check(see, 'k2-price-off'); await see.goto(CHECK + '/'); await see.locator('.finder').waitFor(); await see.waitForLoadState('networkidle'); need(!await see.locator('.ipromo').count(), '할인을 꺼도 홈에 표시가 남음'); await see.goto(CHECK + '/price')
     const last = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10); await promo.getByLabel(/할인하기/).check(); await promo.getByLabel(/마지막 날/).fill(last); await promo.getByRole('button', { name: '저장' }).click(); await promo.getByText('할인 중', { exact: true }).waitFor(); await see.reload(); await see.getByText(/할인은 .*까지입니다/).waitFor(); await check(a, 'a9-promo')
     await promo.getByLabel(/마지막 날/).fill(''); await promo.getByRole('button', { name: '저장' }).click(); await promo.getByText(/까지입니다/).waitFor({ state: 'detached' })
     const care = await open(390); await care.goto(CARE); const to = await care.locator('.cats a', { hasText: '구매 전 점검' }).getAttribute('href'); if (!to?.startsWith(CHECK)) problems.push('Care 홈이 CHECK로 연결되지 않음: ' + to)

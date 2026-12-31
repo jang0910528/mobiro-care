@@ -40,12 +40,17 @@ export function Cost({ price, regular }: { price: number; regular?: number | nul
   return regular ? <span className="deal"><del><span className="sr">{t('ck.regular')} </span>{money(regular)}</del><b><span className="sr">{t('ck.deal')} </span>{money(price)}</b></span> : <b>{money(price)}</b>
 }
 /** 할인하는 등급과 금액. 등급마다 금액이 다르면 가장 큰 금액을 '최대'로 적는다 */
-function usePromo(d: Row) {
-  const { t, money, date } = useApp(), cut = d.classes.filter((c: Row) => c.regular), off = cut.map((c: Row) => c.regular - c.price)
-  if (!d.promo || !cut.length) return null
+function usePromo(d: Row | null | undefined) {
+  const { t, money, date } = useApp(), cut = d?.promo ? d.classes.filter((c: Row) => c.regular) : [], off = cut.map((c: Row) => c.regular - c.price)
+  if (!d?.promo || !cut.length) return null
   const top = Math.max(...off), marks = cut.map((c: Row) => CLASS_MARK[c.code]), all = Object.values(CLASS_MARK) as string[], row = marks.length > 1 && all.indexOf(marks.at(-1)) - all.indexOf(marks[0]) === marks.length - 1
   const v = off.every((x: number) => x === top) ? money(top) : t('ck.promo_max', { v: money(top) }), range = row ? marks[0] + t('ck.promo_to') + marks.at(-1) : marks.join(', ')
-  return { badge: t('ck.promo_badge', { range, v }), line: t('ck.promo_line', { range, v }), note: d.promo.until ? t('ck.promo_until', { date: date(d.promo.until) }) : t('ck.promo_note') }
+  return { home: t('ck.promo_home', { v }), badge: t('ck.promo_badge', { range, v }), line: t('ck.promo_line', { range, v }), note: d.promo.until ? t('ck.promo_until', { date: date(d.promo.until) }) : t('ck.promo_note') }
+}
+/** 홈 배너 안의 할인 표시. 누르면 가격표로 간다. 불러오는 동안에도 자리를 잡아 화면이 밀리지 않게 한다 */
+function HomePromo() {
+  const { t } = useApp(), q = useCatalog(), p = usePromo(q.data)
+  return p ? <Link className="ipromo" to="/price">{p.home}</Link> : q.data || q.error ? null : <span className="ipromo wait" aria-hidden>{t('ck.promo_title')}</span>
 }
 /** 고른 차의 차급과 검수비. 가격이 없는 차급은 따로 문의받는다 */
 export function ClassPrice({ m, c }: { m: Row; c: Row }) {
@@ -161,7 +166,7 @@ export default function Home() {
   return <main className="home">
     <header className="top"><b className="logo">MOBIRO <span>CHECK</span></b><Link to="/me" className={'topacct' + (me ? '' : ' in')}>{me ? <><i aria-hidden><UserRound size={18} strokeWidth={2} /></i><span><b>{me.name}</b><small>{t('ck.signed_in')}</small></span></> : <b>{t('login')}</b>}</Link>{me && <BellLink />}</header>
     {me && <Ongoing />}
-    <div className="intro"><img src={hero} width={2000} height={667} alt="" /><div><h1>{t('ck.hero')}</h1><p>{t('ck.hero_sub')}</p></div></div>
+    <div className="intro"><img src={hero} width={2000} height={667} alt="" /><div><h1>{t('ck.hero')}</h1><p>{t('ck.hero_sub')}</p><HomePromo /></div></div>
     <Finder title={t('ck.finder')} />
     <nav className="quick" aria-label={t('ck.quick')}>{quick.map(([to, k, i]) => <Link key={k} to={to}>{i < 0 ? <><i className="car3d" style={{ backgroundImage: `url(${carIcon})` }} aria-hidden /><em>{t('sr.new')}</em></> : <i style={{ backgroundImage: `url(${icons})`, backgroundPositionX: `${i * 25}%` }} aria-hidden />}<span>{t(k)}</span></Link>)}</nav>
     <section className="ways"><h2>{t('ck.modes')}</h2>{([['accompany', UsersRound], ['proxy', ClipboardCheck]] as const).map(([m, I]) => <div key={m}><i aria-hidden><I size={22} strokeWidth={1.8} /></i><span><b>{t(`ck.mode_${m}`)}</b><span className="small muted">{t(`ck.mode_${m}_d`)}</span></span></div>)}</section>
