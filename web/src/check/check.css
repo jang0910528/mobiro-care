@@ -235,7 +235,10 @@
 .app .aform .fee input[aria-invalid] { border-color: #b3261e }
 
 /* 할인: 정상가는 작은 회색 취소선, 할인가는 굵은 파랑 */
-.deal { display: inline-grid; justify-items: end; line-height: 1.25 } .deal del { color: #667085; font-size: .9375rem; font-weight: 400; text-decoration-thickness: 1.5px } .app .deal b { color: #2f5fef; font-weight: 700 } .classes .deal b { font-size: 1.1875rem } :is(.sum, .amount) .deal { justify-items: start } .carprice .sum .deal { justify-items: end }
+.deal { display: inline-grid; justify-items: end; line-height: 1.25 } .deal :is(del, b) { white-space: nowrap } .deal del { color: #4b5567; font-size: .9375rem; font-weight: 400; text-decoration: line-through 1px #7d879b } .app .deal b { color: #2f5fef; font-weight: 700 } .classes .deal b { font-size: 1.1875rem } :is(.sum, .amount) .deal { justify-items: start } .carprice .sum .deal { justify-items: end }
+/* 홈에서 차를 고르면 나오는 값: 원래 가격과 할인가를 한 줄에. 자리가 모자라면 가격 단위로만 줄을 바꾼다 */
+.carprice .sum .deal { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 0 8px } .carprice .sum small { margin-top: 2px; line-height: 1.35 }
+@media (max-width: 720px) { .carprice:has(.sum) { flex-wrap: wrap; gap: 8px 12px } .carprice .sum { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; padding-top: 9px; border-top: 1px solid #d5dffa; text-align: left } .carprice .sum small { margin: 0 } }
 .classhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 6px } .app .classhead h2 { margin: 0 } .off { background: #e3eafe; color: #2450d6; border-radius: 99px; padding: 5px 13px; font-size: .9375rem; font-weight: 700; white-space: nowrap }
 .classes .promo td { flex: 1; display: grid; gap: 2px; padding: 12px 0; text-align: left; white-space: normal; font-weight: 400; color: #1c2740 } .classes .promo small { color: #5a6475; font-size: .875rem }
 

@@ -36,6 +36,12 @@ try {
     if (n === 'ko-390') { need(await p.getByRole('heading', { name: '모비로 인증 전문가' }).count() === 1, '전문가 영역 제목'); await p.locator('.xblock .blockhead a').click(); await p.locator('.expert').first().waitFor(); need(/\/experts\?all=1$/.test(p.url()), '전문가 전체 보기: ' + p.url()); await p.goBack(); await p.locator('.xcard').first().waitFor() }
     await p.screenshot({ path: `${OUT}/h-home-${n}.png`, fullPage: true }); await p.context().close()
   }))
+  // 차를 고르면 원래 가격과 할인가가 한 줄에 나오고 숫자 중간에서 끊기지 않는다
+  await Promise.all(([[320, 'vi'], [375, 'vi'], [440, 'vi'], [390, 'ko'], [1280, 'vi']] as const).map(async ([w, lang]) => {
+    const p = await open(w, lang); await p.locator('.finder select[name=make]').selectOption('VinFast'); await p.locator('.finder select[name=model]').selectOption({ label: 'Lux SA2.0' }); await p.locator('.carprice del').waitFor()
+    const x = await p.evaluate(() => { const b = (q: string) => document.querySelector(q)!.getBoundingClientRect(), c = document.querySelector('.carprice')!; return { old: b('.carprice del').height, apart: Math.abs(b('.carprice del').bottom - b('.carprice .deal b').bottom), over: c.scrollWidth - c.clientWidth, keep: getComputedStyle(document.querySelector('.carprice del')!).whiteSpace } })
+    need(x.old < 26 && x.apart < 8 && x.over <= 0 && x.keep === 'nowrap', `${lang}-${w}: 고른 차의 가격이 한 줄이 아님 ${JSON.stringify(x)}`); await p.context().close()
+  }))
   const none = await open(390, 'ko', '/reviews'); await none.getByText('아직 올라온 후기가 없습니다.').waitFor(); await none.context().close()
   // 실제 예약의 후기는 그대로 나온다
   const total = (await db.query(`UPDATE check_bookings b SET is_test=false FROM check_reviews r WHERE r.booking_id=b.id AND b.is_test RETURNING r.id`)).rows.length
