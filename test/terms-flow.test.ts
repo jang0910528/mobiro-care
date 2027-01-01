@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, describe, it } from 'node:test'
 import { admin, app, cfg, checkOrder, Client, customer, elevate, expert, openCheck, expertProfile, one, png, pool, q } from './helpers.ts'
+import { PRO_DOCS } from '../shared/check.ts'
 after(async () => { await app.close(); await pool.end() })
 const boss = await admin(), staff = await admin('admin'), L = '/admin/check/terms', host = new URL(cfg.checkOrigin).host
 const docs = async (c = boss) => Object.fromEntries((await c.ok('GET', L)).map((d: any) => [d.doc, d]))
@@ -17,14 +18,17 @@ const join = async (h: string, marketing = true, as?: string) => {
 
 describe('약관과 동의 문구 고치기', () => {
   it('처음에는 기본 문구가 세 언어로 나온다. 운영자는 보기만 한다', async () => {
-    const d = await docs(staff); assert.deepEqual(Object.keys(d), ['terms', 'privacy', 'booking_share', 'booking_refund', 'booking_scope', 'booking_travel', 'pro_terms', 'pro_privacy', 'marketing'])
+    const d = await docs(staff); assert.deepEqual(Object.keys(d), ['terms', 'privacy', 'booking_share', 'booking_refund', 'booking_scope', 'booking_travel', 'pro_terms', 'pro_privacy', 'pro_profile', 'pro_share', 'pro_payout', 'marketing'])
     assert.notEqual(d.terms.texts.ko.body, d.pro_terms.texts.ko.body); assert.notEqual(d.privacy.texts.vi.body, d.pro_privacy.texts.vi.body)
-    for (const x of Object.values(d) as any[]) { if (['terms', 'privacy', 'marketing'].includes(x.doc)) { assert.equal(x.version, x.doc === 'terms' ? 'check-3' : 'check-2'); assert.equal(x.history.at(-1).version, cfg.termsVersion) } else if (x.doc === 'booking_travel') assert.equal(x.version, 'check-2'); else assert.match(x.version, /-draft$/); assert.equal(x.draft, true); for (const l of ['vi', 'ko', 'en']) assert.ok(x.texts[l].body.length > 80 && x.texts[l].agree) }
+    for (const x of Object.values(d) as any[]) { if (['terms', 'privacy', 'marketing'].includes(x.doc)) { assert.equal(x.version, x.doc === 'terms' ? 'check-3' : 'check-2'); assert.equal(x.history.at(-1).version, cfg.termsVersion) } else if (['booking_travel', 'pro_terms', 'pro_privacy'].includes(x.doc)) assert.equal(x.version, 'check-2'); else assert.match(x.version, /-draft$/); assert.equal(x.draft, true); for (const l of ['vi', 'ko', 'en']) assert.ok(x.texts[l].body.length > 80 && x.texts[l].agree) }
     // 앱에 든 글과 저장된 글이 같아 첫 화면에 겹쳐 보내지 않고, 바꾸기 전 글도 볼 수 있다
     assert.ok(!(await boot()).translations.some((x: any) => /legal_|consent\.s_/.test(x.key))); assert.match((await staff.ok('GET', `${L}/terms/${cfg.termsVersion}`)).ko.body, /^1\. 목적과 서비스/); assert.match(d.terms.texts.ko.body, /^제1조 \(목적\)/)
     // 출장비는 회사 계좌로만 받는다. 앞의 글은 그대로 볼 수 있다
     for (const l of ['ko', 'vi', 'en']) assert.match(d.terms.texts[l].body, { ko: /직접 지급하지 않습니다/, vi: /không trả phí đi lại trực tiếp/, en: /do not pay the travel fee directly/ }[l]!)
     assert.match((await staff.ok('GET', `${L}/terms/check-2`)).ko.body, /전문가에게 직접 지급할 수 있습니다/)
+    // 전문가용: 출장비는 회사가 전액 지급하고, 정산은 조건이 충족된 날부터 7일 이내. 빈칸으로 남은 [입력]은 없다
+    for (const l of ['ko', 'vi', 'en']) { assert.match(d.pro_terms.texts[l].body, { ko: /모두 충족된 날부터 7일 이내/, vi: /trong vòng 7 ngày kể từ ngày đáp ứng tất cả/, en: /within 7 days of the day all the conditions/ }[l]!); assert.match(d.pro_terms.texts[l].body, { ko: /출장비를 직접 수령하지 않습니다/, vi: /không nhận phí đi lại trực tiếp/, en: /do not receive the travel fee directly/ }[l]!); assert.ok(!/\[입력\]|\[input\]/i.test(JSON.stringify(d.pro_terms.texts[l]) + JSON.stringify(d.pro_privacy.texts[l]))) }
+    assert.match((await staff.ok('GET', `${L}/pro_terms/2026-12-31-draft`)).ko.body, /^1\. 목적과 적용/)
     await elevate(staff); assert.equal((await put(staff, 'terms', cfg.termsVersion)).status, 403)
     assert.equal((await new Client().get(L)).status, 401)
     assert.equal((await put(boss, 'terms', cfg.termsVersion)).json.error, 'elevation_required'); await elevate(boss)
@@ -63,13 +67,14 @@ describe('약관과 동의 문구 고치기', () => {
     assert.equal(await over('ck.legal_pro_terms_body', 'ko'), t.ko.body); assert.equal(await over('consent.s_pro_terms', 'vi'), t.vi.agree); assert.equal((await docs()).terms.version, d.terms.version); assert.notEqual(await over('ck.legal_terms_body', 'ko'), t.ko.body)
     const e = await join(host, true, 'expert'); assert.deepEqual(Object.keys(e.versions).sort(), ['marketing', 'pro_privacy', 'pro_terms']); const v = (await docs()).pro_terms; assert.equal(e.versions.pro_terms, v.version); assert.equal(v.history[0].agreed, 1)
     assert.deepEqual(Object.keys((await join(host)).versions).sort(), ['marketing', 'privacy', 'terms'])
-    assert.deepEqual(await e.c.ok('GET', '/check/pro/agreed'), { agreed: true })
+    assert.deepEqual(await e.c.ok('GET', '/check/pro/agreed'), { need: ['pro_profile', 'pro_share', 'pro_payout'] }) // 나머지 셋은 신청할 때 받는다
   })
   it('고객으로 가입한 사람은 전문가를 신청할 때 전문가용에 동의해야 한다', async () => {
     const c = await customer(), cert = (await c.upload('expert_cert', await png())).json.id, body = { ...expertProfile, certs: [cert], agree: undefined }
-    assert.deepEqual(await c.ok('GET', '/check/pro/agreed'), { agreed: false }); const r = await c.post('/check/pro/apply', body); assert.equal(r.status, 400); assert.equal(r.json.error, 'agree_required')
-    await c.ok('POST', '/check/pro/apply', { ...body, agree: true }); assert.deepEqual(await c.ok('GET', '/check/pro/agreed'), { agreed: true })
-    const mine = await q(`SELECT type,version FROM consents WHERE type LIKE 'pro%' AND user_id=(SELECT user_id FROM check_experts ORDER BY created_at DESC LIMIT 1) ORDER BY id`), d = await docs(); assert.deepEqual(mine, [{ type: 'pro_terms', version: d.pro_terms.version }, { type: 'pro_privacy', version: d.pro_privacy.version }])
+    assert.deepEqual(await c.ok('GET', '/check/pro/agreed'), { need: [...PRO_DOCS] })
+    for (const agree of [undefined, true, PRO_DOCS.slice(0, 4)]) { const r = await c.post('/check/pro/apply', { ...body, agree }); assert.equal(r.status, 400); assert.equal(r.json.error, 'pro_agree_required') }
+    await c.ok('POST', '/check/pro/apply', { ...body, agree: PRO_DOCS }); assert.deepEqual(await c.ok('GET', '/check/pro/agreed'), { need: [] })
+    const mine = await q(`SELECT type,version FROM consents WHERE type LIKE 'pro%' AND user_id=(SELECT user_id FROM check_experts ORDER BY created_at DESC LIMIT 1) ORDER BY id`), d = await docs(); assert.deepEqual(mine, PRO_DOCS.map((type) => ({ type, version: d[type].version })))
   })
   it('예약하려면 네 가지에 동의해야 하고, 예약마다 그때의 글이 남는다', async () => {
     await openCheck(); const e = await expert(boss), c = await customer(), order = await checkOrder(e.expertId), r = await c.post('/check/bookings', { ...order, agree: undefined })

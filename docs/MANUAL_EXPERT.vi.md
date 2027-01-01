@@ -47,7 +47,7 @@ Trong 3 ngày sau khi phát hành, khách có thể gọi hỏi bạn. Nếu kh�
 Phí kiểm tra và phí hỗ trợ hợp đồng trừ phí sử dụng MOBIRO (50%), cộng phí đi lại. Phí đi lại không bị tính phí này. Tỷ lệ được giữ theo lúc khách đặt lịch và hiển thị trong chi tiết lịch hẹn. Không nhận tiền trực tiếp từ khách.
 
 1. Trong **Hồ sơ > Tài khoản nhận tiền**, đăng ký ngân hàng, số tài khoản và tên chủ tài khoản. Mobiro gọi điện xác nhận rồi mới trả tiền. Mỗi lần đổi tài khoản sẽ xác nhận lại. Nếu nhận được thông báo mà bạn không đổi, hãy liên hệ ngay.
-2. Sau khi phát hành báo cáo và hết thời hạn khiếu nại (thường 7 ngày), tiền được trả vào ngày thanh toán kế tiếp (thường là thứ Ba). Nếu có khiếu nại hoặc yêu cầu bổ sung, tiền được trả sau khi giải quyết xong.
+2. Sau khi phát hành báo cáo và hết thời hạn khiếu nại (thường 7 ngày), tiền được trả vào ngày thanh toán kế tiếp (thường là thứ Ba). Không quá 7 ngày kể từ khi hết thời hạn đó. Nếu có khiếu nại hoặc yêu cầu bổ sung, tiền được trả sau khi giải quyết xong.
 3. Mục **Thanh toán** cho biết số tiền sắp nhận, từng lịch theo trạng thái **Chưa trả**, **Đang xử lý** (khiếu nại hoặc cần bổ sung), **Đã trả**, các lần chuyển khoản kèm mã giao dịch, và tệp CSV theo tháng.
 
 Với lịch bị hoàn tiền, bạn nhận theo tỷ lệ số tiền còn giữ. Phí di chuyển của lịch bị hủy không tự động được tính; Mobiro sẽ nhập số tiền trả, ví dụ khi bạn đã đến nơi. Nếu Mobiro đổi số tiền, giữ lại hoặc khấu trừ, lý do sẽ hiện cùng khoản đó.

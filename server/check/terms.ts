@@ -3,16 +3,17 @@ import { z } from 'zod'
 import en from '../../shared/i18n/en.json' with { type: 'json' }
 import ko from '../../shared/i18n/ko.json' with { type: 'json' }
 import vi from '../../shared/i18n/vi.json' with { type: 'json' }
-import { BOOKING_DOCS } from '../../shared/check.ts'
+import { BOOKING_DOCS, PRO_APPLY, PRO_DOCS } from '../../shared/check.ts'
 import { LANGS, type Lang } from '../../shared/lang.ts'
 import { audit, cfg, fail, must, one, pool, q, tx, type Db } from '../core.ts'
 import { need, needElevated } from '../http.ts'
 
 /** pro_는 전문가용, booking_은 예약할 때 받는 동의다. 소식 받기는 사람마다 하나라서 고객과 전문가가 함께 쓴다 */
-export const DOCS = ['terms', 'privacy', ...BOOKING_DOCS, 'pro_terms', 'pro_privacy', 'marketing'] as const
-const PRO = ['pro_terms', 'pro_privacy'] as const, PRO_FIRST = '2026-12-31-draft', BOOKING_FIRST = '2027-01-01-draft'
-const first = (doc: Doc) => (doc.startsWith('pro_') ? PRO_FIRST : doc.startsWith('booking_') ? BOOKING_FIRST : cfg.termsVersion)
+export const DOCS = ['terms', 'privacy', ...BOOKING_DOCS, ...PRO_DOCS, 'marketing'] as const
+const PRO_FIRST = '2026-12-31-draft', BOOKING_FIRST = '2027-01-01-draft'
+const first = (doc: Doc) => (doc.startsWith('booking_') || (PRO_APPLY as readonly string[]).includes(doc) ? BOOKING_FIRST : doc.startsWith('pro_') ? PRO_FIRST : cfg.termsVersion)
 type Doc = (typeof DOCS)[number]
+type ProDoc = (typeof PRO_DOCS)[number]
 type Texts = Record<Lang, { agree: string; body: string }>
 type Now = { version: string; draft: boolean; texts: Texts; saved: boolean }
 const BASE: Record<Lang, Record<string, string>> = { vi, en, ko }
@@ -31,11 +32,15 @@ async function current(doc: Doc, db: Db = pool): Promise<Now> {
 /** 가입하거나 소식 받기를 바꿀 때 동의 기록에 남길 버전 */
 export const termsVersion = async (doc: Doc, check: boolean, db: Db = pool): Promise<string> =>
   (check && (await one('SELECT version FROM check_terms WHERE doc=$1 ORDER BY id DESC LIMIT 1', [doc], db))?.version) || first(doc)
-/** 전문가용 약관과 개인정보 동의를 남긴다 */
-export async function agreePro(db: Db, user: string) {
-  for (const doc of PRO) await db.query('INSERT INTO consents (user_id,type,version,granted) VALUES ($1,$2,$3,true)', [user, doc, await termsVersion(doc, true, db)])
+/** 전문가용 동의를 남긴다. 가입할 때는 약관과 개인정보 둘, 신청할 때는 남은 것을 받는다 */
+export async function agreePro(db: Db, user: string, docs: readonly ProDoc[] = ['pro_terms', 'pro_privacy']) {
+  for (const doc of docs) await db.query('INSERT INTO consents (user_id,type,version,granted) VALUES ($1,$2,$3,true)', [user, doc, await termsVersion(doc, true, db)])
 }
-export const agreedPro = async (user: string, db: Db = pool) => Number((await one(`SELECT count(DISTINCT type) n FROM consents WHERE user_id=$1 AND type=ANY($2) AND granted`, [user, PRO], db))!.n) === PRO.length
+/** 전문가로 신청하려면 더 동의해야 하는 것. 다 했으면 비어 있다 */
+export async function needPro(user: string, db: Db = pool): Promise<ProDoc[]> {
+  const had = new Set((await q('SELECT DISTINCT type FROM consents WHERE user_id=$1 AND type=ANY($2) AND granted', [user, PRO_DOCS], db)).map((r) => r.type))
+  return PRO_DOCS.filter((d) => !had.has(d))
+}
 /** 예약할 때 꼭 받는 동의. 어느 예약에서 어떤 글에 동의했는지 남긴다 */
 export async function agreeBooking(db: Db, user: string, booking: string) {
   for (const doc of BOOKING_DOCS) await db.query('INSERT INTO consents (user_id,type,version,granted,booking_id) VALUES ($1,$2,$3,true,$4)', [user, doc, await termsVersion(doc, true, db), booking])

@@ -119,7 +119,7 @@ GET /api/check/bookings/:id/cancel-preview|지금 취소하면 돌려받을 금�
 POST /api/check/bookings/:id/cancel|취소. 환불액이 바뀌었으면 409 refund_changed
 POST /api/check/bookings/:id/refund-account|환불받을 계좌 등록
 POST /api/check/pro/apply|전문가 심사 신청
-GET /api/check/pro/agreed|전문가용 약관에 동의했는지
+GET /api/check/pro/agreed|전문가 신청에 더 동의해야 하는 항목
 GET /api/check/pro/profile|내 전문가 정보
 PUT /api/check/pro/profile|내 정보 수정. 경력·자격이 바뀌면 다시 심사
 PUT /api/check/pro/photo|고객에게 보이는 사진만 바꿈
