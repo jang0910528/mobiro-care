@@ -105,6 +105,14 @@ export async function moneyOf(db: Db, id: string): Promise<{ paid: number; refun
   const sum = (kind: string): number => rows.find((r) => r.kind === kind)?.n ?? 0
   return { paid: sum('payment'), refunded: sum('refund') }
 }
+/** 목록에서 입금 상태로 거를 때 쓰는 식. shared/check.ts의 payState와 같은 답을 낸다(시험으로 견준다) */
+const paidOf = (kinds: string) => `(SELECT coalesce(sum(CASE l.kind WHEN 'refund' THEN -l.amount ELSE l.amount END),0) FROM check_ledger l WHERE l.booking_id=b.id AND l.kind IN (${kinds}))`
+export const PAY_STATE = `CASE WHEN b.status='requested' THEN 'later'
+  WHEN b.status IN ('cancelled','no_show') AND b.refund_due>0 THEN 'refund_due'
+  WHEN b.status IN ('cancelled','no_show','accepted') AND b.transfer_reported_at IS NOT NULL THEN 'checking'
+  WHEN b.status='accepted' THEN CASE WHEN ${paidOf("'payment','refund'")}>0 THEN 'part' ELSE 'before' END
+  WHEN b.status NOT IN ('cancelled','no_show') THEN 'done'
+  WHEN ${paidOf("'refund'")}<0 THEN 'refunded' WHEN ${paidOf("'payment','refund'")}>0 THEN 'done' ELSE 'none' END`
 /** 받은 돈에서 돌려준 돈을 뺀 금액 */
 export const netPaid = async (db: Db, id: string) => { const m = await moneyOf(db, id); return m.paid - m.refunded }
 

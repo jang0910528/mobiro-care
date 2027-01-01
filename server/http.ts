@@ -10,6 +10,10 @@ export const COOKIE = 'care_session'
 export const uuid = z.uuid()
 export const idOf = (req: FastifyRequest) => uuid.parse((req.params as any).id)
 export const day = z.iso.date()
+/** 목록을 거르는 기간. 비우면 처음부터 또는 끝까지다 */
+export const span = { from: day.or(z.literal('')).default(''), to: day.or(z.literal('')).default('') }
+/** 베트남 날짜로 기간 안인지. a, b는 from과 to의 자리 번호 */
+export const inSpan = (at: string, a: number, b: number) => `($${a}='' OR (${at} AT TIME ZONE 'Asia/Ho_Chi_Minh')::date>=NULLIF($${a},'')::date) AND ($${b}='' OR (${at} AT TIME ZONE 'Asia/Ho_Chi_Minh')::date<=NULLIF($${b},'')::date)`
 export const money = z.number().int().min(0).max(100_000_000_000)
 export const text = (max: number, min = 0) => z.string().trim().min(min).max(max)
 

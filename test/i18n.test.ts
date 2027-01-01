@@ -31,7 +31,7 @@ it('영어는 한국어와 매개변수가 같고 한글이 섞이지 않는다'
 })
 it('체크 화면에서 쓰는 문구가 모두 영어로 있다', () => {
   const file = (f: string) => readFileSync(f, 'utf8')
-  const web = src('web/src/check') + ['web/src/customer/Me.tsx', 'web/src/shell.tsx', 'web/src/ui.tsx', 'web/src/lib.tsx', 'web/src/update.ts', 'web/src/Map.tsx', 'server/check/pdf.ts', 'shared/check.ts', 'shared/showroom.ts', 'shared/inspection.ts'].map(file).join('\n')
+  const web = src('web/src/check') + ['web/src/customer/Me.tsx', 'web/src/shell.tsx', 'web/src/ui.tsx', 'web/src/lib.tsx', 'web/src/period.tsx', 'web/src/update.ts', 'web/src/Map.tsx', 'server/check/pdf.ts', 'shared/check.ts', 'shared/showroom.ts', 'shared/inspection.ts'].map(file).join('\n')
   const server = new Set([...(src('server/check') + file('server/auth.ts') + file('server/core.ts') + file('server/files.ts') + file('server/app.ts')).matchAll(/'(\w+)'/g)].map((m) => m[1]))
   const said = new Set([...web.matchAll(/'([\w.]+)'/g)].map((m) => m[1]!)), heads = [...new Set([...[...web.matchAll(/`([a-z]\w*\.\w*)\$\{/g)].map((m) => m[1]!), ...[...said].filter((x) => /^\w+\.(\w*_)?$/.test(x))])].filter((h) => h !== 'err.' && h !== 'nt.')
   const used = Object.keys(ko).filter((k) => said.has(k) || heads.some((h) => k.startsWith(h)) || (/^(err|nt)\./.test(k) && server.has(k.split('.')[1])))

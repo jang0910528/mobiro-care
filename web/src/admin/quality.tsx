@@ -6,6 +6,7 @@ import { DisputeView, ReportView } from '../check/Report.tsx'
 import { api, ApiError, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Form, Load, Sheet, Stars, Status } from '../ui.tsx'
 import { Translation } from './more.tsx'
+import { Choose, ChooseExpert, More, usePut } from './filters.tsx'
 import { H, secure, Table } from './ui.tsx'
 
 /** 예약 상세의 리포트와 문제 제기 */
@@ -37,13 +38,13 @@ function AdminReport({ id, close }: { id: string; close: () => void }) {
 }
 export function Reviews() {
   const { t, date, toast } = useApp()
-  const [status, setStatus] = useState(() => new URLSearchParams(location.search).get('status') ?? '')
-  const q = useApi<Row[]>(`/admin/check/reviews?status=${status}`)
+  const [sp, ask] = usePut(), status = sp.get('status') ?? '', q = useApi<Row[]>(`/admin/check/reviews?${sp}`)
   const [r, setR] = useState<Row | null>(null)
   const put = async (id: string, hidden: boolean, reason = '') => { await api('POST', `/admin/check/reviews/${id}`, { hidden, reason }); toast(t('ok.saved')); setR(null); q.reload() }
   const { busy, run } = useAction()
-  return <><H title={t('ckq.reviews')} /><form className="filters"><select aria-label={t('f.status')} value={status} onChange={(e) => setStatus(e.target.value)}><option value="">{t('all')}</option>{['reported', 'visible', 'hidden'].map((x) => <option key={x} value={x}>{t(`ckq.r_${x}`)}</option>)}</select></form>
-    <Load q={q} empty={<p>{t('empty.data')}</p>}>{(d: Row[]) => <ul className="entries bare">{d.map((x) => <li key={x.id}><div className="split"><span><Stars value={x.rating} /> {x.customer}, {t('actor.expert')} {x.expert}, {x.code}</span><Status s={x.status} ns="ckqr" /></div><p className="pre">{x.body}</p>{x.reply && <p className="note pre">{t('cv.expert_said')} {x.reply}</p>}{x.report_reason && <p className="note warn">{t('ckq.report_reason')} {x.report_reason}</p>}{x.hide_reason && <p className="note">{t('ckq.hide_reason')} {x.hide_reason}</p>}<small>{date(x.created_at, { time: true })}</small>
+  return <><H title={t('ckq.reviews')} /><form className="filters"><select aria-label={t('f.status')} value={status} onChange={(e) => ask({ status: e.target.value })}><option value="">{t('all')}</option>{['reported', 'visible', 'hidden'].map((x) => <option key={x} value={x}>{t(`ckq.r_${x}`)}</option>)}</select></form>
+    <More keys={['rating', 'expert']}><Choose k="rating" name={t('cv.stars')} list={[5, 4, 3, 2, 1].map((n) => [String(n), t('cv.star_n', { n })] as const)} /><ChooseExpert /></More>
+    <Load q={q} empty={<p>{t(sp.size ? 'af.none' : 'empty.data')}</p>}>{(d: Row[]) => <ul className="entries bare">{d.map((x) => <li key={x.id}><div className="split"><span><Stars value={x.rating} /> {x.customer}, {t('actor.expert')} {x.expert}, {x.code}</span><Status s={x.status} ns="ckqr" /></div><p className="pre">{x.body}</p>{x.reply && <p className="note pre">{t('cv.expert_said')} {x.reply}</p>}{x.report_reason && <p className="note warn">{t('ckq.report_reason')} {x.report_reason}</p>}{x.hide_reason && <p className="note">{t('ckq.hide_reason')} {x.hide_reason}</p>}<small>{date(x.created_at, { time: true })}</small>
       <div className="actions">{x.status !== 'hidden' && <button type="button" className="link" onClick={() => setR(x)}>{t('ckq.hide')}</button>}{x.status !== 'visible' && <button type="button" className="link" disabled={busy} onClick={() => run(() => put(x.id, false))}>{t(x.status === 'hidden' ? 'ckq.show' : 'ckq.keep')}</button>}</div></li>)}</ul>}</Load>
     {r && <Sheet title={t('ckq.hide')} onClose={() => setR(null)}><Form submit={t('ckq.hide')} fields={[{ k: 'reason', label: t('f.reason'), type: 'area', req: true, hint: t('ckq.hide_hint') }]} onSubmit={(v) => put(r.id, true, v.reason)} /></Sheet>}</>
 }

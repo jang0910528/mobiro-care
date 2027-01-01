@@ -1,7 +1,7 @@
 import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, ClipboardCheck, ClipboardList, Clock, FileCheck, History, MapPin, MessageCircleMore, MessageSquareText, Phone, Star, Store, UserRound, Wallet, type LucideIcon } from 'lucide-react'
 import QR from 'qrcode'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { api, ApiError, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { MakeLogo } from './Brand.tsx'
@@ -11,6 +11,7 @@ import { REVIEW_KEYWORDS } from '../../../shared/inspection.ts'
 import { Breakdown } from './Book.tsx'
 import { Cost } from './Home.tsx'
 import { Consults } from './Consult.tsx'
+import { Seg } from './parts.tsx'
 import { DisputeView } from './Report.tsx'
 import { carTitle, CONFIRM_DAYS } from '../../../shared/check.ts'
 import { dropTrip, saveTrip, tripQuery } from './trip.ts'
@@ -69,11 +70,15 @@ export function SignedOut({ of }: { of: 'mine' | 'reports' }) {
   const { t } = useApp()
   return <Page title={t('ck.' + of)} back={of === 'reports'}><div className="howto"><div className="state"><i className="mempty" aria-hidden><CalendarDays size={36} strokeWidth={1.8} /></i><p><b>{t(of === 'mine' ? 'ck.signed_out' : 'ck.rep_out')}</b></p><p>{t('ck.signed_out_d')}</p><Link className="btn" to={of === 'mine' ? '/bookings?login' : '/reports?login'}>{t('login')}</Link><p><Link className="link" to="/experts">{t('ck.find')}</Link></p></div></div></Page>
 }
+const SHOW = { all: () => true, on: (b: Row) => !OVER.includes(b.status), done: (b: Row) => b.status === 'completed', off: (b: Row) => ['cancelled', 'no_show'].includes(b.status) } as const
 export function Mine() {
   const { t } = useApp()
-  const q = useApi<Row[]>('/check/bookings')
+  const q = useApi<Row[]>('/check/bookings'), [sp, setSp] = useSearchParams(), show = (Object.keys(SHOW) as (keyof typeof SHOW)[]).find((k) => k === sp.get('show')) ?? 'all'
   usePolling(q.reload)
-  return <Page title={t('ck.mine')} back={false}><div className="howto"><Load q={q} empty={<><i className="mempty" aria-hidden><CalendarDays size={36} strokeWidth={1.8} /></i><p>{t('ck.no_bookings')}</p><Link className="btn" to="/experts">{t('ck.find')}</Link></>}>{(d) => ([['ck.ongoing', Clock, d.filter((b: Row) => !OVER.includes(b.status))], ['ck.past', History, d.filter((b: Row) => OVER.includes(b.status))]] as [string, LucideIcon, Row[]][]).filter(([, , list]) => list.length).map(([k, I, list]) => <div className={'mgroup' + (k === 'ck.past' ? ' past' : '')} key={k}><Head icon={I}>{t(k)} <span>({list.length})</span></Head>{list.map((b) => <MineCard key={b.id} b={b} />)}</div>)}</Load></div></Page>
+  return <Page title={t('ck.mine')} back={false}><div className="howto"><Load q={q} empty={<><i className="mempty" aria-hidden><CalendarDays size={36} strokeWidth={1.8} /></i><p>{t('ck.no_bookings')}</p><Link className="btn" to="/experts">{t('ck.find')}</Link></>}>{(all) => { const d = all.filter(SHOW[show]); return <>
+    {all.length > 1 && <Seg label={t('f.status')} on={show} flip={(k) => setSp(k === 'all' ? {} : { show: k }, { replace: true })} list={(Object.keys(SHOW) as (keyof typeof SHOW)[]).map((k) => [k, t(k === 'all' ? 'all' : `ck.show_${k}`), all.filter(SHOW[k]).length] as const)} />}
+    {!d.length && <p className="state">{t('ck.show_none')}</p>}
+    {([['ck.ongoing', Clock, d.filter((b: Row) => !OVER.includes(b.status))], ['ck.past', History, d.filter((b: Row) => OVER.includes(b.status))]] as [string, LucideIcon, Row[]][]).filter(([, , list]) => list.length).map(([k, I, list]) => <div className={'mgroup' + (k === 'ck.past' ? ' past' : '')} key={k}><Head icon={I}>{t(k)} <span>({list.length})</span></Head>{list.map((b) => <MineCard key={b.id} b={b} />)}</div>)}</> }}</Load></div></Page>
 }
 /** 받은 검수 리포트만 모아 본다. 새로 발행된 것이 위로 온다 */
 export function Reports() {

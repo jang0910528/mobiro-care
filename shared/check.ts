@@ -93,7 +93,8 @@ export const CONSULT_KINDS = ['loan', 'insurance'] as const
 export const PRO_DOCS = ['pro_terms', 'pro_privacy'] as const
 
 /** 고객에게 보이는 입금 상태. 확인한 돈은 장부에서만 나오고, 고객이 알린 것만으로는 확인 완료가 되지 않는다 */
-export type PayState = 'later' | 'before' | 'part' | 'checking' | 'done' | 'refund_due' | 'refunded' | 'none'
+export const PAY_STATES = ['later', 'before', 'part', 'checking', 'done', 'refund_due', 'refunded', 'none'] as const
+export type PayState = (typeof PAY_STATES)[number]
 export type PayRow = { status: string; transfer_reported_at?: unknown; refund_due: number }
 export function payState(b: PayRow, m: { paid: number; refunded: number }): PayState {
   if (b.status === 'requested') return 'later'

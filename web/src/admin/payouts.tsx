@@ -2,6 +2,7 @@
 import QR from 'qrcode'
 import { useEffect, useState } from 'react'
 import { carTitle, payday, vietQr } from '../../../shared/check.ts'
+import { ChoosePeriod, More, usePut } from './filters.tsx'
 import { useSearchParams } from 'react-router'
 import { ApiError, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Form, Load, Sheet, type F } from '../ui.tsx'
@@ -96,9 +97,9 @@ function List({ list, done, name }: { list: Row[]; done: () => void; name?: bool
 }
 function History() {
   const { t } = useApp()
-  const [term, setTerm] = useState(''), [s, setS] = useState('')
-  const q = useApi<Row[]>(`/admin/check/payouts/history?q=${encodeURIComponent(s)}`)
-  return <><form className="filters" onSubmit={(e) => { e.preventDefault(); setS(term) }}><input type="search" placeholder={t('cpo.search')} aria-label={t('cpo.search')} value={term} onChange={(e) => setTerm(e.target.value)} /><Btn type="submit" kind="line">{t('search')}</Btn></form><Load q={q} empty={<p>{t('empty.data')}</p>}>{(d) => <List list={d} done={q.reload} name />}</Load></>
+  const [term, setTerm] = useState(''), [s, setS] = useState(''), [sp] = usePut()
+  const q = useApi<Row[]>(`/admin/check/payouts/history?${new URLSearchParams({ q: s, from: sp.get('from') ?? '', to: sp.get('to') ?? '' })}`)
+  return <><form className="filters" onSubmit={(e) => { e.preventDefault(); setS(term) }}><input type="search" placeholder={t('cpo.search')} aria-label={t('cpo.search')} value={term} onChange={(e) => setTerm(e.target.value)} /><Btn type="submit" kind="line">{t('search')}</Btn></form><More keys={[]}><ChoosePeriod /></More><Load q={q} empty={<p>{t('empty.data')}</p>}>{(d) => <List list={d} done={q.reload} name />}</Load></>
 }
 function Money() {
   const { t, money } = useApp()

@@ -2,10 +2,10 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import type { User } from '../bookings.ts'
 import { audit, localDate, must, fail, notify, one, pool, q, settings, tx, type Db, type Row } from '../core.ts'
-import { CHECK_CLASSES, CHECK_OPEN_CONTACT, CHECK_TZ, payBy } from '../../shared/check.ts'
+import { CHECK_CLASSES, CHECK_OPEN_CONTACT, CHECK_TZ, PAY_STATES, payBy } from '../../shared/check.ts'
 import { filesOf } from '../files.ts'
-import { day, idOf, money, need, needElevated, text } from '../http.ts'
-import { addLedger, CHECK_ROW, checkEvents, DISPUTE_STEP, lockCheck, moneyOf, moveCheck, netPaid, PROMO, viewFor } from './bookings.ts'
+import { day, idOf, money, need, needElevated, span, text, uuid, inSpan } from '../http.ts'
+import { addLedger, CHECK_ROW, checkEvents, DISPUTE_STEP, lockCheck, moneyOf, moveCheck, netPaid, PAY_STATE, PROMO, viewFor } from './bookings.ts'
 import { afterOf } from './after.ts'
 import { aiTodo } from './ai.ts'
 import { consultTodo } from './consult.ts'
@@ -15,6 +15,7 @@ import { sharesOf } from './share.ts'
 import { BODIES } from '../../shared/showroom.ts'
 
 const A = ['admin', 'super_admin']
+const region = z.coerce.number().int().optional()
 const filters = z.object({ q: z.string().max(80).default(''), status: z.string().max(200).default('') })
 /** 고객에게 안내하는 회사 계좌. 입금을 등록할 때 미리 채운다 */
 const ourAccount = async (db: Db): Promise<string> => { const b = (await settings(db)).check_bank as Row | null; return b ? `${b.bank} ${b.account} ${b.name}` : '' }
@@ -39,11 +40,12 @@ export default async function (app: FastifyInstance) {
   })
   app.get('/api/admin/check/experts', async (req) => {
     need(req, ...A)
-    const f = filters.parse(req.query)
+    const f = filters.extend({ region, ev: z.enum(['1', '0']).optional() }).parse(req.query)
     return q(`SELECT e.id,u.name,coalesce(u.phone,u.contact_phone) AS phone,e.status,e.career_years,e.is_test,e.created_at,
         (SELECT string_agg(g.name_vi, ', ' ORDER BY g.sort) FROM check_expert_regions r JOIN regions g ON g.id=r.region_id WHERE r.expert_id=e.id) AS regions
       FROM check_experts e JOIN users u ON u.id=e.user_id WHERE ($1::text IS NULL OR u.name ILIKE $1 OR u.phone ILIKE $1 OR u.contact_phone ILIKE $1) AND ($2='' OR e.status=ANY(string_to_array($2,',')))
-      ORDER BY (e.status IN ('applied','reviewing')) DESC, e.created_at DESC LIMIT 300`, [like(f.q), f.status])
+        AND ($3::int IS NULL OR EXISTS (SELECT 1 FROM check_expert_regions r WHERE r.expert_id=e.id AND r.region_id=$3)) AND ($4::bool IS NULL OR e.ev=$4)
+      ORDER BY (e.status IN ('applied','reviewing')) DESC, e.created_at DESC LIMIT 300`, [like(f.q), f.status, f.region ?? null, f.ev ? f.ev === '1' : null])
   })
   app.get('/api/admin/check/experts/:id', async (req) => {
     const u = need(req, ...A)
@@ -120,10 +122,12 @@ export default async function (app: FastifyInstance) {
   // 예약
   app.get('/api/admin/check/bookings', async (req) => {
     need(req, ...A)
-    const f = filters.extend({ todo: z.enum(Object.keys(TODO) as [keyof typeof TODO]).optional() }).parse(req.query)
-    return q(`SELECT b.id,b.code,b.status,b.slot_start,b.total,b.refund_due,b.transfer_reported_at,b.vehicle,b.is_test,cu.name AS customer,eu.name AS expert,e.status AS expert_status,g.name_vi AS region
+    const f = filters.extend({ todo: z.enum(Object.keys(TODO) as [keyof typeof TODO]).optional(), ...span, by: z.enum(['created', 'slot']).default('created'), pay: z.enum(PAY_STATES).optional(), region, expert: uuid.optional(), real: z.string().optional() }).parse(req.query)
+    return q(`SELECT b.id,b.code,b.status,b.slot_start,b.total,b.refund_due,b.transfer_reported_at,b.vehicle,b.is_test,${PAY_STATE} AS pay,cu.name AS customer,eu.name AS expert,e.status AS expert_status,g.name_vi AS region
       FROM check_bookings b JOIN users cu ON cu.id=b.user_id JOIN check_experts e ON e.id=b.expert_id JOIN users eu ON eu.id=e.user_id JOIN regions g ON g.id=b.region_id
-      WHERE ($1::text IS NULL OR replace(b.code,'-','') ILIKE replace($1,'-','') OR cu.name ILIKE $1 OR eu.name ILIKE $1 OR cu.phone ILIKE $1 OR cu.contact_phone ILIKE $1) AND ($2='' OR b.status=ANY(string_to_array($2,','))) AND (${f.todo ? TODO[f.todo] : 'true'}) ORDER BY b.created_at DESC LIMIT 300`, [like(f.q), f.status])
+      WHERE ($1::text IS NULL OR replace(b.code,'-','') ILIKE replace($1,'-','') OR cu.name ILIKE $1 OR eu.name ILIKE $1 OR cu.phone ILIKE $1 OR cu.contact_phone ILIKE $1) AND ($2='' OR b.status=ANY(string_to_array($2,','))) AND (${f.todo ? TODO[f.todo] : 'true'})
+        AND ${inSpan(f.by === 'slot' ? 'b.slot_start' : 'b.created_at', 3, 4)} AND ($5::text IS NULL OR ${PAY_STATE}=$5) AND ($6::int IS NULL OR b.region_id=$6) AND ($7::uuid IS NULL OR b.expert_id=$7) AND (NOT $8::bool OR NOT b.is_test)
+      ORDER BY b.created_at DESC LIMIT 300`, [like(f.q), f.status, f.from, f.to, f.pay ?? null, f.region ?? null, f.expert ?? null, f.real === '1'])
   })
   app.get('/api/admin/check/bookings/:id', async (req) => {
     const u = need(req, ...A)

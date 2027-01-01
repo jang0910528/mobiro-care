@@ -1,9 +1,9 @@
 import { ChevronRight, Star } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
-import { Load } from '../ui.tsx'
+import { Btn, Load } from '../ui.tsx'
 import { MakeLogo } from './Brand.tsx'
 import { Review } from './Experts.tsx'
 
@@ -18,7 +18,13 @@ export function ReviewStrip() {
       <span className="five" role="img" aria-label={`${r.rating}/5`}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={17} className={n <= r.rating ? 'on' : ''} aria-hidden />)}</span><q>{r.body}</q><small className="by">{r.author} · {date(r.created_at)}</small></Link>)}</div>
     {list.length > 1 && <div className="rdots" aria-hidden>{list.map((r, i) => <i key={r.id} className={i === at ? 'on' : ''} />)}</div>}</section>
 }
+const STARS = ['5', '4', 'low'] as const
+/** 후기 전체 보기. 별점과 제조사로 거르고, 고르지 않으면 최신순으로 모두 보인다 */
 export default function Reviews() {
-  const { t } = useApp()
-  return <Page title={t('cv.home')}><p className="muted rwhy">{t('cv.home_d')}</p><Load q={useApi('/check/reviews')}>{(d) => d.reviews.length ? <section className="heard rall">{d.reviews.map((r: Row) => <Review key={r.id} r={r} />)}</section> : <p className="state">{t('cv.none')}</p>}</Load></Page>
+  const { t } = useApp(), [sp, setSp] = useSearchParams(), stars = STARS.find((x) => x === sp.get('stars')) ?? '', make = sp.get('make') ?? '', on = !!stars || !!make
+  const put = (k: string, v: string) => setSp((p) => { if (v) p.set(k, v); else p.delete(k); return p }, { replace: true })
+  const q = useApi(`/check/reviews?${new URLSearchParams({ ...(stars && { stars }), ...(make && { make }) })}`), makes: string[] = q.data?.makes ?? []
+  return <Page title={t('cv.home')}><p className="muted rwhy">{t('cv.home_d')}</p>{(makes.length > 0 || on) && <div className="rfilter"><select aria-label={t('cv.stars')} value={stars} onChange={(e) => put('stars', e.target.value)}><option value="">{t('cv.f_stars')}</option>{STARS.map((x) => <option key={x} value={x}>{t(`cv.f_${x}`)}</option>)}</select>
+    <select aria-label={t('f.make')} value={make} onChange={(e) => put('make', e.target.value)}><option value="">{t('cv.f_make')}</option>{[...new Set([...makes, ...(make ? [make] : [])])].map((x) => <option key={x}>{x}</option>)}</select></div>}
+    <Load q={q}>{(d) => d.reviews.length ? <section className="heard rall">{d.reviews.map((r: Row) => <Review key={r.id} r={r} />)}</section> : <div className="state"><p>{t(on ? 'cv.f_none' : 'cv.none')}</p>{on && <Btn kind="line" onClick={() => setSp({}, { replace: true })}>{t('ck.reset')}</Btn>}</div>}</Load></Page>
 }

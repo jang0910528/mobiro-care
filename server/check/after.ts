@@ -124,9 +124,9 @@ export default async function (app: FastifyInstance) {
   })
   app.get('/api/admin/check/reviews', async (req) => {
     need(req, ...A)
-    const { status } = z.object({ status: z.enum(['', 'visible', 'reported', 'hidden']).default('') }).parse(req.query)
+    const f = z.object({ status: z.enum(['', 'visible', 'reported', 'hidden']).default(''), rating: z.coerce.number().int().min(1).max(5).optional(), expert: z.uuid().optional() }).parse(req.query)
     return q(`SELECT r.*, b.code, cu.name AS customer, eu.name AS expert FROM check_reviews r JOIN check_bookings b ON b.id=r.booking_id JOIN users cu ON cu.id=r.user_id JOIN check_experts e ON e.id=r.expert_id JOIN users eu ON eu.id=e.user_id
-      WHERE ($1='' OR r.status=$1) ORDER BY (r.status='reported') DESC, r.created_at DESC LIMIT 300`, [status])
+      WHERE ($1='' OR r.status=$1) AND ($2::int IS NULL OR r.rating=$2) AND ($3::uuid IS NULL OR r.expert_id=$3) ORDER BY (r.status='reported') DESC, r.created_at DESC LIMIT 300`, [f.status, f.rating ?? null, f.expert ?? null])
   })
   app.post('/api/admin/check/reviews/:id', async (req) => {
     const u = need(req, ...A)

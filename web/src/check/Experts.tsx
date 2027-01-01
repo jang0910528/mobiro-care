@@ -1,7 +1,7 @@
-import { ArrowUpFromLine, BadgeCheck, BatteryCharging, CalendarDays, Camera, Car, ChevronDown, ChevronRight, Clock, Droplet, GraduationCap, Info, Layers, MapPin, ShieldCheck, Snowflake, Star, Stethoscope, Thermometer, Wrench, X, Zap, type LucideIcon } from 'lucide-react'
+import { ArrowUpFromLine, BadgeCheck, BatteryCharging, CalendarDays, Camera, Calendar, Car, ChevronDown, ChevronRight, Clock, Droplet, GraduationCap, Info, Layers, MapPin, ShieldCheck, Snowflake, Star, Stethoscope, Thermometer, Wrench, X, Zap, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
-import { fileUrl, useApi, useApp, type Row } from '../lib.tsx'
+import { fileUrl, useApi, useApp, type Row, isoDay } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { Btn, Load, Stars } from '../ui.tsx'
 import { Brand, MakeLogo } from './Brand.tsx'
@@ -52,11 +52,13 @@ export function Experts() {
   if (!sp.size && saved.size) return <Navigate to={'/experts?' + saved} replace />
   return <Page title={t('ck.experts')} back={false} action={<b className="barlogo">MOBIRO CHECK</b>}><div className="finds">
     <div className="picks"><label><MapPin size={22} aria-hidden /><RegionSelect aria-label={t('f.region')} blank={t('f.region')} value={p.region ?? ''} onChange={(region) => put({ region })} /></label>
-      <label><Car size={24} aria-hidden /><select name="make" aria-label={t('f.make')} value={p.make ?? ''} onChange={(e) => put({ make: e.target.value, model: '' })}><option value="">{t('f.make')}</option>{makes.map((x) => <option key={x}>{x}</option>)}</select></label></div>
+      <label><Car size={24} aria-hidden /><select name="make" aria-label={t('f.make')} value={p.make ?? ''} onChange={(e) => put({ make: e.target.value, model: '' })}><option value="">{t('f.make')}</option>{makes.map((x) => <option key={x}>{x}</option>)}</select></label>
+      <label><span className={'datebox' + (p.date ? '' : ' empty')}><input type="date" name="date" aria-label={t('ck.when')} min={isoDay()} max={isoDay(60)} value={p.date ?? ''} onChange={(e) => put({ date: e.target.value })} />{!p.date && <span className="ph" aria-hidden>{t('ck.when_s')}</span>}<Calendar size={20} strokeWidth={1.8} aria-hidden /></span></label>
+      <button type="button" className="freebtn" aria-pressed={p.free === '1'} onClick={() => put({ free: p.free === '1' ? '' : '1' })}>{t('ck.free_travel')}</button></div>
     {picked.length > 0 && <div className="chosen">{picked.map(([k, v]) => <button type="button" key={k} aria-label={t('ck.drop', { v })} onClick={() => put({ [k]: '' })}>{v} <X size={16} aria-hidden /></button>)}</div>}
     {m && cat.data!.classes.find((c: Row) => c.code === m.class)?.price == null && <p className="note warn">{t('ck.contact_only')} <Link className="link" to="/support">{t('ck.contact')}</Link></p>}
-    <div className="sorts"><h2 aria-live="polite">{q.data ? t('ck.found', { n: q.data.experts.length }) : ' '}</h2><select aria-label={t('ck.sort')} value={p.sort ?? 'recommended'} onChange={(e) => put({ sort: e.target.value })}>{['recommended', 'career', 'new'].map((s) => <option key={s} value={s}>{t(`ck.sort_${s}`)}</option>)}</select><button type="button" aria-pressed={p.ev === '1'} onClick={() => put({ ev: p.ev === '1' ? '' : '1' })}><Zap size={17} aria-hidden /> {t('ck.ev_cars')}</button></div>
-    <Load q={q}>{(d) => d.experts.length ? <div className="elist">{d.eased.length > 0 && <p className="note" role="status">{d.eased.includes('region') && <span>{t('ck.no_region', { region: L(boot.regions.find((r: Row) => String(r.id) === p.region), 'name') })} </span>}{d.eased.includes('date') && <span>{t('ck.no_date', { date: date(p.date) })} </span>}{t('ck.eased')}</p>}
+    <div className="sorts"><h2 aria-live="polite">{q.data ? t('ck.found', { n: q.data.experts.length }) : ' '}</h2><select aria-label={t('ck.sort')} value={p.sort ?? 'recommended'} onChange={(e) => put({ sort: e.target.value })}>{['recommended', 'rating', 'career', 'new'].map((s) => <option key={s} value={s}>{t(`ck.sort_${s}`)}</option>)}</select><button type="button" aria-pressed={p.ev === '1'} onClick={() => put({ ev: p.ev === '1' ? '' : '1' })}><Zap size={17} aria-hidden /> {t('ck.ev_cars')}</button></div>
+    <Load q={q}>{(d) => d.experts.length ? <div className="elist">{d.eased.length > 0 && <p className="note" role="status">{d.eased.includes('free') && <span>{t('ck.no_free')} </span>}{d.eased.includes('region') && <span>{t('ck.no_region', { region: L(boot.regions.find((r: Row) => String(r.id) === p.region), 'name') })} </span>}{d.eased.includes('date') && <span>{t('ck.no_date', { date: date(p.date) })} </span>}{t('ck.eased')}</p>}
       {d.experts.map((e: Row) => <ExpertRow key={e.id} e={e} to={`/experts/${e.id}?${tripQuery({ ...p, region: d.eased.includes('region') ? '' : p.region, date: e.first_day ?? p.date })}`} />)}</div> : <div className="state"><p>{t('ck.no_match')}</p><Btn kind="line" onClick={() => setSp({ all: '1' }, { replace: true })}>{t('ck.reset')}</Btn></div>}</Load>
   </div></Page>
 }

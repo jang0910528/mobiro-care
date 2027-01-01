@@ -29,15 +29,15 @@ export default async function (app: FastifyInstance) {
     }
   })
   app.get('/api/check/experts', async (req) => {
-    const f = z.object({ model: z.coerce.number().int().optional(), make: z.string().trim().max(40).optional(), region: z.coerce.number().int().optional(), date: day.optional(), ev: z.string().optional(), sort: z.enum(['recommended', 'career', 'new']).default('recommended') }).parse(req.query)
+    const f = z.object({ model: z.coerce.number().int().optional(), make: z.string().trim().max(40).optional(), region: z.coerce.number().int().optional(), date: day.optional(), ev: z.string().optional(), free: z.string().optional(), sort: z.enum(['recommended', 'career', 'new', 'rating']).default('recommended') }).parse(req.query)
     const m = f.model ? must(await one(`SELECT m.*, ${priceNow('c')} FROM check_models m JOIN check_classes c ON c.code=m.class WHERE m.id=$1 AND m.active`, [f.model]), 'model_not_found') : null
-    const find = async (region?: number, date?: string) => {
+    const find = async (region?: number, date?: string, free = false) => {
       const rows = await q(`SELECT ${CARD},${STATS},${REGIONS},${travelFee('x')} AS travel_fee,e.hours,e.closed_dates FROM check_experts e JOIN users u ON u.id=e.user_id LEFT JOIN check_expert_regions x ON x.expert_id=e.id AND x.region_id=$1
-        WHERE ${LIVE_EXPERT} AND ($1::int IS NULL OR x.region_id IS NOT NULL) AND EXISTS (SELECT 1 FROM check_expert_regions r WHERE r.expert_id=e.id)
+        WHERE ${LIVE_EXPERT} AND ($1::int IS NULL OR x.region_id IS NOT NULL) AND EXISTS (SELECT 1 FROM check_expert_regions r WHERE r.expert_id=e.id AND (NOT $6::bool OR $1::int IS NOT NULL OR ${travelFee('r')}=0)) AND (NOT $6::bool OR $1::int IS NULL OR ${travelFee('x')}=0)
           AND ($2::text IS NULL OR NOT $2=ANY(e.excluded_classes)) AND (NOT $3::bool OR e.ev)
           AND ($5::text IS NULL OR '*'=ANY(e.brands) OR EXISTS (SELECT 1 FROM unnest(e.brands) b WHERE regexp_replace(lower(b),'[^a-z0-9]','','g')=regexp_replace(lower($5),'[^a-z0-9]','','g')))
-        ORDER BY ${{ recommended: `EXISTS (SELECT 1 FROM unnest(e.brands) b WHERE lower(b)=lower($4)) DESC, ($4::text IS NOT NULL AND '*'=ANY(e.brands)) DESC, ${RATING}, ${RECENT}, e.career_years DESC, e.approved_at`, career: '($4::text IS NULL), e.career_years DESC, e.approved_at', new: '($4::text IS NULL), e.approved_at DESC' }[f.sort]} LIMIT 100`,
-        [region ?? null, m?.class ?? null, f.ev === '1' || !!m?.ev, m?.make ?? null, f.make || null])
+        ORDER BY ${{ recommended: `EXISTS (SELECT 1 FROM unnest(e.brands) b WHERE lower(b)=lower($4)) DESC, ($4::text IS NOT NULL AND '*'=ANY(e.brands)) DESC, ${RATING}, ${RECENT}, e.career_years DESC, e.approved_at`, career: '($4::text IS NULL), e.career_years DESC, e.approved_at', new: '($4::text IS NULL), e.approved_at DESC', rating: `($4::text IS NULL), ${RATING}, ${RECENT}, e.career_years DESC, e.approved_at` }[f.sort]} LIMIT 100`,
+        [region ?? null, m?.class ?? null, f.ev === '1' || !!m?.ev, m?.make ?? null, f.make || null, free])
       const experts = []
       for (const { hours, closed_dates, ...e } of rows) {
         if (date && !(await checkSlots(pool, { id: e.id, hours, closed_dates }, date)).some((s) => s.free)) continue
@@ -46,8 +46,9 @@ export default async function (app: FastifyInstance) {
       }
       return experts
     }
-    let experts: Row[] = await find(f.region, f.date), eased: string[] = []
-    // 맞는 전문가가 없으면 날짜, 지역 순서로 조건을 풀어 가장 가까운 결과를 보여 준다. 차에 맞지 않는 전문가는 넣지 않는다
+    let experts: Row[] = await find(f.region, f.date, f.free === '1'), eased: string[] = []
+    // 맞는 전문가가 없으면 출장비 무료, 날짜, 지역 순서로 조건을 풀어 가장 가까운 결과를 보여 준다. 차에 맞지 않는 전문가는 넣지 않는다
+    if (!experts.length && f.free === '1') { experts = await find(f.region, f.date); if (experts.length) eased = ['free'] }
     for (const drop of [['date'], ['region'], ['region', 'date']]) {
       if (experts.length || !drop.every((k) => f[k as 'date' | 'region'])) continue
       const noDate = drop.includes('date')
@@ -60,7 +61,7 @@ export default async function (app: FastifyInstance) {
         }
         experts = near
       }
-      if (experts.length) eased = drop
+      if (experts.length) eased = f.free === '1' ? ['free', ...drop] : drop
     }
     return { experts, eased }
   })
@@ -69,7 +70,14 @@ export default async function (app: FastifyInstance) {
     reviews: await q(`${REVIEW} WHERE r.expert_id=$1 AND b.is_test=(SELECT is_test FROM check_experts WHERE id=$1) AND r.status<>'hidden' ORDER BY r.created_at DESC LIMIT 50`, [idOf(req)]),
   }))
   // 홈의 후기. 검수를 마친 고객이 글을 남긴 것만, 별점으로 고르지 않고 최신순으로 보인다. 시험 예약은 뺀다
-  app.get('/api/check/reviews', async () => ({ reviews: await q(`${REVIEW} WHERE r.status<>'hidden' AND NOT b.is_test AND btrim(r.body)<>'' ORDER BY r.created_at DESC LIMIT 60`) }))
+  app.get('/api/check/reviews', async (req) => {
+    const f = z.object({ stars: z.enum(['5', '4', 'low']).optional(), make: z.string().trim().max(40).default('') }).parse(req.query)
+    const shown = `r.status<>'hidden' AND NOT b.is_test AND btrim(r.body)<>''`
+    return {
+      reviews: await q(`${REVIEW} WHERE ${shown} AND ${{ all: 'true', 5: 'r.rating=5', 4: 'r.rating=4', low: 'r.rating<=3' }[f.stars ?? 'all']} AND ($1='' OR b.vehicle->>'make'=$1) ORDER BY r.created_at DESC LIMIT 60`, [f.make]),
+      makes: (await q(`SELECT DISTINCT b.vehicle->>'make' AS make FROM check_reviews r JOIN check_bookings b ON b.id=r.booking_id WHERE ${shown} ORDER BY 1`)).map((x) => x.make).filter(Boolean),
+    }
+  })
   app.get('/api/check/experts/:id/days', async (req) => ({ days: await checkDays(pool, must(await one(`SELECT e.* FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1 AND ${LIVE_EXPERT}`, [idOf(req)]))) }))
   app.get('/api/check/experts/:id/slots', async (req) => {
     const { date } = z.object({ date: day }).parse(req.query)

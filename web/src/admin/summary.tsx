@@ -2,19 +2,12 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { isoDay, useApi, useApp, type Row } from '../lib.tsx'
+import { PERIODS, type Period } from '../period.tsx'
 import { Load } from '../ui.tsx'
 import { Subs, Table } from './ui.tsx'
 import './summary.css'
 
-export type Period = { from: string; to: string }
-/** 고르는 기간. 달은 베트남 날짜로 자른다 */
-export const PERIODS: Record<string, () => Period> = {
-  today: () => ({ from: isoDay(), to: isoDay() }),
-  month: () => ({ from: isoDay().slice(0, 8) + '01', to: isoDay() }),
-  last: () => { const end = new Date(Date.parse(isoDay().slice(0, 8) + '01') - 864e5).toISOString().slice(0, 10); return { from: end.slice(0, 8) + '01', to: end } },
-  d30: () => ({ from: isoDay(-29), to: isoDay() }),
-  d90: () => ({ from: isoDay(-89), to: isoDay() }),
-}
+export { PERIODS }
 export type Asked = Period & { test: string }
 /** 주소에 적힌 기간(period, test)으로 시작한다 */
 export function useAsked(): [Asked, (o: Partial<Asked>) => void] {

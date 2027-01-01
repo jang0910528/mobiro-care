@@ -7,9 +7,10 @@ import { H, secure, Table } from './ui.tsx'
 import { AiPanel, ConsultAdmin, Stats } from './more.tsx'
 import { Checklists, Quality, Reviews, Storage } from './quality.tsx'
 import { PayBox, Payouts } from './payouts.tsx'
-import { ALL_BRANDS, carTitle, CLASS_MARK } from '../../../shared/check.ts'
+import { ALL_BRANDS, carTitle, CLASS_MARK, PAY_STATES } from '../../../shared/check.ts'
 import { BODIES } from '../../../shared/showroom.ts'
 import { Showrooms } from './showrooms.tsx'
+import { Choose, ChooseExpert, ChoosePeriod, ChooseRegion, Field, More, usePut } from './filters.tsx'
 import { Members, Unfinished } from './members.tsx'
 import { Performance } from './performance.tsx'
 import { Visits } from './visits.tsx'
@@ -50,7 +51,7 @@ function Experts() {
   const { t, date } = useApp()
   const { id, setId, list, close } = useOpened()
   const q = useApi<Row[]>(`/admin/check/experts?${list}`)
-  return <><H title={t('cka.experts')} /><Filters ns="ss" statuses={['applied', 'reviewing', 'needs_info', 'approved', 'rejected', 'suspended']} /><Unfinished />
+  return <><H title={t('cka.experts')} /><Filters ns="ss" statuses={['applied', 'reviewing', 'needs_info', 'approved', 'rejected', 'suspended']} /><More keys={['region', 'ev']}><ChooseRegion /><Choose k="ev" name={t('ck.ev_cars')} list={[['1', t('af.ev_yes')], ['0', t('af.ev_no')]]} /></More><Unfinished />
     <Load q={q} empty={<p>{t('empty.data')}</p>}>{(d: Row[]) => <Table><thead><tr>{['c.name', 'f.phone', 'f.status', 'cp.years', 'f.region', 'c.created_at'].map((k) => <th key={k}>{t(k)}</th>)}<th /></tr></thead><tbody>{d.map((e) => <tr key={e.id}><td>{e.name}{e.is_test && <small className="muted"> {t('test')}</small>}</td><td>{e.phone}</td><td><Status s={e.status} ns="ss" /></td><td className="n">{e.career_years}</td><td><span className="cut">{e.regions ?? '-'}</span></td><td>{date(e.created_at)}</td><td><button type="button" className="link" onClick={() => setId(e.id)}>{t('open_detail')}</button></td></tr>)}</tbody></Table>}</Load>
     {id && <Expert key={id} id={id} close={close} reload={q.reload} />}</>
 }
@@ -67,14 +68,17 @@ function Expert({ id, close, reload }: { id: string; close: () => void; reload: 
 }
 function BookingTable({ rows, open }: { rows: Row[]; open: (id: string) => void }) {
   const { t, money, date } = useApp()
-  return <Table><thead><tr>{['c.code', 'f.status', 'cka.when', 'actor.customer', 'actor.expert', 'f.vehicle'].map((k) => <th key={k}>{t(k)}</th>)}<th className="n">{t('ck.total')}</th><th className="n">{t('cka.refund_due')}</th><th /></tr></thead><tbody>{rows.map((b) => <tr key={b.id}><td>{b.code}{b.is_test && <small className="muted"> {t('test')}</small>}</td><td><Status s={b.status} ns="cst" />{b.transfer_reported_at && !(b.is_test && ['cancelled', 'no_show'].includes(b.status)) && <small className="warn-text"> {t('cka.reported')}</small>}</td><td>{date(b.slot_start, { time: true })}</td><td>{b.customer}</td><td>{b.expert}{b.expert_status === 'suspended' && <small className="bad-text"> {t('ss.suspended')}</small>}</td><td>{carOf(b)}</td><td className="n">{money(b.total)}</td><td className="n">{b.refund_due ? money(b.refund_due) : '-'}</td><td><button type="button" className="link" onClick={() => open(b.id)}>{t('open_detail')}</button></td></tr>)}</tbody></Table>
+  return <Table><thead><tr>{['c.code', 'f.status', 'cka.when', 'actor.customer', 'actor.expert', 'f.vehicle'].map((k) => <th key={k}>{t(k)}</th>)}<th className="n">{t('ck.total')}</th><th className="n">{t('cka.refund_due')}</th><th /></tr></thead><tbody>{rows.map((b) => <tr key={b.id}><td>{b.code}{b.is_test && <small className="muted"> {t('test')}</small>}</td><td><Status s={b.status} ns="cst" />{b.transfer_reported_at && !(b.is_test && ['cancelled', 'no_show'].includes(b.status)) && <small className="warn-text"> {t('cka.reported')}</small>}{b.pay !== 'later' && b.pay !== 'checking' && <small className="muted"> {t(`ck.ps_${b.pay}`)}</small>}</td><td>{date(b.slot_start, { time: true })}</td><td>{b.customer}</td><td>{b.expert}{b.expert_status === 'suspended' && <small className="bad-text"> {t('ss.suspended')}</small>}</td><td>{carOf(b)}</td><td className="n">{money(b.total)}</td><td className="n">{b.refund_due ? money(b.refund_due) : '-'}</td><td><button type="button" className="link" onClick={() => open(b.id)}>{t('open_detail')}</button></td></tr>)}</tbody></Table>
 }
 function Bookings() {
-  const { t } = useApp()
+  const { t } = useApp(), [sp, put] = usePut()
   const { id, setId, list, close } = useOpened()
   const q = useApi<Row[]>(`/admin/check/bookings?${list}`)
   return <><H title={t('cka.bookings')} /><Filters ns="cst" statuses={['requested', 'accepted', 'confirmed', 'inspecting', 'reporting', 'completed', 'disputed', 'cancelled', 'no_show']} />
-    <Load q={q} empty={<p>{t('empty.data')}</p>}>{(d: Row[]) => <BookingTable rows={d} open={setId} />}</Load>
+    <More keys={['pay', 'region', 'expert', 'real']}><ChoosePeriod><select aria-label={t('af.by')} value={sp.get('by') ?? ''} onChange={(e) => put({ by: e.target.value })}><option value="">{t('af.by_created')}</option><option value="slot">{t('af.by_slot')}</option></select></ChoosePeriod>
+      <Choose k="pay" name={t('ck.ps')} list={PAY_STATES.map((x) => [x, t(`ck.ps_${x}`)] as const)} /><ChooseRegion /><ChooseExpert />
+      <Field name={t('test')}><select name="real" value={sp.get('real') ?? ''} onChange={(e) => put({ real: e.target.value })}><option value="">{t('af.test_in')}</option><option value="1">{t('af.test_out')}</option></select></Field></More>
+    <Load q={q} empty={<p>{t(sp.size ? 'af.none' : 'empty.data')}</p>}>{(d: Row[]) => <><p className="afcount" aria-live="polite">{t(d.length < 300 ? 'af.count' : 'mb.first', { n: d.length })}</p><BookingTable rows={d} open={setId} /></>}</Load>
     {id && <Booking key={id} id={id} close={close} reload={q.reload} />}</>
 }
 function Booking({ id, close, reload }: { id: string; close: () => void; reload: () => void }) {

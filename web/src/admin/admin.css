@@ -72,3 +72,10 @@
   .desk.adm .kperf .idle td:is(:nth-child(5), :nth-child(6), :nth-child(7), :nth-child(8)), .desk.adm .kperf tfoot { display: none }
 }
 .row.over { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px }
+
+/* 상세 필터: PC에서는 펼쳐져 한 줄로, 휴대폰에서는 접혀 있다가 두 칸씩 */
+.afmore { margin: 0 0 14px } .afmore summary { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; color: var(--teal); font-weight: 600; cursor: pointer } .afmore summary::before { content: '▸'; font-size: .8125rem } .afmore[open] summary::before { content: '▾' } .afmore summary b { min-width: 22px; height: 22px; border-radius: 11px; background: var(--teal); color: #fff; font-size: .8125rem; line-height: 22px; text-align: center }
+.afbox { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 14px; padding: 14px 16px; border-radius: 16px; background: #fff; box-shadow: var(--card) } .affield { display: grid; gap: 5px; min-width: 0 } .affield > span { color: #5a6475; font-size: .8125rem; font-weight: 600 } .desk.adm .afbox :is(select, input) { min-height: 44px; min-width: 0; max-width: 100%; border: 1px solid #dbe1ec; border-radius: 13px; background-color: #fff; padding-inline: 12px; font: inherit } .afdays { display: flex; flex-wrap: wrap; gap: 8px } .afbox > .link { min-height: 44px } .afcount { margin: 0 0 10px; color: #5a6475; font-size: .9375rem }
+@media (max-width: 860px) { .afbox { display: grid; grid-template-columns: 1fr 1fr } .affield:has(.afdays) { grid-column: 1/-1 } .affield select { width: 100% } .afdays { display: grid; grid-template-columns: 1fr 1fr } .afdays > .ppick:only-child { grid-column: 1/-1 } .afdays .ppick { display: contents } .afdays .pdays { grid-column: 1/-1 } .afdays .pdays input { flex: 1 } .afbox > .link { justify-self: start } }
+@media (min-width: 861px) { .adm .grid td[data-at=state] small { display: block; margin-top: 4px } }
+@media (max-width: 400px) { .desk.adm .afdays .pdays input { padding-inline: 7px; font-size: .875rem } }

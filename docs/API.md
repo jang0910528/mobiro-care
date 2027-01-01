@@ -174,9 +174,9 @@
 | 메서드·경로 | 권한 | 설명 | 입력 |
 |---|---|---|---|
 | `GET /api/check/catalog` | 공개 | 차급별 지금 가격과 정상가, 할인 여부, 차종, 부가 서비스 가격, 취소 수수료 |  |
-| `GET /api/check/experts` | 공개 | 조건(차종, 지역, 날짜)에 맞는 승인된 전문가와 예상 금액 | `{ model: z.coerce.number().int().optional(), make: z.string().trim().max(40).optional(), region: z.coerce.number().int().optional(), date: day.optional(), ev: z.string().optional(), sort: z.enum(['recommended', 'career', 'new']).default('recommended') }` |
+| `GET /api/check/experts` | 공개 | 조건(차종, 지역, 날짜)에 맞는 승인된 전문가와 예상 금액 | `{ model: z.coerce.number().int().optional(), make: z.string().trim().max(40).optional(), region: z.coerce.number().int().optional(), date: day.optional(), ev: z.string().optional(), free: z.string().optional(), sort: z.enum(['recommended', 'career', 'new', 'rating']).default('recommended') }` |
 | `GET /api/check/experts/:id` | 공개 | 전문가 소개 |  |
-| `GET /api/check/reviews` | 공개 | 검수를 마친 고객이 남긴 후기 최신순 60건. 이름은 첫 글자만, 숨긴 후기와 시험 예약은 빠진다 |  |
+| `GET /api/check/reviews` | 공개 | 검수를 마친 고객이 남긴 후기 최신순 60건. 이름은 첫 글자만, 숨긴 후기와 시험 예약은 빠진다 | `{ stars: z.enum(['5', '4', 'low']).optional(), make: z.string().trim().max(40).default('') }` |
 | `GET /api/check/experts/:id/days` | 공개 | 60일 안에서 빈 시간이 있는 날 |  |
 | `GET /api/check/experts/:id/slots` | 공개 | 날짜별 예약 가능 시간 | `{ date: day }` |
 
@@ -347,7 +347,7 @@
 | `POST /api/check/bookings/:id/review` | 로그인 | 후기 쓰기 | `{ rating: z.number().int().min(1).max(5), keywords: z.array(z.enum(REVIEW_KEYWORDS)).max(3), body: text(2000), share_result: z.boolean() }` |
 | `POST /api/check/pro/reviews/:id/reply` | 로그인 | 후기에 답글(한 번) | `{ reply: text(1000, 2) }` |
 | `POST /api/check/pro/reviews/:id/report` | 로그인 | 부적절한 후기 신고 | `{ reason: text(500, 2) }` |
-| `GET /api/admin/check/reviews` | 운영 관리자 | 후기 목록 | `{ status: z.enum(['', 'visible', 'reported', 'hidden']).default('') }` |
+| `GET /api/admin/check/reviews` | 운영 관리자 | 후기 목록 | `{ status: z.enum(['', 'visible', 'reported', 'hidden']).default(''), rating: z.coerce.number().int().min(1).max(5).optional(), expert: z.uuid().optional() }` |
 | `POST /api/admin/check/reviews/:id` | 운영 관리자 | 후기 숨기기·다시 보이기 | `{ hidden: z.boolean(), reason: text(500) }` |
 
 ## CHECK 체크리스트
@@ -373,7 +373,7 @@
 | `GET /api/check/pro/payouts.csv` | 로그인 | 월별 정산 CSV |  |
 | `PUT /api/check/pro/bank` | 로그인 | 정산 계좌 등록. 바꾸면 관리자가 다시 확인 |  |
 | `GET /api/admin/check/payouts` | 운영 관리자 | 지급하거나 계좌를 확인할 전문가 |  |
-| `GET /api/admin/check/payouts/history` | 운영 관리자 | 지급 기록 검색 |  |
+| `GET /api/admin/check/payouts/history` | 운영 관리자 | 지급 기록 검색 | `{ q: text(80).default(''), ...span }` |
 | `GET /api/admin/check/payouts/:id` | 운영 관리자 | 전문가 한 명의 계좌, 예약별 금액, 차감, 지급 기록 |  |
 | `POST /api/admin/check/payouts/:id` | 운영 관리자 + 비밀번호 재확인 | 지급 등록(:id는 전문가). 관리자가 본 금액·차감·계좌와 다르면 409 | `{ id: uuid, amount: money }` |
 | `POST /api/admin/check/payouts/:id/reverse` | 운영 관리자 + 비밀번호 재확인 | 지급 묶음 되돌리기(:id는 지급) | `{ reason, returned: z.boolean() }` |

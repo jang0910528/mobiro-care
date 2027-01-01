@@ -10,6 +10,7 @@ import { readDraft, saveDraft } from './draft.ts'
 import { carName } from './Bookings.tsx'
 import { MakeLogo } from './Brand.tsx'
 import { Seg } from './parts.tsx'
+import { inPeriod, PeriodPick } from '../period.tsx'
 
 function BankForm({ prev, save }: { prev: Row; save: (v: { bin: string; account: string; holder: string }) => Promise<unknown> }) {
   const { t } = useApp()
@@ -32,11 +33,11 @@ export function Payouts() {
   const { t, money, date } = useApp()
   const q = useApi('/check/pro/payouts')
   const [sp, setSp] = useSearchParams(), now = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7), [m, setM] = useState(now)
-  const kind = KINDS.find((k) => k === sp.get('tab')) ?? 'all'
+  const kind = KINDS.find((k) => k === sp.get('tab')) ?? 'all', span = { from: sp.get('from') ?? '', to: sp.get('to') ?? '' }, put = (o: Record<string, string>) => setSp((p) => { for (const [k, v] of Object.entries(o)) if (v) p.set(k, v); else p.delete(k); return p }, { replace: true })
   if (q.error?.code === 'no_expert') return <Page title={t('cp.pay_title')} back={false} action={<BellLink />}><div className="apply"><p className="note">{t('cp.before_bank')}</p><Link className="btn line wide" to="/profile/bank">{t('cpo.bank_set')}</Link></div></Page>
   return <Page title={t('cp.pay_title')} back={false} action={<BellLink />}><Load q={q}>{(d) => {
     // 예약 한 건마다 한 줄. 되돌린 지급의 예약은 다시 지급 전으로 돌아와 있다
-    const jobs: Row[] = [...d.waiting, ...d.history.filter((p: Row) => !p.reversed_at).flatMap((p: Row) => p.items.map((i: Row) => ({ ...i, state: 'paid', paid_at: p.at })))].map((j) => ({ ...j, kind: kindOf(j.state) }))
+    const jobs: Row[] = [...d.waiting, ...d.history.filter((p: Row) => !p.reversed_at).flatMap((p: Row) => p.items.map((i: Row) => ({ ...i, state: 'paid', paid_at: p.at })))].map((j) => ({ ...j, kind: kindOf(j.state) })).filter((j) => inPeriod(j.slot_start, span)), sent: Row[] = d.history.filter((p: Row) => inPeriod(p.at, span))
     const list = jobs.filter((j) => kind === 'all' || j.kind === kind).sort((a, b) => b.slot_start.localeCompare(a.slot_start))
     const b = d.bank
     return <>
@@ -44,10 +45,10 @@ export function Payouts() {
         {b.account && <Link className="pacct" to="/profile/bank"><Landmark size={19} aria-hidden /><span>{BANKS[b.bin]} ****{b.account.slice(-4)}</span><small className={`acct ${b.state}`}>{t(`cp.acct_${b.state}`)}</small><ChevronRight size={18} aria-hidden /></Link>}</div></section>
       {/* 인증 대기는 계좌 옆 이름표로 충분하다. 전문가가 할 일이 있을 때만 따로 알린다 */}
       {['none', 'rejected'].includes(b.state) && <div className="next"><b>{t(`cpo.my_${b.state}`)}</b>{b.note && <span>{b.note}</span>}<Link className="btn" to="/profile/bank">{t('cpo.bank_set')}</Link></div>}
-      <section><h2>{t('cpo.jobs')}</h2><Seg label={t('cpo.jobs')} on={kind} flip={(k) => setSp(k === 'all' ? {} : { tab: k }, { replace: true })} list={KINDS.map((k) => [k, t(k === 'all' ? 'all' : `cpo.f_${k}`), k === 'all' ? jobs.length : jobs.filter((j) => j.kind === k).length])} />
+      <section><h2>{t('cpo.jobs')}</h2><div className="pspan"><PeriodPick {...span} put={(p) => put(p)} keys={['month', 'last']} /></div>{(span.from || span.to) && <p className="small muted pspanhow">{t('cpo.span_how')}</p>}<Seg label={t('cpo.jobs')} on={kind} flip={(k) => put({ tab: k === 'all' ? '' : k })} list={KINDS.map((k) => [k, t(k === 'all' ? 'all' : `cpo.f_${k}`), k === 'all' ? jobs.length : jobs.filter((j) => j.kind === k).length])} />
         {list.length ? <><p className="psum"><span>{t('cpo.f_sum', { n: list.length })}</span><b>{money(list.reduce((n, j) => n + j.amount, 0))}</b></p>
-          <div className="prows">{list.map((j) => <PayCard key={j.id} j={j} />)}</div></> : <div className="pempty pnone"><ReceiptArt /><b>{t('cpo.f_none')}</b><p>{t('cpo.f_none_d')}</p></div>}</section>
-      {['all', 'paid'].includes(kind) && <section><h2>{t('cpo.batches')}</h2>{d.history.length ? <><ul className="prows pdeps">{d.history.map((p: Row) => <li key={p.id} className={p.reversed_at ? 'back' : ''}><div className="pdep"><i className="pico"><Banknote size={22} aria-hidden /></i><div><span className="split"><span>{date(p.at)}</span><b className="pmoney">{money(p.net)}</b></span>{p.bank_ref && <small className="muted">{t('cka.bank_ref')} {p.bank_ref}</small>}</div></div>
+          <div className="prows">{list.map((j) => <PayCard key={j.id} j={j} />)}</div></> : <div className="pempty pnone"><ReceiptArt /><b>{t(span.from || span.to ? 'cpo.span_none' : 'cpo.f_none')}</b>{!span.from && !span.to && <p>{t('cpo.f_none_d')}</p>}</div>}</section>
+      {['all', 'paid'].includes(kind) && <section><h2>{t('cpo.batches')}</h2>{d.history.length ? <>{!sent.length && <p className="muted">{t('cpo.span_none_paid')}</p>}<ul className="prows pdeps">{sent.map((p: Row) => <li key={p.id} className={p.reversed_at ? 'back' : ''}><div className="pdep"><i className="pico"><Banknote size={22} aria-hidden /></i><div><span className="split"><span>{date(p.at)}</span><b className="pmoney">{money(p.net)}</b></span>{p.bank_ref && <small className="muted">{t('cka.bank_ref')} {p.bank_ref}</small>}</div></div>
         {p.net !== p.gross && <dl><div><dt>{t('cpo.gross')}</dt><dd>{money(p.gross)}</dd></div>{p.offset_amount > 0 && <div><dt>{t('cpo.debit')}</dt><dd>-{money(p.offset_amount)}</dd></div>}{p.deduction > 0 && <div><dt>{t('cpo.deduction')} ({p.deduction_reason})</dt><dd>-{money(p.deduction)}</dd></div>}</dl>}
         {p.reversed_at && <p className="wnote hot"><CircleAlert size={19} aria-hidden /><span>{t('cpo.reversed', { at: date(p.reversed_at) })} {p.unreturned && `${t('cpo.unreturned')} `}{p.reverse_reason}</span></p>}<details><summary>{t('cpo.included', { n: p.items.length })}<ChevronDown size={19} aria-hidden /></summary><ul className="plain">{p.items.map((i: Row) => <li key={i.id} className="split"><Link className="link" to={`/bookings/${i.id}`}>{carName(i)} · {i.code}</Link><span>{money(i.amount)}</span></li>)}</ul></details></li>)}</ul>
         <div className="csvrow"><input type="month" aria-label={t('f.month')} value={m} max={now} onChange={(e) => e.target.value && setM(e.target.value)} /><a className="btn line" href={`/api/check/pro/payouts.csv?month=${m}`}><Download size={18} aria-hidden />{t('cpo.csv')}</a></div></> : <p className="muted">{t('cpo.no_history')}</p>}</section>}

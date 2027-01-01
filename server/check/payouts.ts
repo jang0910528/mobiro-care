@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { BANKS } from '../../shared/banks.ts'
 import { CHECK_TZ, expertShare, payday, payFor } from '../../shared/check.ts'
 import { addDays, audit, csv, fail, localDate, localToUtc, must, notify, one, pool, q, settings, tx, type Db, type Row } from '../core.ts'
-import { idOf, money, need, needElevated, sendCsv, text, uuid } from '../http.ts'
+import { idOf, money, need, needElevated, sendCsv, span, text, uuid, inSpan } from '../http.ts'
 import { expertUser, lockCheck, moneyOf } from './bookings.ts'
 import { expertOf } from './expert.ts'
 
@@ -163,8 +163,8 @@ export default async function (app: FastifyInstance) {
   })
   app.get('/api/admin/check/payouts/history', async (req) => {
     need(req, ...A)
-    const s = text(80).parse((req.query as any).q ?? '')
-    return historyOf(`$1='' OR u.name ILIKE $2 OR p.bank_ref ILIKE $2 OR EXISTS (SELECT 1 FROM check_payout_items i JOIN check_bookings b ON b.id=i.booking_id WHERE i.payout_id=p.id AND b.code ILIKE $2)`, [s, `%${s.replace(/[%_\\]/g, '\\$&')}%`])
+    const { q: s, ...f } = z.object({ q: text(80).default(''), ...span }).parse(req.query)
+    return historyOf(`${inSpan('p.at', 3, 4)} AND ($1='' OR u.name ILIKE $2 OR p.bank_ref ILIKE $2 OR EXISTS (SELECT 1 FROM check_payout_items i JOIN check_bookings b ON b.id=i.booking_id WHERE i.payout_id=p.id AND b.code ILIKE $2))`, [s, `%${s.replace(/[%_\\]/g, '\\$&')}%`, f.from, f.to])
   })
   app.get('/api/admin/check/payouts/:id', async (req) => {
     const u = need(req, ...A)
