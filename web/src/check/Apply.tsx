@@ -20,10 +20,10 @@ export function ProfileForm({ prev = {}, had = [], hadCerts = [], apply, done }:
 function Fields({ c, prev, had, hadCerts, apply, done }: { c: Row; prev: Row; had: Row[]; hadCerts: Row[]; apply: boolean; done: () => void }) {
   const { t, L, me } = useApp()
   const id = useId(), first = apply && !prev.id
-  const [v, setV] = useState<Row>(() => ({ intro: '', career_years: '', career: '', certificates: '', notice: '', photo: '', ev: false, not_dealer: false, ...prev, brands: prev.brands ?? [], equipment: prev.equipment ?? [], excluded_classes: prev.excluded_classes ?? [], certs: [], docs: [], ...(first ? readDraft(me!.id).form : {}) }))
+  const [v, setV] = useState<Row>(() => ({ intro: '', career_years: '', career: '', certificates: '', notice: '', photo: '', ev: false, ...prev, brands: prev.brands ?? [], equipment: prev.equipment ?? [], excluded_classes: prev.excluded_classes ?? [], certs: [], docs: [], ...(first ? readDraft(me!.id).form : {}) }))
   const [bad, setBad] = useState<{ msg: string; fields: string[] }>({ msg: '', fields: [] })
   const [up, setUp] = useState('')
-  // 프로필 공개, 고객에게 제공, 정산 정보는 신청할 때 받는다. 고객으로 가입한 사람은 전문가용 약관도 여기서 처음 본다
+  // 전문가 앱에서 가입할 때 이미 동의했으면 비어 있다. 고객으로 가입한 사람은 전문가용 약관을 여기서 처음 본다
   const asked = useApi<{ need: string[] }>(apply ? '/check/pro/agreed' : null), must = (apply && asked.data?.need) || [], [agree, setAgree] = useState<Row>({})
   const [more, setMore] = useState(false)
   const { busy, run } = useAction()
@@ -103,7 +103,6 @@ function Fields({ c, prev, had, hadCerts, apply, done }: { c: Row; prev: Row; ha
         {choices('excluded_classes', t('cp.excluded'), t('cp.excluded_hint'), c.classes.map((x: Row) => <Chip key={x.code} label={L(x, 'name')} on={v.excluded_classes.includes(x.code)} flip={() => flip('excluded_classes', x.code)} />))}
         <label className="aswitch"><b>{t('cp.ev')}</b><input type="checkbox" role="switch" checked={v.ev} onChange={(e) => set('ev', e.target.checked)} /></label>
         {field('notice', t('cp.notice'), <textarea {...at('notice')} rows={2} maxLength={1000} />)}
-        <label className="check"><input type="checkbox" checked={v.not_dealer} required onChange={(e) => set('not_dealer', e.target.checked)} /><span>{t('cp.not_dealer')}</span></label>
       </article>
       {must.length > 0 && <article><Agree docs={must.map((k) => ({ k, doc: k, req: true, label: t(`consent.s_${k}`) }))} v={agree} put={(o) => setAgree((x) => ({ ...x, ...o }))} /></article>}
       {bad.msg && <p className="error" role="alert">{bad.msg}</p>}

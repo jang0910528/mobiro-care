@@ -21,7 +21,7 @@
 | CHECK 정산 | `check_payouts`, `check_payout_items`, `check_debits` | 전문가별로 묶은 송금과 예약별 금액, 다음 지급에서 뺄 금액. 되돌리는 표시만 한 번 가능. 지급 대기 금액은 저장하지 않고 장부에서 계산 |
 | CHECK 3D 쇼룸 | `check_3d_models`, `check_showrooms` | 모델은 `family`와 `version`으로 묶고, 켠 적이 있는 버전은 파일과 맞춤 값을 바꾸지 않음. 쇼룸은 발행할 때 고른 모델을 지킴(행이 없으면 기본 세단). 이용 기록은 `events`의 `sr_…`, 예시 쇼룸은 `settings`의 `check_example` |
 | CHECK 공유 | `check_shares` | 링크 주소는 `APP_SECRET`으로 서명한 값이라 DB에 저장하지 않음. 고객이 고른 사진 목록과 만료 시각. 새 판의 사진은 고른 목록에 없으므로 공개되지 않음 |
-| CHECK 약관 | `check_terms` | 약관·개인정보·소식 동의 문구를 고칠 때마다 한 줄. `pro_`로 시작하면 전문가용, `booking_`으로 시작하면 예약할 때의 동의(`consents.booking_id`로 어느 예약인지 찾음). 버전이 `consents.version`에 남음 |
+| CHECK 약관 | `check_terms` | 약관·개인정보·소식 동의 문구를 고칠 때마다 한 줄. `pro_`로 시작하면 전문가용, `booking`은 예약할 때의 동의(`consents.booking_id`로 어느 예약인지 찾음). 버전이 `consents.version`에 남음 |
 | CHECK 푸시 알림 | `push_subs` | 알림을 켠 기기의 주소와 열쇠. 켠 로그인이 끊기면 보내지 않음. 보낸 알림은 `notifications.pushed_at` |
 | CHECK 방문 | `check_visits`, `check_visit_tests` | 방문 한 번에 한 줄: 나라·도시, 인입경로, 본 화면과 시간, 기기. 회원과 접속 주소는 남기지 않음. 400일 뒤 지움. `check_visit_tests`에 적힌 기기는 통계에서 뺌 |
 | CHECK 상담 | `check_consults`, `check_partners` | 동의 문구의 판, 제휴사별 동의, 전달과 취소 시각. 끝나고 90일 뒤 적은 내용을 지움 |

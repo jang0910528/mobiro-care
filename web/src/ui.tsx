@@ -49,9 +49,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   )
 }
 /** 약관 글. 빈 줄로 나눈 묶음마다 첫 줄이 제목이다 */
-/** 아직 초안이라고 알려야 하는 문서인지. 관리자가 약관 화면에서 정한다 */
-export const useDraft = () => { const { boot } = useApp(); return (doc: string) => !boot.check?.final?.includes(doc) }
-export const LegalText = ({ body, draft }: { body: string; draft: boolean }) => { const { t } = useApp(); return <div className="legal">{draft && <p className="note warn">{t('legal.draft')}</p>}{body.split('\n\n').map((x) => { const [h, ...p] = x.split('\n'); return <section key={h}><h3>{h}</h3>{p.map((l) => <p key={l}>{l}</p>)}</section> })}</div> }
+export const LegalText = ({ body }: { body: string }) => { return <div className="legal">{body.split('\n\n').map((x) => { const [h, ...p] = x.split('\n'); return <section key={h}><h3>{h}</h3>{p.map((l) => <p key={l}>{l}</p>)}</section> })}</div> }
 const langsOf = (service?: 'check') => LANGS.filter((l) => service === 'check' || l !== 'en')
 export const Lang = ({ short }: { short?: boolean }) => {
   const { lang, setLang, service } = useApp()
@@ -158,12 +156,12 @@ export function Files({ list }: { list: Row[] }) {
 type AgreeDoc = { k: string; label?: ReactNode; req?: boolean; doc?: string }
 /** 약관 동의 칸: 전체 동의, 항목마다 [보기] */
 export function Agree({ docs, v, put }: { docs: AgreeDoc[]; v: Row; put: (o: Row) => void }) {
-  const { t } = useApp(), isDraft = useDraft(), [doc, setDoc] = useState(''), opt = docs.some((d) => !d.req)
+  const { t } = useApp(), [doc, setDoc] = useState(''), opt = docs.some((d) => !d.req)
   return <div className="agree" role="group" aria-label={t('consent.h')}><h3>{t('consent.h')}</h3>
-    <label className="check all"><input type="checkbox" checked={docs.every((d) => v[d.k])} onChange={(e) => put(Object.fromEntries(docs.map((d) => [d.k, e.target.checked])))} /><span><b>{t('consent.all')}</b>{opt && <> <small>{t('consent.all_d')}</small></>}</span></label>
+    {docs.length > 1 && <label className="check all"><input type="checkbox" checked={docs.every((d) => v[d.k])} onChange={(e) => put(Object.fromEntries(docs.map((d) => [d.k, e.target.checked])))} /><span><b>{t('consent.all')}</b>{opt && <> <small>{t('consent.all_d')}</small></>}</span></label>}
     {docs.map((d) => <div key={d.k}><label className="check"><input type="checkbox" checked={!!v[d.k]} required={d.req} onChange={(e) => put({ [d.k]: e.target.checked })} /><span><b className={d.req ? 'must' : ''}>{t(d.req ? 'consent.req' : 'consent.opt')}</b> {d.label}</span></label><button type="button" className="see" aria-label={`${t('legal.' + d.doc)} ${t('consent.see')}`} onClick={() => setDoc(d.doc!)}><ChevronRight size={22} aria-hidden /></button></div>)}
     {opt && <p>{t('consent.opt_note')}</p>}
-    {doc && <Sheet title={t('legal.' + doc)} onClose={() => setDoc('')}><LegalText body={t(`ck.legal_${doc}_body`)} draft={isDraft(doc)} /><Btn className="wide" onClick={() => setDoc('')}>{t('close')}</Btn></Sheet>}</div>
+    {doc && <Sheet title={t('legal.' + doc)} onClose={() => setDoc('')}><LegalText body={t(`ck.legal_${doc}_body`)} /><Btn className="wide" onClick={() => setDoc('')}>{t('close')}</Btn></Sheet>}</div>
 }
 /** docs는 CHECK의 약관 동의 칸을 쓴다는 뜻이고, 'pro'면 전문가용 글을 보인다 */
 export const joinFields = (t: (k: string) => string, docs: boolean | 'pro' = false): F[] => { const nameOf = (k: string) => (docs === 'pro' && k !== 'marketing' ? 'pro_' : '') + k; return [{ k: 'lang', label: t('f.lang'), type: 'select', req: true, opts: langsOf(docs ? 'check' : undefined).map((l): [string, string] => [l, LANG_NAME[l]]), icon: docs && <Globe size={22} aria-hidden /> }, ...(['terms', 'privacy', 'marketing'] as const).map((k): F => ({ k, type: 'check', req: k !== 'marketing', label: t((docs ? 'consent.s_' : 'consent.') + nameOf(k)), doc: docs ? nameOf(k) : undefined }))] }

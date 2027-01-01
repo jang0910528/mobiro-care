@@ -10,7 +10,7 @@ import { Face } from './Experts.tsx'
 import { ClassPrice, Cost, ModelSelect, RefundRules, useCatalog } from './Home.tsx'
 import { RegionField } from './Where.tsx'
 import { dropTrip, readTrip, saveTrip, tripQuery } from './trip.ts'
-import { BOOKING_DOCS, CHECK_HOURS, carTitle } from '../../../shared/check.ts'
+import { CHECK_HOURS, carTitle } from '../../../shared/check.ts'
 import { booked } from './showroom/visits.ts'
 
 export function Breakdown({ inspection, regular, contract, travel, total }: { regular?: number | null; inspection: number; contract: number; travel: number; total: number }) {
@@ -82,7 +82,7 @@ export function Book() {
     const refused = m && (e.excluded_classes.includes(m.class) || (m.ev && !e.ev)) ? 'ck.not_this_car' : m && cls.price == null ? 'ck.contact_only' : ''
     const day = v.date || isoDay(1)
     const submit = () => run(async () => {
-      const r = await api('POST', '/check/bookings', { key: v.key, expert_id: id, model_id: m.id, listing_url: v.listing_url, region_id: area.region_id, address: v.address, seller_agreed: v.seller_agreed, mode: v.mode, contract: contract > 0, date: day, time: v.time, notes: v.notes, expected_total: total, agree: BOOKING_DOCS.every((k) => agree[k]) || undefined })
+      const r = await api('POST', '/check/bookings', { key: v.key, expert_id: id, model_id: m.id, listing_url: v.listing_url, region_id: area.region_id, address: v.address, seller_agreed: v.seller_agreed, mode: v.mode, contract: contract > 0, date: day, time: v.time, notes: v.notes, expected_total: total, agree: agree.booking || undefined })
         .catch((err) => {
           if (err instanceof ApiError && err.code === 'slot_unavailable') { set({ time: '' }); go(2) }
           if (err instanceof ApiError && err.code === 'price_changed') { cat.reload(); q.reload() }
@@ -122,7 +122,7 @@ export function Book() {
           {([['ck.expert', <span className="withface"><Face e={e} />{e.name}</span>], ['ck.s_vehicle', carTitle(m)], ['ck.s_time', `${date(day, { long: true })} ${v.time}`], ['ck.s_place', `${v.address}, ${L(area, 'name')}`], ['ck.modes', t(`ck.mode_${v.mode}`)]] as const).map(([k, x]) => <div className="pair" key={k}><dt>{t(k)}</dt><dd>{x}</dd></div>)}</dl>
           {total != null && <Breakdown inspection={cls.price} regular={cls.regular} contract={contract} travel={area.travel_fee} total={total} />}<p className="note">{t('ck.pay_later')}</p></section>
           <section><h2>{t('ck.refund_rules')}</h2><RefundRules /></section>
-          <section><Agree docs={BOOKING_DOCS.map((k) => ({ k, doc: k, req: true, label: t(`consent.s_${k}`) }))} v={agree} put={(o) => setAgree((x) => ({ ...x, ...o }))} /></section></>}
+          <section><Agree docs={[{ k: 'booking', doc: 'booking', req: true, label: t('consent.s_booking') }]} v={agree} put={(o) => setAgree((x) => ({ ...x, ...o }))} /></section></>}
         {bad && <p className="error pad" role="alert">{bad}</p>}
       </form>
       {step === 3 && !me && <section><h2>{t('ck.login_to_book')}</h2><SignIn /></section>}

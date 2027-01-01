@@ -44,7 +44,7 @@ await Promise.all([
     await p.locator('.bcal .dates button').first().waitFor(); await p.getByRole('button', { name: '다음 달' }).click(); await p.locator('.bcal .dates button:not(:disabled)').nth(9).click(); await p.locator('.slots button:not(:disabled)').nth(2).click(); await p.locator('.dock .btn').click()
     await p.locator('.signin .wbtn').first().waitFor(); await shot(p, 'book'); await p.locator('.wbtn.zalo').click(); await p.locator('.signin .zdone', { hasText: '잘로 연결 완료' }).waitFor(); need((await p.locator('.zdone b').innerText()).includes('Thợ Zalo'), '잘로 이름이 없음'); need(/\/book\/.*step=4/.test(p.url()) && !p.url().includes('zalo'), '돌아온 곳이 다름: ' + p.url()); await p.waitForTimeout(200); need(await p.locator('.signin .zdone').evaluate((x: Element) => { const r = x.getBoundingClientRect(); return r.top >= 50 && r.bottom < innerHeight }), '가입 칸이 화면에 보이지 않음'); await shot(p, 'zalo-join')
     await p.locator('.signin input[type=tel]').fill('0905 222 333'); await agree(p); await p.locator('.signin button[type=submit]').click(); await p.locator('.signin').waitFor({ state: 'detached' })
-    await p.locator('#book .agree .all input').check(); await p.locator('.dock .btn').click(); await p.waitForURL(/bookings\/[0-9a-f-]{36}/); await p.context().close()
+    await p.locator('#book .agree input').check(); await p.locator('.dock .btn').click(); await p.waitForURL(/bookings\/[0-9a-f-]{36}/); await p.context().close()
   }),
   run('처음 쓰는 잘로를 쓰던 계정에 잇고, 다음에는 바로 들어온다', async () => {
     const p = await open(390), id = String(stamp + 7); await p.context().setExtraHTTPHeaders({ 'x-zalo-id': id }); await p.goto(CHECK + '/reports'); await p.locator('.state .btn').click(); await p.locator('.wbtn.zalo').click()

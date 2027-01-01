@@ -40,7 +40,7 @@ describe('두 주소', () => {
     assert.ok(!care.regions.some((r: any) => /Hà Nội/.test(r.name_vi)))
     assert.equal(check.regions.filter((r: any) => /Hà Nội/.test(r.name_vi)).length, 12)
     for (const r of [...check.regions, ...(await new Client().get('/check/catalog')).json.classes]) assert.ok(inEnglish(r.name_vi), r.name_vi)
-    assert.deepEqual(check.check, { url: cfg.checkOrigin, open: false, banner3d: null, final: [] })
+    assert.deepEqual(check.check, { url: cfg.checkOrigin, open: false, banner3d: null })
   })
   it('두 주소의 변경 요청만 받는다', async () => {
     const c = await customer()
@@ -82,7 +82,6 @@ describe('전문가 가입과 심사', () => {
     err(await c.post('/check/pro/apply', { ...expertProfile, docs: [other] }), 400, 'cert_required')
     err(await c.post('/check/pro/apply', { ...expertProfile, certs: [other] }), 400, 'invalid_file')
     err(await c.post('/check/pro/apply', { ...expertProfile, certs: [doc], career_years: 2 }), 400, 'invalid_input')
-    err(await c.post('/check/pro/apply', { ...expertProfile, certs: [doc], not_dealer: false }), 400, 'invalid_input')
     // 지역·시간·계좌를 함께 내고, 하나라도 틀리면 신청 전체가 저장되지 않는다
     const plan = { hours: { 2: ['09:00', '17:00'] }, closed_dates: [], regions: [{ region_id: 5, travel_fee: 50_000 }] }, bank = { bin: '970436', account: '00112233', holder: 'LE MINH' }
     err(await c.post('/check/pro/apply', { ...expertProfile, certs: [doc], schedule: { ...plan, regions: [{ region_id: 99999, travel_fee: 0 }] }, bank }), 400, 'invalid_input')

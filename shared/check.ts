@@ -89,7 +89,5 @@ export const canBookToday = (now: Date) => {
 /** 상담 신청 동의 문구의 판. shared/i18n의 cs.terms_* 를 고치면 함께 바꾼다 */
 export const CONSULT_TERMS = '2026-12-draft'
 export const CONSULT_KINDS = ['loan', 'insurance'] as const
-/** 예약을 신청할 때 꼭 동의해야 하는 글 */
-/** 전문가가 신청서를 낼 때 꼭 동의하는 것. 앞의 둘은 전문가 앱에서 가입할 때 먼저 받는다 */
-export const PRO_APPLY = ['pro_profile', 'pro_share', 'pro_payout'] as const, PRO_DOCS = ['pro_terms', 'pro_privacy', ...PRO_APPLY] as const
-export const BOOKING_DOCS = ['booking_share', 'booking_refund', 'booking_scope', 'booking_travel'] as const
+/** 전문가가 꼭 동의하는 것. 프로필 공개, 예약 고객에게 제공, 정산 정보는 pro_privacy에 들어 있다 */
+export const PRO_DOCS = ['pro_terms', 'pro_privacy'] as const

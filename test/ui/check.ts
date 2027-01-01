@@ -160,12 +160,11 @@ try {
     await c.locator('.dock .btn').click(); await c.locator('.slots [aria-pressed=true]').waitFor(); await c.locator('.dock .btn').click()
     await c.locator('.breakdown').waitFor(); await check(c, 'k7-confirm', true)
     await mailLogin(c, 'khach@demo.care')
-    // 필수 네 가지에 모두 동의해야 신청된다
-    const ag = c.locator('#book .agree'); await ag.waitFor(); need(await ag.locator('> div').count() === 4 && await ag.locator('b.must').count() === 4, '예약 동의가 네 가지가 아님')
-    for (const n of [0, 1, 2]) await ag.locator('> div input').nth(n).check()
-    await c.locator('.dock .btn').click(); await c.waitForTimeout(400); need(/\/book\//.test(c.url()), '출장비 동의 없이 신청됨')
-    for (const n of [0, 1, 2, 3]) { await ag.locator('.see').nth(n).click(); await c.locator('dialog .legal h3').nth(3).waitFor(); await c.keyboard.press('Escape'); await c.locator('dialog.sheet').waitFor({ state: 'detached' }) }
-    await ag.locator('> div input').nth(3).check(); need(await ag.locator('.all input').isChecked(), '모두 골랐는데 전체 동의가 꺼짐'); await ag.scrollIntoViewIfNeeded(); await check(c, 'k7-agree', true); await c.setViewportSize({ width: 320, height: 700 }); await check(c, 'k7-agree-320', true); await c.setViewportSize({ width: 390, height: 844 })
+    // 예약 조건 한 줄에 동의해야 신청된다
+    const ag = c.locator('#book .agree'); await ag.waitFor(); need(await ag.locator('input').count() === 1 && await ag.locator('b.must').count() === 1, '예약 동의가 한 줄이 아님')
+    await c.locator('.dock .btn').click(); await c.waitForTimeout(400); need(/\/book\//.test(c.url()), '동의 없이 신청됨')
+    await ag.locator('.see').click(); await c.locator('dialog .legal h3').nth(8).waitFor(); await c.keyboard.press('Escape'); await c.locator('dialog.sheet').waitFor({ state: 'detached' })
+    await ag.locator('input').check(); await ag.scrollIntoViewIfNeeded(); await check(c, 'k7-agree', true); await c.setViewportSize({ width: 320, height: 700 }); await check(c, 'k7-agree-320', true); await c.setViewportSize({ width: 390, height: 844 })
     await c.locator('.dock .btn').click(); await c.waitForURL(/bookings\/[0-9a-f-]{36}/); await c.getByText('전문가 응답 대기').first().waitFor(); await check(c, 'k8-requested', true)
     bookingPath = new URL(c.url()).pathname
   })
@@ -202,7 +201,7 @@ try {
     await one.click(); await allOf.click(); need(await allOf.getAttribute('aria-pressed') === 'true' && await one.getAttribute('aria-pressed') === 'false', '전 브랜드를 골라도 낱개가 남음'); await check(n, 'e1-all-brands', true); await one.click(); need(await allOf.getAttribute('aria-pressed') === 'false' && await one.getAttribute('aria-pressed') === 'true', '낱개를 골라도 전 브랜드가 남음'); await one.click()
     await n.getByRole('button', { name: '추가', exact: true }).click(); need(await n.locator('.sheet .chip').count() > 25, '차종 목록의 제조사가 나오지 않음'); await n.locator('.sheet').getByRole('button', { name: 'Kia' }).click(); await check(n, 'e1-brands'); await n.getByRole('button', { name: '선택 완료' }).click()
     need(await n.locator('.aform').getByRole('button', { name: 'Kia', pressed: true }).count() === 1, '고른 제조사가 표시되지 않음')
-    await n.getByRole('button', { name: '도장 두께 측정기' }).click(); await n.getByRole('switch', { name: '전기차 검수 가능' }).check(); await n.getByLabel(/딜러로 일하지/).check(); await n.locator('.aform .agree .all input').check()
+    await n.getByRole('button', { name: '도장 두께 측정기' }).click(); await n.getByRole('switch', { name: '전기차 검수 가능' }).check(); await n.locator('.aform .agree .all input').check()
     await n.getByRole('button', { name: '심사 신청하기' }).click(); await n.getByText('정비 자격증 또는 경력증명서를 올려 주세요').waitFor()
     await n.locator('input[type=file][multiple]').first().setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') })
     await n.locator('.thumb').waitFor(); await check(n, 'e1-filled', true); await n.getByRole('button', { name: '심사 신청하기' }).click()

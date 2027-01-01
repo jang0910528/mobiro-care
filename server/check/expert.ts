@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { CHECK_ROW, checkEvents, lockCheck, moveCheck, refundFor, travelFee, viewFor } from './bookings.ts'
-import { ALL_BRANDS, CHECK_ACTIVE, CHECK_CLASSES, CHECK_EQUIPMENT, CHECK_TZ, EXPERT_MIN_YEARS, PRO_DOCS } from '../../shared/check.ts'
+import { ALL_BRANDS, CHECK_ACTIVE, CHECK_CLASSES, CHECK_EQUIPMENT, CHECK_TZ, EXPERT_MIN_YEARS } from '../../shared/check.ts'
 import { addDays, audit, fail, localToUtc, must, one, pool, q, settings, track, tx, type Db, type Row } from '../core.ts'
 import { alertAdmins } from '../alert.ts'
 import { attach, fileIds, filesOf } from '../files.ts'
@@ -14,7 +14,7 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 const profile = z.object({
   intro: text(1000, 5), notice: text(1000).default(''), career_years: z.number().int().min(EXPERT_MIN_YEARS).max(70), career: text(2000, 2), certificates: text(1000).default(''),
   brands: z.array(text(40, 1)).max(40).default([]).transform((b) => b.includes(ALL_BRANDS) ? [ALL_BRANDS] : b), equipment: z.array(z.enum(CHECK_EQUIPMENT)).max(20).default([]), excluded_classes: z.array(z.enum(CHECK_CLASSES)).max(4).default([]),
-  ev: z.boolean().default(false), not_dealer: z.literal(true),
+  ev: z.boolean().default(false),
 })
 const schedule = z.object({
   hours: z.record(z.string().regex(/^[0-6]$/), z.tuple([time, time]).refine(([a, c]) => a < c)), closed_dates: z.array(day).max(120),
@@ -46,7 +46,7 @@ export const expertRegions = (id: string) => q(`SELECT r.region_id, ${travelFee(
 export default async function (app: FastifyInstance) {
   app.post('/api/check/pro/apply', async (req) => {
     const u = need(req)
-    const { certs, docs, photo, schedule: plan, bank: account, agree, ...b } = profile.extend({ certs: fileIds, docs: fileIds, photo: uuid.nullish(), schedule: schedule.nullish(), bank: bank.nullish(), agree: z.union([z.literal(true), z.array(z.enum(PRO_DOCS))]).optional() }).parse(req.body)
+    const { certs, docs, photo, schedule: plan, bank: account, agree, ...b } = profile.extend({ certs: fileIds, docs: fileIds, photo: uuid.nullish(), schedule: schedule.nullish(), bank: bank.nullish(), agree: z.union([z.literal(true), z.array(z.string().max(40)).max(10)]).optional() }).parse(req.body)
     const cols = Object.keys(b) as (keyof typeof b)[]
     const done = await tx(async (db) => {
       await db.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE', [u.id])

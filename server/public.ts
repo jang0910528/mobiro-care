@@ -20,15 +20,15 @@ const LIVE = `s.status='approved' AND NOT s.restricted`
 export default async function (app: FastifyInstance) {
   app.get('/api/bootstrap', async (req) => {
     const { service } = z.object({ service: z.enum(['care', 'check']).default('care') }).parse(req.query)
-    const s = await settings(), terms = service === 'check' ? await termsForBoot() : { texts: [], final: [] }
+    const s = await settings(), terms = service === 'check' ? await termsForBoot() : []
     return {
     countries: await q('SELECT code,currency,dial_code,timezone,default_lang FROM countries WHERE active'),
     regions: await q('SELECT id,country,city,name_ko,name_vi,lat,lng FROM regions WHERE active AND $1=ANY(services) ORDER BY sort', [service]),
     categories: await q('SELECT id,slug,name_ko,name_vi,icon,mode,interval_km,interval_months FROM categories WHERE active AND deleted_at IS NULL ORDER BY sort'),
-    translations: [...await q('SELECT key,lang,value FROM translations'), ...terms.texts],
+    translations: [...await q('SELECT key,lang,value FROM translations'), ...terms],
     map: { tiles: cfg.mapTiles, attribution: cfg.mapAttribution },
     otp: !!cfg.smsUrl || cfg.otpEcho, zalo: zaloOn(), mail: mailOn(), mobiro: { sso: !!cfg.ssoUrl, returnUrl: cfg.returnUrl },
-    check: { url: cfg.checkOrigin, open: checkOpen(s), banner3d: (s.check_example?.banner as string | null) ?? null, final: terms.final },
+    check: { url: cfg.checkOrigin, open: checkOpen(s), banner3d: (s.check_example?.banner as string | null) ?? null },
     }
   })
 
