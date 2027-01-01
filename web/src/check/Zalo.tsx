@@ -47,8 +47,8 @@ export function ZaloButton({ href, label, wait }: { href: string; label: string;
   const mark = <span className="zmark" aria-hidden>Zalo</span>, here = location.origin + href
   const plain = <a className="wbtn zalo" href={href}>{mark}{label}</a>, stay = <a className="link" href={href}>{t('zb.here')}</a>
   const hint = (k: string) => <p className="zhint">{t(k, { browser })}</p>
-  if (where === 'pc') return plain
-  if (where === 'phone' || where === 'desk') return <div className="zbox">{plain}{hint(where === 'desk' ? 'zb.desk' : 'zb.tap')}</div>
+  if (where === 'pc' || where === 'phone') return plain
+  if (where === 'desk') return <div className="zbox">{plain}{hint('zb.desk')}</div>
   if (where === 'inside') return <div className="zbox"><a className="wbtn zalo" href={outside(here)} onClick={pressed}>{mark}{label}<ExternalLink size={18} aria-hidden /></a>{hint('zb.out')}
     {stuck && <div className="zstuck" role="status"><b>{t('zb.stuck', { browser })}</b><p>{t('zb.stuck_how', { browser })}</p>
       <button type="button" className="btn line" onClick={() => navigator.clipboard.writeText(here).then(() => toast(t('ck.copied')), () => toast(t('ck.copy_failed'), true))}>{t('zb.copy')}</button>{stay}</div>}</div>
