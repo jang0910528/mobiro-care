@@ -1476,7 +1476,7 @@
  "ib.yesterday": "Yesterday",
  "ib.older": "Earlier",
  "err.app_code_wrong": "The code is wrong or has expired. Check the code or tap Zalo login again.",
- "zb.tap": "On the next screen, tap the blue button at the top to log in with the Zalo app.",
+ "zb.tap": "On the next screen, tap the blue button at the top.",
  "zb.desk": "If a QR code appears, turn off \"Request desktop website\" in the browser menu and tap again.",
  "zb.out": "This opens in {browser}, so you can log in with the Zalo app without a QR code.",
  "zb.stuck": "Did {browser} not open?",

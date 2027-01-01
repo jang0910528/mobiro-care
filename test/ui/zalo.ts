@@ -19,7 +19,7 @@ const run = async (n: string, f: () => Promise<void>) => { const t = Date.now();
 const href = (p: any) => p.locator('.wbtn.zalo').getAttribute('href')
 await Promise.all([
   run('Safari와 Chrome은 바로 가고 누를 버튼을 알려 준다', async () => {
-    for (const [who, lang, w] of [['safari', 'ko', 390], ['chrome', 'vi', 320]] as const) { const p = await open(who, lang, w); await p.goto(CHECK + '/me'); need(await href(p) === '/api/auth/zalo?to=%2Fme', '주소가 다름: ' + await href(p)); need(await p.locator('.zpic').isVisible(), '파란 버튼 그림이 없음'); await shot(p, who); await p.context().close() }
+    for (const [who, lang, w] of [['safari', 'ko', 390], ['chrome', 'vi', 320]] as const) { const p = await open(who, lang, w); await p.goto(CHECK + '/me'); need(await href(p) === '/api/auth/zalo?to=%2Fme', '주소가 다름: ' + await href(p)); need(await p.locator('.zhint').isVisible(), '안내 글이 없음'); need(await p.locator('.zbox a').count() === 1, '잘로 버튼이 하나가 아님'); await shot(p, who); await p.context().close() }
     const d = await open('desk'); await d.goto(CHECK + '/me'); await d.locator('.zhint', { hasText: '데스크탑' }).waitFor(); await shot(d, 'desk'); await d.context().close()
   }),
   run('카카오톡, 잘로, 페이스북 안에서는 밖의 브라우저로 연다', async () => {

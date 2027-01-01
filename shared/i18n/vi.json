@@ -2957,7 +2957,7 @@
  "cka.a_no_refund": "Kết thúc không hoàn tiền",
  "cka.a_no_refund_how": "Chỉ dùng khi không có tiền phải trả lại hoặc đã trả bằng cách khác. Số tiền cần hoàn về 0 và lý do được lưu lại.",
  "err.app_code_wrong": "Mã không đúng hoặc đã hết hạn. Hãy kiểm tra lại mã hoặc bấm đăng nhập Zalo lần nữa.",
- "zb.tap": "Ở màn hình tiếp theo, bấm nút xanh trên cùng để đăng nhập ngay bằng ứng dụng Zalo.",
+ "zb.tap": "Ở màn hình tiếp theo, hãy bấm nút xanh trên cùng.",
  "zb.desk": "Nếu hiện mã QR, hãy tắt \"Yêu cầu trang web cho máy tính\" trong menu trình duyệt rồi bấm lại.",
  "zb.out": "Trang sẽ mở bằng {browser} để bạn đăng nhập bằng ứng dụng Zalo mà không cần mã QR.",
  "zb.stuck": "{browser} chưa mở?",

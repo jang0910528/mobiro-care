@@ -2,7 +2,6 @@
 .zbox { display: grid; gap: 10px; justify-items: center } .zbox > .wbtn, .zbox > div { width: 100% }
 .zbox .wbtn > :is(.zmark, svg) { flex: none }
 .zhint { margin: 0; text-align: center; font-size: .9375rem; line-height: 1.5; color: #4a5775; text-wrap: balance }
-.zpic { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 8px 14px; border-radius: 6px; background: #0190f3; color: #fff; font-size: .875rem; text-decoration: none } .zpic span { padding: 2px 5px; border-radius: 6px; background: #fff; color: #0068ff; font-size: .6875rem; font-weight: 800 }
 .zstuck, .zcode, .zdone2 { display: grid; gap: 10px; padding: 16px; border: 1.5px solid #cbd3e1; border-radius: 16px; background: #fff; color: #0b1b45 } .zstuck p, .zcode p, .zdone2 p { margin: 0 } .zstuck .link, .zcode .link { justify-self: center }
 .zcode input { text-align: center; font-size: 1.5rem; font-weight: 700; letter-spacing: .2em }
 .zdone2 { justify-items: center; text-align: center; border-color: #315ff5 } .zdone2 .zok { display: flex; align-items: center; gap: 6px; color: #0b7a43; font-weight: 700 }
