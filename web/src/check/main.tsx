@@ -13,6 +13,7 @@ import { usePush } from '../push.tsx'
 import { Expert, Experts } from './Experts.tsx'
 import { Book } from './Book.tsx'
 import { Booking, Mine, Reports, SignedOut } from './Bookings.tsx'
+import { AppLogin } from './Zalo.tsx'
 import { Auth } from './SignIn.tsx'
 import { CustomerReport, ExampleReport } from './Report.tsx'
 import { Shared } from './Share.tsx'
@@ -96,6 +97,7 @@ function Shell() {
       <Route path="/me" element={<Auth lang><Me /></Auth>} />
       <Route path="/support" element={<Auth><Support /></Auth>} />
       <Route path="/notifications" element={<Auth><Alerts push="customer" /></Auth>} />
+      <Route path="/app-login" element={<AppLogin />} />
       <Route path="/legal" element={<Legal />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

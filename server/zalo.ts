@@ -1,7 +1,7 @@
 // MOBIRO CHECK 고객 앱과 전문가 앱의 Zalo 로그인(OAuth v4, PKCE). ZALO_APP_ID와 ZALO_APP_SECRET을 넣기 전에는 꺼져 있다.
 // Zalo는 전화번호를 주지 않는다. 처음 보는 Zalo 계정은 본인이 쓰던 계정으로 로그인해 연결하거나, 이름·연락처·약관 동의를 받아 새로 가입한다.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
-import { createHash, createHmac } from 'node:crypto'
+import { createHash, createHmac, randomInt } from 'node:crypto'
 import { z } from 'zod'
 import { consents, enroll, normalizePhone, startSession } from './auth.ts'
 import { audit, cfg, fail, one, q, safeEq, sha, token, tx } from './core.ts'
@@ -32,17 +32,36 @@ async function whoIs(req: FastifyRequest, code: string, verifier: string) {
 }
 /** 시작한 화면으로 돌려보낸다. from은 전문가 로그인이면 빈 값, 신규 전문가 신청이면 new, 고객이면 to와 보던 주소다 */
 const home = (from: string, result: string) => {
+  const a = inApp(from)
+  if (a) return `/app-login?lang=${a.lang}&zalo=${result}`
   const u = new URL(from === 'new' ? '/expert/apply' : from.startsWith('to') ? Buffer.from(from.slice(2), 'base64url').toString() : '/expert', 'http://x')
   if (result) u.searchParams.set('zalo', result)
   return '/' + u.pathname.replace(/^\/+/, '') + u.search // 다른 사이트(//…)로 새지 않게
 }
+/** iPhone 홈 화면 앱은 잘로 앱을 바로 열지 못해 Safari에서 확인한다. from은 app, 언어 두 글자, 앱이 가진 비밀값의 해시다 */
+const inApp = (from: string) => { const m = /^app(ko|vi|en)([0-9a-f]{64})$/.exec(from); return m && { lang: m[1]!, id: m[2]! } }
 /** 고객이 보던 주소. 늘 이 사이트의 경로로만 쓰므로 다른 사이트로 가지 않는다 */
 const place = (to: string) => 'to' + Buffer.from(/^\/(?![/\\])[\w\-/?=&%.~]{0,300}$/.test(to) ? to : '/me').toString('base64url')
 const pending = (t = '') => one('SELECT zalo_id, name FROM zalo_links WHERE ticket_hash=$1 AND expires_at>now()', [sha(t)])
 
+/** 잘로를 확인한 사람을 들인다. 이어진 계정이 있으면 로그인시키고, 처음이면 연결이나 가입을 기다리게 한다 */
+async function arrive(reply: FastifyReply, who: { id: string; name: string }): Promise<'blocked' | 'wait' | { user: string }> {
+  const u = await one('SELECT * FROM users WHERE zalo_user_id=$1', [who.id])
+  if (u) {
+    if (u.status !== 'active' || isAdmin(u.role)) return 'blocked'
+    await tx((db) => startSession(db, reply, u))
+    return { user: u.id }
+  }
+  const t = token()
+  await q('DELETE FROM zalo_links WHERE expires_at<now() OR zalo_id=$1', [who.id])
+  await q(`INSERT INTO zalo_links (ticket_hash,zalo_id,name,expires_at) VALUES ($1,$2,$3,now()+$4*interval '1 minute')`, [sha(t), who.id, who.name, MINUTES])
+  put(reply, LINK, t)
+  return 'wait'
+}
+
 export default async function (app: FastifyInstance) {
   app.get('/api/auth/zalo', async (req, reply) => {
-    const { for: why, to } = req.query as { for?: string; to?: string }, from = typeof to === 'string' ? place(to) : why === 'new' ? 'new' : ''
+    const { for: why, to, app: id, lang } = req.query as Record<string, string | undefined>, phone = `app${lang}${id}`, from = inApp(phone) ? phone : typeof to === 'string' ? place(to) : why === 'new' ? 'new' : ''
     if (!isCheck(req) || !zaloOn()) return reply.redirect(home(from, 'off'))
     const state = token(), verifier = token()
     put(reply, STATE, `${state}.${verifier}.${from}`)
@@ -60,19 +79,29 @@ export default async function (app: FastifyInstance) {
     if (!b.success || lost) return reply.redirect(home(from, 'failed'))
     const who = await whoIs(req, b.data.code, verifier)
     if (!who) return reply.redirect(home(from, 'failed'))
-    const u = await one('SELECT * FROM users WHERE zalo_user_id=$1', [who.id])
-    if (u) {
-      if (u.status !== 'active' || isAdmin(u.role)) return reply.redirect(home(from, 'blocked'))
-      await tx((db) => startSession(db, reply, u))
-      return reply.redirect(home(from === 'new' && await one('SELECT 1 FROM check_experts WHERE user_id=$1', [u.id]) ? '' : from, ''))
+    const a = inApp(from)
+    if (a) {
+      const code = String(randomInt(1_000_000)).padStart(6, '0')
+      await q('DELETE FROM zalo_handoffs WHERE expires_at<now() OR id=$1', [a.id])
+      await q(`INSERT INTO zalo_handoffs (id,code_hash,zalo_id,name,expires_at) VALUES ($1,$2,$3,$4,now()+interval '10 minutes') ON CONFLICT (id) DO NOTHING`, [a.id, sha(a.id + code), who.id, who.name])
+      return reply.redirect(`/app-login?lang=${a.lang}#${code}`) // # 뒤는 서버 기록에 남지 않는다
     }
-    const t = token()
-    await q('DELETE FROM zalo_links WHERE expires_at<now() OR zalo_id=$1', [who.id])
-    await q(`INSERT INTO zalo_links (ticket_hash,zalo_id,name,expires_at) VALUES ($1,$2,$3,now()+$4*interval '1 minute')`, [sha(t), who.id, who.name, MINUTES])
-    put(reply, LINK, t)
+    const r = await arrive(reply, who)
+    if (r === 'blocked') return reply.redirect(home(from, 'blocked'))
+    if (r !== 'wait') return reply.redirect(home(from === 'new' && await one('SELECT 1 FROM check_experts WHERE user_id=$1', [r.user]) ? '' : from, ''))
     return reply.redirect(home(from, from.startsWith('to') ? 'new' : ''))
   })
 
+  /** 홈 화면 앱이 Safari에 보인 번호로 로그인한다. 비밀값은 이 앱만 알고, 번호는 잘로를 확인한 사람만 본다 */
+  app.post('/api/auth/zalo/app', async (req, reply) => {
+    if (!isCheck(req)) return fail(404, 'not_found')
+    const b = z.object({ secret: z.string().min(40).max(100), code: z.string().regex(/^\d{6}$/) }).parse(req.body), id = sha(b.secret)
+    const h = await one('UPDATE zalo_handoffs SET tries=tries+1 WHERE id=$1 AND expires_at>now() AND tries<5 RETURNING *', [id])
+    if (!h || !safeEq(h.code_hash, sha(id + b.code)) || !await one('DELETE FROM zalo_handoffs WHERE id=$1 RETURNING id', [id])) return fail(400, 'app_code_wrong')
+    const r = await arrive(reply, { id: h.zalo_id, name: h.name })
+    if (r === 'blocked') return fail(403, 'account_blocked')
+    return { name: r === 'wait' ? h.name : null }
+  })
   app.get('/api/auth/zalo/link', async (req) => ({ name: (await pending(req.cookies[LINK]))?.name ?? null }))
   app.delete('/api/auth/zalo/link', async (req, reply) => {
     await q('DELETE FROM zalo_links WHERE ticket_hash=$1', [sha(req.cookies[LINK] ?? '')])

@@ -322,5 +322,6 @@ export async function runJobs() {
     await db.query(`DELETE FROM login_attempts WHERE at<now()-interval '1 day'`)
     await db.query(`DELETE FROM otp_codes WHERE created_at<now()-interval '7 days'`)
     await db.query('DELETE FROM zalo_links WHERE expires_at<now()')
+    await db.query('DELETE FROM zalo_handoffs WHERE expires_at<now()')
   })
 }

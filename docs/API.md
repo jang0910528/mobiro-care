@@ -41,6 +41,7 @@
 |---|---|---|---|
 | `GET /api/auth/zalo` | 공개 | Zalo 로그인 시작(CHECK). 고객은 to에 돌아올 주소를 준다. 설정 전에는 그 화면으로 돌려보냄 |  |
 | `GET /api/auth/zalo/callback` | 공개 | Zalo에서 돌아오는 주소. 연결된 계정이면 로그인, 처음이면 연결 대기 | `{ code: z.string().min(1).max(2000), state: z.string().max(200) }` |
+| `POST /api/auth/zalo/app` | 공개 | 홈 화면 앱이 Safari에 보인 6자리 번호로 로그인(다섯 번까지, 10분). 처음 온 사람이면 가입을 기다리는 이름을 준다 | `{ secret: z.string().min(40).max(100), code: z.string().regex(/^\d{6}$/) }` |
 | `GET /api/auth/zalo/link` | 공개 | 연결을 기다리는 Zalo 이름 |  |
 | `DELETE /api/auth/zalo/link` | 공개 | Zalo 연결 취소 |  |
 | `POST /api/auth/zalo/signup` | 공개 | Zalo를 확인한 고객과 신규 전문가의 가입. 연락처는 인증하지 않아 로그인에 쓰지 않음 | `{ ...consents, phone: z.string().min(8).max(20) }` |

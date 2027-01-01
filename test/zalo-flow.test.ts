@@ -6,6 +6,7 @@ const who: { id: string; name: string; limited?: 'name' | 'all' } = { id: '9001'
 await new Promise<void>((ok) => zalo.listen(0, '127.0.0.1', ok))
 const at = 'http://127.0.0.1:' + (zalo.address() as AddressInfo).port
 const { admin, app, cfg, hashPassword, one, pool, q } = await import('./helpers.ts')
+const { sha, token } = await import('../server/core.ts')
 after(async () => { zalo.close(); await app.close(); await pool.end() })
 const host = new URL(cfg.checkOrigin).host
 /** 쿠키를 모두 기억하는 브라우저 하나 */
@@ -95,5 +96,38 @@ describe('Zalo 로그인', () => {
     assert.equal((await go()).json().error, 'duplicate'); assert.equal((await go({ email: 'c@zalo.test' })).statusCode, 400)
     assert.equal((await go({ email: 'c@zalo.test', password: 'mat-khau-1' })).statusCode, 200, '이메일이 겹쳐도 인증을 다시 하지 않는다')
     const c = new Browser(); assert.equal((await c.login('c@zalo.test')).statusCode, 200); assert.equal((await c.me()).phone, '+84901112233')
+  })
+  it('홈 화면 앱은 Safari에서 받은 번호로 로그인한다', async () => {
+    on(); who.id = '9100'
+    const id = await user('app@zalo.test'); await q(`UPDATE users SET zalo_user_id='9100' WHERE id=$1`, [id])
+    const safari = new Browser(), home = new Browser(), secret = token(), start = async (key = secret) => {
+      const go = (await safari.go('GET', `/api/auth/zalo?app=${sha(key)}&lang=ko`)).headers.location as string
+      return (await safari.go('GET', (await fetch(go, { redirect: 'manual' })).headers.get('location')!.replace(cfg.checkOrigin, ''))).headers.location as string
+    }
+    const to = await start(), code = to.split('#')[1]!
+    assert.match(to, /^\/app-login\?lang=ko#\d{6}$/); assert.equal(await safari.me(), null, 'Safari는 로그인하지 않는다'); assert.equal(await safari.waiting(), null)
+    const claim = (b: Browser, c: string, s = secret) => b.go('POST', '/api/auth/zalo/app', { secret: s, code: c })
+    const bad = code === '000000' ? '111111' : '000000'
+    assert.equal((await claim(new Browser(), code, token())).json().error, 'app_code_wrong', '번호만 알아서는 들어올 수 없다')
+    assert.equal((await claim(home, bad)).statusCode, 400)
+    const r = await claim(home, code); assert.deepEqual(r.json(), { name: null }); assert.equal((await home.me()).id, id)
+    assert.equal((await claim(new Browser(), code)).statusCode, 400, '번호는 한 번만 쓴다')
+    const again = (await start()).split('#')[1]!
+    for (let n = 0; n < 5; n++) await claim(home, again === '000000' ? '111111' : '000000')
+    assert.equal((await claim(home, again)).statusCode, 400, '다섯 번 틀리면 맞는 번호도 받지 않는다')
+    const late = (await start()).split('#')[1]!; await q(`UPDATE zalo_handoffs SET expires_at=now()-interval '1 second'`); assert.equal((await claim(home, late)).statusCode, 400)
+    const no = (await start()).split('#')[1]!; await q(`UPDATE users SET status='blocked' WHERE id=$1`, [id]); assert.equal((await claim(new Browser(), no)).json().error, 'account_blocked')
+    const boss = (await start()).split('#')[1]!; await q(`UPDATE users SET status='active', role='admin' WHERE id=$1`, [id]); const b = new Browser(); assert.equal((await claim(b, boss)).json().error, 'account_blocked'); assert.equal(await b.me(), null)
+  })
+  it('홈 화면 앱에서 처음 온 사람은 가입으로 이어지고, 실패도 알린다', async () => {
+    on(); who.id = '9101'
+    const safari = new Browser(), home = new Browser(), secret = token(), url = `/api/auth/zalo?app=${sha(secret)}&lang=vi`
+    const trip = async () => { const go = (await safari.go('GET', url)).headers.location as string; return (await safari.go('GET', (await fetch(go, { redirect: 'manual' })).headers.get('location')!.replace(cfg.checkOrigin, ''))).headers.location as string }
+    const r = await home.go('POST', '/api/auth/zalo/app', { secret, code: (await trip()).split('#')[1] })
+    assert.deepEqual(r.json(), { name: 'Thợ Zalo' }); assert.equal(await home.me(), null); assert.equal(await home.waiting(), 'Thợ Zalo'); assert.equal(await safari.waiting(), null)
+    who.id = ''; assert.equal(await trip(), '/app-login?lang=vi&zalo=failed')
+    assert.equal((await safari.go('GET', '/api/auth/zalo?app=abc')).headers.location!.toString().startsWith(at), true, '모양이 다른 값은 보통 로그인으로 본다')
+    assert.equal((await home.go('POST', '/api/auth/zalo/app', { secret, code: '123456' }, 'localhost:4000')).statusCode, 404, 'Care에는 없다')
+    who.id = '9001'
   })
 })
