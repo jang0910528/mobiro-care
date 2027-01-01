@@ -1,5 +1,6 @@
 // 고객 로그인(잘로·이메일)과 옛 주소 브라우저 시험. 서버에 test/fake-zalo.ts를 잘로 주소로 넣어야 한다: CHECK_URL, DEMO_PASSWORD
 import { createRequire } from 'node:module'
+import { pickMake } from './make.ts'
 const { chromium } = createRequire(import.meta.url)('playwright')
 const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', PW = process.env.DEMO_PASSWORD!, OUT = process.env.SHOTS || 'test/ui/shots', ORIGIN = new URL(CHECK).origin
 const browser = await chromium.launch(), problems: string[] = [], need = (ok: unknown, m: string) => { if (!ok) problems.push(m) }, stamp = Date.now()
@@ -39,7 +40,7 @@ await Promise.all([
   run('예약하던 중에 잘로로 가입하면 그 자리로 돌아와 신청한다', async () => {
     const p = await open(390); await p.context().setExtraHTTPHeaders({ 'x-zalo-id': String(stamp) })
     await p.goto(CHECK + '/experts?all=1'); await p.locator('.expert').first().click(); await p.locator('.dock .btn').click()
-    await p.locator('select[name=make]').selectOption('Toyota'); await p.locator('select[name=model]').selectOption({ label: 'Vios' }); await p.locator('.dock .btn').click()
+    await pickMake(p, 'form', 'Toyota'); await p.locator('select[name=model]').selectOption({ label: 'Vios' }); await p.locator('.dock .btn').click()
     await p.locator('select[name=region]').selectOption({ index: 1 }); await p.locator('input[name=address]').fill('5 Lê Lợi'); await p.locator('input[name=seller_agreed]').check(); await p.locator('.dock .btn').click()
     await p.locator('.bcal .dates button').first().waitFor(); await p.getByRole('button', { name: '다음 달' }).click(); await p.locator('.bcal .dates button:not(:disabled)').nth(9).click(); await p.locator('.slots button:not(:disabled)').nth(2).click(); await p.locator('.dock .btn').click()
     await p.locator('.signin .wbtn').first().waitFor(); await shot(p, 'book'); await p.locator('.wbtn.zalo').click(); await p.locator('.signin .zdone', { hasText: '잘로 연결 완료' }).waitFor(); need((await p.locator('.zdone b').innerText()).includes('Thợ Zalo'), '잘로 이름이 없음'); need(/\/book\/.*step=4/.test(p.url()) && !p.url().includes('zalo'), '돌아온 곳이 다름: ' + p.url()); await p.waitForTimeout(200); need(await p.locator('.signin .zdone').evaluate((x: Element) => { const r = x.getBoundingClientRect(); return r.top >= 50 && r.bottom < innerHeight }), '가입 칸이 화면에 보이지 않음'); await shot(p, 'zalo-join')

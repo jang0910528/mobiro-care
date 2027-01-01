@@ -1,4 +1,5 @@
 import { ArrowUpFromLine, BadgeCheck, BatteryCharging, CalendarDays, Camera, Calendar, Car, ChevronDown, ChevronRight, Clock, Droplet, GraduationCap, Info, Layers, MapPin, ShieldCheck, Snowflake, Star, Stethoscope, Thermometer, Wrench, X, Zap, type LucideIcon } from 'lucide-react'
+import { MakePick } from './MakePick.tsx'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 import { fileUrl, useApi, useApp, type Row, isoDay } from '../lib.tsx'
@@ -52,7 +53,7 @@ export function Experts() {
   if (!sp.size && saved.size) return <Navigate to={'/experts?' + saved} replace />
   return <Page title={t('ck.experts')} back={false} action={<b className="barlogo">MOBIRO CHECK</b>}><div className="finds">
     <div className="picks"><label><MapPin size={22} aria-hidden /><RegionSelect aria-label={t('f.region')} blank={t('f.region')} value={p.region ?? ''} onChange={(region) => put({ region })} /></label>
-      <label><Car size={24} aria-hidden /><select name="make" aria-label={t('f.make')} value={p.make ?? ''} onChange={(e) => put({ make: e.target.value, model: '' })}><option value="">{t('f.make')}</option>{makes.map((x) => <option key={x}>{x}</option>)}</select></label>
+      <MakePick makes={makes} value={p.make ?? ''} blank={t('f.make')} onChange={(make) => put({ make, model: '' })} />
       <label><span className={'datebox' + (p.date ? '' : ' empty')}><input type="date" name="date" aria-label={t('ck.when')} min={isoDay()} max={isoDay(60)} value={p.date ?? ''} onChange={(e) => put({ date: e.target.value })} />{!p.date && <span className="ph" aria-hidden>{t('ck.when_s')}</span>}<Calendar size={20} strokeWidth={1.8} aria-hidden /></span></label>
       <button type="button" className="freebtn" aria-pressed={p.free === '1'} onClick={() => put({ free: p.free === '1' ? '' : '1' })}>{t('ck.free_travel')}</button></div>
     {picked.length > 0 && <div className="chosen">{picked.map(([k, v]) => <button type="button" key={k} aria-label={t('ck.drop', { v })} onClick={() => put({ [k]: '' })}>{v} <X size={16} aria-hidden /></button>)}</div>}

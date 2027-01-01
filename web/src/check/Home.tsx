@@ -13,6 +13,7 @@ import car3d from './showroom/banner.webp'
 import { once, seen } from './showroom/visits.ts'
 import './showroom/banner.css'
 import { Brand } from './Brand.tsx'
+import { MakePick } from './MakePick.tsx'
 import car from './parts/car.webp'
 import engine from './parts/engine.webp'
 import paint from './parts/paint.webp'
@@ -65,7 +66,7 @@ export function ModelSelect({ models, classes, value, onChange, required, bare }
   const now = picked?.make ?? make
   const makes = useMemo(() => [...new Set(models.map((m) => m.make as string))], [models])
   return <>
-    <label className="field">{bare ? <span className="sr">{t('f.make')}</span> : t('f.make')}<select name="make" required={required} value={now} onChange={(e) => { setMake(e.target.value); onChange('') }}><option value="">{t('ck.pick_make')}</option>{makes.map((m) => <option key={m}>{m}</option>)}</select></label>
+    <div className="field"><span className={bare ? 'sr' : undefined}>{t('f.make')}</span><MakePick required={required} makes={makes} value={now} blank={t('ck.pick_make')} onChange={(m) => { setMake(m); onChange('') }} /></div>
     <label className="field">{bare ? <span className="sr">{t('f.model')}</span> : t('f.model')}<select name="model" required={required || !!now} disabled={!now} value={value} onChange={(e) => onChange(e.target.value)}><option value="">{t('ck.pick_model')}</option>{models.filter((m) => m.make === now).map((m) => <option key={m.id} value={m.id}>{m.model}</option>)}</select></label>
     {picked && classes && <ClassPrice m={picked} c={classes.find((c) => c.code === picked.class)!} />}
   </>

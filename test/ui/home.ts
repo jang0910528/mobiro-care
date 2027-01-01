@@ -1,5 +1,6 @@
 // 고객 홈: 낮은 배너와 입력 칸, 같은 크기의 바로가기 다섯 개, 작은 3D 배너, 실제 후기만 보이는 후기 자리. 데모 서버 필요: DATABASE_URL. 데모 후기를 잠시 실제 후기로 바꾸므로 lang.ts와 함께 돌리지 않는다
 import { createRequire } from 'node:module'
+import { pickMake } from './make.ts'
 import { mkdirSync } from 'node:fs'
 import pg from 'pg'
 const { chromium } = createRequire(import.meta.url)('playwright')
@@ -11,7 +12,7 @@ const SIZES = [[320, 'vi'], [320, 'ko'], [390, 'ko'], [390, 'vi'], [390, 'en'], 
 const open = async (width: number, lang: string, path = '/') => {
   const p = await (await browser.newContext({ viewport: { width, height: 844 }, serviceWorkers: 'block' })).newPage(); p.setDefaultTimeout(10_000)
   p.on('pageerror', (e: Error) => problems.push('JS 오류: ' + e.message)); await p.addInitScript((l: string) => localStorage.setItem('lang', l), lang)
-  const got = p.waitForResponse((r: any) => r.url().endsWith('/api/check/reviews')); await p.goto(CHECK + path); await got; return p
+  const got = p.waitForResponse((r: any) => new URL(r.url()).pathname === '/api/check/reviews'); await p.goto(CHECK + path); await got; return p
 }
 try {
   // 시험 예약의 후기만 있으면 후기 자리가 없다
@@ -38,9 +39,18 @@ try {
   }))
   // 차를 고르면 원래 가격과 할인가가 한 줄에 나오고 숫자 중간에서 끊기지 않는다
   await Promise.all(([[320, 'vi'], [375, 'vi'], [440, 'vi'], [390, 'ko'], [1280, 'vi']] as const).map(async ([w, lang]) => {
-    const p = await open(w, lang); await p.locator('.finder select[name=make]').selectOption('VinFast'); await p.locator('.finder select[name=model]').selectOption({ label: 'Lux SA2.0' }); await p.locator('.carprice del').waitFor()
+    const p = await open(w, lang); await pickMake(p, '.finder', 'VinFast'); await p.locator('.finder select[name=model]').selectOption({ label: 'Lux SA2.0' }); await p.locator('.carprice del').waitFor()
     const x = await p.evaluate(() => { const b = (q: string) => document.querySelector(q)!.getBoundingClientRect(), c = document.querySelector('.carprice')!; return { old: b('.carprice del').height, apart: Math.abs(b('.carprice del').bottom - b('.carprice .deal b').bottom), over: c.scrollWidth - c.clientWidth, keep: getComputedStyle(document.querySelector('.carprice del')!).whiteSpace } })
     need(x.old < 26 && x.apart < 8 && x.over <= 0 && x.keep === 'nowrap', `${lang}-${w}: 고른 차의 가격이 한 줄이 아님 ${JSON.stringify(x)}`); await p.context().close()
+  }))
+  // 제조사를 누르면 로고가 함께 있는 창이 열리고, 고르면 칸에도 로고가 나온다
+  await Promise.all(([[320, 'vi'], [390, 'ko'], [1280, 'ko']] as const).map(async ([w, lang]) => {
+    const p = await open(w, lang), n = `${lang}-${w}`, btn = p.locator('.finder button[name=make]'); await btn.click(); await p.locator('.mklist li').nth(5).waitFor(); await p.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('.mklist img')].every((i) => i.complete))
+    const m = await p.evaluate(() => { const rows = [...document.querySelectorAll<HTMLElement>('.mklist li:not(.any) button')]; return { n: rows.length, bare: rows.filter((r) => !r.querySelector<HTMLImageElement>('img')?.naturalWidth).map((r) => r.innerText.trim()), wide: rows.filter((r) => r.scrollWidth > r.clientWidth + 1 || [...r.children].some((c) => c.scrollWidth > c.clientWidth + 1)).map((r) => r.innerText), tall: rows.filter((r) => { const i = r.querySelector('img'); return i && i.getBoundingClientRect().height > 30 }).length, low: rows.filter((r) => r.getBoundingClientRect().height < 44).length } })
+    need(m.n > 30 && m.bare.sort().join() === 'Daewoo,Isuzu' && !m.wide.length && !m.tall && !m.low, `${n}: 제조사 창 ${JSON.stringify(m)}`); await p.screenshot({ path: `${OUT}/make-${n}.png` }); await p.keyboard.press('Escape'); await p.locator('.mklist').waitFor({ state: 'detached' })
+    for (const name of ['Rolls-Royce', 'Lamborghini', 'Volkswagen', 'Mercedes-Benz']) { await pickMake(p, '.finder', name); const b = await btn.evaluate((e: HTMLElement) => ({ h: e.getBoundingClientRect().height, logo: !!e.querySelector('img'), over: Math.max(...[e, ...e.children].map((c) => c.scrollWidth - c.clientWidth)), said: e.getAttribute('aria-label') })); need(b.logo && b.over <= 0 && b.h <= 51 && b.said.includes(name), `${n}: ${name} 칸 ${JSON.stringify(b)}`) }
+    await p.locator('.finder').screenshot({ path: `${OUT}/make-on-${n}.png` }); need(await p.locator('.finder select[name=model]').isEnabled(), `${n}: 모델이 열리지 않음`); await pickMake(p, '.finder', ''); need(!await btn.locator('img').count() && await p.locator('.finder select[name=model]').isDisabled(), `${n}: 전체로 되돌아가지 않음`)
+    await p.goto(CHECK + '/experts?all=1'); await p.locator('.expert').first().click(); await p.locator('.dock .btn').click(); await p.locator('#book button[name=make]').waitFor(); await p.locator('.dock .btn').click(); await p.waitForTimeout(300); need(await p.locator('#book button[name=make]').count() && await p.evaluate(() => (document.activeElement as HTMLButtonElement).name) === 'make', `${n}: 제조사 없이 예약이 넘어감`); await p.context().close()
   }))
   const none = await open(390, 'ko', '/reviews'); await none.getByText('아직 올라온 후기가 없습니다.').waitFor(); await none.context().close()
   // 실제 예약의 후기는 그대로 나온다
