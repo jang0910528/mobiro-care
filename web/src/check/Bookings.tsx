@@ -49,7 +49,7 @@ function MineCard({ b }: { b: Row }) {
   const { t, L, date, money } = useApp()
   const act = actionOf(b)
   return <article className="mcard">
-    <div className="mhead"><State s={b.status} /><span className="mcode">{b.code}<ChevronRight size={18} aria-hidden /></span></div>
+    <div className="mhead"><State s={b.status} /><span className="mcode"><span>{t('f.code')} <b>{b.code}</b></span><ChevronRight size={18} aria-hidden /></span></div>
     <div className="mcar"><span className="mpic"><MakeLogo make={b.vehicle.make} /></span><div><h3><Link to={`/bookings/${b.id}`}>{carName(b)}</Link></h3>
       <p className="mrow"><CalendarDays size={17} aria-hidden />{date(b.slot_start, { time: true })}</p><p className="mrow"><MapPin size={17} aria-hidden />{L(b, 'region')}</p></div></div>
     {(!act || act[0] === 'paid') && <Hint b={b} />}
@@ -141,7 +141,7 @@ export function Booking() {
   const ready = !!q.data
   useEffect(() => { if (ready && location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView() }, [ready])
   return <Page title={t('ck.booking')}><Load q={q}>{({ booking: b, events, payment, money: m, retry, dispute, review, consult_open, consults, last_account }) => <><div className="bmain">
-    <section className="btop"><p className="mhead"><State s={b.status} /><span className="small muted">{b.code}</span></p><div className="rcar"><MakeLogo make={b.vehicle.make} /><h2>{carName(b)}</h2></div><p className="mrow when"><CalendarDays size={22} aria-hidden />{date(b.slot_start, { time: true, long: true })}</p></section>
+    <section className="btop"><p className="mhead"><State s={b.status} /><span className="small muted">{t('f.code')} {b.code}</span></p><div className="rcar"><MakeLogo make={b.vehicle.make} /><h2>{carName(b)}</h2></div><p className="mrow when"><CalendarDays size={22} aria-hidden />{date(b.slot_start, { time: true, long: true })}</p></section>
     {!payment && <div className={'next' + (['requested', 'confirmed'].includes(b.status) ? '' : ' calm')}><b>{t(b.dispute_step ? `ck.now_disputed_${b.dispute_step}` : `ck.now_${b.status}`)}</b>{b.status === 'requested' && <span><Left until={b.accept_by} /></span>}{b.started_at && b.status === 'inspecting' && <span>{t('ck.started', { at: date(b.started_at, { time: true }) })}</span>}{b.status === 'reporting' && <span>{t('ck.report_by', { at: date(b.report_due, { time: true }) })}</span>}{b.published_at && <><Link className="btn" to={`/bookings/${b.id}/showroom`}>{t('sr.open')}</Link><Link className="btn line" to={`/bookings/${b.id}/report`}>{t('cr.open')}</Link></>}{retry && <Link className="btn" to={`/experts?${tripQuery(retry)}`} onClick={() => { dropTrip(); saveTrip(tripOf(b, retry)) }}>{t('ck.find_other')}</Link>}</div>}
     {payment && <Pay b={b} p={payment} paid={m.paid - m.refunded} reload={q.reload} />}
     {b.refund_due === 0 && m.refunded > 0 && <div className="next calm"><b>{t('ck.refund_done')}</b><span>{money(m.refunded)}</span></div>}

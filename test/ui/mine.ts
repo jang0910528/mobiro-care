@@ -58,7 +58,7 @@ try {
     const steps = await p.locator('.fold').innerText(); if (lang === 'ko') for (const x of ['예약 이력', '전문가 응답 대기', '예약 자동 취소', '전문가 응답 기한 초과']) need(steps.includes(x), `${n}: 예약 이력에 없음 ${x}`)
     if (lang === 'ko') need(steps.indexOf('예약 자동 취소') < steps.indexOf('전문가 응답 대기'), `${n}: 예약 이력이 최신순이 아님`)
     if (n !== 'ko-390') return
-    for (const c of await p.locator('.mcard').all()) { const code = await c.locator('.mcode').innerText(), a = (await c.locator('.mact').allInnerTexts()).join(); need(a === (ACT[code] ?? ''), `${code}: 단추가 다름 "${a}"`) }
+    for (const c of await p.locator('.mcard').all()) { const code = await c.locator('.mcode b').innerText(), a = (await c.locator('.mact').allInnerTexts()).join(); need(lang !== 'ko' || (await c.locator('.mcode').innerText()).startsWith('예약번호'), `${code}: 예약번호라는 이름이 없음`); need(a === (ACT[code] ?? ''), `${code}: 단추가 다름 "${a}"`) }
     // 글자와 바탕의 대비
     const low = await p.evaluate(() => { const lum = (c: string) => { const [r, g, b] = c.match(/\d+/g)!.slice(0, 3).map((v) => { const x = +v / 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4 }); return .2126 * r! + .7152 * g! + .0722 * b! }; return [...document.querySelectorAll('.mcard .status, .mact')].map((e) => { const s = getComputedStyle(e), [a, b] = [lum(s.color), lum(s.backgroundColor)].sort((x, y) => y - x); return [e.className, +((a! + .05) / (b! + .05)).toFixed(2)] }).filter((x) => (x[1] as number) < 4.5) })
     need(!low.length, '글자가 잘 보이지 않음: ' + JSON.stringify(low))
