@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { acceptBy, carTitle, CHECK_TZ, vietQr } from '../../shared/check.ts'
+import { acceptBy, carTitle, CHECK_TZ, payState, vietQr, type PayRow } from '../../shared/check.ts'
 import { alertAdmins } from '../alert.ts'
 import { fail, localDate, must, notify, one, pool, q, settings, track, tx, type Db } from '../core.ts'
 import { day, idOf, money, need, regionFor, text, uuid } from '../http.ts'
@@ -65,7 +65,11 @@ export default async function (app: FastifyInstance) {
     })
     return done
   })
-  app.get('/api/check/bookings', async (req) => (await q(`${CHECK_ROW} WHERE b.user_id=$1 ORDER BY b.created_at DESC LIMIT 100`, [need(req).id])).map((b) => viewFor(b, 'customer')))
+  app.get('/api/check/bookings', async (req) => {
+    const rows = await q(`${CHECK_ROW} WHERE b.user_id=$1 ORDER BY b.created_at DESC LIMIT 100`, [need(req).id])
+    const sums = await q("SELECT booking_id, coalesce(sum(amount) FILTER (WHERE kind='payment'),0)::bigint AS paid, coalesce(sum(amount) FILTER (WHERE kind='refund'),0)::bigint AS refunded FROM check_ledger WHERE booking_id=ANY($1) GROUP BY booking_id", [rows.map((b) => b.id)])
+    return rows.map((b) => ({ ...viewFor(b, 'customer'), pay: payState(b as PayRow, (sums.find((s) => s.booking_id === b.id) ?? { paid: 0, refunded: 0 }) as { paid: number; refunded: number }) }))
+  })
   app.get('/api/check/bookings/:id', async (req) => {
     const b = must(await one(`${CHECK_ROW} WHERE b.id=$1 AND b.user_id=$2`, [idOf(req), need(req).id]))
     // 전문가 사정이나 시간 초과로 끝난 예약은 같은 조건으로 다시 찾게 한다
@@ -74,7 +78,7 @@ export default async function (app: FastifyInstance) {
     const bank = b.status === 'accepted' ? (await settings()).check_bank as { bin: string; bank: string; account: string; name: string } | null : null
     const due = b.total - (money.paid - money.refunded), memo = memoOf(b)
     const payment = bank && { bank: bank.bank, account: bank.account, name: bank.name, amount: due, memo, qr: vietQr({ bin: bank.bin, account: bank.account, amount: due, memo }), pay_by: b.pay_by }
-    return { booking: viewFor(b, 'customer'), events: await checkEvents(b.id), payment, money, retry, last_account: await lastAccount(b.user_id), ...await afterOf(b.id), ...await consultsOf(b.id) }
+    return { booking: viewFor(b, 'customer'), events: await checkEvents(b.id), payment, money, pay: payState(b as PayRow, money), retry, last_account: await lastAccount(b.user_id), ...await afterOf(b.id), ...await consultsOf(b.id) }
   })
 
   const mine = async (db: Db, userId: string, id: string) => {

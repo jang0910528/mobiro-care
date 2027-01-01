@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck, ClipboardList, Clock, FileCheck, History, MapPin, MessageCircleMore, MessageSquareText, Phone, Star, Store, UserRound, Wallet, type LucideIcon } from 'lucide-react'
+import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, ClipboardCheck, ClipboardList, Clock, FileCheck, History, MapPin, MessageCircleMore, MessageSquareText, Phone, Star, Store, UserRound, Wallet, type LucideIcon } from 'lucide-react'
 import QR from 'qrcode'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
@@ -28,6 +28,15 @@ export function Left({ until }: { until: string }) {
 const NEXT: Record<string, string> = { requested: 'accepted', accepted: 'confirmed', confirmed: 'inspecting', inspecting: 'reporting', reporting: 'completed' }
 /** 고객이 보는 예약 상태. 색은 상태마다 하나로 정해져 있다(check.css의 cs-) */
 const State = ({ s }: { s: string }) => { const { t } = useApp(); return <span className={`status cs-${s}`}>{t(`csm.${s}`)}</span> }
+/** 입금 상태. 예약 상태와 따로, 돈이 어디까지 확인됐는지만 말한다 */
+const PayChip = ({ s }: { s: string }) => { const { t } = useApp(); return <span className={`paychip pc-${s}`}>{s === 'done' && <Check size={15} strokeWidth={2.6} aria-hidden />}{t(`ck.ps_${s}`)}</span> }
+/** 예약 상세의 입금 상태. 관리자가 입금을 등록하면 확인 완료로 바뀐다 */
+function PayStatus({ b, s, m }: { b: Row; s: string; m: Row }) {
+  const { t, date, money } = useApp()
+  const how = s === 'checking' ? t(b.status === 'accepted' ? 'ck.pay_checking_d' : 'ck.refund_checking') : ['later', 'before', 'none'].includes(s) ? t(`ck.psd_${s}`) : ''
+  const rows = [[t('ck.ps_told'), s === 'checking' && date(b.transfer_reported_at, { time: true })], [t('ck.ps_amount'), m.paid > 0 && money(m.paid)], [t('ck.ps_at'), m.paid > 0 && b.confirmed_at && date(b.confirmed_at, { time: true })], [t('ck.ps_left'), s === 'part' && money(b.total - m.paid + m.refunded)], [t('ck.ps_back'), m.refunded > 0 && money(m.refunded)]].filter(([, v]) => v)
+  return <section className="paystat"><div className="pshead"><Head icon={Wallet}>{t('ck.ps')}</Head><PayChip s={s} /></div>{how && <p>{how}</p>}{rows.length > 0 && <dl>{rows.map(([k, v]) => <div key={k as string}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}</section>
+}
 /** 고객이 직접 할 일이 있는 예약과 누르면 갈 곳. 입금을 알린 뒤에는 두 번 보내지 않게 안내만 다시 보여 준다 */
 const actionOf = (b: Row) => b.status === 'accepted' ? [b.transfer_reported_at ? 'paid' : 'pay', '#pay']
   : b.dispute_step === 'customer' ? ['answer', '#dispute'] : b.status === 'completed' && b.published_at ? ['report', '/showroom'] : null
@@ -51,8 +60,8 @@ function MineCard({ b }: { b: Row }) {
   return <article className="mcard">
     <div className="mhead"><State s={b.status} /><span className="mcode"><span>{t('f.code')} <b>{b.code}</b></span><ChevronRight size={18} aria-hidden /></span></div>
     <div className="mcar"><span className="mpic"><MakeLogo make={b.vehicle.make} /></span><div><h3><Link to={`/bookings/${b.id}`}>{carName(b)}</Link></h3>
-      <p className="mrow"><CalendarDays size={17} aria-hidden />{date(b.slot_start, { time: true })}</p><p className="mrow"><MapPin size={17} aria-hidden />{L(b, 'region')}</p></div></div>
-    {(!act || act[0] === 'paid') && <Hint b={b} />}
+      <p className="mrow"><CalendarDays size={17} aria-hidden />{date(b.slot_start, { time: true })}</p><p className="mrow"><MapPin size={17} aria-hidden />{L(b, 'region')}</p>{b.pay && <p className="mrow"><Wallet size={17} aria-hidden /><PayChip s={b.pay} /></p>}</div></div>
+    {!act && <Hint b={b} />}
     <div className="mfoot"><Face e={{ photo: b.expert_photo }} /><span><small>{b.expert_name}</small><b>{money(b.total)}</b></span>{act && <Link className={`mact ${act[0]}`} to={`/bookings/${b.id}${act[1]}`}>{t(act[0] === 'report' ? 'sr.open' : `ck.act_${act[0]}`)}</Link>}</div>
     {b.published_at && <div className="mlinks">{act?.[0] !== 'report' && <Link to={`/bookings/${b.id}/showroom`}>{t('sr.open')}</Link>}<Link to={`/bookings/${b.id}/report`}>{t('sr.report_s')}</Link>{b.status === 'completed' && !b.reviewed && <Link to={`/bookings/${b.id}#review`}>{t('cv.write')}</Link>}</div>}</article>
 }
@@ -85,7 +94,7 @@ function Pay({ b, p, paid, reload }: { b: Row; p: Row; paid: number; reload: () 
   const [img, setImg] = useState('')
   const { busy, run } = useAction()
   useEffect(() => { QR.toDataURL(p.qr, { margin: 2, width: 440 }).then(setImg, () => setImg('')) }, [p.qr])
-  return <div className="payslip" id="pay"><div><h2>{t(b.transfer_reported_at ? 'ck.pay_checking' : 'ck.pay_title')}</h2><p className="muted">{b.transfer_reported_at ? t('ck.pay_checking_d') : <Left until={p.pay_by} />}</p>{paid > 0 && <p className="note warn">{t('ck.pay_short', { v: money(paid), left: money(p.amount) })}</p>}</div>
+  return <div className="payslip" id="pay"><div><h2>{t(b.transfer_reported_at ? 'ck.pay_again' : 'ck.pay_title')}</h2>{!b.transfer_reported_at && <p className="muted"><Left until={p.pay_by} /></p>}{paid > 0 && <p className="note warn">{t('ck.pay_short', { v: money(paid), left: money(p.amount) })}</p>}</div>
     <Copy label={t('ck.pay_amount')} value={String(p.amount)}><span className="amount">{!paid && b.price_regular ? <Cost price={p.amount} regular={p.amount + b.price_regular - b.price_inspection} /> : money(p.amount)}</span></Copy><Copy label={p.bank} value={p.account} /><div className="copyrow"><small>{t('ck.pay_name')}</small><b>{p.name}</b></div><Copy label={t('ck.pay_memo')} value={p.memo} />
     {img && <figure><img src={img} alt={t('ck.pay_qr')} /><figcaption className="small muted">{t('ck.pay_qr')}</figcaption></figure>}
     {!b.transfer_reported_at && <Btn busy={busy} onClick={() => run(async () => { await api('POST', `/check/bookings/${b.id}/transfer-reported`); reload() })}>{t('ck.paid')}</Btn>}<Link className="link" to="/legal?for=booking">{t('ck.agreed_docs')}</Link></div>
@@ -140,18 +149,17 @@ export function Booking() {
   // 목록의 단추로 왔으면 입금 안내나 전문가의 답이 있는 곳을 바로 보여 준다
   const ready = !!q.data
   useEffect(() => { if (ready && location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView() }, [ready])
-  return <Page title={t('ck.booking')}><Load q={q}>{({ booking: b, events, payment, money: m, retry, dispute, review, consult_open, consults, last_account }) => <><div className="bmain">
+  return <Page title={t('ck.booking')}><Load q={q}>{({ booking: b, events, payment, money: m, pay, retry, dispute, review, consult_open, consults, last_account }) => <><div className="bmain">
     <section className="btop"><p className="mhead"><State s={b.status} /><span className="small muted">{t('f.code')} {b.code}</span></p><div className="rcar"><MakeLogo make={b.vehicle.make} /><h2>{carName(b)}</h2></div><p className="mrow when"><CalendarDays size={22} aria-hidden />{date(b.slot_start, { time: true, long: true })}</p></section>
     {!payment && <div className={'next' + (['requested', 'confirmed'].includes(b.status) ? '' : ' calm')}><b>{t(b.dispute_step ? `ck.now_disputed_${b.dispute_step}` : `ck.now_${b.status}`)}</b>{b.status === 'requested' && <span><Left until={b.accept_by} /></span>}{b.started_at && b.status === 'inspecting' && <span>{t('ck.started', { at: date(b.started_at, { time: true }) })}</span>}{b.status === 'reporting' && <span>{t('ck.report_by', { at: date(b.report_due, { time: true }) })}</span>}{b.published_at && <><Link className="btn" to={`/bookings/${b.id}/showroom`}>{t('sr.open')}</Link><Link className="btn line" to={`/bookings/${b.id}/report`}>{t('cr.open')}</Link></>}{retry && <Link className="btn" to={`/experts?${tripQuery(retry)}`} onClick={() => { dropTrip(); saveTrip(tripOf(b, retry)) }}>{t('ck.find_other')}</Link>}</div>}
+    <PayStatus b={b} s={pay} m={m} />
     {payment && <Pay b={b} p={payment} paid={m.paid - m.refunded} reload={q.reload} />}
-    {b.refund_due === 0 && m.refunded > 0 && <div className="next calm"><b>{t('ck.refund_done')}</b><span>{money(m.refunded)}</span></div>}
-    {b.refund_due <= 0 && b.status === 'cancelled' && b.transfer_reported_at && <div className="next calm"><span>{t('ck.refund_checking')}</span></div>}
     {b.refund_due > 0 && <div className="next"><b>{t('ck.refund_waiting', { v: money(b.refund_due) })}</b>{b.refund_account ? <span>{t('ck.refund_to', { v: b.refund_account })}</span> : <><span>{t('ck.refund_need_account')}</span><Form submit={t('save')} init={{ refund_account: last_account }} fields={[{ k: 'refund_account', label: t('ck.refund_account'), req: true, hint: t('ck.refund_account_hint') }]} onSubmit={async (x) => { await api('POST', `/check/bookings/${b.id}/refund-account`, x); toast(t('ok.saved')); q.reload() }} /></>}</div>}
     {b.published_at && <After b={b} dispute={dispute} review={review} reload={q.reload} />}
     {b.published_at && <Consults id={b.id} open={consult_open} list={consults} reload={q.reload} />}
     <section><Head icon={ClipboardList}>{t('ck.details')}</Head><dl className="brows">{([['ck.expert', UserRound, <Link className="link withface" to={`/experts/${b.expert_id}`}><Face e={{ photo: b.expert_photo }} />{b.expert_name}</Link>], ['f.phone', Phone, b.expert_phone ? <a className="link" href={`tel:${b.expert_phone}`}>{b.expert_phone}</a> : ['requested', 'accepted'].includes(b.status) ? t('ck.phone_later') : b.published_at && t('ck.phone_closed')], ['ck.s_place', MapPin, `${b.address}, ${L(b, 'region')}`], ['ck.modes', ClipboardCheck, t(`ck.mode_${b.mode}`)], ['ck.seller', Store, [b.seller_name, b.seller_phone].filter(Boolean).join(', ')], ['ck.ask', MessageSquareText, b.notes]] as [string, LucideIcon, ReactNode][]).filter(([, , x]) => x).map(([k, I, x]) => <div key={k}><dt><I size={22} strokeWidth={1.8} aria-hidden />{t(k)}</dt><dd>{x}</dd></div>)}</dl></section>
     </div><div className="bside">
-    <section><Head icon={Wallet}>{t('ck.amounts')}</Head><Breakdown inspection={b.price_inspection} regular={b.price_regular} contract={b.price_contract} travel={b.travel_fee} total={b.total} />{m.paid > 0 && <p className="note">{t('ck.paid_sum', { v: money(m.paid) })}{m.refunded > 0 && ` ${t('ck.refunded_sum', { v: money(m.refunded) })}`}</p>}</section>
+    <section><Head icon={Wallet}>{t('ck.amounts')}</Head><Breakdown inspection={b.price_inspection} regular={b.price_regular} contract={b.price_contract} travel={b.travel_fee} total={b.total} /></section>
     <details className="fold"><summary><History size={24} aria-hidden /><b>{t('ck.history')}</b><ChevronDown className="go" size={24} aria-hidden /></summary><Steps events={events} /></details>
     <section className="foot bfoot"><Link className="ask" to={`/support?ref=${b.code}`}><MessageCircleMore size={24} strokeWidth={1.9} aria-hidden />{t('ask_support')}</Link>{['requested', 'accepted', 'confirmed'].includes(b.status) && <button type="button" className="link" onClick={() => setCancel(true)}>{t('ck.cancel')}</button>}</section>
     </div>

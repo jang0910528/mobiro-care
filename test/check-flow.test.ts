@@ -400,9 +400,11 @@ describe('선입금·취소·환불', () => {
     const p = (await c.get(`/check/bookings/${id}`)).json.payment
     assert.deepEqual([p.account, p.amount, p.memo], ['0123456789', 1_200_000, (await row(id)).code.replace('-', '')])
     assert.ok(p.qr.includes(p.memo) && p.qr.includes('54071200000'))
-    await c.ok('POST', `/check/bookings/${id}/transfer-reported`)
+    const seen = async () => [(await c.get(`/check/bookings/${id}`)).json.pay, (await c.get('/check/bookings')).json.find((b: any) => b.id === id).pay]
+    assert.deepEqual(await seen(), ['before', 'before'])
+    await c.ok('POST', `/check/bookings/${id}/transfer-reported`); assert.deepEqual(await seen(), ['checking', 'checking'])
     assert.ok((await adm.get(`/admin/check/bookings?q=${p.memo}`)).json[0].transfer_reported_at)
-    assert.equal((await pay(id, 1_200_000, 'FT-SAME')).status, 200)
+    assert.equal((await pay(id, 1_200_000, 'FT-SAME')).status, 200); assert.deepEqual(await seen(), ['done', 'done'])
     assert.equal((await row(id)).status, 'confirmed')
     assert.equal((await c.get(`/check/bookings/${id}`)).json.payment, null)
     err(await pay(id, 1_200_000, 'FT-SAME'), 409, 'duplicate')

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { it } from 'node:test'
-import { carTitle, acceptBy, canBookToday, canMoveCheck, CHECK_ACTIVE, CHECK_OCCUPYING, crc16, expertShare, payBy, payday, payFor, refundAmount, total, vietQr } from '../shared/check.ts'
+import { describe, it } from 'node:test'
+import { carTitle, acceptBy, canBookToday, canMoveCheck, CHECK_ACTIVE, CHECK_OCCUPYING, crc16, expertShare, payBy, payday, payFor, payState, refundAmount, total, vietQr } from '../shared/check.ts'
 
 const slot = new Date('2027-01-10T03:00:00Z') // 현지 10:00
 const dayBefore18 = new Date('2027-01-09T11:00:00Z') // 현지 전날 18:00
@@ -73,4 +73,15 @@ it('정산일: 그날 0시 전에 조건이 된 예약까지', () => {
 
 it('제조사 이름을 두 번 적지 않는다', () => {
   assert.deepEqual([['Mazda', 'Mazda3'], ['MG', 'MG5'], ['Mazda', 'CX-5'], ['MG', 'ZS']].map(([make, model]) => carTitle({ make, model })), ['Mazda3', 'MG5', 'Mazda CX-5', 'MG ZS'])
+})
+
+describe('고객에게 보이는 입금 상태', () => {
+  const of = (status: string, paid = 0, x: any = {}) => payState({ status, refund_due: x.due ?? 0, transfer_reported_at: x.told ?? null }, { paid, refunded: x.back ?? 0 })
+  it('알린 것만으로는 확인 완료가 되지 않고, 확인한 뒤에는 끝까지 확인 완료다', () => {
+    assert.deepEqual([of('requested'), of('accepted'), of('accepted', 0, { told: 1 }), of('accepted', 500)], ['later', 'before', 'checking', 'part'])
+    for (const s of ['confirmed', 'inspecting', 'reporting', 'completed', 'disputed']) assert.equal(of(s, 1000), 'done')
+  })
+  it('취소한 뒤에는 돈이 있었는지에 따라 나뉜다', () => {
+    assert.deepEqual([of('cancelled'), of('cancelled', 0, { told: 1 }), of('cancelled', 1000, { due: 1000 }), of('cancelled', 1000, { back: 1000 }), of('cancelled', 200)], ['none', 'checking', 'refund_due', 'refunded', 'done'])
+  })
 })

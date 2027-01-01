@@ -91,3 +91,15 @@ export const CONSULT_TERMS = '2026-12-draft'
 export const CONSULT_KINDS = ['loan', 'insurance'] as const
 /** 전문가가 꼭 동의하는 것. 프로필 공개, 예약 고객에게 제공, 정산 정보는 pro_privacy에 들어 있다 */
 export const PRO_DOCS = ['pro_terms', 'pro_privacy'] as const
+
+/** 고객에게 보이는 입금 상태. 확인한 돈은 장부에서만 나오고, 고객이 알린 것만으로는 확인 완료가 되지 않는다 */
+export type PayState = 'later' | 'before' | 'part' | 'checking' | 'done' | 'refund_due' | 'refunded' | 'none'
+export type PayRow = { status: string; transfer_reported_at?: unknown; refund_due: number }
+export function payState(b: PayRow, m: { paid: number; refunded: number }): PayState {
+  if (b.status === 'requested') return 'later'
+  const over = ['cancelled', 'no_show'].includes(b.status), net = m.paid - m.refunded
+  if (over && b.refund_due > 0) return 'refund_due'
+  if ((over || b.status === 'accepted') && b.transfer_reported_at) return 'checking'
+  if (b.status === 'accepted') return net > 0 ? 'part' : 'before'
+  return !over ? 'done' : m.refunded > 0 ? 'refunded' : net > 0 ? 'done' : 'none'
+}
