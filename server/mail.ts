@@ -18,18 +18,3 @@ export const resetMail = (brand: string, lang: string, code: string): [string, s
 export const inviteMail = (lang: string, link: string, days: number): [string, string] => lang === 'ko'
   ? ['[MOBIRO Admin] 운영자 초대', `모비로 관리자 화면의 운영자로 초대받으셨습니다.\n아래 링크를 열어 비밀번호를 정하면 바로 쓸 수 있습니다.\n\n${link}\n\n링크는 ${days}일 동안 한 번만 쓸 수 있습니다. 다른 사람에게 전달하지 마세요.\n모르는 초대라면 이 메일을 무시하셔도 됩니다.\n\nMOBIRO`]
   : ['[MOBIRO Admin] Lời mời làm nhân viên vận hành', `Bạn được mời vận hành trang quản trị MOBIRO.\nMở liên kết dưới đây và đặt mật khẩu để bắt đầu.\n\n${link}\n\nLiên kết dùng được một lần trong ${days} ngày. Vui lòng không chuyển cho người khác.\nNếu bạn không biết về lời mời này, hãy bỏ qua email.\n\nMOBIRO`]
-/** 관리자에게: 심사할 전문가가 생겼다. 이름과 연락처는 넣지 않는다 */
-export const appliedMail = (lang: string, link: string): [string, string, string] => lang === 'ko'
-  ? ['MOBIRO CHECK', '[MOBIRO CHECK] 전문가 심사 신청이 들어왔습니다', `새로 심사할 전문가가 있습니다.\n아래에서 서류를 확인하고 승인하거나 보완을 요청해 주세요.\n\n${link}`]
-  : ['MOBIRO CHECK', '[MOBIRO CHECK] Có hồ sơ chuyên gia cần duyệt', `Có hồ sơ chuyên gia mới cần duyệt.\nHãy mở liên kết dưới đây để xem giấy tờ và duyệt hoặc yêu cầu bổ sung.\n\n${link}`]
-type Ask = { code: string; car: string; when: string; until: string }
-/** 관리자에게: 고객이 검수를 신청했다. 고객 이름과 주소는 넣지 않는다 */
-export const requestedMail = (lang: string, b: Ask, link: string): [string, string, string] => lang === 'ko'
-  ? ['MOBIRO CHECK', `[MOBIRO CHECK] 새 예약 요청 ${b.code}`, `고객이 검수를 신청했습니다.\n\n예약번호: ${b.code}\n차량: ${b.car}\n검수 시각: ${b.when}\n전문가 답변 기한: ${b.until}\n\n${link}`]
-  : ['MOBIRO CHECK', `[MOBIRO CHECK] Yêu cầu đặt lịch mới ${b.code}`, `Khách hàng vừa gửi yêu cầu kiểm tra xe.\n\nMã lịch hẹn: ${b.code}\nXe: ${b.car}\nThời gian kiểm tra: ${b.when}\nHạn chuyên gia trả lời: ${b.until}\n\n${link}`]
-/** 전문가에게: 답해야 할 새 예약 요청 */
-export const askMail = (lang: string, b: Ask, link: string): [string, string, string] => lang === 'ko'
-  ? ['CHECK Partners', `[CHECK Partners] 새 예약 요청 ${b.code}`, `새 검수 예약 요청이 들어왔습니다. 기한 안에 수락하거나 거절해 주세요.\n\n예약번호: ${b.code}\n차량: ${b.car}\n검수 시각: ${b.when}\n답변 기한: ${b.until}\n\n${link}`]
-  : lang === 'en'
-  ? ['CHECK Partners', `[CHECK Partners] New booking request ${b.code}`, `You have a new inspection request. Please accept or decline before the deadline.\n\nBooking: ${b.code}\nCar: ${b.car}\nInspection time: ${b.when}\nReply by: ${b.until}\n\n${link}`]
-  : ['CHECK Partners', `[CHECK Partners] Yêu cầu đặt lịch mới ${b.code}`, `Bạn có yêu cầu kiểm tra xe mới. Vui lòng nhận hoặc từ chối trước hạn.\n\nMã lịch hẹn: ${b.code}\nXe: ${b.car}\nThời gian kiểm tra: ${b.when}\nHạn trả lời: ${b.until}\n\n${link}`]

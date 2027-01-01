@@ -2,9 +2,8 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { CHECK_ROW, checkEvents, lockCheck, moveCheck, refundFor, travelFee, viewFor } from './bookings.ts'
 import { ALL_BRANDS, CHECK_ACTIVE, CHECK_CLASSES, CHECK_EQUIPMENT, CHECK_TZ, EXPERT_MIN_YEARS } from '../../shared/check.ts'
-import { addDays, audit, cfg, fail, localToUtc, must, one, pool, q, settings, track, tx, type Db, type Row } from '../core.ts'
-import { alertAdmins, mailLater, type To } from '../alert.ts'
-import { appliedMail } from '../mail.ts'
+import { addDays, audit, fail, localToUtc, must, one, pool, q, settings, track, tx, type Db, type Row } from '../core.ts'
+import { alertAdmins } from '../alert.ts'
 import { attach, fileIds, filesOf } from '../files.ts'
 import { afterOf } from './after.ts'
 import { bank, payOf, paysOf, saveBank } from './payouts.ts'
@@ -35,7 +34,6 @@ async function saveSchedule(db: Db, id: string, b: z.infer<typeof schedule>) {
 }
 /** 심사할 전문가가 생기면 관리자에게 알린다 */
 const toReview = (id: string) => `/admin/check/experts?id=${id}`
-const mailReview = (req: FastifyRequest, to: To[], id: string) => mailLater(req, to, (l) => appliedMail(l, cfg.checkOrigin + toReview(id)))
 // 심사의 근거가 되는 항목: 바꾸면 다시 심사한다
 const REVIEWED = ['career_years', 'career', 'certificates'] as const
 
@@ -50,7 +48,6 @@ export default async function (app: FastifyInstance) {
     const u = need(req)
     const { certs, docs, photo, schedule: plan, bank: account, agree, ...b } = profile.extend({ certs: fileIds, docs: fileIds, photo: uuid.nullish(), schedule: schedule.nullish(), bank: bank.nullish(), agree: z.literal(true).optional() }).parse(req.body)
     const cols = Object.keys(b) as (keyof typeof b)[]
-    let to: To[] = []
     const done = await tx(async (db) => {
       await db.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE', [u.id])
       const mine = await one('SELECT id,status FROM check_experts WHERE user_id=$1', [u.id], db)
@@ -68,10 +65,9 @@ export default async function (app: FastifyInstance) {
       if (plan) await saveSchedule(db, id, plan)
       if (account) await saveBank(db, u.id, id, account, req.ip)
       await track(db, 'check_expert_applied', u, id)
-      to = await alertAdmins(db, 'check_admin_applied', {}, toReview(id))
+      await alertAdmins(db, 'check_admin_applied', {}, toReview(id))
       return { id }
     })
-    mailReview(req, to, done.id)
     return done
   })
   app.get('/api/check/pro/agreed', async (req) => ({ agreed: await agreedPro(need(req).id) }))
@@ -84,16 +80,14 @@ export default async function (app: FastifyInstance) {
     const { certs, docs, photo, ...b } = profile.extend({ certs: fileIds, docs: fileIds, photo: uuid.nullish() }).parse(req.body)
     const cols = Object.keys(b) as (keyof typeof b)[]
     const changed = REVIEWED.filter((k) => b[k] !== expert[k])
-    let to: To[] = []
     await tx(async (db) => {
       await db.query(`UPDATE check_experts SET ${cols.map((c, i) => `${c}=$${i + 2}`).join(',')}${changed.length ? `, status=CASE WHEN status='approved' THEN 'reviewing' ELSE status END` : ''} WHERE id=$1`, [expert.id, ...cols.map((c) => b[c])])
       await attach(db, certs, u.id, 'expert_cert', expert.id)
       await attach(db, docs, u.id, 'expert_doc', expert.id)
       if (photo && !(await one('SELECT 1 FROM files WHERE id=$1 AND ref_id=$2', [photo, expert.id], db))) await attach(db, [photo], u.id, 'expert_photo', expert.id)
       if (changed.length) await audit(db, u.id, 'check_expert.profile_changed', expert.id, Object.fromEntries(changed.map((k) => [k, [expert[k], b[k]]])), req.ip)
-      if (changed.length && expert.status === 'approved') to = await alertAdmins(db, 'check_admin_applied', {}, toReview(expert.id))
+      if (changed.length && expert.status === 'approved') await alertAdmins(db, 'check_admin_applied', {}, toReview(expert.id))
     })
-    mailReview(req, to, expert.id)
     return { ok: true, review: changed.length > 0 }
   })
   app.put('/api/check/pro/photo', async (req) => {

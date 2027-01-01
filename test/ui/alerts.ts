@@ -1,4 +1,4 @@
-// 관리자 알림: 예약 요청과 전문가 심사 신청이 들어오면 종에 숫자가 뜨고, 누르면 그 상세가 열린다. 데모 서버와 가짜 메일 서버(4557) 필요
+// 관리자 알림: 예약 요청과 전문가 심사 신청이 들어오면 종에 숫자가 뜨고, 누르면 그 상세가 열린다. 데모 서버 필요
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 import pg from 'pg'

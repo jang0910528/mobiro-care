@@ -2587,7 +2587,7 @@
  "cka.travel_max_hint": "Mức cao nhất chuyên gia được thu cho mỗi khu vực. Nếu giảm, mức mới áp dụng cho các lịch đặt sau; lịch đã đặt giữ nguyên.",
  "nt.check_admin_applied": "Có hồ sơ chuyên gia cần duyệt. Hãy kiểm tra giấy tờ.",
  "nt.check_admin_requested": "Có yêu cầu đặt lịch mới {code}. ({car})",
- "an.alerts_how": "Hồ sơ chuyên gia và yêu cầu đặt lịch mới sẽ hiện ở đây và được gửi tới email đăng nhập của bạn.",
+ "an.alerts_how": "Hồ sơ chuyên gia và yêu cầu đặt lịch mới sẽ hiện ở đây. Thiết bị đã bật thông báo sẽ nhận được ngay.",
  "tm.title": "Điều khoản & đồng ý",
  "tm.lead": "Nội dung khách hàng và chuyên gia xem và đồng ý khi đăng ký. Bản cho khách hàng và bản cho chuyên gia được sửa riêng. Lưu xong sẽ hiện ngay, bản cũ vẫn được giữ lại.",
  "tm.where_terms": "Mục khách hàng bắt buộc đồng ý khi đăng ký.",

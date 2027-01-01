@@ -1,9 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { acceptBy, carTitle, CHECK_TZ, vietQr } from '../../shared/check.ts'
-import { alertAdmins, mailLater, type To } from '../alert.ts'
-import { askMail, requestedMail } from '../mail.ts'
-import { cfg, code, fail, localDate, must, notify, one, pool, q, settings, track, tx, type Db } from '../core.ts'
+import { alertAdmins } from '../alert.ts'
+import { code, fail, localDate, must, notify, one, pool, q, settings, track, tx, type Db } from '../core.ts'
 import { day, idOf, money, need, regionFor, text, uuid } from '../http.ts'
 import { CHECK_ROW, checkEvents, checkSlots, lockCheck, memoOf, moneyOf, moveCheck, quote, refundFor, viewFor } from './bookings.ts'
 import { consultsOf } from './consult.ts'
@@ -23,13 +22,11 @@ const order = z.object({
 /** 전에 적은 환불 계좌. 다시 적지 않게 채워 준다 */
 const lastAccount = async (userId: string): Promise<string> => (await one(`SELECT refund_account FROM check_bookings WHERE user_id=$1 AND refund_account<>'' ORDER BY created_at DESC LIMIT 1`, [userId]))?.refund_account ?? ''
 
-const at = (d: Date) => d.toLocaleString('en-GB', { timeZone: CHECK_TZ, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '')
 
 export default async function (app: FastifyInstance) {
   app.post('/api/check/bookings', async (req) => {
     const u = need(req)
     const b = order.parse(req.body)
-    let told: { admins: To[]; pro: To[]; ask: Parameters<typeof askMail>[1] } | null = null
     const done = await tx(async (db) => {
       // 전문가 단위로 줄을 세워 같은 시간에 두 건이 들어가지 않게 한다
       await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['check:' + b.expert_id])
@@ -58,18 +55,9 @@ export default async function (app: FastifyInstance) {
       await db.query(`INSERT INTO check_booking_events (booking_id,to_status,actor_id,actor_role) VALUES ($1,'requested',$2,'customer')`, [id, u.id])
       await track(db, 'check_requested', u, id)
       await notify(db, e.user_id, 'check_pro_requested', { code: row.code }, `/pro/bookings/${id}`)
-      told = {
-        admins: await alertAdmins(db, 'check_admin_requested', { code: row.code, car: carTitle(vehicle) }, `/admin/check/bookings?id=${id}`), pro: await q('SELECT email,lang FROM users WHERE id=$1', [e.user_id], db) as To[],
-        ask: { code: row.code, car: carTitle(vehicle), when: at(slot.start), until: at(row.accept_by) },
-      }
+      await alertAdmins(db, 'check_admin_requested', { code: row.code, car: carTitle(vehicle) }, `/admin/check/bookings?id=${id}`)
       return { id }
     })
-    // 같은 요청이 다시 오면 told가 비어 있어 메일도 다시 가지 않는다
-    const x = told as { admins: To[]; pro: To[]; ask: Parameters<typeof askMail>[1] } | null
-    if (x) {
-      mailLater(req, x.pro, (l) => askMail(l, x.ask, `${cfg.checkOrigin}/expert/bookings/${done.id}`))
-      mailLater(req, x.admins, (l) => requestedMail(l, x.ask, `${cfg.checkOrigin}/admin/check/bookings?id=${done.id}`))
-    }
     return done
   })
   app.get('/api/check/bookings', async (req) => (await q(`${CHECK_ROW} WHERE b.user_id=$1 ORDER BY b.created_at DESC LIMIT 100`, [need(req).id])).map((b) => viewFor(b, 'customer')))

@@ -18,7 +18,7 @@ it('화면에서 쓰는 키와 서버 오류 코드가 모두 번역되어 있�
     ...[...web.matchAll(/'((?:an|pn|nav|po|settle)\.\w+)'/g)].map((m) => m[1]),
     ...[...server.matchAll(/(?:fail|AppError)\(\d+, '(\w+)'/g)].map((m) => 'err.' + m[1]),
     ...[...server.matchAll(/must\(.*?'(\w+)'\)(?:$|[;,)])/gm)].map((m) => 'err.' + m[1]).filter((k) => !/err\.(requested|due|banner|disputed|no_show|reviewing|waived|r|u|s|b)$/.test(k)),
-    ...[...server.matchAll(/notify(?:Shop)?\([^'`]*'(\w+)'/g)].map((m) => 'nt.' + m[1]).filter((k) => k !== 'nt.quote'),
+    ...[...server.matchAll(/notify(?:Shop)?\([^'`\n]*'(\w+)'/g)].map((m) => 'nt.' + m[1]).filter((k) => k !== 'nt.quote'),
   ].filter((k) => !k.endsWith('.'))
   assert.deepEqual([...new Set(used)].filter((k) => !(k in ko)), [])
 })
