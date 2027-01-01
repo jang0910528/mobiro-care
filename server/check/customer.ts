@@ -110,13 +110,13 @@ export default async function (app: FastifyInstance) {
     })
     return { ok: true }
   })
-  // 전문가 사정 취소, 불참, 늦은 입금처럼 고객이 취소하지 않은 환불은 계좌를 따로 받는다
+  // 전문가 사정 취소, 불참, 늦은 입금처럼 고객이 취소하지 않은 환불은 계좌를 따로 받는다. 입금이 확인되지 않았으면 돌려줄 돈이 없으므로 받지 않는다
   app.post('/api/check/bookings/:id/refund-account', async (req) => {
     const u = need(req)
     const { refund_account } = z.object({ refund_account: account }).parse(req.body)
     await tx(async (db) => {
       const b = await mine(db, u.id, idOf(req))
-      if (b.refund_due <= 0 && !(b.status === 'cancelled' && b.transfer_reported_at)) fail(409, 'invalid_transition')
+      if (b.refund_due <= 0) fail(409, 'invalid_transition')
       await db.query('UPDATE check_bookings SET refund_account=$2 WHERE id=$1', [b.id, refund_account])
     })
     return { ok: true }

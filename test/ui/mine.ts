@@ -55,6 +55,10 @@ try {
     await p.route(`**/api/check/bookings/${past.id}`, async (r: any) => { const d = await real(r), at = new Date().toISOString(); d.events = [{ to_status: 'requested', actor_role: 'customer', note: '', at }, { to_status: 'cancelled', actor_role: 'system', note: 'accept_timeout', at }]; await r.fulfill({ json: d }) })
     await p.goto(`${CHECK}/bookings/${past.id}`); await p.locator('.fold summary').waitFor(); need(!await p.locator('.bsteps').isVisible(), `${n}: 예약 이력이 펼쳐진 채로 열림`)
     await p.locator('.fold summary').click(); await p.locator('.bsteps').waitFor(); await p.locator('.ask svg').waitFor(); await fits(p, `n-steps-${n}`)
+    // 입금하지 않고 취소한 예약에는 환불 계좌 칸이 없고, 입금이 확인된 것에만 나온다
+    const q2 = await p.context().newPage(); q2.setDefaultTimeout(8000)
+    for (const [due, said, form] of [[0, null, 0], [0, new Date().toISOString(), 0], [790000, null, 1]] as const) { await q2.route(`**/api/check/bookings/${past.id}`, async (r: any) => { const d = await real(r); Object.assign(d.booking, { refund_due: due, transfer_reported_at: said, refund_account: '' }); d.money = { paid: due, refunded: 0 }; await r.fulfill({ json: d }) }); await q2.goto(p.url()); await q2.locator('.btop').waitFor(); need(await q2.locator('.next form').count() === form, `${n}: 환불 계좌 칸 ${due} ${said}`); if (lang === 'ko') need((await q2.locator('main').innerText()).includes('확인하고 있습니다') === !!said, `${n}: 입금 확인 중 안내 ${said}`); await q2.unroute(`**/api/check/bookings/${past.id}`) }
+    await q2.close()
     const steps = await p.locator('.fold').innerText(); if (lang === 'ko') for (const x of ['예약 이력', '전문가 응답 대기', '예약 자동 취소', '전문가 응답 기한 초과']) need(steps.includes(x), `${n}: 예약 이력에 없음 ${x}`)
     if (lang === 'ko') need(steps.indexOf('예약 자동 취소') < steps.indexOf('전문가 응답 대기'), `${n}: 예약 이력이 최신순이 아님`)
     if (n !== 'ko-390') return

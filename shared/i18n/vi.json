@@ -1411,7 +1411,7 @@
  "nt.check_booking_refund_due": "Đã nhận tiền cho lịch {code}. Vui lòng kiểm tra tài khoản nhận hoàn tiền.",
  "nt.check_booking_not_arrived": "Không tìm thấy khoản chuyển cho lịch {code}. Vui lòng kiểm tra lại, nếu đã chuyển hãy liên hệ hỗ trợ.",
  "ck.pay_short": "Đã nhận {v}. Chuyển thêm {left} để xác nhận lịch.",
- "ck.refund_checking": "Chúng tôi đang kiểm tra khoản bạn đã báo chuyển. Nếu đã nhận, bạn sẽ được hoàn toàn bộ.",
+ "ck.refund_checking": "Chúng tôi đang kiểm tra khoản bạn đã báo chuyển. Nếu đã nhận, chúng tôi sẽ hỏi tài khoản nhận và hoàn toàn bộ.",
  "cka.a_not_arrived": "Tiền chưa vào",
  "cka.a_not_arrived_how": "Dùng khi sao kê không có khoản này. Khách sẽ được báo và có thêm thời gian chuyển khoản.",
  "cka.fix_amount": "Số tiền đúng",

@@ -603,8 +603,10 @@ describe('최종 검토에서 나온 문제', () => {
     await c.ok('POST', `/check/bookings/${id}/cancel`, { expected_refund: 0 })
     assert.ok(await queue(id))
     err(await c.del('/me'), 409, 'active_bookings')
+    // 입금이 확인되기 전에는 환불 계좌를 받지 않고, 확인되면 알리고 받는다
+    err(await c.post(`/check/bookings/${id}/refund-account`, { refund_account: 'VCB 123 PHAM HOA' }), 409, 'invalid_transition')
+    assert.equal((await pay(id, 1_200_000)).status, 200); assert.ok((await inbox(c)).includes('check_booking_refund_due'))
     await c.ok('POST', `/check/bookings/${id}/refund-account`, { refund_account: 'VCB 123 PHAM HOA' })
-    assert.equal((await pay(id, 1_200_000)).status, 200)
     assert.ok(!(await queue(id)))
     assert.deepEqual([(await row(id)).refund_due, (await row(id)).refund_account], [1_200_000, 'VCB 123 PHAM HOA'])
     assert.equal((await inbox(c)).at(-1), 'check_booking_refund_due')

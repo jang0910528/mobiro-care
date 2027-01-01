@@ -8,6 +8,7 @@ try {
   await show('now', `SELECT ${day('now()')}`)
   await show('전문가 신청: 날짜, 상태, 시험, 수', `SELECT ${day('created_at')},status,is_test,count(*)::int FROM check_experts GROUP BY 1,2,3 ORDER BY 1 DESC`)
   await show('가입: 날짜, 전문가 약관 동의, 신청서 냄, 시험, 수', `SELECT ${day('u.created_at')} AS d,EXISTS (SELECT 1 FROM consents c WHERE c.user_id=u.id AND c.type='pro_terms') AS p,EXISTS (SELECT 1 FROM check_experts e WHERE e.user_id=u.id) AS e,u.is_test,count(*)::int FROM users u WHERE u.role='customer' GROUP BY 1,2,3,4 ORDER BY 1 DESC LIMIT 40`)
+  await show('취소됐고 돌려줄 돈이 남은 예약: 번호, 시험, 상태, 남은 환불, 등록된 입금, 돌려준 돈, 입금했다고 알림', `SELECT b.code,b.is_test,b.status,b.refund_due,(SELECT coalesce(sum(amount),0)::int FROM check_ledger l WHERE l.booking_id=b.id AND kind='payment') AS paid,(SELECT coalesce(sum(amount),0)::int FROM check_ledger l WHERE l.booking_id=b.id AND kind='refund') AS back,b.transfer_reported_at IS NOT NULL AS said FROM check_bookings b WHERE b.status IN ('cancelled','no_show') AND (b.refund_due>0 OR b.transfer_reported_at IS NOT NULL)`)
   const V = `to_char(v.at AT TIME ZONE 'Asia/Ho_Chi_Minh','MM-DD HH24:MI'),v.area,v.country,v.city,v.source,v.via,v.ref,v.os,v.device,v.lang,v.views,v.seconds,v.pages::text,EXISTS (SELECT 1 FROM check_visit_tests s WHERE s.visitor=v.visitor)`
   await show('신청 화면을 본 방문', `SELECT ${V} FROM check_visits v WHERE v.pages ? 'pro_apply' ORDER BY v.at DESC LIMIT 40`)
   await show('베트남과 한국 밖의 방문', `SELECT ${V} FROM check_visits v WHERE v.country IS DISTINCT FROM 'VN' AND v.country IS DISTINCT FROM 'KR' ORDER BY v.at DESC LIMIT 60`)

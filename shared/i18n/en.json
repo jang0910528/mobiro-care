@@ -713,7 +713,7 @@
  "nt.check_booking_refund_due": "We confirmed the payment for {code}. Please check the account for your refund.",
  "nt.check_booking_not_arrived": "We could not find the payment for {code}. Check your transfer, and contact us if you have already sent it.",
  "ck.pay_short": "We received {v}. Send {left} more to confirm.",
- "ck.refund_checking": "We are checking the payment you told us about. If it arrived, we will refund all of it.",
+ "ck.refund_checking": "We are checking the payment you told us about. If it arrived, we will ask for your account and refund all of it.",
  "err.other_device": "This inspection is open on another device. Take over to continue here.",
  "err.too_many_photos": "You can upload up to 6 photos per item and 100 per inspection.",
  "err.inspection_incomplete": "Some items are not filled in. Check for missing answers and photos.",
