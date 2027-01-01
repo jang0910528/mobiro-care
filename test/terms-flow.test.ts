@@ -20,9 +20,10 @@ describe('약관과 동의 문구 고치기', () => {
   it('처음에는 기본 문구가 세 언어로 나온다. 운영자는 보기만 한다', async () => {
     const d = await docs(staff); assert.deepEqual(Object.keys(d), ['terms', 'privacy', 'booking', 'pro_terms', 'pro_privacy', 'marketing'])
     assert.notEqual(d.terms.texts.ko.body, d.pro_terms.texts.ko.body); assert.notEqual(d.privacy.texts.vi.body, d.pro_privacy.texts.vi.body)
-    assert.deepEqual(Object.fromEntries(Object.values(d).map((x: any) => [x.doc, x.version])), { terms: 'check-3', privacy: 'check-3', booking: '2027-01-01', pro_terms: 'check-2', pro_privacy: 'check-3', marketing: 'check-2' })
+    assert.deepEqual(Object.fromEntries(Object.values(d).map((x: any) => [x.doc, x.version])), { terms: 'check-4', privacy: 'check-4', booking: '2027-01-01', pro_terms: 'check-3', pro_privacy: 'check-4', marketing: 'check-2' })
     for (const x of Object.values(d) as any[]) { assert.ok(!('draft' in x)); for (const l of ['vi', 'ko', 'en']) assert.ok(x.texts[l].body.length > 80 && x.texts[l].agree) }
     for (const l of ['vi', 'ko', 'en']) for (const k of ['privacy', 'pro_privacy']) assert.ok(d[k].texts[l].body.includes('jhs1982@mobiro.co'), k + l)
+    for (const l of ['vi', 'ko', 'en']) for (const k of ['terms', 'privacy', 'pro_terms', 'pro_privacy']) assert.match(d[k].texts[l].body, /^(?=[\s\S]*0318874786)(?=[\s\S]*Phường Tân Thuận)[\s\S]*2027/, k + l)
     // 합쳐서 없앤 글도 그대로 남아, 앞서 동의한 사람이 본 글을 찾을 수 있다
     assert.deepEqual((await q(`SELECT doc FROM check_terms WHERE version='2027-01-01-draft' ORDER BY doc`)).map((x) => x.doc), ['booking_refund', 'booking_scope', 'booking_share', 'booking_travel', 'pro_payout', 'pro_profile', 'pro_share'])
     assert.match(d.booking.texts.ko.body, /취소 수수료를 빼고 환불[\s\S]*현장에서 전문가에게 출장비를 직접 내지 않습니다[\s\S]*보증하는 서비스가 아닙니다[\s\S]*제공받는 자/); assert.match(d.pro_privacy.texts.ko.body, /프로필 공개: [\s\S]*예약 고객에게 제공: [\s\S]*정산: /)
@@ -42,7 +43,7 @@ describe('약관과 동의 문구 고치기', () => {
     const was = (await docs()).terms, r = await put(boss, 'terms', was.version); assert.equal(r.status, 200, r.text)
     const now = (await docs()).terms; assert.notEqual(now.version, was.version); assert.deepEqual(now.texts, texts('A')); assert.ok(!('final' in (await boot()).check))
     assert.equal(await over('ck.legal_terms_body', 'ko'), texts('A').ko.body); assert.equal(await over('consent.s_terms', 'vi'), 'vi 동의 A')
-    assert.equal(now.history.length, 4); assert.deepEqual(await boss.ok('GET', `${L}/terms/${was.version}`), was.texts)
+    assert.equal(now.history.length, 5); assert.deepEqual(await boss.ok('GET', `${L}/terms/${was.version}`), was.texts)
     assert.equal((await boss.get(`${L}/terms/check-99`)).status, 404)
     // Care 화면에는 섞이지 않는다
     assert.ok(!(await boot('care')).translations.some((x: any) => x.key === 'ck.legal_terms_body'))
@@ -57,10 +58,10 @@ describe('약관과 동의 문구 고치기', () => {
   })
   it('다른 사람이 먼저 고쳤으면 덮어쓰지 않는다. 동시에 저장해도 하나만 된다', async () => {
     const v = (await docs()).terms.version, r = await Promise.all([put(boss, 'terms', v, { texts: texts('B') }), put(boss, 'terms', v, { texts: texts('C') })])
-    assert.deepEqual(r.map((x) => x.status).sort(), [200, 409]); assert.equal(r.find((x) => x.status === 409)!.json.error, 'terms_changed'); assert.equal((await docs()).terms.history.length, 5)
+    assert.deepEqual(r.map((x) => x.status).sort(), [200, 409]); assert.equal(r.find((x) => x.status === 409)!.json.error, 'terms_changed'); assert.equal((await docs()).terms.history.length, 6)
   })
   it('가입한 사람의 동의에는 그때의 버전이 남고, 버전마다 동의한 사람을 센다', async () => {
-    const v = (await docs()).terms.version, a = await join(host); assert.deepEqual(a.versions, { terms: v, privacy: 'check-3', marketing: 'check-2' })
+    const v = (await docs()).terms.version, a = await join(host); assert.deepEqual(a.versions, { terms: v, privacy: 'check-4', marketing: 'check-2' })
     await customer(); assert.equal((await one(`SELECT version FROM consents WHERE type='terms' ORDER BY id DESC LIMIT 1`))!.version, cfg.termsVersion) // Care 가입
     assert.equal((await docs()).terms.history[0].agreed, 1)
     await put(boss, 'terms', v, { texts: texts('D') }); await put(boss, 'marketing', 'check-2'); const d = await docs(); assert.equal(d.terms.history[0].agreed, 0); assert.equal(d.terms.history[1].agreed, 1)
