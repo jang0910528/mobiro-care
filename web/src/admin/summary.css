@@ -33,4 +33,4 @@
 .vtree ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 14px } .vtree li > div { display: flex; justify-content: space-between; gap: 12px } .vtree li span { min-width: 0; overflow-wrap: anywhere } .vtree li b { flex: none; color: #0b1b45 } .vtree li b small { display: inline-block; min-width: 36px; text-align: right; font-weight: 400; color: #5a6475 } .vtree > ul > li > div > span { font-weight: 600; color: #0b1b45 } .vtree .kline { margin: 6px 0 4px } .vtree li > small { font-size: .8125rem } .vtree > .link { margin-top: 10px }
 .vtree ul ul { margin: 8px 0 0 4px; padding-left: 12px; gap: 8px; border-left: 2px solid #dfe5f2; font-size: .9375rem } .vtree ul ul b { font-weight: 500 } .vway { display: block }
 .note:has(+ .ksum) { margin-bottom: 14px }
-.vtests { margin: 0 0 12px }
+.vshow { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px }

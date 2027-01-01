@@ -1,9 +1,10 @@
 // 방문 현황: 어느 나라와 도시에서, 어디를 거쳐 들어와, 무엇을 얼마나 보았는지. 접속 주소(IP)와 회원은 남기지 않는다
 import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { reverse } from 'node:dns/promises'
 import { z } from 'zod'
 import { CHECK_TZ } from '../../shared/check.ts'
 import { LANGS } from '../../shared/lang.ts'
-import { AREAS, deviceOf, KINDS, osOf, PAGES, SECTIONS, sourceOf, viaOf } from '../../shared/visit.ts'
+import { AREAS, deviceOf, isServerHost, KINDS, osOf, PAGES, SECTIONS, SERVER_CITIES, sourceOf, viaOf } from '../../shared/visit.ts'
 import { addDays, audit, csv, localToUtc, must, one, pool, q, type Row } from '../core.ts'
 import { throttle, strike } from '../auth.ts'
 import { day, need, sendCsv, uuid } from '../http.ts'
@@ -11,7 +12,7 @@ import { day, need, sendCsv, uuid } from '../http.ts'
 const A = ['admin', 'super_admin'], LIMIT = 300, LONGEST = 3660, KEEP = '400 days', MOST = 6 * 3600
 const short = (n: number) => z.string().max(300).transform((s) => s.trim().slice(0, n) || undefined).optional()
 const hit = z.object({
-  id: uuid, visitor: uuid, area: z.enum(AREAS), landing: z.enum(PAGES), lang: z.enum(LANGS), views: z.number().int().min(0).max(500),
+  id: uuid, visitor: uuid, area: z.enum(AREAS), landing: z.enum(PAGES), lang: z.enum(LANGS), views: z.number().int().min(0).max(500), auto: z.boolean().optional(), tz: short(60),
   pages: z.partialRecord(z.enum(PAGES), z.number().int().min(0).max(MOST)), from: z.object({ ref: short(100), utm: short(60), medium: short(40), campaign: short(80), click: z.enum(['google', 'facebook', 'tiktok']).optional(), app: z.boolean().optional() }),
 })
 /** 검색 로봇과 미리보기 로봇. 휴대폰 이름인 CUBOT은 로봇이 아니다 */
@@ -23,10 +24,20 @@ function placeOf(req: FastifyRequest) {
   const country = of('country')
   return [country && /^[A-Z]{2}$/.test(country) ? country : null, of('country-region'), of('city')]
 }
+/** 사람이 아닌 것 같은 까닭. 접속 주소의 이름은 물어만 보고 남기지 않는다. 답이 늦으면 모르는 것으로 둔다 */
+async function botOf(req: FastifyRequest, b: z.infer<typeof hit>) {
+  if (await one(`SELECT 1 FROM check_visits WHERE visitor=$1 AND bot='no'`, [b.visitor])) return 'no'
+  if (b.auto) return 'auto'
+  if (b.tz && /^(Etc\/)?(UTC|GMT|Universal|Zulu)$/i.test(b.tz)) return 'clock'
+  if (!process.env.VERCEL) return null
+  const names = await Promise.race([reverse(req.ip).catch(() => []), new Promise<string[]>((ok) => setTimeout(ok, 1000, []).unref())])
+  return names.some(isServerHost) ? 'server' : null
+}
 const query = z.object({ from: day, to: day, area: z.enum(AREAS).default('customer') }).refine((x) => x.from <= x.to && (Date.parse(x.to) - Date.parse(x.from)) / 864e5 <= LONGEST)
 type Query = z.infer<typeof query>
 const args = (x: Query) => [localToUtc(x.from, '00:00', CHECK_TZ), localToUtc(addDays(x.to, 1), '00:00', CHECK_TZ), x.area]
-const TESTED = 'EXISTS (SELECT 1 FROM check_visit_tests s WHERE s.visitor=v.visitor)', WHEN = 'v.at>=$1 AND v.at<$2 AND v.area=$3', IN = `${WHEN} AND NOT ${TESTED}`
+const TESTED = 'EXISTS (SELECT 1 FROM check_visit_tests s WHERE s.visitor=v.visitor)', WHEN = 'v.at>=$1 AND v.at<$2 AND v.area=$3', CITY = `(v.country||'|'||coalesce(v.city,'') IN (${SERVER_CITIES.map((c) => `'${c}'`).join(',')}) AND v.views<=1 AND v.seconds<60)`
+const BOT = `(v.bot IS DISTINCT FROM 'no' AND (v.bot IS NOT NULL OR coalesce(${CITY},false)))`, IN = `${WHEN} AND NOT ${TESTED} AND NOT ${BOT}`
 const setTest = (visitor: string) => q('INSERT INTO check_visit_tests (visitor) VALUES ($1) ON CONFLICT DO NOTHING', [visitor])
 
 /** 묶음. 아래 묶음은 items에 들어간다 */
@@ -36,14 +47,15 @@ function nest(rows: Row[]): Group[] {
   for (const d of [1, 2, 3]) for (const r of rows) if (r.depth === d) { const g: Group = { key: r[`k${d - 1}`], visits: r.visits, visitors: r.visitors, seconds: r.seconds, items: [] }; at.set(of(r, d), g); at.get(of(r, d - 1))!.items.push(g) }
   return at.get('[]')!.items
 }
-async function overview(x: Query) {
+export async function overview(x: Query) {
   const a = args(x), unit = (Date.parse(x.to) - Date.parse(x.from)) / 864e5 < 31 ? 'day' : 'month', long = unit === 'day' ? 10 : 7
   const SUM = 'count(*)::int AS visits,count(DISTINCT v.visitor)::int AS visitors,coalesce(round(avg(v.seconds)),0)::int AS seconds'
   // 대분류, 중분류, 소분류를 한 번에 센다. 한 사람이 두 도시에서 들어올 수 있어 방문자는 더하지 않고 단계마다 따로 센다
   const tree = async (cols: string[], more: unknown[] = []) => nest(await q(`SELECT ${cols.map((c, i) => `${c} AS k${i}`).join(',')},${cols.map((c) => `1-grouping(${c})`).join('+')} AS depth,${SUM} FROM check_visits v WHERE ${IN} GROUP BY ROLLUP(${cols.join(',')}) ORDER BY visits DESC,${cols.map((_, i) => `k${i}`).join(',')}`, [...a, ...more]))
-  const [total, since, seen, sources, places, devices, langs, pages, hours] = await Promise.all([
+  const [total, bots, since, seen, sources, places, devices, langs, pages, hours] = await Promise.all([
     one(`SELECT ${SUM},coalesce(round(avg(v.views),1),0)::float AS views,
       count(DISTINCT v.visitor) FILTER (WHERE NOT EXISTS (SELECT 1 FROM check_visits o WHERE o.visitor=v.visitor AND o.area=v.area AND o.at<$1))::int AS fresh FROM check_visits v WHERE ${IN}`, a),
+    one(`SELECT count(*)::int AS n FROM check_visits v WHERE ${WHEN} AND NOT ${TESTED} AND ${BOT}`, a),
     one(`SELECT min(v.at) AS at FROM check_visits v WHERE NOT ${TESTED}`),
     q(`SELECT left(to_char(v.at AT TIME ZONE $4,'YYYY-MM-DD'),$5) AS at,${SUM} FROM check_visits v WHERE ${IN} GROUP BY 1`, [...a, CHECK_TZ, long]),
     tree([`coalesce($4::jsonb->>v.source,'site')`, 'v.source', `nullif(concat_ws('|',v.via,coalesce(nullif(concat_ws(', ',v.medium,v.campaign),''),v.ref)),'')`], [KINDS]), tree(['v.country', `coalesce(v.city,v.region)`]), tree(['v.device', 'v.os']), tree(['v.lang']),
@@ -55,10 +67,10 @@ async function overview(x: Query) {
   const rows = new Map<string, Row>(), t = must(total)
   for (let d = x.from; d <= x.to; d = addDays(d, 1)) if (!rows.has(d.slice(0, long))) rows.set(d.slice(0, long), { at: d.slice(0, long), visits: 0, visitors: 0, seconds: 0 })
   for (const r of seen) rows.set(r.at, r)
-  return { from: x.from, to: x.to, unit, since: since?.at ?? null, total: { ...t, back: t.visitors - t.fresh } as Row, rows: [...rows.values()], sources, places, devices, langs, pages, hours: Array.from({ length: 24 }, (_, h) => ({ at: String(h), visits: hours.find((r) => r.hour === h)?.visits ?? 0 })) }
+  return { from: x.from, to: x.to, unit, bots: bots!.n as number, since: since?.at ?? null, total: { ...t, back: t.visitors - t.fresh } as Row, rows: [...rows.values()], sources, places, devices, langs, pages, hours: Array.from({ length: 24 }, (_, h) => ({ at: String(h), visits: hours.find((r) => r.hour === h)?.visits ?? 0 })) }
 }
-const list = (x: Query, limit: number | null, tests = false) => q(`SELECT v.id,v.at,v.country,v.region,v.city,v.source,v.campaign,v.landing,v.pages,v.views,v.seconds,v.device,v.lang,v.via,v.ref,v.medium,v.os,left(v.visitor::text,4) AS who,
-  EXISTS (SELECT 1 FROM check_visits o WHERE o.visitor=v.visitor AND o.area=v.area AND o.at<v.at) AS back FROM check_visits v WHERE ${tests ? `${WHEN} AND ${TESTED}` : IN} ORDER BY v.at DESC,v.id LIMIT $4`, [...args(x), limit])
+const list = (x: Query, limit: number | null, show: 'real' | 'tests' | 'bots' = 'real') => q(`SELECT v.id,v.at,v.country,v.region,v.city,v.source,v.campaign,v.landing,v.pages,v.views,v.seconds,v.device,v.lang,v.via,v.ref,v.medium,v.os,left(v.visitor::text,4) AS who,CASE WHEN ${BOT} THEN coalesce(v.bot,'city') END AS why,
+  EXISTS (SELECT 1 FROM check_visits o WHERE o.visitor=v.visitor AND o.area=v.area AND o.at<v.at) AS back FROM check_visits v WHERE ${show === 'tests' ? `${WHEN} AND ${TESTED}` : show === 'bots' ? `${WHEN} AND NOT ${TESTED} AND ${BOT}` : IN} ORDER BY v.at DESC,v.id LIMIT $4`, [...args(x), limit])
 
 export const purgeVisits = () => q(`DELETE FROM check_visits WHERE at<now()-$1::interval`, [KEEP])
 export default async function (app: FastifyInstance) {
@@ -76,12 +88,12 @@ export default async function (app: FastifyInstance) {
     // 한 곳에서 지나치게 많이 보내면 더 적지 않는다. 손님에게는 오류를 보이지 않는다
     try { await throttle('visit:' + req.ip, 200) } catch { return ok }
     await strike('visit:' + req.ip)
-    await q(`INSERT INTO check_visits (id,visitor,area,country,region,city,source,campaign,landing,pages,views,seconds,device,lang,via,ref,medium,os) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,greatest($11::int,1),least($12::int,$15),$13,$14,$16,$17,$18,$19) ON CONFLICT (id) DO NOTHING`,
-      [b.id, b.visitor, b.area, ...placeOf(req), sourceOf(b.from, ua), b.from.campaign ?? null, b.landing, b.pages, b.views, sec, deviceOf(ua), b.lang, MOST, viaOf(b.from, ua), b.from.ref?.toLowerCase() ?? null, b.from.medium ?? null, osOf(ua)])
+    await q(`INSERT INTO check_visits (id,visitor,area,country,region,city,source,campaign,landing,pages,views,seconds,device,lang,via,ref,medium,os,bot) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,greatest($11::int,1),least($12::int,$15),$13,$14,$16,$17,$18,$19,$20) ON CONFLICT (id) DO NOTHING`,
+      [b.id, b.visitor, b.area, ...placeOf(req), sourceOf(b.from, ua), b.from.campaign ?? null, b.landing, b.pages, b.views, sec, deviceOf(ua), b.lang, MOST, viaOf(b.from, ua), b.from.ref?.toLowerCase() ?? null, b.from.medium ?? null, osOf(ua), await botOf(req, b)])
     return ok
   })
   app.get('/api/admin/check/visits', async (req) => { need(req, ...A); return overview(query.parse(req.query)) })
-  app.get('/api/admin/check/visits/list', async (req) => { need(req, ...A); const rows = await list(query.parse(req.query), LIMIT + 1, (req.query as Row).tests === '1'); return { rows: rows.slice(0, LIMIT), more: rows.length > LIMIT } })
+  app.get('/api/admin/check/visits/list', async (req) => { need(req, ...A); const { show } = z.object({ show: z.enum(['real', 'tests', 'bots']).default('real') }).parse(req.query), rows = await list(query.parse(req.query), LIMIT + 1, show); return { rows: rows.slice(0, LIMIT), more: rows.length > LIMIT } })
   // 관리자 화면을 연 기기를 시험으로 적는다. 로그아웃하고 손님 화면을 열어도 세지 않게 된다
   app.post('/api/admin/check/visits/mine', async (req) => { need(req, ...A); await setTest(z.object({ visitor: uuid }).parse(req.body).visitor); return { ok: true } })
   app.put('/api/admin/check/visits/:id/test', async (req) => {
@@ -89,6 +101,13 @@ export default async function (app: FastifyInstance) {
     const v = must(await one('SELECT visitor FROM check_visits WHERE id=$1', [id]))
     if (test) await setTest(v.visitor); else await q('DELETE FROM check_visit_tests WHERE visitor=$1', [v.visitor])
     await audit(pool, u.id, 'check_visit.test', id, { test }, req.ip)
+    return { ok: true }
+  })
+  // 자동 접속으로 잘못 본 손님을 되돌린다. 그 손님의 다음 방문도 센다
+  app.put('/api/admin/check/visits/:id/real', async (req) => {
+    const u = need(req, ...A), id = uuid.parse((req.params as Row).id)
+    must(await one(`UPDATE check_visits SET bot='no' WHERE visitor=(SELECT visitor FROM check_visits WHERE id=$1) RETURNING id`, [id]))
+    await audit(pool, u.id, 'check_visit.real', id, {}, req.ip)
     return { ok: true }
   })
   app.get('/api/admin/check/visits.csv', async (req, reply) => {

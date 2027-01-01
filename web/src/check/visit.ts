@@ -42,7 +42,7 @@ function send() {
   let who = get('visitor'); if (!who) put('visitor', who = uid())
   const v = visit(), lang = LANGS.find((l) => l === document.documentElement.lang) ?? 'vi', n = views
   views = 0; fresh = since; for (const k of Object.keys(times)) delete times[k as PageName]
-  const body = JSON.stringify({ id: v.id, visitor: who, area, landing: v.landing, lang, views: Math.min(n, 500), pages, from: v.from })
+  const body = JSON.stringify({ id: v.id, visitor: who, area, landing: v.landing, lang, views: Math.min(n, 500), pages, auto: navigator.webdriver || undefined, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, from: v.from })
   // 화면이 닫히는 순간에는 fetch가 끊길 수 있어 sendBeacon을 먼저 쓴다
   if (!navigator.sendBeacon?.('/api/check/visit', new Blob([body], { type: 'application/json' }))) void fetch('/api/check/visit', { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body }).catch(() => {})
 }

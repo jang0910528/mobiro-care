@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, it } from 'node:test'
 import { admin, app, Client, customer, pool, q, tomorrow } from './helpers.ts'
-import { cityKo, deviceOf, KINDS, osOf, PAGES, pageOf, SECTIONS, SOURCES, sourceOf, viaOf } from '../shared/visit.ts'
+import { cityKo, deviceOf, isServerHost, KINDS, osOf, PAGES, pageOf, SECTIONS, SOURCES, sourceOf, viaOf } from '../shared/visit.ts'
 import { isBot, purgeVisits } from '../server/check/visits.ts'
 
 after(async () => { delete process.env.VERCEL; await app.close(); await pool.end() })
@@ -63,7 +63,7 @@ it('시험한 기기의 방문은 지난 것과 앞으로의 것이 모두 빠�
   const list = async (t = '') => (await adm.ok('GET', `/admin/check/visits/list?${range}${t}`)).rows.map((r: any) => r.id)
   const a = visit(), b = visit(); await hit(a); await hit(b); assert.equal(await n(), was + 2)
   await adm.ok('PUT', `/admin/check/visits/${a.id}/test`, { test: true }); await hit(visit({ visitor: a.visitor })); assert.equal(await n(), was + 1)
-  assert.ok(!(await list()).includes(a.id)); assert.ok((await list('&tests=1')).includes(a.id)); assert.ok(!(await adm.get(`/admin/check/visits.csv?${range}`)).text.includes(a.id))
+  assert.ok(!(await list()).includes(a.id)); assert.ok((await list('&show=tests')).includes(a.id)); assert.ok(!(await adm.get(`/admin/check/visits.csv?${range}`)).text.includes(a.id))
   await adm.ok('PUT', `/admin/check/visits/${a.id}/test`, { test: false }); assert.equal(await n(), was + 3)
   // 관리자 화면을 연 기기, 관리자로 로그인한 채 연 손님 화면, 시험 링크
   await adm.ok('POST', '/admin/check/visits/mine', { visitor: a.visitor }); assert.equal(await n(), was + 1)
@@ -71,6 +71,19 @@ it('시험한 기기의 방문은 지난 것과 앞으로의 것이 모두 빠�
   const c = visit({ from: { utm: 'test' } }); await hit(c); await hit(visit({ visitor: c.visitor })); assert.equal(await n(), was)
   const u = await customer(); assert.equal((await u.call('PUT', `/admin/check/visits/${a.id}/test`, { test: false })).status, 403); assert.equal((await u.call('POST', '/admin/check/visits/mine', { visitor: a.visitor })).status, 403)
   assert.equal((await adm.call('PUT', `/admin/check/visits/${crypto.randomUUID()}/test`, { test: true })).status, 404)
+})
+it('자동 접속으로 의심되는 방문은 따로 빼고, 실제 손님이면 되돌린다', async () => {
+  process.env.VERCEL = '1'
+  const LULEA = { 'x-vercel-ip-country': 'SE', 'x-vercel-ip-country-region': 'BD', 'x-vercel-ip-city': 'Lule%C3%A5' }
+  const adm = await admin(), sum = () => adm.ok('GET', `/admin/check/visits?${range}`), was = await sum(), list = async (show: string) => (await adm.ok('GET', `/admin/check/visits/list?${range}&show=${show}`)).rows
+  const fb = visit({ from: { click: 'facebook' }, pages: { home: 26 } }), utc = visit({ tz: 'UTC' }), auto = visit({ auto: true }), vn = visit({ tz: 'Asia/Ho_Chi_Minh' }), swede = visit({ tz: 'Europe/Stockholm' })
+  await hit(fb, LULEA); await hit(utc, HCM); await hit(auto, HCM); await hit(vn, HCM); await hit(swede, LULEA); await hit({ ...swede, pages: { price: 30 } }, LULEA)
+  let now = await sum(); assert.deepEqual([now.total.visits - was.total.visits, now.bots - was.bots], [2, 3], '둘째 화면까지 본 스웨덴 손님은 센다')
+  const why = Object.fromEntries((await list('bots')).map((r: any) => [r.id, r.why])); assert.deepEqual([why[fb.id], why[utc.id], why[auto.id], why[vn.id], why[swede.id]], ['city', 'clock', 'auto', undefined, undefined])
+  const real = (await list('real')).map((r: any) => r.id); assert.ok(real.includes(vn.id) && !real.includes(fb.id)); assert.ok(!(await adm.get(`/admin/check/visits.csv?${range}`)).text.includes('Luleå,sns,facebook'))
+  await adm.ok('PUT', `/admin/check/visits/${fb.id}/real`); await hit(visit({ visitor: fb.visitor }), LULEA); now = await sum(); assert.deepEqual([now.total.visits - was.total.visits, now.bots - was.bots], [4, 2])
+  assert.equal((await (await customer()).call('PUT', `/admin/check/visits/${fb.id}/real`)).status, 403); assert.equal((await adm.call('PUT', `/admin/check/visits/${crypto.randomUUID()}/real`)).status, 404)
+  assert.deepEqual(['fwdproxy-lla-001.fbsv.net', 'ec2-1-2-3-4.compute-1.amazonaws.com', 'static.vnpt.vn', 'notfbsv.net', 'dynamic-ip.viettel.vn'].map(isServerHost), [true, true, false, false, false])
 })
 it('잘못된 값과 남의 방문은 받지 않고, 지나치게 많으면 더 적지 않는다', async () => {
   for (const b of [{}, visit({ pages: { '/secret': 1 } }), visit({ area: 'admin' }), visit({ pages: { home: -5 } }), visit({ id: 'x' })]) assert.equal((await hit(b)).status, 400)

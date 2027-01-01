@@ -2849,7 +2849,7 @@
  "vs.again": "Quay lại",
  "vs.none": "Chưa có lượt truy cập trong thời gian này.",
  "vs.since": "Dữ liệu truy cập được ghi từ {at}. Không có dữ liệu trước đó.",
- "vs.how": "Một lượt truy cập kết thúc khi khách nghỉ quá 30 phút. Thời gian xem chỉ tính lúc màn hình đang mở và khách có thao tác.\nQuốc gia và khu vực được đoán từ địa chỉ mạng nên thành phố có thể không đúng. Khi dùng dữ liệu di động, hệ thống có thể hiện thành phố của nhà mạng.\nLiên kết bấm từ Zalo hoặc KakaoTalk sẽ hiện là truy cập trực tiếp nếu điện thoại không báo nguồn. Thêm ?utm_source=zalo&utm_campaign=tên vào cuối liên kết để đếm chính xác đến từng nguồn chi tiết.\nMã khách trong từng lượt chỉ giúp nhận ra cùng một trình duyệt quay lại, không gắn với tên hay số điện thoại.\nHệ thống không lưu danh tính, không tính thiết bị mà quản trị viên đã mở màn hình này và robot tìm kiếm. Với thiết bị thử nghiệm khác, hãy bấm \"Loại thiết bị này\" trong từng lượt để loại cả lượt cũ lẫn lượt sau này. Dữ liệu được xóa sau 400 ngày.",
+ "vs.how": "Một lượt truy cập kết thúc khi khách nghỉ quá 30 phút. Thời gian xem chỉ tính lúc màn hình đang mở và khách có thao tác.\nQuốc gia và khu vực được đoán từ địa chỉ mạng nên thành phố có thể không đúng. Khi dùng dữ liệu di động, hệ thống có thể hiện thành phố của nhà mạng.\nLiên kết bấm từ Zalo hoặc KakaoTalk sẽ hiện là truy cập trực tiếp nếu điện thoại không báo nguồn. Thêm ?utm_source=zalo&utm_campaign=tên vào cuối liên kết để đếm chính xác đến từng nguồn chi tiết.\nMã khách trong từng lượt chỉ giúp nhận ra cùng một trình duyệt quay lại, không gắn với tên hay số điện thoại.\nHệ thống không lưu danh tính, không tính thiết bị mà quản trị viên đã mở màn hình này và robot tìm kiếm. Với thiết bị thử nghiệm khác, hãy bấm \"Loại thiết bị này\" trong từng lượt để loại cả lượt cũ lẫn lượt sau này. Dữ liệu được xóa sau 400 ngày.\nCác lượt nghi là truy cập tự động không tính vào thống kê và được gom riêng trong mục Xem lượt nghi tự động. Đây là phỏng đoán nên có thể sai.",
  "vs.d_phone": "Điện thoại",
  "vs.d_tablet": "Máy tính bảng",
  "vs.d_pc": "Máy tính",
@@ -2973,5 +2973,14 @@
  "zb.done_time": "Mã dùng được một lần trong 10 phút.",
  "zb.done_safe": "Nếu bạn không tự bắt đầu đăng nhập trong ứng dụng, đừng cho ai biết mã này.",
  "zb.title": "Đăng nhập Zalo",
- "zb.failed": "Chưa đăng nhập được bằng Zalo. Hãy quay lại ứng dụng và thử lại."
+ "zb.failed": "Chưa đăng nhập được bằng Zalo. Hãy quay lại ứng dụng và thử lại.",
+ "vs.bots_out": "Đã loại {n} lượt nghi là truy cập tự động khỏi thống kê bên dưới.",
+ "vs.bots_see": "Xem riêng",
+ "vs.bots": "Xem lượt nghi tự động",
+ "vs.bots_how": "Các lượt này có thể do chương trình mở, không phải người thật. Khi bạn đăng liên kết hoặc quảng cáo lên Facebook, máy chủ của Facebook sẽ vào kiểm tra. Nếu là khách thật, hãy bấm Tính lại.",
+ "vs.bots_none": "Không có lượt nào nghi là truy cập tự động trong thời gian này.",
+ "vs.why_city": "Từ thành phố có trung tâm máy chủ, chỉ xem một màn hình",
+ "vs.why_server": "Địa chỉ của trung tâm máy chủ",
+ "vs.why_auto": "Trình duyệt chạy tự động",
+ "vs.why_clock": "Đồng hồ đặt giờ UTC (thường gặp ở máy chủ)"
 }

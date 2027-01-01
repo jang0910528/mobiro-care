@@ -8,8 +8,8 @@ mkdirSync(OUT, { recursive: true })
 const db = new pg.Client(process.env.DATABASE_URL); await db.connect(); await db.query('DELETE FROM check_visits')
 const UA = 'Mozilla/5.0 (Linux; Android 15; SM-S921) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36'
 // 나가는 순간의 요청에는 창마다 정한 이름이 아니라 브라우저의 이름이 붙으므로, 손님 브라우저는 처음부터 휴대폰 이름으로 띄운다
-const browser = await chromium.launch(), guest = await chromium.launch({ args: [`--user-agent=${UA}`] }), problems: string[] = [], need = (ok: unknown, m: string) => { if (!ok) problems.push(m) }
-const open = async (width: number, lang: string, more = {}, by = browser) => { const p = await (await by.newContext({ viewport: { width, height: 844 }, serviceWorkers: 'block', ...more })).newPage(); await p.addInitScript((l: string) => { if (location.protocol !== 'about:') localStorage.setItem('lang', l) }, lang); p.setDefaultTimeout(8000); p.on('pageerror', (e: Error) => problems.push('JS 오류: ' + e.message)); return p }
+const browser = await chromium.launch(), guest = await chromium.launch({ args: [`--user-agent=${UA}`, '--disable-blink-features=AutomationControlled'] }), problems: string[] = [], need = (ok: unknown, m: string) => { if (!ok) problems.push(m) }
+const open = async (width: number, lang: string, more = {}, by = browser) => { const p = await (await by.newContext({ viewport: { width, height: 844 }, serviceWorkers: 'block', timezoneId: 'Asia/Ho_Chi_Minh', ...more })).newPage(); await p.addInitScript((l: string) => { if (location.protocol !== 'about:') localStorage.setItem('lang', l) }, lang); p.setDefaultTimeout(8000); p.on('pageerror', (e: Error) => problems.push('JS 오류: ' + e.message)); return p }
 const rows = async () => (await db.query('SELECT * FROM check_visits ORDER BY at')).rows
 const until = async (ok: (r: any[]) => boolean, m: string) => { for (let i = 0; i < 40; i++) { const r = await rows(); if (ok(r)) return r; await new Promise((z) => setTimeout(z, 150)) } problems.push(m + ' ' + JSON.stringify(await rows())); return rows() }
 try {
@@ -33,6 +33,7 @@ try {
 
   const put = (country: string, region: string, city: string, source: string, device: string, sec: number, ago: number, count: number, page = 'price') => db.query(`INSERT INTO check_visits (id,visitor,area,at,country,region,city,source,landing,pages,views,seconds,device,lang,via,os) SELECT gen_random_uuid(),gen_random_uuid(),'customer',now()-make_interval(hours=>$1),$2,$3,$4,$5,'home',$6,3,$7::int,$8,'vi',$10,$11 FROM generate_series(1,$9)`, [ago, country, region, city, source, { home: 10, [page]: sec - 10 }, sec, device, count, source === 'facebook' ? 'ad' : 'site', device === 'pc' ? 'windows' : 'ios'])
   await put('VN', 'SG', 'Ho Chi Minh City', 'facebook', 'phone', 130, 30, 14); await put('VN', 'HN', 'Hanoi', 'google', 'pc', 75, 55, 6, 'experts'); await put('KR', '41', 'Goyang-si', 'kakao', 'phone', 320, 80, 5, 'example'); await put('US', 'CA', 'San Jose', 'chotot.com', 'pc', 40, 100, 1)
+  await db.query(`INSERT INTO check_visits (id,visitor,area,at,country,region,city,source,landing,pages,views,seconds,device,lang,via,os) SELECT gen_random_uuid(),gen_random_uuid(),'customer',now()-interval '20 hours','SE','BD','Luleå','facebook','home','{"home":4}',1,4,'phone','vi','ad','android' FROM generate_series(1,3)`)
   const a = await open(1280, 'ko'); await a.goto(CARE + '/login'); await a.evaluate((pw: string) => fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'mobiro' }, body: JSON.stringify({ email: 'admin@demo.care', password: pw }) }), process.env.DEMO_PASSWORD || 'demo-pass-1')
   const state = await a.context().storageState()
   for (const [w, lang] of [[1280, 'ko'], [390, 'ko'], [320, 'vi'], [768, 'vi']] as const) {
@@ -48,6 +49,9 @@ try {
       await p.locator('.vtests input').check(); await p.waitForFunction(() => document.querySelectorAll('.vlist tbody tr').length === 2); await fits('tests'); await p.locator('.vlist tbody .link').last().click(); await p.waitForFunction(() => document.querySelectorAll('.vlist tbody tr').length === 1)
       await p.locator('.vtests input').uncheck(); await p.waitForFunction((n: number) => document.querySelectorAll('.vlist tbody tr').length === n, all)
     }
+    need(!(await p.locator('.vlist').innerText()).includes('Luleå'), `${w} 자동 접속이 기록에 섞임`); await p.locator('.asubs button').first().click(); await p.locator('.note .link').click(); await p.waitForFunction(() => document.querySelectorAll('.vlist tbody tr').length === 3); need(await p.locator('.vbots input').isChecked(), `${w} 자동 접속 의심이 골라지지 않음`); await fits('bots')
+    if (w === 768) { await p.locator('.vlist tbody .link').first().click(); await p.waitForFunction(() => document.querySelectorAll('.vlist tbody tr').length === 2) } // 마지막 폭에서 되돌린다
+    await p.locator('.vbots input').uncheck(); await p.locator('.vlist tbody tr').nth(3).waitFor()
     await p.locator('.kbar select').last().selectOption('expert'); await p.waitForTimeout(500); need((await p.locator('.vlist tbody tr').count()) === 1, '정비사 화면만 고르지 못함')
     await p.context().close()
   }

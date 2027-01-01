@@ -50,3 +50,8 @@ export const CITY_KO: Record<string, string> = {
   Seoul: '서울', Busan: '부산', Incheon: '인천', Daegu: '대구', Daejeon: '대전', Gwangju: '광주', Ulsan: '울산', Sejong: '세종', Suwon: '수원', Goyang: '고양', Yongin: '용인', Seongnam: '성남', Hwaseong: '화성', Bucheon: '부천', Ansan: '안산', Namyangju: '남양주', Anyang: '안양', Pyeongtaek: '평택', Siheung: '시흥', Paju: '파주', Gimpo: '김포', Uijeongbu: '의정부', Hanam: '하남', Gwangmyeong: '광명', Gunpo: '군포', Cheongju: '청주', Cheonan: '천안', Jeonju: '전주', Changwon: '창원', Gimhae: '김해', Pohang: '포항', Jeju: '제주', Chuncheon: '춘천', Wonju: '원주', Gangneung: '강릉',
 }
 export const cityKo = (s: string) => CITY_KO[s] ?? CITY_KO[s.replace(/-(si|gun|gu)$/i, '')] ?? s
+
+/** 페이스북, 아마존, 구글 등의 큰 서버 시설이 있고 사는 사람은 적은 도시. 링크를 검사하는 프로그램이 보통 브라우저 이름으로 들어온다 */
+export const SERVER_CITIES = ['US|Prineville', 'US|Forest City', 'US|Altoona', 'US|Los Lunas', 'US|Papillion', 'US|New Albany', 'US|Ashburn', 'US|Boardman', 'US|Council Bluffs', 'US|The Dalles', 'US|Moncks Corner', 'US|Lenoir', 'SE|Luleå', 'SE|Lulea', 'IE|Clonee', 'DK|Odense']
+/** 접속 주소에 붙은 이름이 서버 시설의 것인지 */
+export const isServerHost = (name: string) => /(^|\.)(fbsv\.net|tfbnw\.net|facebook\.com|amazonaws\.com|googleusercontent\.com|cloudapp\.(net|azure\.com)|linode(usercontent)?\.com|digitalocean\.com|ovh\.(net|ca|us)|your-server\.de|contaboserver\.net|vultr(usercontent)?\.com)$/i.test(name)
