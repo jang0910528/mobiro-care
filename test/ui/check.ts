@@ -233,7 +233,7 @@ try {
   await step('관리자: 입금 확인, 전문가 취소, 환불', async () => {
     const CARE = CHECK.replace('check.', '')
     const a = await open(1280, 860); await a.goto(CARE + '/admin/'); await mailLogin(a, 'admin@demo.care')
-    const code = /K-[A-Z0-9]{6,}/.exec(await c.locator('main').innerText())![0], mine = () => a.locator('tr', { hasText: code }).getByRole('button', { name: '상세', includeHidden: true })
+    const code = /\d{8}-\d{3,}/.exec(await c.locator('main').innerText())![0], mine = () => a.locator('tr', { hasText: code }).getByRole('button', { name: '상세', includeHidden: true })
     const dialog = a.locator('dialog, [role=dialog]').last()
     // 관리자도 열어 둔 창이 새 버전으로 저절로 한 번 바뀐다
     const updates = async (p: any) => { let n = 0; const count = (r: any) => { if (r.isNavigationRequest()) n++ }; await p.route('**/admin', (r: any) => r.request().isNavigationRequest() ? r.continue() : r.fulfill({ contentType: 'text/html', body: '<script src="/assets/new.js"></script>' })); await p.waitForTimeout(10_200); p.on('request', count); await p.evaluate(() => dispatchEvent(new Event('focus'))); await p.waitForTimeout(1500); p.off('request', count); await p.unroute('**/admin'); need(n === 1, `관리자가 새 버전으로 ${n}번 다시 열림`); await p.locator('.todo').first().waitFor() }

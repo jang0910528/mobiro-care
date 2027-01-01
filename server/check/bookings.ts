@@ -122,5 +122,13 @@ export async function refundFor(db: Db, b: Row, by: CheckActor, now = new Date()
   const refund = paid - base + refundAmount({ paid: base, paidAt: b.confirmed_at, slotStart: b.slot_start, dayBefore18, now, by, fee: b.cancel_fee })
   return { refund, fee: paid - refund }
 }
+/** 예약번호: 신청한 날짜(베트남)와 그날의 순번. 20270102-001. 예전 예약은 K로 시작하는 번호를 그대로 쓴다 */
+export async function nextCode(db: Db): Promise<string> {
+  const day = localDate(new Date(), CHECK_TZ).replaceAll('-', '')
+  // 한꺼번에 들어온 신청은 줄을 세운다. 저장되지 않은 신청은 번호를 쓰지 않는다
+  await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['check_code'])
+  const last = await one(`SELECT max(split_part(code,'-',2)::int) AS n FROM check_bookings WHERE code ~ $1`, [`^${day}-[0-9]+$`], db)
+  return `${day}-${String((last?.n ?? 0) + 1).padStart(3, '0')}`
+}
 /** 은행 이체 메모. 은행이 기호를 지우는 일이 있어 줄표 없이 쓴다 */
 export const memoOf = (b: Row): string => b.code.replaceAll('-', '')

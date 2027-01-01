@@ -2,9 +2,9 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { acceptBy, carTitle, CHECK_TZ, vietQr } from '../../shared/check.ts'
 import { alertAdmins } from '../alert.ts'
-import { code, fail, localDate, must, notify, one, pool, q, settings, track, tx, type Db } from '../core.ts'
+import { fail, localDate, must, notify, one, pool, q, settings, track, tx, type Db } from '../core.ts'
 import { day, idOf, money, need, regionFor, text, uuid } from '../http.ts'
-import { CHECK_ROW, checkEvents, checkSlots, lockCheck, memoOf, moneyOf, moveCheck, quote, refundFor, viewFor } from './bookings.ts'
+import { CHECK_ROW, checkEvents, checkSlots, lockCheck, memoOf, moneyOf, moveCheck, nextCode, quote, refundFor, viewFor } from './bookings.ts'
 import { consultsOf } from './consult.ts'
 import { afterOf } from './after.ts'
 import { LIVE_EXPERT } from './public.ts'
@@ -48,7 +48,7 @@ export default async function (app: FastifyInstance) {
       if (!slot?.free) return fail(409, 'slot_unavailable')
       const vehicle = { model_id: m.id, make: m.make, model: m.model, class: m.class, ev: m.ev, year: b.year ?? null, fuel: m.ev ? 'ev' : b.fuel ?? null, mileage: b.mileage ?? null }
       const row = {
-        code: code('K'), user_id: u.id, expert_id: e.id, vehicle, listing_url: b.listing_url || null, region_id: b.region_id, address: b.address, lat: b.lat ?? null, lng: b.lng ?? null, seller_name: b.seller_name, seller_phone: b.seller_phone,
+        code: await nextCode(db), user_id: u.id, expert_id: e.id, vehicle, listing_url: b.listing_url || null, region_id: b.region_id, address: b.address, lat: b.lat ?? null, lng: b.lng ?? null, seller_name: b.seller_name, seller_phone: b.seller_phone,
         mode: b.mode, contract: b.contract, notes: b.notes, slot_start: slot.start, slot_end: slot.end, price_inspection: p.inspection, price_regular: p.regular, price_contract: p.contract, travel_fee: p.travel, total: p.total,
         commission_rate: s.check_commission_rate, cancel_fee: s.check_cancel_fee, accept_by: acceptBy(new Date(), slot.start), idempotency_key: b.key, 
         // 전문가가 자기에게 신청한 것은 시험 예약이다. 매출, 통계, 평점에 넣지 않는다

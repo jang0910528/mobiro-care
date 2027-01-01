@@ -29,7 +29,7 @@ describe('CHECK 데이터', () => {
 })
 const { checkSlots, quote } = await import('../server/check/bookings.ts') // 시험 DB 설정 뒤에 불러온다
 const { runCheckJobs } = await import('../server/check/jobs.ts')
-const { localToUtc } = await import('../server/core.ts')
+const { localDate, localToUtc } = await import('../server/core.ts')
 
 const err = (r: any, status: number, code: string) => assert.deepEqual([r.status, r.json?.error], [status, code])
 
@@ -282,6 +282,16 @@ describe('예약 신청과 수락', () => {
     const again = await checkOrder(e.expertId, { time: '14:00' })
     const [a, b] = await Promise.all([c.post('/check/bookings', again), c.post('/check/bookings', again)])
     assert.deepEqual([a.status, b.status, a.json.id], [200, 200, b.json.id])
+  })
+  it('예약번호는 신청한 날짜와 그날의 순번이고, 한꺼번에 들어와도 겹치거나 건너뛰지 않는다', async () => {
+    const es = await Promise.all([1, 2, 3].map(async () => expert(await admin()))), c = await Promise.all(es.map(() => customer())), day = localDate(new Date(), 'Asia/Ho_Chi_Minh').replaceAll('-', '')
+    const last = async () => Number((await one(`SELECT coalesce(max(split_part(code,'-',2)::int),0) n FROM check_bookings WHERE code ~ $1`, [`^${day}-[0-9]+$`]))!.n), was = await last()
+    const ids = await Promise.all(es.map(async (e, i) => (await c[i]!.ok('POST', '/check/bookings', await checkOrder(e.expertId))).id)), no = (n: number) => `${day}-${String(n).padStart(3, '0')}`
+    const codes = (await q('SELECT code FROM check_bookings WHERE id=ANY($1) ORDER BY code', [ids])).map((r) => r.code); assert.deepEqual(codes, [1, 2, 3].map((i) => no(was + i)))
+    // 거절된 신청은 번호를 쓰지 않고, 천 건째부터는 네 자리가 된다
+    err(await c[0]!.post('/check/bookings', await checkOrder(es[0]!.expertId)), 409, 'slot_unavailable'); await q('UPDATE check_bookings SET code=$2 WHERE id=$1', [ids[0], `${day}-999`])
+    const more = (await c[0]!.ok('POST', '/check/bookings', await checkOrder(es[0]!.expertId, { time: '14:00' }))).id, b = (await c[0]!.ok('GET', `/check/bookings/${more}`)).booking; assert.equal(b.code, `${day}-1000`)
+    await q('UPDATE check_bookings SET code=$2 WHERE id=ANY($1)', [[ids[0]], 'K-MOVED1']); await q('UPDATE check_bookings SET code=$2 WHERE id=$1', [more, 'K-MOVED2'])
   })
   it('잘못된 신청을 거부한다', async () => {
     const e = await expert(await admin())
