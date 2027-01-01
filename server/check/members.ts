@@ -1,0 +1,51 @@
+// CHECK 회원과 최근 접속: 고객 앱 회원, 전문가로 가입만 하고 신청서를 내지 않은 사람. 접속 주소와 지역은 남기지 않는다
+import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { z } from 'zod'
+import { deviceOf, osOf } from '../../shared/visit.ts'
+import { audit, must, NOTICE_APP, one, pool, q, tx } from '../core.ts'
+import { idOf, isCheck, need } from '../http.ts'
+
+const A = ['admin', 'super_admin'] as const, KEEP = '400 days', REST = '30 minutes'
+/** 앱을 열면 한 줄을 남긴다. 쉬지 않고 이어 쓰는 동안은 같은 줄이다. 남기지 못해도 앱은 열린다 */
+export async function seen(req: FastifyRequest) {
+  const u = req.user, app = NOTICE_APP.parse((req.query as { app?: string }).app)
+  if (!u || u.role !== 'customer' || !isCheck(req) || (app !== 'customer' && app !== 'expert')) return
+  const ua = req.headers['user-agent'] ?? '', who = [u.id, app, deviceOf(ua), osOf(ua)]
+  await tx(async (db) => {
+    await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['access:' + u.id])
+    if (!(await db.query(`UPDATE check_access SET last_at=now() WHERE user_id=$1 AND app=$2 AND device=$3 AND os=$4 AND last_at>now()-interval '${REST}' RETURNING id`, who)).rowCount) await db.query('INSERT INTO check_access (user_id,app,device,os) VALUES ($1,$2,$3,$4)', who)
+  }).catch((e) => req.log.error(e))
+}
+export const purgeAccess = () => q(`DELETE FROM check_access WHERE at<now()-$1::interval`, [KEEP])
+
+const KINDS = {
+  customer: `(EXISTS (SELECT 1 FROM consents c WHERE c.user_id=u.id AND c.type='terms' AND c.granted) OR EXISTS (SELECT 1 FROM check_access a WHERE a.user_id=u.id AND a.app='customer') OR EXISTS (SELECT 1 FROM check_bookings b WHERE b.user_id=u.id))`,
+  unfinished: `EXISTS (SELECT 1 FROM consents c WHERE c.user_id=u.id AND c.type='pro_terms' AND c.granted) AND NOT EXISTS (SELECT 1 FROM check_experts e WHERE e.user_id=u.id)`,
+}
+const LIVE = `u.role='customer' AND u.status<>'deleted'`, LIMIT = 300
+const query = z.object({ kind: z.enum(['customer', 'unfinished']).default('customer'), q: z.string().max(80).default('') })
+const COLS = `u.id,u.name,coalesce(u.phone,u.contact_phone) AS phone,u.email,u.zalo_user_id IS NOT NULL AS zalo,u.status,u.lang,u.is_test,u.created_at,
+  greatest(u.last_active_at,(SELECT max(a.last_at) FROM check_access a WHERE a.user_id=u.id)) AS seen_at,
+  (SELECT count(*)::int FROM check_access a WHERE a.user_id=u.id AND a.at>now()-interval '30 days') AS opens,
+  (SELECT count(*)::int FROM check_bookings b WHERE b.user_id=u.id) AS bookings,(SELECT e.status FROM check_experts e WHERE e.user_id=u.id) AS expert,(${KINDS.unfinished}) AS unfinished`
+
+export default async function (app: FastifyInstance) {
+  app.get('/api/admin/check/members', async (req) => {
+    const u = need(req, ...A), x = query.parse(req.query), like = x.q ? `%${x.q.replace(/[%_\\]/g, '\\$&')}%` : null
+    const [rows, counts] = await Promise.all([
+      q(`SELECT ${COLS} FROM users u WHERE ${LIVE} AND ${KINDS[x.kind]} AND ($1::text IS NULL OR u.name ILIKE $1 OR u.phone ILIKE $1 OR u.contact_phone ILIKE $1 OR u.email ILIKE $1) ORDER BY seen_at DESC NULLS LAST,u.id LIMIT $2`, [like, LIMIT + 1]),
+      one(`SELECT count(*) FILTER (WHERE ${KINDS.customer})::int AS customer,count(*) FILTER (WHERE ${KINDS.unfinished})::int AS unfinished FROM users u WHERE ${LIVE}`),
+    ])
+    await audit(pool, u.id, 'pii.list_members', '', { kind: x.kind, q: x.q, rows: Math.min(rows.length, LIMIT) }, req.ip)
+    return { rows: rows.slice(0, LIMIT), more: rows.length > LIMIT, counts }
+  })
+  app.get('/api/admin/check/members/count', async (req) => {
+    need(req, ...A)
+    return one(`SELECT count(*)::int AS unfinished FROM users u WHERE ${LIVE} AND ${KINDS.unfinished}`)
+  })
+  app.get('/api/admin/check/members/:id', async (req) => {
+    const u = need(req, ...A), member = must(await one(`SELECT ${COLS} FROM users u WHERE u.id=$1 AND ${LIVE}`, [idOf(req)]))
+    await audit(pool, u.id, 'pii.read_member', member.id, {}, req.ip)
+    return { member, access: await q('SELECT id,app,at,device,os FROM check_access WHERE user_id=$1 ORDER BY at DESC,id DESC LIMIT 100', [member.id]) }
+  })
+}

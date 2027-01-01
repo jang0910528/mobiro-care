@@ -252,5 +252,8 @@ GET /api/admin/check/visits|기간의 방문 수, 인입경로, 나라·도시, 
 GET /api/admin/check/visits/list|방문 한 건씩(최신 300건)
 GET /api/admin/check/visits.csv|방문 기록 파일
 POST /api/admin/check/visits/mine|관리자 화면을 연 기기를 시험으로 적어 통계에서 뺀다
+GET /api/admin/check/members|고객 앱 회원 또는 전문가 신청서를 내지 않은 가입자. 최근 접속 순(최대 300명)
+GET /api/admin/check/members/count|전문가 신청서를 내지 않은 가입자 수
+GET /api/admin/check/members/:id|회원 한 사람과 최근 접속 이력 100건
 PUT /api/admin/check/visits/:id/real|자동 접속으로 잘못 본 손님을 되돌려 센다
 PUT /api/admin/check/visits/:id/test|그 방문을 한 기기를 통계에서 빼거나 다시 넣기

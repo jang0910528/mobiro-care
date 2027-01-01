@@ -22,7 +22,7 @@ let menu: string[] = []
 const pc = () => run('PC: 왼쪽 메뉴와 표, 옆에서 열리는 상세', async () => {
   const p = await open(1440); await p.goto(CHECK + '/admin/check'); await settle(p)
   need(!(await p.locator('.atabs').isVisible()), 'PC에 아래 탭이 보임'); need(await p.locator('aside .agroups').isVisible(), 'PC에 왼쪽 메뉴가 없음'); need(Number(await p.locator('aside .acount').innerText()) > 0, '할 일의 수가 없음')
-  menu = await p.locator('aside .gitems a').evaluateAll((x: any[]) => x.map((y) => y.getAttribute('href'))); need(menu.length === 31, `PC 메뉴가 31개가 아님: ${menu.length}`)
+  menu = await p.locator('aside .gitems a').evaluateAll((x: any[]) => x.map((y) => y.getAttribute('href'))); need(menu.length === 32, `PC 메뉴가 32개가 아님: ${menu.length}`)
   need(await p.locator('aside .group:not(.shut)').count() === 1 && await p.locator('aside .group:not(.shut) .gpart h2').count() === 6, '대분류가 하나만 펴지고 중분류가 여섯 개여야 함'); need(/모비로 체크/.test(await p.locator('.acrumb').innerText()), '제목 위에 위치가 없음'); await p.locator('.grid tbody tr').nth(2).click({ position: { x: 20, y: 20 } }); const s = p.locator('dialog.sheet'); await s.locator('.info').waitFor(); await check(p, 'pc-todo'); await p.keyboard.press('Escape'); await s.waitFor({ state: 'detached' })
   await p.goto(CHECK + '/admin/check/bookings'); await settle(p); need(await p.locator('.grid thead').evaluate((x: any) => x.offsetHeight > 20), 'PC에서 표 머리가 안 보임')
   await row(p).click({ position: { x: 20, y: 20 } }); await s.locator('.info').waitFor(); const at = await s.boundingBox(); need(at!.x > 700 && at!.height >= 899 && Math.round(at!.x + at!.width) === 1440, 'PC의 상세가 오른쪽에서 열리지 않음'); await check(p, 'pc-detail'); await p.context().close()
@@ -34,7 +34,7 @@ const phone = (w: number, lang: string) => run(`휴대폰 ${w} ${lang}: 아래 �
   for (const [i, u] of [[1, 'bookings'], [2, 'experts'], [3, 'payouts']] as const) { await tabs.nth(i).click(); await p.waitForURL(RegExp(`/check/${u}`)); await p.locator(`.atabs a.active[href$="/${u}"]`).waitFor(); await settle(p); await check(p, `m${w}-${u}`) }
   await tabs.nth(1).click(); await row(p).waitFor(); const card = await row(p).boundingBox(); need(card!.width <= w - 24 && card!.height > 120, '예약이 카드로 나오지 않음')
   await row(p).click({ position: { x: 20, y: 20 } }); await p.locator('dialog .info').waitFor(); await check(p, `m${w}-detail`); await p.keyboard.press('Escape'); await p.locator('dialog').waitFor({ state: 'detached' })
-  await tabs.nth(4).click(); await p.locator('.amenu').first().waitFor(); const all = await p.locator('.amenu a').evaluateAll((x: any[]) => x.map((y) => y.getAttribute('href'))); await check(p, `m${w}-menu`); need(all.length === 31, `전체 메뉴가 31개가 아님: ${all.length}`)
+  await tabs.nth(4).click(); await p.locator('.amenu').first().waitFor(); const all = await p.locator('.amenu a').evaluateAll((x: any[]) => x.map((y) => y.getAttribute('href'))); await check(p, `m${w}-menu`); need(all.length === 32, `전체 메뉴가 32개가 아님: ${all.length}`)
   need(await p.locator('.amenus:not([hidden])').count() === 1, '전체 메뉴에 대분류가 하나만 보여야 함'); await p.locator('.asubs button').nth(1).click(); await p.locator('.amenus:not([hidden]) a[href$="/shops"]').waitFor(); await check(p, `m${w}-menu2`)
   for (const u of all) { await p.goto(CHECK + u); await settle(p); await check(p, `m${w}${u.replace(/\W+/g, '_')}`) }
   if (w === 390) {

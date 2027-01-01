@@ -10,6 +10,7 @@ import { PayBox, Payouts } from './payouts.tsx'
 import { ALL_BRANDS, carTitle, CLASS_MARK } from '../../../shared/check.ts'
 import { BODIES } from '../../../shared/showroom.ts'
 import { Showrooms } from './showrooms.tsx'
+import { Members, Unfinished } from './members.tsx'
 import { Performance } from './performance.tsx'
 import { Visits } from './visits.tsx'
 import { ThisMonth } from './summary.tsx'
@@ -49,7 +50,7 @@ function Experts() {
   const { t, date } = useApp()
   const { id, setId, list, close } = useOpened()
   const q = useApi<Row[]>(`/admin/check/experts?${list}`)
-  return <><H title={t('cka.experts')} /><Filters ns="ss" statuses={['applied', 'reviewing', 'needs_info', 'approved', 'rejected', 'suspended']} />
+  return <><H title={t('cka.experts')} /><Filters ns="ss" statuses={['applied', 'reviewing', 'needs_info', 'approved', 'rejected', 'suspended']} /><Unfinished />
     <Load q={q} empty={<p>{t('empty.data')}</p>}>{(d: Row[]) => <Table><thead><tr>{['c.name', 'f.phone', 'f.status', 'cp.years', 'f.region', 'c.created_at'].map((k) => <th key={k}>{t(k)}</th>)}<th /></tr></thead><tbody>{d.map((e) => <tr key={e.id}><td>{e.name}{e.is_test && <small className="muted"> {t('test')}</small>}</td><td>{e.phone}</td><td><Status s={e.status} ns="ss" /></td><td className="n">{e.career_years}</td><td><span className="cut">{e.regions ?? '-'}</span></td><td>{date(e.created_at)}</td><td><button type="button" className="link" onClick={() => setId(e.id)}>{t('open_detail')}</button></td></tr>)}</tbody></Table>}</Load>
     {id && <Expert key={id} id={id} close={close} reload={q.reload} />}</>
 }
@@ -142,5 +143,5 @@ function CheckSettings() {
   ]} onSubmit={async ({ bin, bank, account, name, ...v }) => { await secure('PUT', '/admin/settings', { ...v, check_bank: bin || bank || account || name ? { bin, bank, account, name } : null }); toast(t('ok.saved')); q.reload() }} />{me!.role !== 'super_admin' && <p className="note">{t('set.super_only')}</p>}</div>}</Load><AiPanel /><Storage /></>
 }
 export function CheckAdmin() {
-  return <Routes><Route path="/" element={<Todo />} /><Route path="/bookings" element={<Bookings />} /><Route path="/experts" element={<Experts />} /><Route path="/payouts" element={<Payouts />} /><Route path="/reviews" element={<Reviews />} /><Route path="/checklist" element={<Checklists />} /><Route path="/prices" element={<Prices />} /><Route path="/consults" element={<ConsultAdmin />} /><Route path="/stats" element={<Stats detail={(id, close, reload) => <Booking key={id} id={id} close={close} reload={reload} />} />} /><Route path="/performance" element={<Performance />} /><Route path="/visits" element={<Visits />} /><Route path="/showrooms" element={<Showrooms />} /><Route path="/showrooms/model/:id" element={<ModelEdit />} /><Route path="/terms" element={<Terms />} /><Route path="/settings" element={<CheckSettings />} /><Route path="*" element={<Navigate to="/check" replace />} /></Routes>
+  return <Routes><Route path="/" element={<Todo />} /><Route path="/bookings" element={<Bookings />} /><Route path="/experts" element={<Experts />} /><Route path="/payouts" element={<Payouts />} /><Route path="/reviews" element={<Reviews />} /><Route path="/checklist" element={<Checklists />} /><Route path="/prices" element={<Prices />} /><Route path="/consults" element={<ConsultAdmin />} /><Route path="/stats" element={<Stats detail={(id, close, reload) => <Booking key={id} id={id} close={close} reload={reload} />} />} /><Route path="/performance" element={<Performance />} /><Route path="/members" element={<Members />} /><Route path="/visits" element={<Visits />} /><Route path="/showrooms" element={<Showrooms />} /><Route path="/showrooms/model/:id" element={<ModelEdit />} /><Route path="/terms" element={<Terms />} /><Route path="/settings" element={<CheckSettings />} /><Route path="*" element={<Navigate to="/check" replace />} /></Routes>
 }

@@ -34,3 +34,6 @@
 .vtree ul ul { margin: 8px 0 0 4px; padding-left: 12px; gap: 8px; border-left: 2px solid #dfe5f2; font-size: .9375rem } .vtree ul ul b { font-weight: 500 } .vway { display: block }
 .note:has(+ .ksum) { margin-bottom: 14px }
 .vshow { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px }
+
+/* 회원·최근 접속 */
+.mbnote { margin: 0 0 14px } .mbhist small { display: block }

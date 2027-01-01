@@ -7,6 +7,7 @@ import { forgetConsults } from './check/consult.ts'
 import { closeShares } from './check/share.ts'
 import { attach, dropFiles, filesOf, unlinkAll } from './files.ts'
 import { AppError, audit, cfg, checkPassword, digits, fail, hashPassword, hmac, must, one, pool, q, safeEq, sha, token, track, tx, type Db, type Row, NOTICE_HERE, NOTICE_APP, NOTICE_FOR } from './core.ts'
+import { seen } from './check/members.ts'
 import { agreePro, termsVersion } from './check/terms.ts'
 import { keepAlive } from './keep-alive.ts'
 import { mailOn, resetMail, sendMail } from './mail.ts'
@@ -257,6 +258,7 @@ export default async function (app: FastifyInstance) {
     // CHECK은 앱을 열 때마다 로그인 기간을 늘려 고객이 다시 인증하지 않게 한다. 하루에 한 번만 쓴다. 관리자는 늘리지 않는다
     if (req.user && isCheck(req) && !['admin', 'super_admin'].includes(req.user.role)
       && await one(`UPDATE sessions SET expires_at=now()+$2*interval '1 day' WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at<now()+($2-1)*interval '1 day' RETURNING 1`, [req.tokenHash, CHECK_DAYS])) sessionCookie(reply, req.cookies[COOKIE]!, CHECK_DAYS * 24)
+    await seen(req)
     return me(req)
   })
   app.patch('/api/me', async (req) => {
@@ -295,6 +297,7 @@ export default async function (app: FastifyInstance) {
       checkReports: await q('SELECT b.code,r.edition,r.at,r.content,r.private FROM check_reports r JOIN check_bookings b ON b.id=r.booking_id WHERE b.user_id=$1', [u.id]),
       checkReviews: await q('SELECT rating,keywords,body,created_at FROM check_reviews WHERE user_id=$1', [u.id]),
       reviews: await q('SELECT overall,body,created_at FROM reviews WHERE user_id=$1', [u.id]),
+      checkAccess: await q('SELECT app,at,device,os FROM check_access WHERE user_id=$1 ORDER BY id', [u.id]),
       inquiries: await q('SELECT ref_code,body,reply,created_at FROM inquiries WHERE user_id=$1', [u.id]),
     }
     await audit({ query: (s, p) => q(s, p).then((rows) => ({ rows, rowCount: rows.length })) }, u.id, 'pii.export_self', u.id, {}, req.ip)
@@ -317,6 +320,7 @@ export default async function (app: FastifyInstance) {
       await db.query('DELETE FROM notifications WHERE user_id=$1', [u.id])
       await db.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1', [u.id])
       await db.query('DELETE FROM push_subs WHERE user_id=$1', [u.id])
+      await db.query('DELETE FROM check_access WHERE user_id=$1', [u.id])
       await audit(db, u.id, 'user.delete_self', u.id, {}, req.ip)
       await closeShares(db, u.id)
       return forgetCustomer(db, u.id)

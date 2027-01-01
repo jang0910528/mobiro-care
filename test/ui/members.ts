@@ -1,0 +1,28 @@
+// 관리자의 회원·최근 접속: 고객이 앱을 열면 이력이 남고, 신청서를 내지 않은 가입자가 따로 보이는지. 데모 서버 필요: DATABASE_URL, DEMO_PASSWORD
+import { createRequire } from 'node:module'
+import { mkdirSync } from 'node:fs'
+import pg from 'pg'
+const { chromium } = createRequire(import.meta.url)('playwright')
+const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', OUT = process.env.SHOTS || 'test/ui/shots', PW = process.env.DEMO_PASSWORD || 'demo-pass-1'
+mkdirSync(OUT, { recursive: true })
+const db = new pg.Client(process.env.DATABASE_URL); await db.connect()
+const problems: string[] = [], need = (ok: unknown, m: string) => { if (!ok) problems.push(m) }, browser = await chromium.launch()
+const login = async (email: string, more = {}) => { const x = await browser.newContext({ serviceWorkers: 'block', ...more }), p = await x.newPage(); await p.goto(CHECK + '/admin'); need(await p.evaluate(([email, password]: string[]) => fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'mobiro' }, body: JSON.stringify({ email, password }) }).then((r) => r.ok), [email, PW]), email + ' 로그인 실패'); return { x, p } }
+try {
+  const { rows: [{ id }] } = await db.query(`INSERT INTO users (name,email,contact_phone,last_active_at) VALUES ('Thợ Chưa Nộp','chuanop@that.vn','+84909000111',now()-interval '1 day') RETURNING id`)
+  await db.query(`INSERT INTO consents (user_id,type,version,granted) VALUES ($1,'pro_terms','x',true)`, [id]); await db.query(`INSERT INTO check_access (user_id,at,last_at) VALUES ($1,now()-interval '1 day',now()-interval '1 day')`, [id])
+  const guest = await login('khach@demo.care', { userAgent: 'Mozilla/5.0 (Linux; Android 15; SM-S921) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36' }); await guest.p.goto(CHECK + '/'); await guest.p.waitForLoadState('networkidle'); await guest.x.close()
+  const { x } = await login('admin@demo.care'), state = await x.storageState()
+  for (const [w, lang] of [[1280, 'ko'], [390, 'ko'], [320, 'vi']] as const) {
+    const c = await browser.newContext({ viewport: { width: w, height: 844 }, serviceWorkers: 'block', storageState: state }), p = await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', (e: Error) => problems.push('JS 오류: ' + e.message)); await p.addInitScript((l: string) => localStorage.setItem('lang', l), lang)
+    const shot = async (k: string) => { const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); need(over <= 0, `${w} ${k} 넘침 ${over}`); need(!/\bmb\./.test(await p.locator('body').innerText()), `${w} ${k} 번역 없음`); await p.screenshot({ path: `${OUT}/mb-${w}-${k}.png` }) }
+    await p.goto(CHECK + '/admin/check/members'); const line = p.locator('.mblist tbody tr'); await line.first().waitFor(); await shot('list'); need(!(await p.locator('.mblist').innerText()).includes('Thợ Chưa Nộp'), `${w} 미완료 가입자가 고객에 섞임`)
+    if (lang === 'ko') need(/오늘/.test(await line.first().innerText()), `${w} 최근 접속이 없음`)
+    await line.first().locator('button').click(); await p.locator('.mbhist li').first().waitFor(); await p.waitForTimeout(300); await shot('one'); if (lang === 'ko') need(/고객 화면, 휴대폰, 안드로이드/.test(await p.locator('.mbhist').innerText()), `${w} 접속 이력 ` + await p.locator('.mbhist').innerText()); await p.keyboard.press('Escape'); await p.locator('dialog').waitFor({ state: 'detached' })
+    await p.goto(CHECK + '/admin/check/experts'); await p.locator('.mbnote a').click(); await p.waitForURL(/kind=unfinished/); await p.locator('.mblist tr', { hasText: 'Thợ Chưa Nộp' }).waitFor(); need(await line.count() === 1, `${w} 미완료 수 ${await line.count()}`); await shot('unfinished')
+    await line.first().locator('button').click(); await p.locator('.mbhist li').first().waitFor(); await p.waitForTimeout(300); await shot('unone'); await p.keyboard.press('Escape'); await p.locator('dialog').waitFor({ state: 'detached' })
+    await p.locator('input[type=search]').fill('없는 사람'); await p.keyboard.press('Enter'); await p.locator('.state').waitFor(); await c.close()
+  }
+} catch (e) { problems.push('중단: ' + (e as Error).message.slice(0, 600)) }
+await browser.close(); await db.end()
+console.log(problems.length ? `✖ 문제 ${problems.length}건\n${problems.join('\n')}` : '✔ 문제 없음'); process.exit(problems.length ? 1 : 0)

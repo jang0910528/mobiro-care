@@ -321,6 +321,14 @@
 | `PUT /api/admin/check/visits/:id/real` | 운영 관리자 | 자동 접속으로 잘못 본 손님을 되돌려 센다 |  |
 | `GET /api/admin/check/visits.csv` | 운영 관리자 | 방문 기록 파일 |  |
 
+## CHECK 회원·접속
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `GET /api/admin/check/members` | 운영 관리자 | 고객 앱 회원 또는 전문가 신청서를 내지 않은 가입자. 최근 접속 순(최대 300명) |  |
+| `GET /api/admin/check/members/count` | 운영 관리자 | 전문가 신청서를 내지 않은 가입자 수 |  |
+| `GET /api/admin/check/members/:id` | 운영 관리자 | 회원 한 사람과 최근 접속 이력 100건 |  |
+
 ## CHECK 통계
 
 | 메서드·경로 | 권한 | 설명 | 입력 |

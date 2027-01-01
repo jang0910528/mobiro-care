@@ -1,5 +1,5 @@
 // 관리자 메뉴의 분류. 대분류(모비로 체크, 정비예약, 공통) > 중분류 > 화면
-import { Banknote, CalendarCheck, CalendarDays, ChartColumn, ChartNoAxesColumn, ClipboardCheck, FileCheck, FileClock, Gauge, Gavel, Globe, HandCoins, Image, Languages, ListTodo, ListTree, Map as MapI, Megaphone, MessageSquare, MessagesSquare, Percent, Rotate3d, Settings, SlidersHorizontal, Star, Store, Tags, UserCheck, UserCog, Users, type LucideIcon } from 'lucide-react'
+import { Banknote, CalendarCheck, CalendarDays, ChartColumn, ChartNoAxesColumn, ClipboardCheck, Contact, FileCheck, FileClock, Gauge, Gavel, Globe, HandCoins, Image, Languages, ListTodo, ListTree, Map as MapI, Megaphone, MessageSquare, MessagesSquare, Percent, Rotate3d, Settings, SlidersHorizontal, Star, Store, Tags, UserCheck, UserCog, Users, type LucideIcon } from 'lucide-react'
 
 export type Item = readonly [string, LucideIcon, string]
 /** label이 없는 중분류는 이름 없이 맨 위에 둔다 */
@@ -9,7 +9,7 @@ export const GROUPS: Group[] = [
   { k: 'check', label: 'an.g_check', parts: [
     { items: [['/check', ListTodo, 'cka.todo']] },
     { label: 'an.p_web', items: [['/check/visits', Globe, 'vs.title']] },
-    { label: 'an.p_bookings', items: [['/check/bookings', CalendarCheck, 'cka.bookings'], ['/check/consults', MessagesSquare, 'csa.title'], ['/check/reviews', Star, 'ckq.reviews']] },
+    { label: 'an.p_bookings', items: [['/check/bookings', CalendarCheck, 'cka.bookings'], ['/check/members', Contact, 'mb.title'], ['/check/consults', MessagesSquare, 'csa.title'], ['/check/reviews', Star, 'ckq.reviews']] },
     { label: 'an.p_experts', items: [['/check/experts', UserCheck, 'cka.experts'], ['/check/performance', ChartNoAxesColumn, 'kp.title']] },
     { label: 'an.p_money', items: [['/check/stats', ChartColumn, 'ckst.title'], ['/check/payouts', HandCoins, 'cpo.title']] },
     { label: 'an.p_service', items: [['/check/checklist', ClipboardCheck, 'ckq.checklist'], ['/check/prices', Tags, 'cka.prices'], ['/check/showrooms', Rotate3d, 'sa.title']] },

@@ -17,7 +17,7 @@ const STEPS: [string, string][] = [
   ['maintenance_records', `booking_id IN (${B}) OR vehicle_id IN (${V})`], ['bookings', `id IN (${B})`],
   ['bid_revisions', `bid_id IN (SELECT id FROM bids WHERE shop_id IN (${S}) OR request_id IN (${R}))`], ['bids', `shop_id IN (${S}) OR request_id IN (${R})`], ['quote_requests', `user_id IN (${U})`],
   ['vehicles', `user_id IN (${U})`], ['products', `shop_id IN (${S})`], ['shop_members', `shop_id IN (${S}) OR user_id IN (${U})`], ['commission_policies', `shop_id IN (${S})`], ['shops', `id IN (${S})`],
-  ['inquiries', `user_id IN (${U})`], ['notifications', `user_id IN (${U})`], ['consents', `user_id IN (${U})`], ['push_subs', `user_id IN (${U})`], ['sessions', `user_id IN (${U})`], ['events', `is_test OR user_id IN (${U})`],
+  ['inquiries', `user_id IN (${U})`], ['notifications', `user_id IN (${U})`], ['consents', `user_id IN (${U})`], ['push_subs', `user_id IN (${U})`], ['check_access', `user_id IN (${U})`], ['sessions', `user_id IN (${U})`], ['events', `is_test OR user_id IN (${U})`],
   ['check_partners', `name IN ('Ngân hàng Demo (mẫu)','Bảo hiểm Demo (mẫu)') AND id NOT IN (SELECT partner_id FROM check_consults WHERE partner_id IS NOT NULL)`],
   ['banners', `title_vi='Ưu đãi thay dầu động cơ' AND body_vi='Banner mẫu'`], ['notices', `title_vi='Môi trường thử nghiệm'`],
 ]
