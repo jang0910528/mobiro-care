@@ -27,3 +27,7 @@
 .kfacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 8px 0 18px } .kfacts > div { background: #f4f6fb; border-radius: 12px; padding: 10px 12px } .kfacts dt { color: #5a6475; font-size: .8125rem } .kfacts dd { margin: 2px 0 0; font-weight: 600; color: #0b1b45 }
 .sheet .kchart { box-shadow: none; padding: 0; margin: 18px 0 } .klinks { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 16px }
 @media (min-width: 861px) { .kbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px } .kbar .kpick { margin: 0 } }
+
+/* 방문 현황 */
+.vrank ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px } .vrank li > div { display: flex; justify-content: space-between; gap: 12px } .vrank li span { min-width: 0; overflow-wrap: anywhere } .vrank li b { flex: none; color: #0b1b45 } .vrank li b small { display: inline-block; min-width: 36px; text-align: right; font-weight: 400; color: #5a6475 } .vrank .kline { margin: 6px 0 4px } .vrank li > small { font-size: .8125rem } .vrank > .link { margin-top: 10px }
+.note:has(+ .ksum) { margin-bottom: 14px }

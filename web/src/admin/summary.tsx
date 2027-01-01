@@ -21,11 +21,11 @@ export function useAsked(): [Asked, (o: Partial<Asked>) => void] {
   const ask = useSearchParams()[0], [f, set] = useState<Asked>({ ...(PERIODS[ask.get('period') ?? ''] ?? PERIODS.d30)(), test: ask.get('test') === '1' ? '1' : '0' })
   return [f, (o) => set((v) => ({ ...v, ...o }))]
 }
-/** 기간을 고르는 줄. 통계와 전문가 실적이 함께 쓴다 */
-export function PeriodBar({ f, put }: { f: Asked; put: (o: Partial<Asked>) => void }) {
+/** 기간을 고르는 줄. 통계, 전문가 실적, 방문 현황이 함께 쓴다. 방문 현황은 시험용 대신 다른 고르는 칸을 둔다 */
+export function PeriodBar({ f, put, children }: { f: Asked; put: (o: Partial<Asked>) => void; children?: ReactNode }) {
   const { t } = useApp()
   return <div className="kbar"><div className="kpick" role="group" aria-label={t('kp.period')}>{Object.entries(PERIODS).map(([k, of]) => { const p = of(); return <button key={k} type="button" className="chip" aria-pressed={p.from === f.from && p.to === f.to} onClick={() => put(p)}>{t(`ks.p_${k}`)}</button> })}</div>
-    <div className="filters"><input type="date" aria-label={t('ckst.from')} value={f.from} max={f.to} onChange={(e) => put({ from: e.target.value })} /><span aria-hidden>~</span><input type="date" aria-label={t('ckst.to')} value={f.to} min={f.from} onChange={(e) => put({ to: e.target.value })} /><label className="chip"><input type="checkbox" checked={f.test === '1'} onChange={(e) => put({ test: e.target.checked ? '1' : '0' })} />{t('cpo.test_only')}</label></div></div>
+    <div className="filters"><input type="date" aria-label={t('ckst.from')} value={f.from} max={f.to} onChange={(e) => put({ from: e.target.value })} /><span aria-hidden>~</span><input type="date" aria-label={t('ckst.to')} value={f.to} min={f.from} onChange={(e) => put({ to: e.target.value })} />{children ?? <label className="chip"><input type="checkbox" checked={f.test === '1'} onChange={(e) => put({ test: e.target.checked ? '1' : '0' })} />{t('cpo.test_only')}</label>}</div></div>
 }
 /** 시험용이라 빠진 예약이 있다는 알림 */
 export function Tests({ n, see }: { n: number; see: () => void }) { const { t } = useApp(); return n > 0 ? <p className="note warn">{t('ks.tests', { n })} <button type="button" className="link" onClick={see}>{t('cpo.test_only')}</button></p> : null }
@@ -50,9 +50,9 @@ export function ThisMonth() {
 }
 
 /** 한 축에 두 가지를 나란히 세운 막대. 막대를 가리키거나 누르면 위 줄에 그날의 값이 나온다 */
-export function Bars({ title, d, series, show }: { title: string; d: Row; series: { k: string; c: string }[]; show: (v: number) => string }) {
+export function Bars({ title, d, series, show, name }: { title: string; d: Row; series: { k: string; c: string }[]; show: (v: number) => string; name?: (r: Row) => string }) {
   const { t, date } = useApp(), [on, setOn] = useState<number | null>(null)
-  const at = (r: Row) => (d.unit === 'day' ? date(r.at) : `${r.at.slice(5)}/${r.at.slice(0, 4)}`), top = Math.max(1, ...d.rows.flatMap((r: Row) => series.map((s) => r[s.k]))), r = on == null ? d.total : d.rows[on]
+  const at = (r: Row) => (name ? name(r) : d.unit === 'day' ? date(r.at) : `${r.at.slice(5)}/${r.at.slice(0, 4)}`), top = Math.max(1, ...d.rows.flatMap((r: Row) => series.map((s) => r[s.k]))), r = on == null ? d.total : d.rows[on]
   return <div className="kchart"><h3>{title}</h3><div className="kread" aria-live="polite"><b>{on == null ? t('ks.whole') : at(r)}</b>{series.map((s) => <span key={s.k}><i style={{ '--c': s.c } as React.CSSProperties} aria-hidden />{t(`ks.c_${s.k}`)} {show(r[s.k])}</span>)}</div>
     <div className="kplot" aria-hidden onPointerLeave={() => setOn(null)}>{d.rows.map((x: Row, i: number) => <div key={x.at} className={on === i ? 'on' : ''} onPointerEnter={() => setOn(i)} onClick={() => setOn(i)}>{series.map((s) => <i key={s.k} style={{ '--c': s.c, height: x[s.k] > 0 ? `max(3px, ${(x[s.k] / top) * 100}%)` : 0 } as React.CSSProperties} />)}</div>)}</div>
     <div className="kaxis" aria-hidden><span>{at(d.rows[0])}</span>{d.rows.length > 1 && <span>{at(d.rows.at(-1))}</span>}</div></div>

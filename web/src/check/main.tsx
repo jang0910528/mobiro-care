@@ -20,6 +20,7 @@ import Reviews from './Reviews.tsx'
 import { Safe } from './Safe.tsx'
 import { tidyWorker } from './store.ts'
 import { dropTrip } from './trip.ts'
+import { useVisit } from './visit.ts'
 import { PcTop, usePc } from './Pc.tsx'
 // 3D 엔진은 무거워서 쇼룸을 열 때만 받는다
 const Showroom = lazy(() => import('./showroom/Showroom.tsx'))
@@ -59,6 +60,7 @@ function Own({ of, children }: { of: 'mine' | 'reports'; children: ReactNode }) 
 function Shell() {
   const { t, me } = useApp()
   usePush('customer')
+  useVisit('customer')
   const loc = useLocation()
   const joining = useMobiroLogin(), pc = usePc()
   useEffect(() => { scrollTo(0, 0) }, [loc.pathname])

@@ -308,6 +308,15 @@
 | `GET /api/admin/check/summary/jobs.csv` | 운영 관리자 | 전문가 지급 근거 CSV |  |
 | `GET /api/admin/check/summary.csv` | 운영 관리자 | 현황 CSV |  |
 
+## CHECK 방문 현황
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `POST /api/check/visit` | 공개 | 방문 한 번의 본 화면과 시간을 더한다. 누구인지와 접속 주소는 남기지 않고, 관리자와 로봇은 세지 않음 |  |
+| `GET /api/admin/check/visits` | 운영 관리자 | 기간의 방문 수, 인입경로, 나라·도시, 본 화면, 시간대, 기기 |  |
+| `GET /api/admin/check/visits/list` | 운영 관리자 | 방문 한 건씩(최신 300건) |  |
+| `GET /api/admin/check/visits.csv` | 운영 관리자 | 방문 기록 파일 |  |
+
 ## CHECK 통계
 
 | 메서드·경로 | 권한 | 설명 | 입력 |

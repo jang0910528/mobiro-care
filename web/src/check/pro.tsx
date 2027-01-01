@@ -1,3 +1,4 @@
+import { useVisit } from './visit.ts'
 import { FileText, Banknote, Bell, CalendarClock, CalendarDays, ChevronDown, ChevronRight, CircleX, ClipboardList, Globe, House, IdCard, Landmark, ListChecks, LogOut, MapPin, Monitor, Phone, RotateCcw, Search, ShieldCheck, type LucideIcon } from 'lucide-react'
 import { StrictMode, useEffect, useLayoutEffect, useRef, useState, type ReactNode, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -166,6 +167,7 @@ function useScroll() {
 function Shell() {
   const { t, me, expert } = useApp()
   usePush('expert')
+  useVisit('expert')
   const go = useNavigate(), [chose, setChose] = useState(false)
   const loc = useLocation(), pc = usePc()
   useScroll()

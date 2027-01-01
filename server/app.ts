@@ -30,6 +30,7 @@ import checkShareRoutes from './check/share.ts'
 import checkConsultRoutes from './check/consult.ts'
 import checkStatsRoutes from './check/stats.ts'
 import checkSummaryRoutes from './check/summary.ts'
+import checkVisitRoutes from './check/visits.ts'
 import check3dRoutes from './check/models3d.ts'
 import checkShowroomRoutes from './check/showrooms.ts'
 import checkTermsRoutes from './check/terms.ts'
@@ -82,11 +83,11 @@ export async function build(opts: { logger?: boolean; stream?: { write: (line: s
 
   // 무언가 바꾼 요청이 끝나면 새로 생긴 알림을 기기로 보낸다. 응답은 기다리지 않는다
   app.addHook('onSend', async (req, reply) => {
-    if (req.url.startsWith('/api/') && !['GET', 'HEAD'].includes(req.method) && reply.statusCode < 400) keepAlive(pushDue((e, m) => req.log.error(e, m)).catch((e) => req.log.error(e, 'push job failed')))
+    if (req.url.startsWith('/api/') && req.url !== '/api/check/visit' && !['GET', 'HEAD'].includes(req.method) && reply.statusCode < 400) keepAlive(pushDue((e, m) => req.log.error(e, m)).catch((e) => req.log.error(e, 'push job failed')))
   })
 
   app.get('/api/health', async () => ({ ok: !!(await one('SELECT 1')) }))
-  for (const r of [authRoutes, zaloRoutes, publicRoutes, customerRoutes, partnerRoutes, adminRoutes, operatorRoutes, fileRoutes, checkPublicRoutes, checkCustomerRoutes, checkExpertRoutes, checkInspectionRoutes, checkAfterRoutes, checkChecklistRoutes, checkAdminRoutes, checkPayoutRoutes, checkShareRoutes, checkStatsRoutes, checkSummaryRoutes, checkConsultRoutes, check3dRoutes, checkShowroomRoutes, checkTermsRoutes, pushRoutes]) await app.register(r)
+  for (const r of [authRoutes, zaloRoutes, publicRoutes, customerRoutes, partnerRoutes, adminRoutes, operatorRoutes, fileRoutes, checkPublicRoutes, checkCustomerRoutes, checkExpertRoutes, checkInspectionRoutes, checkAfterRoutes, checkChecklistRoutes, checkAdminRoutes, checkPayoutRoutes, checkShareRoutes, checkStatsRoutes, checkSummaryRoutes, checkVisitRoutes, checkConsultRoutes, check3dRoutes, checkShowroomRoutes, checkTermsRoutes, pushRoutes]) await app.register(r)
 
   const dist = resolve(import.meta.dirname, '../dist')
   if (existsSync(dist)) {
