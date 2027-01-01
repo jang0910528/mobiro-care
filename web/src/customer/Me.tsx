@@ -6,6 +6,7 @@ import { Btn, Form, Lang, LangRow, LegalText, useDraft, Load, Sheet, Status } fr
 import { Page } from '../shell.tsx'
 import { PhotoPick } from '../check/PhotoPick.tsx'
 import { leaveSafely } from '../check/store.ts'
+import { BOOKING_DOCS } from '../../../shared/check.ts'
 
 export function Me() {
   const { t, me, refresh, toast, service } = useApp()
@@ -46,6 +47,6 @@ export function Notices() {
 }
 /** pro는 전문가용 글 */
 export function Legal({ pro }: { pro?: boolean }) {
-  const { t, service } = useApp(), isDraft = useDraft()
-  return <Page title={t('legal')}><div className="pad prose">{service === 'check' ? [...(pro ? ['pro_terms', 'pro_privacy'] : ['terms', 'privacy']), 'marketing'].map((k, i) => <details className="legalbox" key={k} open={!i}><summary>{t('legal.' + k)}</summary><LegalText body={t(`ck.legal_${k}_body`)} draft={isDraft(k)} /></details>) : <><p className="note warn">{t('legal.draft')}</p>{['terms', 'privacy'].map((k) => <section key={k}><h2>{t('legal.' + k)}</h2><p className="pre">{t('legal.' + k + '_body')}</p></section>)}</>}</div></Page>
+  const { t, service } = useApp(), isDraft = useDraft(), booking = useSearchParams()[0].get('for') === 'booking'
+  return <Page title={t('legal')}><div className="pad prose">{service === 'check' ? [...(pro ? ['pro_terms', 'pro_privacy'] : ['terms', 'privacy', ...BOOKING_DOCS]), 'marketing'].map((k, i) => <details className="legalbox" key={k} open={booking ? k.startsWith('booking_') : !i}><summary>{t('legal.' + k)}</summary><LegalText body={t(`ck.legal_${k}_body`)} draft={isDraft(k)} /></details>) : <><p className="note warn">{t('legal.draft')}</p>{['terms', 'privacy'].map((k) => <section key={k}><h2>{t('legal.' + k)}</h2><p className="pre">{t('legal.' + k + '_body')}</p></section>)}</>}</div></Page>
 }

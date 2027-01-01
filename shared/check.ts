@@ -89,3 +89,5 @@ export const canBookToday = (now: Date) => {
 /** 상담 신청 동의 문구의 판. shared/i18n의 cs.terms_* 를 고치면 함께 바꾼다 */
 export const CONSULT_TERMS = '2026-12-draft'
 export const CONSULT_KINDS = ['loan', 'insurance'] as const
+/** 예약을 신청할 때 꼭 동의해야 하는 글 */
+export const BOOKING_DOCS = ['booking_share', 'booking_refund', 'booking_scope', 'booking_travel'] as const

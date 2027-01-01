@@ -127,7 +127,7 @@ export default async function (app: FastifyInstance) {
     const u = need(req, ...A)
     const b = must(await one(`${CHECK_ROW} WHERE b.id=$1`, [idOf(req)]))
     await audit(pool, u.id, 'pii.read_check_booking', b.id, {}, req.ip)
-    return { booking: viewFor(b, 'admin'), events: await checkEvents(b.id), money: await moneyOf(pool, b.id), pay: await payOf(pool, b.id), shares: await sharesOf(b.id), bank: await ourAccount(pool), ...await afterOf(b.id),
+    return { booking: viewFor(b, 'admin'), events: await checkEvents(b.id), money: await moneyOf(pool, b.id), pay: await payOf(pool, b.id), shares: await sharesOf(b.id), bank: await ourAccount(pool), ...await afterOf(b.id), agreed: await one('SELECT count(*)::int AS n, max(at) AS at FROM consents WHERE booking_id=$1 AND granted', [b.id]),
       ledger: await q('SELECT l.*, u.name AS actor, EXISTS (SELECT 1 FROM check_ledger r WHERE r.reverses_id=l.id) AS reversed FROM check_ledger l LEFT JOIN users u ON u.id=l.created_by WHERE booking_id=$1 ORDER BY l.id', [b.id]) }
   })
 

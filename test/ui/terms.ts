@@ -32,7 +32,7 @@ try {
   await tab('English').click(); need(/purpose/i.test(await a.locator('#tmbody').inputValue()), '영어 글이 없음')
   // 가입 화면과 약관 화면
   const c = await page(390); await c.goto(CHECK + '/me'); await c.locator('.sifirst .link').click(); await c.locator('.agree', { hasText: '새 이용약관 동의' }).waitFor(); await c.locator('.agree .see').first().click(); await c.locator('dialog .legal h3', { hasText: '1. 새 약관' }).waitFor(); need(!await c.locator('dialog .legal .note.warn').count(), '껐는데 초안 안내가 보임'); await c.screenshot({ path: OUT + '/terms-join-390.png' })
-  await c.goto(CHECK + '/legal'); await c.locator('.legalbox').first().waitFor(); need(await c.locator('.legalbox .note.warn').count() === 2, '다른 문서의 초안 안내가 없음')
+  await c.goto(CHECK + '/legal'); await c.locator('.legalbox').first().waitFor(); need(await c.locator('.legalbox .note.warn').count() === 6, '다른 문서의 초안 안내가 없음')
   await a.goto(CHECK + '/admin/translations'); await a.locator('input[type=search]').fill('legal_terms_body'); await a.waitForTimeout(200); need(!await a.locator('.grid tbody tr').count(), '번역 화면에 약관이 나옴')
   // 전문가용은 따로다: 고쳐도 고객 화면은 그대로이고, 신청서와 전문가의 약관 화면에 나온다
   await a.goto(CHECK + '/admin/check/terms'); const pro = a.locator('.tmgroup', { has: a.getByRole('heading', { name: '전문가용', exact: true }) }); await pro.getByRole('button', { name: '이용약관' }).click(); await a.getByRole('heading', { name: '전문가용 이용약관' }).waitFor(); await a.screenshot({ path: OUT + '/terms-pro-1360.png' })

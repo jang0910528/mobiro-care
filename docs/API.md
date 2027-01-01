@@ -191,7 +191,7 @@
 
 | 메서드·경로 | 권한 | 설명 | 입력 |
 |---|---|---|---|
-| `POST /api/check/bookings` | 로그인 | 검수 신청. 금액과 시간은 서버가 다시 확인 |  |
+| `POST /api/check/bookings` | 로그인 | 검수 신청. 금액과 시간은 서버가 다시 확인. 필수 동의 네 가지를 예약마다 남김 |  |
 | `GET /api/check/bookings` | 로그인 | 내 검수 예약 |  |
 | `GET /api/check/bookings/:id` | 로그인 | 예약 상세, 입금 안내(QR 문자열), 받은 금액 |  |
 | `POST /api/check/bookings/:id/transfer-reported` | 로그인 | 입금했다고 알림. 기한 만료 취소가 멈춤 |  |

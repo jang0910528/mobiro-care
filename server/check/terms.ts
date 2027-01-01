@@ -3,14 +3,15 @@ import { z } from 'zod'
 import en from '../../shared/i18n/en.json' with { type: 'json' }
 import ko from '../../shared/i18n/ko.json' with { type: 'json' }
 import vi from '../../shared/i18n/vi.json' with { type: 'json' }
+import { BOOKING_DOCS } from '../../shared/check.ts'
 import { LANGS, type Lang } from '../../shared/lang.ts'
 import { audit, cfg, fail, must, one, pool, q, tx, type Db } from '../core.ts'
 import { need, needElevated } from '../http.ts'
 
-/** pro_는 전문가용이다. 소식 받기는 사람마다 하나라서 고객과 전문가가 함께 쓴다 */
-export const DOCS = ['terms', 'privacy', 'pro_terms', 'pro_privacy', 'marketing'] as const
-const PRO = ['pro_terms', 'pro_privacy'] as const, PRO_FIRST = '2026-12-31-draft'
-const first = (doc: Doc) => (doc.startsWith('pro_') ? PRO_FIRST : cfg.termsVersion)
+/** pro_는 전문가용, booking_은 예약할 때 받는 동의다. 소식 받기는 사람마다 하나라서 고객과 전문가가 함께 쓴다 */
+export const DOCS = ['terms', 'privacy', ...BOOKING_DOCS, 'pro_terms', 'pro_privacy', 'marketing'] as const
+const PRO = ['pro_terms', 'pro_privacy'] as const, PRO_FIRST = '2026-12-31-draft', BOOKING_FIRST = '2027-01-01-draft'
+const first = (doc: Doc) => (doc.startsWith('pro_') ? PRO_FIRST : doc.startsWith('booking_') ? BOOKING_FIRST : cfg.termsVersion)
 type Doc = (typeof DOCS)[number]
 type Texts = Record<Lang, { agree: string; body: string }>
 type Now = { version: string; draft: boolean; texts: Texts; saved: boolean }
@@ -35,11 +36,15 @@ export async function agreePro(db: Db, user: string) {
   for (const doc of PRO) await db.query('INSERT INTO consents (user_id,type,version,granted) VALUES ($1,$2,$3,true)', [user, doc, await termsVersion(doc, true, db)])
 }
 export const agreedPro = async (user: string, db: Db = pool) => Number((await one(`SELECT count(DISTINCT type) n FROM consents WHERE user_id=$1 AND type=ANY($2) AND granted`, [user, PRO], db))!.n) === PRO.length
-/** 고친 글을 화면 문구로 바꿔 준다. final은 초안 안내를 뺀 문서다 */
+/** 예약할 때 꼭 받는 동의. 어느 예약에서 어떤 글에 동의했는지 남긴다 */
+export async function agreeBooking(db: Db, user: string, booking: string) {
+  for (const doc of BOOKING_DOCS) await db.query('INSERT INTO consents (user_id,type,version,granted,booking_id) VALUES ($1,$2,$3,true,$4)', [user, doc, await termsVersion(doc, true, db), booking])
+}
+/** 고친 글을 화면 문구로 바꿔 준다. 앱에 든 글과 같은 것은 보내지 않는다. final은 초안 안내를 뺀 문서다 */
 export async function termsForBoot() {
   const rows = await q('SELECT DISTINCT ON (doc) doc,draft,texts FROM check_terms ORDER BY doc,id DESC')
   return {
-    texts: rows.flatMap((r) => LANGS.flatMap((lang) => Object.entries(keys(r.doc)).map(([k, key]) => ({ key, lang, value: r.texts[lang][k] as string })))),
+    texts: rows.flatMap((r) => LANGS.flatMap((lang) => Object.entries(keys(r.doc)).map(([k, key]) => ({ key, lang, value: r.texts[lang][k] as string })))).filter((x) => x.value !== BASE[x.lang][x.key]),
     final: rows.filter((r) => !r.draft).map((r) => r.doc as string),
   }
 }

@@ -88,7 +88,7 @@ function Pay({ b, p, paid, reload }: { b: Row; p: Row; paid: number; reload: () 
   return <div className="payslip" id="pay"><div><h2>{t(b.transfer_reported_at ? 'ck.pay_checking' : 'ck.pay_title')}</h2><p className="muted">{b.transfer_reported_at ? t('ck.pay_checking_d') : <Left until={p.pay_by} />}</p>{paid > 0 && <p className="note warn">{t('ck.pay_short', { v: money(paid), left: money(p.amount) })}</p>}</div>
     <Copy label={t('ck.pay_amount')} value={String(p.amount)}><span className="amount">{!paid && b.price_regular ? <Cost price={p.amount} regular={p.amount + b.price_regular - b.price_inspection} /> : money(p.amount)}</span></Copy><Copy label={p.bank} value={p.account} /><div className="copyrow"><small>{t('ck.pay_name')}</small><b>{p.name}</b></div><Copy label={t('ck.pay_memo')} value={p.memo} />
     {img && <figure><img src={img} alt={t('ck.pay_qr')} /><figcaption className="small muted">{t('ck.pay_qr')}</figcaption></figure>}
-    {!b.transfer_reported_at && <Btn busy={busy} onClick={() => run(async () => { await api('POST', `/check/bookings/${b.id}/transfer-reported`); reload() })}>{t('ck.paid')}</Btn>}</div>
+    {!b.transfer_reported_at && <Btn busy={busy} onClick={() => run(async () => { await api('POST', `/check/bookings/${b.id}/transfer-reported`); reload() })}>{t('ck.paid')}</Btn>}<Link className="link" to="/legal?for=booking">{t('ck.agreed_docs')}</Link></div>
 }
 function Cancel({ b, account, onClose, done }: { b: Row; account: string; onClose: () => void; done: () => void }) {
   const { t, money } = useApp()

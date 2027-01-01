@@ -1,6 +1,7 @@
 // 모비로 체크의 약관, 개인정보, 소식 받기 동의 문구. 저장할 때마다 새 버전이 되고 앞의 글도 남는다
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { BOOKING_DOCS } from '../../../shared/check.ts'
 import { LANG_NAME, type Lang } from '../../../shared/lang.ts'
 import { api, ApiError, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, LegalText, Load, Sheet } from '../ui.tsx'
@@ -28,8 +29,8 @@ function Editor({ d, edit, set, saved }: { d: Row; edit?: Edit; set: (e?: Edit) 
   }
   return <>
     <form className="panel tmform" onSubmit={(e) => { e.preventDefault(); save() }}>
-      <div className="split"><h2>{t(d.doc === 'marketing' ? 'tm.g_both' : d.doc.startsWith('pro_') ? 'tm.g_pro' : 'tm.g_customer')} {t('legal.' + d.doc)}</h2><span className="muted">{label(d.version)}</span></div>
-      <p className="muted">{t(`tm.where_${d.doc}`)}</p>
+      <div className="split"><h2>{t(d.doc === 'marketing' ? 'tm.g_both' : d.doc.startsWith('pro_') ? 'tm.g_pro' : d.doc.startsWith('booking_') ? 'tm.g_booking' : 'tm.g_customer')} {t('legal.' + d.doc)}</h2><span className="muted">{label(d.version)}</span></div>
+      <p className="muted">{t(d.doc.startsWith('booking_') ? 'tm.where_booking' : `tm.where_${d.doc}`)}</p>
       <div className="satabs" role="tablist" aria-label={t('f.lang')}>{LS.map((l) => <button key={l} type="button" role="tab" aria-selected={l === lang} onClick={() => setLang(l)}>{LANG_NAME[l]}{changed.includes(l) && <i className="tmdot" aria-label={t('tm.edited')} />}</button>)}</div>
       <label className="field"><span>{t('tm.agree')}</span><input type="text" maxLength={120} readOnly={!own} value={cur.agree} onChange={(e) => text({ agree: e.target.value })} /><small>{t('tm.agree_how')}</small></label>
       <div className="field"><div className="split"><label htmlFor="tmbody">{t('tm.body')}</label><button type="button" className="link" onClick={() => setShow(true)}>{t('tm.preview')}</button></div>
@@ -39,7 +40,7 @@ function Editor({ d, edit, set, saved }: { d: Row; edit?: Edit; set: (e?: Edit) 
       {own ? <div className="tmact"><Btn type="submit" busy={busy} disabled={!dirty}>{t('save')}</Btn>{dirty && <button type="button" className="link" onClick={() => { setBad(''); set(undefined) }}>{t('tm.undo')}</button>}</div> : <p className="note">{t('set.super_only')}</p>}
     </form>
     <h2>{t('tm.history')}</h2><p className="muted tmhow">{t('tm.history_how')}</p>
-    <Table><thead><tr>{['tm.version', 'tm.at', 'tm.by', 'tm.agreed'].map((k) => <th key={k}>{t(k)}</th>)}<th /></tr></thead><tbody>{d.history.map((h: Row, i: number) => <tr key={h.version}><td>{label(h.version)}{i === 0 && <small className="muted"> {t('tm.now')}</small>}</td><td>{h.by ? date(h.created_at, { time: true }) : t('tm.first')}</td><td>{h.by ?? '-'}</td><td>{t('tm.people', { n: h.agreed })}</td><td><button type="button" className="link" onClick={async () => setOld({ ...h, texts: await api('GET', `/admin/check/terms/${d.doc}/${h.version}`) })}>{t('consent.see')}</button></td></tr>)}</tbody></Table>
+    <Table><thead><tr>{['tm.version', 'tm.at', 'tm.by', 'tm.agreed'].map((k) => <th key={k}>{t(k)}</th>)}<th /></tr></thead><tbody>{d.history.map((h: Row, i: number) => <tr key={h.version}><td>{label(h.version)}{i === 0 && <small className="muted"> {t('tm.now')}</small>}</td><td>{h.version.startsWith('check-') ? date(h.created_at, { time: true }) : t('tm.first')}</td><td>{h.by ?? '-'}</td><td>{t('tm.people', { n: h.agreed })}</td><td><button type="button" className="link" onClick={async () => setOld({ ...h, texts: await api('GET', `/admin/check/terms/${d.doc}/${h.version}`) })}>{t('consent.see')}</button></td></tr>)}</tbody></Table>
     {show && <Sheet title={t('tm.preview')} onClose={() => setShow(false)}><LegalText body={cur.body} draft={v.draft} /></Sheet>}
     {old && <Sheet title={`${t('legal.' + d.doc)}, ${label(old.version)}`} onClose={() => setOld(null)}><p><b>{old.texts[lang].agree}</b> <span className="muted">{LANG_NAME[lang]}</span></p><LegalText body={old.texts[lang].body} draft={old.draft} />{own && old.version !== d.version && <Btn onClick={() => { put({ texts: old.texts }); setOld(null); scrollTo(0, 0); toast(t('tm.loaded')) }}>{t('tm.load')}</Btn>}</Sheet>}
   </>
@@ -51,7 +52,7 @@ export function Terms() {
   useEffect(() => { if (!dirty) return; const f = (e: BeforeUnloadEvent) => e.preventDefault(); addEventListener('beforeunload', f); return () => removeEventListener('beforeunload', f) }, [dirty])
   return <><H title={t('tm.title')} /><p className="lead">{t('tm.lead')}</p><Load q={q}>{(all: Row[]) => {
     const d = all.find((x) => x.doc === sp.get('doc')) ?? all[0]
-    return <><div className="tmgroups">{([['tm.g_customer', ['terms', 'privacy']], ['tm.g_pro', ['pro_terms', 'pro_privacy']], ['tm.g_both', ['marketing']]] as const).map(([g, ks]) => <div key={g} className="tmgroup"><h2>{t(g)}</h2><div className="tmdocs">{all.filter((x) => (ks as readonly string[]).includes(x.doc)).map((x) => <button key={x.doc} type="button" aria-current={x === d} onClick={() => setSp({ doc: x.doc }, { replace: true })}><b>{t('legal.' + x.doc)}</b><small>{t(x.draft ? 'tm.is_draft' : 'tm.is_final')}{edits[x.doc] && !same(edits[x.doc]!, x) ? `, ${t('tm.edited')}` : ''}</small></button>)}</div></div>)}</div>
+    return <><div className="tmgroups">{([['tm.g_customer', ['terms', 'privacy']], ['tm.g_booking', BOOKING_DOCS], ['tm.g_pro', ['pro_terms', 'pro_privacy']], ['tm.g_both', ['marketing']]] as const).map(([g, ks]) => <div key={g} className="tmgroup"><h2>{t(g)}</h2><div className="tmdocs">{all.filter((x) => (ks as readonly string[]).includes(x.doc)).map((x) => <button key={x.doc} type="button" aria-current={x === d} onClick={() => setSp({ doc: x.doc }, { replace: true })}><b>{t('legal.' + x.doc)}</b><small>{t(x.draft ? 'tm.is_draft' : 'tm.is_final')}{edits[x.doc] && !same(edits[x.doc]!, x) ? `, ${t('tm.edited')}` : ''}</small></button>)}</div></div>)}</div>
       <Editor key={d.doc} d={d} edit={edits[d.doc]} set={(e) => setEdits((o) => ({ ...o, [d.doc]: e }))} saved={async () => q.reload()} /></>
   }}</Load></>
 }

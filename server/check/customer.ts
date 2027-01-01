@@ -8,6 +8,7 @@ import { CHECK_ROW, checkEvents, checkSlots, lockCheck, memoOf, moneyOf, moveChe
 import { consultsOf } from './consult.ts'
 import { afterOf } from './after.ts'
 import { LIVE_EXPERT } from './public.ts'
+import { agreeBooking } from './terms.ts'
 
 const order = z.object({
   key: z.string().min(8).max(64), expert_id: uuid, model_id: z.number().int(), 
@@ -17,6 +18,8 @@ const order = z.object({
   // 판매자 이름과 연락처는 이제 묻지 않는다. 화면을 새로 고치지 않은 앱이 보내는 값만 받는다
   seller_name: text(60).default(''), seller_phone: text(20).default(''), seller_agreed: z.literal(true), mode: z.enum(['accompany', 'proxy']), contract: z.boolean(),
   date: day, time: z.string().regex(/^\d\d:\d\d$/), notes: text(1000).default(''), expected_total: money,
+  /** 예약할 때의 필수 동의 네 가지에 모두 동의했다는 뜻 */
+  agree: z.literal(true).optional(),
 })
 
 /** 전에 적은 환불 계좌. 다시 적지 않게 채워 준다 */
@@ -27,6 +30,7 @@ export default async function (app: FastifyInstance) {
   app.post('/api/check/bookings', async (req) => {
     const u = need(req)
     const b = order.parse(req.body)
+    if (!b.agree) fail(400, 'booking_agree_required')
     const done = await tx(async (db) => {
       // 전문가 단위로 줄을 세워 같은 시간에 두 건이 들어가지 않게 한다
       await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['check:' + b.expert_id])
@@ -53,6 +57,7 @@ export default async function (app: FastifyInstance) {
       const cols = Object.keys(row)
       const { id } = must(await one(`INSERT INTO check_bookings (${cols.join(',')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(',')}) RETURNING id`, Object.values(row), db))
       await db.query(`INSERT INTO check_booking_events (booking_id,to_status,actor_id,actor_role) VALUES ($1,'requested',$2,'customer')`, [id, u.id])
+      await agreeBooking(db, u.id, id)
       await track(db, 'check_requested', u, id)
       await notify(db, e.user_id, 'check_pro_requested', { code: row.code }, `/pro/bookings/${id}`)
       await alertAdmins(db, 'check_admin_requested', { code: row.code, car: carTitle(vehicle) }, `/admin/check/bookings?id=${id}`)

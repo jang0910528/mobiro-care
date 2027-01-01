@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, describe, it } from 'node:test'
-import { admin, app, cfg, Client, customer, elevate, expertProfile, one, png, pool, q } from './helpers.ts'
+import { admin, app, cfg, checkOrder, Client, customer, elevate, expert, openCheck, expertProfile, one, png, pool, q } from './helpers.ts'
 after(async () => { await app.close(); await pool.end() })
 const boss = await admin(), staff = await admin('admin'), L = '/admin/check/terms', host = new URL(cfg.checkOrigin).host
 const docs = async (c = boss) => Object.fromEntries((await c.ok('GET', L)).map((d: any) => [d.doc, d]))
@@ -17,9 +17,11 @@ const join = async (h: string, marketing = true, as?: string) => {
 
 describe('약관과 동의 문구 고치기', () => {
   it('처음에는 기본 문구가 세 언어로 나온다. 운영자는 보기만 한다', async () => {
-    const d = await docs(staff); assert.deepEqual(Object.keys(d), ['terms', 'privacy', 'pro_terms', 'pro_privacy', 'marketing'])
+    const d = await docs(staff); assert.deepEqual(Object.keys(d), ['terms', 'privacy', 'booking_share', 'booking_refund', 'booking_scope', 'booking_travel', 'pro_terms', 'pro_privacy', 'marketing'])
     assert.notEqual(d.terms.texts.ko.body, d.pro_terms.texts.ko.body); assert.notEqual(d.privacy.texts.vi.body, d.pro_privacy.texts.vi.body)
-    for (const x of Object.values(d) as any[]) { assert.match(x.version, /-draft$/); assert.equal(x.draft, true); for (const l of ['vi', 'ko', 'en']) assert.ok(x.texts[l].body.length > 80 && x.texts[l].agree) }
+    for (const x of Object.values(d) as any[]) { if (['terms', 'privacy', 'marketing'].includes(x.doc)) { assert.equal(x.version, 'check-2'); assert.equal(x.history[1].version, cfg.termsVersion) } else assert.match(x.version, /-draft$/); assert.equal(x.draft, true); for (const l of ['vi', 'ko', 'en']) assert.ok(x.texts[l].body.length > 80 && x.texts[l].agree) }
+    // 앱에 든 글과 저장된 글이 같아 첫 화면에 겹쳐 보내지 않고, 바꾸기 전 글도 볼 수 있다
+    assert.ok(!(await boot()).translations.some((x: any) => /legal_|consent\.s_/.test(x.key))); assert.match((await staff.ok('GET', `${L}/terms/${cfg.termsVersion}`)).ko.body, /^1\. 목적과 서비스/); assert.match(d.terms.texts.ko.body, /^제1조 \(목적\)/)
     await elevate(staff); assert.equal((await put(staff, 'terms', cfg.termsVersion)).status, 403)
     assert.equal((await new Client().get(L)).status, 401)
     assert.equal((await put(boss, 'terms', cfg.termsVersion)).json.error, 'elevation_required'); await elevate(boss)
@@ -28,7 +30,7 @@ describe('약관과 동의 문구 고치기', () => {
     const was = (await docs()).terms, r = await put(boss, 'terms', was.version); assert.equal(r.status, 200, r.text)
     const now = (await docs()).terms; assert.notEqual(now.version, was.version); assert.deepEqual(now.texts, texts('A')); assert.equal(now.draft, false)
     assert.equal(await over('ck.legal_terms_body', 'ko'), texts('A').ko.body); assert.equal(await over('consent.s_terms', 'vi'), 'vi 동의 A'); assert.deepEqual((await boot()).check.final, ['terms'])
-    assert.equal(now.history.length, 2); assert.deepEqual(await boss.ok('GET', `${L}/terms/${was.version}`), was.texts)
+    assert.equal(now.history.length, 3); assert.deepEqual(await boss.ok('GET', `${L}/terms/${was.version}`), was.texts)
     assert.equal((await boss.get(`${L}/terms/check-99`)).status, 404)
     // Care 화면에는 섞이지 않는다
     assert.ok(!(await boot('care')).translations.some((x: any) => x.key === 'ck.legal_terms_body'))
@@ -43,13 +45,13 @@ describe('약관과 동의 문구 고치기', () => {
   })
   it('다른 사람이 먼저 고쳤으면 덮어쓰지 않는다. 동시에 저장해도 하나만 된다', async () => {
     const v = (await docs()).terms.version, r = await Promise.all([put(boss, 'terms', v, { texts: texts('B') }), put(boss, 'terms', v, { texts: texts('C') })])
-    assert.deepEqual(r.map((x) => x.status).sort(), [200, 409]); assert.equal(r.find((x) => x.status === 409)!.json.error, 'terms_changed'); assert.equal((await docs()).terms.history.length, 3)
+    assert.deepEqual(r.map((x) => x.status).sort(), [200, 409]); assert.equal(r.find((x) => x.status === 409)!.json.error, 'terms_changed'); assert.equal((await docs()).terms.history.length, 4)
   })
   it('가입한 사람의 동의에는 그때의 버전이 남고, 버전마다 동의한 사람을 센다', async () => {
-    const v = (await docs()).terms.version, a = await join(host); assert.deepEqual(a.versions, { terms: v, privacy: cfg.termsVersion, marketing: cfg.termsVersion })
+    const v = (await docs()).terms.version, a = await join(host); assert.deepEqual(a.versions, { terms: v, privacy: 'check-2', marketing: 'check-2' })
     await customer(); assert.equal((await one(`SELECT version FROM consents WHERE type='terms' ORDER BY id DESC LIMIT 1`))!.version, cfg.termsVersion) // Care 가입
     assert.equal((await docs()).terms.history[0].agreed, 1)
-    await put(boss, 'terms', v, { texts: texts('D') }); await put(boss, 'marketing', cfg.termsVersion); const d = await docs(); assert.equal(d.terms.history[0].agreed, 0); assert.equal(d.terms.history[1].agreed, 1)
+    await put(boss, 'terms', v, { texts: texts('D') }); await put(boss, 'marketing', 'check-2'); const d = await docs(); assert.equal(d.terms.history[0].agreed, 0); assert.equal(d.terms.history[1].agreed, 1)
     await a.c.call('PATCH', '/me', { marketing: false }, { host })
     const last = await one(`SELECT version,granted FROM consents WHERE type='marketing' ORDER BY id DESC LIMIT 1`); assert.deepEqual(last, { version: d.marketing.version, granted: false }); assert.equal((await docs()).marketing.history[0].agreed, 0)
   })
@@ -65,6 +67,16 @@ describe('약관과 동의 문구 고치기', () => {
     assert.deepEqual(await c.ok('GET', '/check/pro/agreed'), { agreed: false }); const r = await c.post('/check/pro/apply', body); assert.equal(r.status, 400); assert.equal(r.json.error, 'agree_required')
     await c.ok('POST', '/check/pro/apply', { ...body, agree: true }); assert.deepEqual(await c.ok('GET', '/check/pro/agreed'), { agreed: true })
     const mine = await q(`SELECT type,version FROM consents WHERE type LIKE 'pro%' AND user_id=(SELECT user_id FROM check_experts ORDER BY created_at DESC LIMIT 1) ORDER BY id`), d = await docs(); assert.deepEqual(mine, [{ type: 'pro_terms', version: d.pro_terms.version }, { type: 'pro_privacy', version: d.pro_privacy.version }])
+  })
+  it('예약하려면 네 가지에 동의해야 하고, 예약마다 그때의 글이 남는다', async () => {
+    await openCheck(); const e = await expert(boss), c = await customer(), order = await checkOrder(e.expertId), r = await c.post('/check/bookings', { ...order, agree: undefined })
+    assert.equal(r.status, 400); assert.equal(r.json.error, 'booking_agree_required'); assert.equal((await c.post('/check/bookings', { ...order, agree: false })).status, 400)
+    const { id } = await c.ok('POST', '/check/bookings', order), of = (b: string) => q('SELECT type,version,granted FROM consents WHERE booking_id=$1 ORDER BY id', [b]), types = ['booking_share', 'booking_refund', 'booking_scope', 'booking_travel']
+    assert.deepEqual(await of(id), types.map((type) => ({ type, version: '2027-01-01-draft', granted: true })))
+    await c.ok('POST', '/check/bookings', order); assert.equal((await of(id)).length, 4) // 같은 신청을 다시 보내도 한 번만 남는다
+    await put(boss, 'booking_refund', '2027-01-01-draft'); const next = await c.ok('POST', '/check/bookings', await checkOrder(e.expertId, { time: '14:00' }))
+    assert.deepEqual((await of(next.id)).map((x) => x.version), ['2027-01-01-draft', 'check-2', '2027-01-01-draft', '2027-01-01-draft']); assert.equal((await of(id))[1].version, '2027-01-01-draft')
+    assert.equal((await boss.ok('GET', `/admin/check/bookings/${id}`)).agreed.n, 4)
   })
   it('번역 화면으로는 약관을 고칠 수 없다', async () => {
     assert.equal((await boss.put('/admin/translations', { key: 'ck.legal_terms_body', lang: 'ko', value: '몰래' })).status, 400); assert.equal((await boss.put('/admin/translations', { key: 'consent.s_privacy', lang: 'ko', value: '몰래' })).status, 400)

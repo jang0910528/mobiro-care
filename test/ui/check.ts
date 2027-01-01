@@ -160,6 +160,12 @@ try {
     await c.locator('.dock .btn').click(); await c.locator('.slots [aria-pressed=true]').waitFor(); await c.locator('.dock .btn').click()
     await c.locator('.breakdown').waitFor(); await check(c, 'k7-confirm', true)
     await mailLogin(c, 'khach@demo.care')
+    // 필수 네 가지에 모두 동의해야 신청된다
+    const ag = c.locator('#book .agree'); await ag.waitFor(); need(await ag.locator('> div').count() === 4 && await ag.locator('b.must').count() === 4, '예약 동의가 네 가지가 아님')
+    for (const n of [0, 1, 2]) await ag.locator('> div input').nth(n).check()
+    await c.locator('.dock .btn').click(); await c.waitForTimeout(400); need(/\/book\//.test(c.url()), '출장비 동의 없이 신청됨')
+    for (const n of [0, 1, 2, 3]) { await ag.locator('.see').nth(n).click(); await c.locator('dialog .legal h3').nth(3).waitFor(); await c.keyboard.press('Escape'); await c.locator('dialog.sheet').waitFor({ state: 'detached' }) }
+    await ag.locator('> div input').nth(3).check(); need(await ag.locator('.all input').isChecked(), '모두 골랐는데 전체 동의가 꺼짐'); await ag.scrollIntoViewIfNeeded(); await check(c, 'k7-agree', true); await c.setViewportSize({ width: 320, height: 700 }); await check(c, 'k7-agree-320', true); await c.setViewportSize({ width: 390, height: 844 })
     await c.locator('.dock .btn').click(); await c.waitForURL(/bookings\/[0-9a-f-]{36}/); await c.getByText('전문가 응답 대기').first().waitFor(); await check(c, 'k8-requested', true)
     bookingPath = new URL(c.url()).pathname
   })

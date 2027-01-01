@@ -18,7 +18,7 @@ try {
   const c = await open('khach2@demo.care', '/guide', 390), { json: cat } = await call(c, 'GET', '/check/catalog'), vios = cat.models.find((m: any) => m.model === 'Vios').id
   const { json: { experts } } = await call(c, 'GET', `/check/experts?model=${vios}&region=5`), date = new Date(Date.now() + 7 * 3600e3 + 9 * 864e5)
   if (date.getUTCDay() === 0) date.setUTCDate(date.getUTCDate() + 1)
-  const r = await call(c, 'POST', '/check/bookings', { key: 'alert-' + Date.now(), expert_id: experts[0].id, model_id: vios, region_id: 5, address: '99 Nguyễn Thị Thập', seller_agreed: true, mode: 'accompany', contract: false, date: date.toISOString().slice(0, 10), time: '10:00', expected_total: experts[0].price })
+  const r = await call(c, 'POST', '/check/bookings', { key: 'alert-' + Date.now(), expert_id: experts[0].id, model_id: vios, region_id: 5, address: '99 Nguyễn Thị Thập', seller_agreed: true, mode: 'accompany', contract: false, date: date.toISOString().slice(0, 10), time: '10:00', expected_total: experts[0].price, agree: true })
   need(r.ok, '예약하지 못함 ' + JSON.stringify(r.json)); const { rows: [{ code }] } = await db.query('SELECT code FROM check_bookings WHERE id=$1', [r.json.id])
   const { rows: [e] } = await db.query('SELECT id FROM check_experts ORDER BY created_at LIMIT 1')
   await db.query(`INSERT INTO notifications (user_id,type,link) SELECT id,'check_admin_applied',$1 FROM users WHERE email='admin@demo.care'`, ['/admin/check/experts?id=' + e.id])

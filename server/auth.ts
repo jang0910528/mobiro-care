@@ -287,7 +287,7 @@ export default async function (app: FastifyInstance) {
     const u = need(req)
     const data = {
       profile: await one('SELECT name,phone,contact_phone,email,lang,country,marketing_consent,zalo_user_id,created_at FROM users WHERE id=$1', [u.id]),
-      consents: await q('SELECT type,version,granted,at FROM consents WHERE user_id=$1', [u.id]),
+      consents: await q('SELECT c.type,c.version,c.granted,c.at,b.code AS booking FROM consents c LEFT JOIN check_bookings b ON b.id=c.booking_id WHERE c.user_id=$1 ORDER BY c.id', [u.id]),
       vehicles: await q('SELECT * FROM vehicles WHERE user_id=$1 AND deleted_at IS NULL', [u.id]),
       quoteRequests: await q('SELECT code,items,symptom,notes,status,created_at FROM quote_requests WHERE user_id=$1', [u.id]),
       bookings: await q('SELECT code,title_ko,title_vi,status,slot_start,price_final,created_at FROM bookings WHERE user_id=$1', [u.id]),
