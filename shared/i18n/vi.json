@@ -2856,7 +2856,7 @@
  "vs.campaign": "Chiến dịch {v}",
  "vs.none": "Chưa có lượt truy cập trong thời gian này.",
  "vs.since": "Dữ liệu truy cập được ghi từ {at}. Không có dữ liệu trước đó.",
- "vs.how": "Một lượt truy cập kết thúc khi khách nghỉ quá 30 phút. Thời gian xem chỉ tính lúc màn hình đang mở và khách có thao tác.\nQuốc gia và khu vực được đoán từ địa chỉ mạng nên thành phố có thể không đúng. Khi dùng dữ liệu di động, hệ thống có thể hiện thành phố của nhà mạng.\nLiên kết bấm từ Zalo hoặc KakaoTalk sẽ hiện là truy cập trực tiếp nếu điện thoại không báo nguồn. Thêm ?utm_source=tên vào cuối liên kết để đếm chính xác theo tên đó.\nHệ thống không lưu danh tính, không tính lượt của quản trị viên đã đăng nhập và robot tìm kiếm. Dữ liệu được xóa sau 400 ngày.",
+ "vs.how": "Một lượt truy cập kết thúc khi khách nghỉ quá 30 phút. Thời gian xem chỉ tính lúc màn hình đang mở và khách có thao tác.\nQuốc gia và khu vực được đoán từ địa chỉ mạng nên thành phố có thể không đúng. Khi dùng dữ liệu di động, hệ thống có thể hiện thành phố của nhà mạng.\nLiên kết bấm từ Zalo hoặc KakaoTalk sẽ hiện là truy cập trực tiếp nếu điện thoại không báo nguồn. Thêm ?utm_source=tên vào cuối liên kết để đếm chính xác theo tên đó.\nHệ thống không lưu danh tính, không tính thiết bị mà quản trị viên đã mở màn hình này và robot tìm kiếm. Với thiết bị thử nghiệm khác, hãy bấm \"Loại thiết bị này\" trong từng lượt để loại cả lượt cũ lẫn lượt sau này. Dữ liệu được xóa sau 400 ngày.",
  "vs.d_phone": "Điện thoại",
  "vs.d_tablet": "Máy tính bảng",
  "vs.d_pc": "Máy tính",
@@ -2909,5 +2909,12 @@
  "vs.c_ct": "Cần Thơ",
  "vs.c_seoul": "Seoul",
  "vs.c_busan": "Busan",
- "vs.c_incheon": "Incheon"
+ "vs.c_incheon": "Incheon",
+ "vs.tests": "Xem lượt đã loại",
+ "vs.test": "Thử nghiệm",
+ "vs.test_do": "Loại thiết bị này",
+ "vs.test_undo": "Tính lại",
+ "vs.test_done": "Đã loại các lượt truy cập của thiết bị này khỏi thống kê.",
+ "vs.test_back": "Đã tính lại các lượt truy cập của thiết bị này.",
+ "vs.tests_none": "Không có lượt nào bị loại trong thời gian này."
 }

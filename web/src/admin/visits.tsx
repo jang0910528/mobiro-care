@@ -1,8 +1,8 @@
 // 방문 현황: 어느 나라와 지역에서, 어디를 거쳐, 언제 들어와 무엇을 얼마나 보았는지
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { LOCALE } from '../../../shared/lang.ts'
 import { AREAS, SOURCES, type Area } from '../../../shared/visit.ts'
-import { useApi, useApp, type Row } from '../lib.tsx'
+import { api, useApi, useApp, type Row } from '../lib.tsx'
 import { Load } from '../ui.tsx'
 import { Bars, BLUE, ORANGE, PeriodBar, useAsked } from './summary.tsx'
 import { H, Subs, Table } from './ui.tsx'
@@ -38,15 +38,20 @@ function Sum({ s }: { s: string }) {
         <Rank title={t('vs.by_device')} rows={d.devices} all={x.visits} name={(r) => w.device(r.device)} /></div></>}</> }}</Load>
 }
 function List({ s }: { s: string }) {
-  const { t, date } = useApp(), w = useWords(), q = useApi(`/admin/check/visits/list?${s}`)
+  const { t, date, toast } = useApp(), w = useWords(), [tests, setTests] = useState(false), [busy, setBusy] = useState(''), q = useApi(`/admin/check/visits/list?${s}${tests ? '&tests=1' : ''}`)
+  const mark = (id: string) => { setBusy(id); api('PUT', `/admin/check/visits/${id}/test`, { test: !tests }).then(() => { toast(t(tests ? 'vs.test_back' : 'vs.test_done')); q.reload() }, (e) => toast(t('err.' + e.code), true)).finally(() => setBusy('')) }
   return <><div className="split"><h2>{t('vs.v_list')}</h2><a className="link" href={`/api/admin/check/visits.csv?${s}`} download>{t('ks.save')}</a></div>
-    <Load q={q}>{(d) => d.rows.length ? <>{d.more && <p className="note">{t('ks.first', { n: d.rows.length })}</p>}<Table kind="vlist"><thead><tr>{['when', 'where', 'by_source', 'stay', 'by_page', 'by_device', 'lang', 'who'].map((k) => <th key={k}>{t(`vs.${k}`)}</th>)}</tr></thead>
-      <tbody>{d.rows.map((v: Row) => <tr key={v.id}><td>{date(v.at, { time: true })}</td><td>{w.place(v)}</td><td>{w.source(v.source)}{v.campaign && <small className="muted"> {t('vs.campaign', { v: v.campaign })}</small>}</td><td><b>{w.time(v.seconds)}</b></td><td className="wide">{[v.landing, ...Object.keys(v.pages).filter((p) => p !== v.landing)].map(w.page).join(', ')}</td><td>{w.device(v.device)}</td><td>{w.lang(v.lang)}</td><td>{t(v.back ? 'vs.again' : 'vs.new')}</td></tr>)}</tbody></Table></> : <p className="state">{t('vs.none')}</p>}</Load></>
+    <label className="chip vtests"><input type="checkbox" checked={tests} onChange={(e) => setTests(e.target.checked)} />{t('vs.tests')}</label>
+    <Load q={q}>{(d) => d.rows.length ? <>{d.more && <p className="note">{t('ks.first', { n: d.rows.length })}</p>}<Table kind="vlist"><thead><tr>{['when', 'where', 'by_source', 'stay', 'by_page', 'by_device', 'lang', 'who', 'test'].map((k) => <th key={k}>{t(`vs.${k}`)}</th>)}</tr></thead>
+      <tbody>{d.rows.map((v: Row) => <tr key={v.id}><td>{date(v.at, { time: true })}</td><td>{w.place(v)}</td><td>{w.source(v.source)}{v.campaign && <small className="muted"> {t('vs.campaign', { v: v.campaign })}</small>}</td><td><b>{w.time(v.seconds)}</b></td><td className="wide">{[v.landing, ...Object.keys(v.pages).filter((p) => p !== v.landing)].map(w.page).join(', ')}</td><td>{w.device(v.device)}</td><td>{w.lang(v.lang)}</td><td>{t(v.back ? 'vs.again' : 'vs.new')}</td><td><button type="button" className="link" disabled={busy === v.id} onClick={() => mark(v.id)}>{t(tests ? 'vs.test_undo' : 'vs.test_do')}</button></td></tr>)}</tbody></Table></> : <p className="state">{t(tests ? 'vs.tests_none' : 'vs.none')}</p>}</Load></>
 }
 export function Visits() {
   const { t } = useApp(), [f, put] = useAsked(), [area, setArea] = useState<Area>('customer'), [view, go] = useState<'sum' | 'list'>('sum'), s = new URLSearchParams({ from: f.from, to: f.to, area }).toString()
+  // 이 화면을 연 기기는 대표나 운영자의 것이므로 통계에서 먼저 뺀다
+  const [ready, setReady] = useState(false)
+  useEffect(() => { let v: string | null = null; try { v = localStorage.getItem('visitor') } catch { /* 저장을 막은 브라우저 */ } if (v) void api('POST', '/admin/check/visits/mine', { visitor: v }).catch(() => {}).finally(() => setReady(true)); else setReady(true) }, [])
   return <><H title={t('vs.title')} /><Subs label={t('ks.view')} now={view} go={go} list={[['sum', t('vs.v_sum')], ['list', t('vs.v_list')]]} />
     <PeriodBar f={f} put={put}><select aria-label={t('vs.area')} value={area} onChange={(e) => setArea(e.target.value as Area)}>{AREAS.map((a) => <option key={a} value={a}>{t(`vs.a_${a}`)}</option>)}</select></PeriodBar>
-    {!f.from || !f.to ? null : view === 'sum' ? <Sum key={s} s={s} /> : <List key={s} s={s} />}
+    {!ready || !f.from || !f.to ? null : view === 'sum' ? <Sum key={s} s={s} /> : <List key={s} s={s} />}
     <details className="khow"><summary>{t('ks.how_title')}</summary><p className="pre">{t('vs.how')}</p></details></>
 }

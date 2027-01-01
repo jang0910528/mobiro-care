@@ -315,6 +315,8 @@
 | `POST /api/check/visit` | 공개 | 방문 한 번의 본 화면과 시간을 더한다. 누구인지와 접속 주소는 남기지 않고, 관리자와 로봇은 세지 않음 |  |
 | `GET /api/admin/check/visits` | 운영 관리자 | 기간의 방문 수, 인입경로, 나라·도시, 본 화면, 시간대, 기기 |  |
 | `GET /api/admin/check/visits/list` | 운영 관리자 | 방문 한 건씩(최신 300건) |  |
+| `POST /api/admin/check/visits/mine` | 운영 관리자 | 관리자 화면을 연 기기를 시험으로 적어 통계에서 뺀다 | `{ visitor: uuid }` |
+| `PUT /api/admin/check/visits/:id/test` | 운영 관리자 | 그 방문을 한 기기를 통계에서 빼거나 다시 넣기 | `{ test: z.boolean() }` |
 | `GET /api/admin/check/visits.csv` | 운영 관리자 | 방문 기록 파일 |  |
 
 ## CHECK 통계

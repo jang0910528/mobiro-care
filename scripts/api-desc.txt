@@ -250,3 +250,5 @@ POST /api/check/visit|방문 한 번의 본 화면과 시간을 더한다. 누�
 GET /api/admin/check/visits|기간의 방문 수, 인입경로, 나라·도시, 본 화면, 시간대, 기기
 GET /api/admin/check/visits/list|방문 한 건씩(최신 300건)
 GET /api/admin/check/visits.csv|방문 기록 파일
+POST /api/admin/check/visits/mine|관리자 화면을 연 기기를 시험으로 적어 통계에서 뺀다
+PUT /api/admin/check/visits/:id/test|그 방문을 한 기기를 통계에서 빼거나 다시 넣기

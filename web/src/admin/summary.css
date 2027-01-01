@@ -31,3 +31,4 @@
 /* 방문 현황 */
 .vrank ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px } .vrank li > div { display: flex; justify-content: space-between; gap: 12px } .vrank li span { min-width: 0; overflow-wrap: anywhere } .vrank li b { flex: none; color: #0b1b45 } .vrank li b small { display: inline-block; min-width: 36px; text-align: right; font-weight: 400; color: #5a6475 } .vrank .kline { margin: 6px 0 4px } .vrank li > small { font-size: .8125rem } .vrank > .link { margin-top: 10px }
 .note:has(+ .ksum) { margin-bottom: 14px }
+.vtests { margin: 0 0 12px }

@@ -49,6 +49,20 @@ it('접속 주소와 회원은 남기지 않고, 관리자와 로봇은 세지 �
   // Vercel이 아닌 서버에서는 머리글의 나라를 믿지 않는다
   delete process.env.VERCEL; const x = visit(); await hit(x, HCM); assert.equal((await q('SELECT country FROM check_visits WHERE id=$1', [x.id]))[0].country, null)
 })
+it('시험한 기기의 방문은 지난 것과 앞으로의 것이 모두 빠지고, 되돌릴 수 있다', async () => {
+  const adm = await admin(), n = async () => (await adm.ok('GET', `/admin/check/visits?${range}`)).total.visits, was = await n()
+  const list = async (t = '') => (await adm.ok('GET', `/admin/check/visits/list?${range}${t}`)).rows.map((r: any) => r.id)
+  const a = visit(), b = visit(); await hit(a); await hit(b); assert.equal(await n(), was + 2)
+  await adm.ok('PUT', `/admin/check/visits/${a.id}/test`, { test: true }); await hit(visit({ visitor: a.visitor })); assert.equal(await n(), was + 1)
+  assert.ok(!(await list()).includes(a.id)); assert.ok((await list('&tests=1')).includes(a.id)); assert.ok(!(await adm.get(`/admin/check/visits.csv?${range}`)).text.includes(a.id))
+  await adm.ok('PUT', `/admin/check/visits/${a.id}/test`, { test: false }); assert.equal(await n(), was + 3)
+  // 관리자 화면을 연 기기, 관리자로 로그인한 채 연 손님 화면, 시험 링크
+  await adm.ok('POST', '/admin/check/visits/mine', { visitor: a.visitor }); assert.equal(await n(), was + 1)
+  await hit(visit({ visitor: b.visitor }), {}, adm); assert.equal(await n(), was)
+  const c = visit({ from: { utm: 'test' } }); await hit(c); await hit(visit({ visitor: c.visitor })); assert.equal(await n(), was)
+  const u = await customer(); assert.equal((await u.call('PUT', `/admin/check/visits/${a.id}/test`, { test: false })).status, 403); assert.equal((await u.call('POST', '/admin/check/visits/mine', { visitor: a.visitor })).status, 403)
+  assert.equal((await adm.call('PUT', `/admin/check/visits/${crypto.randomUUID()}/test`, { test: true })).status, 404)
+})
 it('잘못된 값과 남의 방문은 받지 않고, 지나치게 많으면 더 적지 않는다', async () => {
   for (const b of [{}, visit({ pages: { '/secret': 1 } }), visit({ area: 'admin' }), visit({ pages: { home: -5 } }), visit({ id: 'x' })]) assert.equal((await hit(b)).status, 400)
   const v = visit({ pages: { home: 5 } }); await hit(v); await hit({ ...v, visitor: crypto.randomUUID(), pages: { home: 500 } })

@@ -27,6 +27,10 @@ try {
   // 로봇과 관리자 화면은 세지 않는다
   const n = (await rows()).length, bot = await open(390, 'vi'); await bot.goto(CHECK + '/'); await bot.waitForTimeout(1500); await bot.goto(CHECK + '/admin'); await bot.waitForTimeout(1000); need((await rows()).length === n, '로봇이나 관리자 화면을 셈')
 
+  // 손님 화면을 열어 본 기기에서 관리자 화면을 열면 그 기기의 방문이 빠진다
+  const own = await open(1280, 'ko', {}, guest); await own.goto(CHECK + '/'); await until((r) => r.length === n + 1, '대표의 방문 기록이 없음'); await own.evaluate((pw: string) => fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'mobiro' }, body: JSON.stringify({ email: 'admin@demo.care', password: pw }) }), process.env.DEMO_PASSWORD || 'demo-pass-1')
+  await own.goto(CHECK + '/admin/check/visits'); await own.locator('.vrank').first().waitFor(); need((await own.locator('.kbig').first().innerText()) === '2회', '대표 기기의 방문이 빠지지 않음 ' + await own.locator('.kbig').first().innerText()); await own.context().close()
+
   const put = (country: string, region: string, city: string, source: string, device: string, sec: number, ago: number, count: number, page = 'price') => db.query(`INSERT INTO check_visits (id,visitor,area,at,country,region,city,source,landing,pages,views,seconds,device,lang) SELECT gen_random_uuid(),gen_random_uuid(),'customer',now()-make_interval(hours=>$1),$2,$3,$4,$5,'home',$6,3,$7::int,$8,'vi' FROM generate_series(1,$9)`, [ago, country, region, city, source, { home: 10, [page]: sec - 10 }, sec, device, count])
   await put('VN', 'SG', 'Ho Chi Minh City', 'facebook', 'phone', 130, 30, 14); await put('VN', 'HN', 'Hanoi', 'google', 'pc', 75, 55, 6, 'experts'); await put('KR', '11', 'Seoul', 'kakao', 'phone', 320, 80, 5, 'example'); await put('US', 'CA', 'San Jose', 'chotot.com', 'pc', 40, 100, 1)
   const a = await open(1280, 'ko'); await a.goto(CARE + '/login'); await a.evaluate((pw: string) => fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'mobiro' }, body: JSON.stringify({ email: 'admin@demo.care', password: pw }) }), process.env.DEMO_PASSWORD || 'demo-pass-1')
@@ -38,6 +42,11 @@ try {
     if (lang === 'ko') for (const s of ['페이스북', '카카오톡', '대한민국', '호찌민', '서울', 'chotot.com', '평균 2분 10초', '알 수 없음']) need(t.includes(s), `${w} 요약에 ${s} 없음`)
     await p.locator('.asubs button').nth(1).click(); await p.locator('.vlist tbody tr').first().waitFor(); await fits('list')
     if (lang === 'ko') { const l = await p.locator('.vlist').innerText(); for (const s of ['베트남, 호찌민', '2분 10초', '캠페인 open', '다시 옴']) need(l.includes(s), `${w} 기록에 ${s} 없음`) }
+    if (w === 1280) {
+      const count = () => p.locator('.vlist tbody tr').count(), all = await count(); await p.locator('.vlist tbody .link').nth(4).click(); await p.waitForFunction((n: number) => document.querySelectorAll('.vlist tbody tr').length === n - 1, all)
+      await p.locator('.vtests input').check(); await p.waitForFunction(() => document.querySelectorAll('.vlist tbody tr').length === 2); await fits('tests'); await p.locator('.vlist tbody .link').last().click(); await p.waitForFunction(() => document.querySelectorAll('.vlist tbody tr').length === 1)
+      await p.locator('.vtests input').uncheck(); await p.waitForFunction((n: number) => document.querySelectorAll('.vlist tbody tr').length === n, all)
+    }
     await p.locator('.kbar select').last().selectOption('expert'); await p.waitForTimeout(500); need((await p.locator('.vlist tbody tr').count()) === 1, '정비사 화면만 고르지 못함')
     await p.context().close()
   }
