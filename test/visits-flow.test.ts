@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, it } from 'node:test'
 import { admin, app, Client, customer, pool, q, tomorrow } from './helpers.ts'
-import { deviceOf, pageOf, sourceOf } from '../shared/visit.ts'
+import { cityKo, deviceOf, KINDS, osOf, PAGES, pageOf, SECTIONS, SOURCES, sourceOf, viaOf } from '../shared/visit.ts'
 import { isBot, purgeVisits } from '../server/check/visits.ts'
 
 after(async () => { delete process.env.VERCEL; await app.close(); await pool.end() })
@@ -17,6 +17,13 @@ it('들어온 곳을 가른다', () => {
   assert.deepEqual(['l.facebook.com', 'www.google.com.vn', 'com.zing.zalo', 'm.search.naver.com', 'mobiro.co', 'www.mobiro.co', 'care.mobiro.co', 'mail.google.com', 'www.chotot.com', 't.me', 'l.instagram.com'].map((ref) => s({ ref })), ['facebook', 'google', 'zalo', 'naver', 'mobiro', 'mobiro', 'care', 'email', 'chotot.com', 'telegram', 'instagram'])
   assert.deepEqual([s({}, PHONE + ' Zalo iOS/500'), s({}, PHONE + ' KAKAOTALK 11'), s({}, PHONE + ' [FBAN/FBIOS]'), s({ app: true }), s({})], ['zalo', 'kakao', 'facebook', 'app', 'direct'])
 })
+it('세부 인입경로, 운영체제, 묶음을 가른다', () => {
+  assert.equal(sourceOf({ utm: 'pwa', app: true }, PHONE), 'app')
+  assert.deepEqual([{ utm: 'zalo' }, { click: 'facebook' as const, ref: 'l.facebook.com' }, { ref: 'www.google.com' }, { utm: 'pwa' }, {}].map((f) => viaOf(f, PHONE)), ['link', 'ad', 'site', null, null]); assert.equal(viaOf({}, PHONE + ' Zalo iOS/500'), 'inapp')
+  assert.deepEqual([PHONE, PC, 'Mozilla/5.0 (Linux; Android 15; SM-S921) Mobile', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'x'].map(osOf), ['ios', 'windows', 'android', 'mac', 'other'])
+  assert.deepEqual(['Goyang-si', 'Seoul', 'Ho Chi Minh City', 'San Jose'].map(cityKo), ['고양', '서울', '호찌민', 'San Jose'])
+  for (const x of SOURCES) assert.ok(KINDS[x], x); for (const x of PAGES) assert.ok(SECTIONS[x], x)
+})
 it('주소의 번호와 열쇠는 화면 이름에 남지 않는다', () => {
   assert.deepEqual([['customer', '/'], ['customer', '/experts'], ['customer', '/experts/abc'], ['customer', '/bookings/1/report'], ['customer', '/s/secret'], ['customer', '/price'], ['customer', '/nowhere'], ['expert', '/'], ['expert', '/inspect/1/2'], ['expert', '/legal']].map(([a, p]) => pageOf(a as any, p)),
     ['home', 'experts', 'expert', 'booking', 'shared', 'price', 'other', 'pro_home', 'pro_inspect', 'legal'])
@@ -29,13 +36,15 @@ it('나라, 지역, 인입경로, 본 화면과 시간을 남기고 통계에 �
   for (const r of [await hit(a, HCM), await hit({ ...a, views: 1, pages: { home: 20, price: 40 } }, HCM), await hit({ ...a, views: 0, pages: { price: 10 } }, HCM), await hit(b, { ...SEOUL, 'user-agent': PC }), await hit(visit({ visitor: b.visitor }), { ...SEOUL, 'user-agent': PC })]) assert.equal(r.status, 200)
   const d = await adm.ok('GET', `/admin/check/visits?${range}`)
   assert.deepEqual([d.total.visits, d.total.visitors, d.total.fresh, d.total.back, d.total.seconds], [3, 2, 2, 0, 23])
-  assert.deepEqual(d.sources.map((r: any) => [r.source, r.visits, r.seconds]), [['direct', 2, 0], ['facebook', 1, 70]])
-  assert.deepEqual(d.countries.map((r: any) => [r.country, r.visits]), [['KR', 2], ['VN', 1]])
-  assert.deepEqual(d.places.map((r: any) => [r.country, r.region, r.city]), [['KR', '11', 'Seoul'], ['VN', 'SG', 'Ho Chi Minh City']])
-  assert.equal(d.pages.find((r: any) => r.page === 'price').visits, 2); assert.equal(d.hours.reduce((n: number, r: any) => n + r.visits, 0), 3); assert.equal(d.rows[0].visits, 3)
+  const flat = (g: any[]): any[] => g.map((x) => [x.key, x.visits, x.visitors, ...(x.items.length ? [flat(x.items)] : [])])
+  assert.deepEqual(flat(d.sources), [['direct', 2, 1, [['direct', 2, 1, [[null, 2, 1]]]]], ['sns', 1, 1, [['facebook', 1, 1, [['site|Tết', 1, 1]]]]]]); assert.equal(d.sources[1].seconds, 70)
+  // 나라 아래에 도시가 들어간다
+  assert.deepEqual(flat(d.places), [['KR', 2, 1, [['Seoul', 2, 1]]], ['VN', 1, 1, [['Ho Chi Minh City', 1, 1]]]])
+  assert.deepEqual(flat(d.devices), [['pc', 2, 1, [['windows', 2, 1]]], ['phone', 1, 1, [['ios', 1, 1]]]]); assert.deepEqual(flat(d.langs).map((x) => x[0]).sort(), ['ko', 'vi'])
+  const look = d.pages.find((r: any) => r.key === 'look'); assert.deepEqual([look.visits, look.items.find((r: any) => r.key === 'price').visits], [3, 2]); assert.equal(d.hours.reduce((n: number, r: any) => n + r.visits, 0), 3); assert.equal(d.rows[0].visits, 3)
   const { rows } = await adm.ok('GET', `/admin/check/visits/list?${range}`), v = rows.find((r: any) => r.id === a.id)
   assert.deepEqual([v.seconds, v.views, v.pages, v.campaign, v.device, v.lang, v.back], [70, 2, { home: 20, price: 50 }, 'Tết', 'phone', 'vi', false]); assert.equal(rows[0].back, true)
-  const file = await adm.get(`/admin/check/visits.csv?${range}`); assert.match(file.text, /facebook,Tết,home/); assert.match(file.text, /Ho Chi Minh City/)
+  const file = await adm.get(`/admin/check/visits.csv?${range}`); assert.match(file.text, /sns,facebook,site,l\.facebook\.com,,Tết,home/); assert.match(file.text, /Ho Chi Minh City/)
   assert.equal((await adm.ok('GET', `/admin/check/visits?${range}&area=expert`)).total.visits, 0)
   // 예전에 왔던 사람은 다시 온 사람으로 센다
   await q(`INSERT INTO check_visits (id,visitor,area,at,source,landing,device,lang) VALUES (gen_random_uuid(),$1,'customer',now()-interval '3 days','direct','home','pc','ko')`, [b.visitor])
