@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { Btn, Load } from '../ui.tsx'
+import { MakePick } from './MakePick.tsx'
 import { MakeLogo } from './Brand.tsx'
 import { Review } from './Experts.tsx'
 
@@ -25,6 +26,6 @@ export default function Reviews() {
   const put = (k: string, v: string) => setSp((p) => { if (v) p.set(k, v); else p.delete(k); return p }, { replace: true })
   const q = useApi(`/check/reviews?${new URLSearchParams({ ...(stars && { stars }), ...(make && { make }) })}`), makes: string[] = q.data?.makes ?? []
   return <Page title={t('cv.home')}><p className="muted rwhy">{t('cv.home_d')}</p>{(makes.length > 0 || on) && <div className="rfilter"><select aria-label={t('cv.stars')} value={stars} onChange={(e) => put('stars', e.target.value)}><option value="">{t('cv.f_stars')}</option>{STARS.map((x) => <option key={x} value={x}>{t(`cv.f_${x}`)}</option>)}</select>
-    <select aria-label={t('f.make')} value={make} onChange={(e) => put('make', e.target.value)}><option value="">{t('cv.f_make')}</option>{[...new Set([...makes, ...(make ? [make] : [])])].map((x) => <option key={x}>{x}</option>)}</select></div>}
-    <Load q={q}>{(d) => d.reviews.length ? <section className="heard rall">{d.reviews.map((r: Row) => <Review key={r.id} r={r} />)}</section> : <div className="state"><p>{t(on ? 'cv.f_none' : 'cv.none')}</p>{on && <Btn kind="line" onClick={() => setSp({}, { replace: true })}>{t('ck.reset')}</Btn>}</div>}</Load></Page>
+    <MakePick makes={[...new Set([...makes, ...(make ? [make] : [])])]} value={make} blank={t('cv.f_make')} onChange={(x) => put('make', x)} /></div>}
+    <Load q={q}>{(d) => d.reviews.length ? <section className="heard rall">{d.reviews.map((r: Row) => <Review key={r.id} r={r} />)}</section> : <div className="state"><p>{t(on ? 'cv.f_none' : 'cv.none')}</p>{on && <Btn kind="line" onClick={() => setSp({}, { replace: true })}>{t('cv.f_all')}</Btn>}</div>}</Load></Page>
 }

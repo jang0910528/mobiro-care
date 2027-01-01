@@ -1535,5 +1535,6 @@
  "kpi.period": "Period",
  "ckst.from": "From",
  "ckst.to": "To",
- "f.status": "Status"
+ "f.status": "Status",
+ "cv.f_all": "See all reviews"
 }

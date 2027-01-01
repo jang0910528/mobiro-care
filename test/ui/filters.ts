@@ -1,5 +1,6 @@
 // 목록의 필터: 고객(전문가 찾기, 내 예약, 후기), 전문가(정산), 관리자(예약, 전문가, 회원, 후기, 지급 내역). 데모 서버 필요: DATABASE_URL, DEMO_PASSWORD
 import { createRequire } from 'node:module'
+import { pickMake } from './make.ts'
 import { mkdirSync } from 'node:fs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', OUT = process.env.SHOTS || 'test/ui/shots', PW = process.env.DEMO_PASSWORD || 'demo-pass-1'
@@ -21,7 +22,7 @@ await Promise.all(SIZES.flatMap(([w, lang]) => [
     await p.goto(CHECK + '/bookings'); await p.locator('.mcard').first().waitFor(); const all = await p.locator('.mcard').count(), tabs = p.locator('.pseg button'); need(await tabs.count() === 4, `${w} 내 예약 탭`); let sum = 0
     for (const i of [1, 2, 3]) { const n = Number(await tabs.nth(i).locator('small').innerText()); await tabs.nth(i).click(); await p.waitForURL(/show=/); await p.waitForFunction((n: number) => document.querySelectorAll('.mcard').length === n, n); sum += n } need(sum === all, `${w} 나눈 예약 ${sum}/${all}`); await shot('mine')
     await p.route('**/api/check/reviews**', (r: any) => { const u = new URL(r.request().url()), list = [review(5, 'Toyota'), review(2, 'Kia')].filter((x) => (u.searchParams.get('stars') ?? '5') === (x.rating === 5 ? '5' : 'low') || !u.searchParams.get('stars')).filter((x) => !u.searchParams.get('make') || x.make === u.searchParams.get('make')); return r.fulfill({ json: { reviews: list, makes: ['Kia', 'Toyota'] } }) })
-    await p.goto(CHECK + '/reviews'); await p.locator('.rfilter select').first().waitFor(); await shot('reviews'); await p.locator('.rfilter select').first().selectOption('5'); await p.waitForURL(/stars=5/); await p.waitForFunction(() => !document.body.innerText.includes('Tốt Kia')); await p.locator('.rfilter select').nth(1).selectOption('Kia'); await p.locator('.state .btn').click(); await p.getByText('Tốt Kia').waitFor(); void ko
+    await p.goto(CHECK + '/reviews'); await p.locator('.rfilter select').first().waitFor(); await shot('reviews'); await p.locator('.rfilter select').first().selectOption('5'); await p.waitForURL(/stars=5/); await p.waitForFunction(() => !document.body.innerText.includes('Tốt Kia')); await p.locator('.rfilter button[name=make]').click(); await p.locator('.mklist img').nth(1).waitFor(); await shot('reviews-makes'); await p.keyboard.press('Escape'); await pickMake(p, '.rfilter', 'Kia'); await p.waitForURL(/make=Kia/); need(await p.locator('.rfilter button[name=make] img').count() === 1, `${w} 후기 제조사 칸에 로고가 없음`); await shot('reviews-on'); if (ko) need((await p.locator('.state .btn').innerText()) === '후기 모두 보기', `${w} 후기 되돌리기 버튼 이름`); await p.locator('.state .btn').click(); await p.getByText('Tốt Kia').waitFor()
   }),
   run(w, lang, pro, 'pro', async (p, shot) => {
     await p.goto(CHECK + '/expert/payouts'); const pick = p.locator('.pspan select'); await pick.waitFor(); const before = await p.locator('.pjob').count(); await shot('pay')
