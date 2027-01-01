@@ -240,7 +240,7 @@ try {
     await a.goto(CARE + '/admin/check'); await a.locator('.todo').first().waitFor(); await a.locator('.ksum a').nth(3).waitFor(); await check(a, 'a1-todo'); await updates(a); await a.locator('.todo a', { hasText: '입금 확인' }).click()
     await mine().click(); await a.locator('.ledger').first().waitFor(); await check(a, 'a2-booking', true)
     if (!(await dialog.innerText()).includes('1.090.000')) problems.push('받을 금액이 보이지 않음')
-    need(/^\S.* \d{6,}/.test(await a.getByLabel(/입금 받은 계좌/).inputValue()), '회사 계좌가 채워지지 않음'); await a.getByLabel(/거래번호/).fill('FT-UI-1'); await a.getByRole('button', { name: '입금 등록' }).click(); await a.locator('.toast:not(.bad)').waitFor()
+    need(/^\S.* \d{6,}/.test(await a.getByLabel(/입금 받은 계좌/).inputValue()), '회사 계좌가 채워지지 않음'); await a.getByLabel(/거래번호/).fill('FT-UI-1'); await a.getByRole('button', { name: '입금 확인', exact: true }).click(); await a.locator('.toast:not(.bad)').waitFor()
     await c.goto(CHECK + bookingPath); await c.getByText('예약 확정').first().waitFor(); await c.locator('.paystat .pc-done', { hasText: '입금 확인 완료' }).waitFor(); need(/확인된 입금액\s+1\.090\.000/.test(await c.locator('.paystat').innerText()), '확인된 입금액이 보이지 않음'); await check(c, 'k10-confirmed', true)
     const e = await open(360); await e.goto(CHECK + '/expert'); await mailLogin(e, 'chuyengia1@demo.care'); await e.goto(CHECK + '/expert' + bookingPath)
     await e.getByText('99 Nguyễn').waitFor(); await check(e, 'e9-confirmed', true)
