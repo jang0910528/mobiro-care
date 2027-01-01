@@ -18,6 +18,11 @@ function useGroups() {
 function useTodo(on: boolean) {
   const { pathname } = useLocation(), q = useApi<Row>(on ? '/admin/check/todo' : null), seen = useRef(pathname)
   useEffect(() => { if (seen.current !== pathname) { seen.current = pathname; q.reload() } }, [pathname])
+  useEffect(() => {
+    const f = () => document.visibilityState === 'visible' && q.reload()
+    addEventListener('todo', f); document.addEventListener('visibilitychange', f)
+    return () => { removeEventListener('todo', f); document.removeEventListener('visibilitychange', f) }
+  }, [q.reload])
   return q.data ? Object.values(q.data).reduce((a: number, b) => a + (Number(b) || 0), 0) : 0
 }
 const Count = ({ n }: { n: number }) => (n ? <em className="acount">{n > 99 ? '99+' : n}</em> : null)

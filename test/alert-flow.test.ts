@@ -15,6 +15,17 @@ await q(`UPDATE users SET status='blocked' WHERE email=$1`, [await mailOf(off)])
 const here = async (c: any, path: string) => (await c.call('GET', path, undefined, { host: new URL(cfg.checkOrigin).host })).json, newest = async (c: any) => (await here(c, '/notifications'))[0]
 
 describe('관리자와 전문가에게 가는 앱 알림. 안내 메일은 보내지 않는다', () => {
+  it('한 계정이라도 앱마다 제 알림만 세고, 하나씩 또는 모두 읽는다', async () => {
+    const c = await customer(), { id } = (await c.get('/me')).json.user, B = '11111111-1111-4111-8111-111111111111'
+    for (const [type, link] of [['check_booking_confirmed', `/bookings/${B}`], ['check_review_ask', `/bookings/${B}#review`], ['check_booking_tomorrow', '/bookings/x'], ['check_pro_requested', `/pro/bookings/${B}`], ['check_admin_applied', '/admin/check/experts?id=1'], ['inquiry_answered', '/support']]) await q('INSERT INTO notifications (user_id,type,link) VALUES ($1,$2,$3)', [id, type, link])
+    const n = async () => { const x = []; for (const a of ['customer', 'expert', 'admin']) { const u = (await here(c, `/me?app=${a}`)).unread; assert.equal((await here(c, `/notifications?app=${a}`)).filter((y: any) => !y.read_at).length, u); x.push(u) } return x }
+    const read = async (b: object) => assert.equal((await c.call('POST', '/notifications/read', b, { host: new URL(cfg.checkOrigin).host })).status, 200)
+    assert.deepEqual(await n(), [4, 2, 1]); assert.equal((await here(c, '/me')).unread, 6)
+    await read({ app: 'customer', link: `/bookings/${B}` }); assert.deepEqual(await n(), [2, 2, 1])
+    const one = (await here(c, '/notifications?app=expert')).find((x: any) => x.type === 'check_pro_requested'); await (await customer()).call('POST', '/notifications/read', { id: one.id }, { host: new URL(cfg.checkOrigin).host }); assert.deepEqual(await n(), [2, 2, 1])
+    await read({ app: 'expert', id: one.id }); assert.deepEqual(await n(), [2, 1, 1])
+    await read({ app: 'customer' }); assert.deepEqual(await n(), [0, 0, 1]); await read({}); assert.deepEqual(await n(), [0, 0, 0])
+  })
   it('전문가가 신청하면 관리자와 운영자 모두에게 알림이 간다', async () => {
     const c = await customer('Lê Bí Mật'), doc = (await c.upload('expert_cert', await png())).json.id
     const { id } = await c.ok('POST', '/check/pro/apply', { ...expertProfile, certs: [doc] })

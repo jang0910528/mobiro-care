@@ -21,9 +21,11 @@ const ourAccount = async (db: Db): Promise<string> => { const b = (await setting
 const like = (s: string) => (s ? `%${s.replace(/[%_\\]/g, '\\$&')}%` : null)
 
 /** 관리자가 처리해야 하는 예약. 건수와 목록이 같은 조건을 쓴다 */
+/** 취소로 끝난 시험 예약은 실제로 오간 돈이 아니라 할 일로 세지 않는다 */
+const REAL = `NOT (b.is_test AND b.status IN ('cancelled','no_show'))`
 const TODO = {
-  payments: 'b.transfer_reported_at IS NOT NULL', // 확인하면 비운다. 신고 뒤 취소된 예약도 확인할 때까지 남는다
-  refunds: 'b.refund_due>0',
+  payments: `b.transfer_reported_at IS NOT NULL AND ${REAL}`, // 확인하면 비운다. 신고 뒤 취소된 예약도 확인할 때까지 남는다
+  refunds: `b.refund_due>0 AND ${REAL}`,
   overdue: `b.status='confirmed' AND b.slot_start<now()-interval '30 minutes'`,
   report_late: `(b.status='reporting' AND EXISTS (SELECT 1 FROM check_inspections i WHERE i.booking_id=b.id AND i.report_due<now())) OR (b.status='inspecting' AND b.slot_end<now()-interval '24 hours')`,
   disputes: `b.status='disputed' AND EXISTS (SELECT 1 FROM check_disputes d WHERE d.booking_id=b.id AND ${DISPUTE_STEP}='admin')`,

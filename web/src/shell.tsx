@@ -2,6 +2,7 @@ import { ArrowLeft, Bell } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { api, useApi, useApp, type Row } from './lib.tsx'
+import { Inbox } from './inbox.tsx'
 import { PushCard } from './push.tsx'
 import { Lang, Load, Login, Notifications } from './ui.tsx'
 
@@ -19,18 +20,15 @@ export function Auth({ children, why }: { children: ReactNode; why?: string }) {
   if (me) return children
   return <Page title={t('login')}><div className="pad narrow"><p className="lead">{t(why ?? 'login.why')}</p><Login legal="/legal" /><Lang /></div></Page>
 }
-/** 알림 링크. 고객 화면과 전문가 화면은 서로 다른 앱이라 건너갈 때는 새로 연다 */
-function Go({ to, children }: { to: string; children: ReactNode }) {
-  // 저장된 링크에서 /pro로 시작하는 것은 전문가 화면이다
-  const here = /^\/expert(\/|$)/.test(location.pathname), pro = /^\/pro(\/|$)/.test(to), at = pro ? to.slice(4) : to
-  if (/^\/admin(\/|$)/.test(to)) return <a href={to}>{children}</a>
-  return here === pro ? <Link to={at || '/'}>{children}</Link> : <a href={(pro ? '/expert' : '') + at}>{children}</a>
-}
-/** push는 푸시를 켜는 카드를 보일 앱(CHECK) */
+/** push는 CHECK의 앱. Care는 열면 모두 읽은 것으로 한다 */
 export function Alerts({ push }: { push?: 'customer' | 'expert' }) {
+  const { t } = useApp()
+  return <Page title={t('notifications')}>{push ? <><PushCard app={push} /><Inbox side={push} /></> : <CareAlerts />}</Page>
+}
+function CareAlerts() {
   const { t, refresh } = useApp()
   const q = useApi<Row[]>('/notifications')
   useEffect(() => { if (q.data?.some((n) => !n.read_at)) api('POST', '/notifications/read').then(refresh).catch(() => {}) }, [q.data, refresh])
-  return <Page title={t('notifications')}>{push && <PushCard app={push} />}<div className="rows"><Load q={q} empty={<p>{t('empty.notifications')}</p>}>{(d) => d.map((n: Row) => n.link ? <Go key={n.id} to={n.link}><Notifications items={[n]} /></Go> : <Notifications key={n.id} items={[n]} />)}</Load></div></Page>
+  return <div className="rows"><Load q={q} empty={<p>{t('empty.notifications')}</p>}>{(d) => d.map((n: Row) => n.link ? <Link key={n.id} to={n.link}><Notifications items={[n]} /></Link> : <Notifications key={n.id} items={[n]} />)}</Load></div>
 }
 export const BellLink = () => { const { unread, t } = useApp(); return <Link to="/notifications" className="icon bell" aria-label={t('notifications')}><Bell size={22} />{unread > 0 && <i>{unread > 9 ? '9+' : unread}</i>}</Link> }

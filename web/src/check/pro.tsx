@@ -7,6 +7,7 @@ import { api, AppProvider, useAction, useApi, useApp, type Row } from '../lib.ts
 import { LOCALE } from '../../../shared/lang.ts'
 import { Alerts, BellLink, Page } from '../shell.tsx'
 import { Legal } from '../customer/Me.tsx'
+import { useSeen } from '../inbox.tsx'
 import { usePush } from '../push.tsx'
 import { Btn, Form, Lang, Load, Sheet } from '../ui.tsx'
 import '../style.css'
@@ -167,6 +168,7 @@ function useScroll() {
 function Shell() {
   const { t, me, expert } = useApp()
   usePush('expert')
+  useSeen('expert', useLocation().pathname)
   useVisit('expert')
   const go = useNavigate(), [chose, setChose] = useState(false)
   const loc = useLocation(), pc = usePc()

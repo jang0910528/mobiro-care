@@ -226,7 +226,7 @@ try {
     await e.route('**/expert', (r: any) => r.request().isNavigationRequest() ? r.continue() : r.fulfill({ contentType: 'text/html', body: '<script src="/assets/new.js"></script>' })); await e.evaluate(() => dispatchEvent(new Event('focus'))); await e.waitForTimeout(800); need(!opened && !await e.locator('.renew').count(), '적는 중에 다시 열리거나 알림 줄이 나옴')
     await e.evaluate(() => sessionStorage.removeItem('updated')); await e.unroute('**/expert'); e.off('request', count)
     await e.goto(CHECK + '/expert/schedule'); await e.locator('.hour').first().waitFor(); await check(e, 'e6-schedule', true); await e.locator('main button[type=submit]').click(); await e.locator('.toast:not(.bad)').waitFor()
-    await e.goto(CHECK + '/expert/profile'); await e.locator('.apply .pid').waitFor(); const was = await e.locator('.pid .face').getAttribute('src'); await e.locator('.pid input[type=file]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') }); await e.locator('.toast:not(.bad)').waitFor(); await e.waitForFunction((was: string | null) => { const i = document.querySelector<HTMLImageElement>('.pid img.face'); return i?.complete && i.naturalWidth > 0 && i.getAttribute('src') !== was }, was); await check(e, 'e7-me', true); await e.goto(CHECK + '/expert/profile/edit'); await e.locator('form.aform').waitFor(); await check(e, 'e7-profile', true); await e.goto(CHECK + '/expert/notifications'); await e.locator('.notice').first().waitFor(); await check(e, 'e8-alerts'); await e.context().close()
+    await e.goto(CHECK + '/expert/profile'); await e.locator('.apply .pid').waitFor(); const was = await e.locator('.pid .face').getAttribute('src'); await e.locator('.pid input[type=file]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') }); await e.locator('.toast:not(.bad)').waitFor(); await e.waitForFunction((was: string | null) => { const i = document.querySelector<HTMLImageElement>('.pid img.face'); return i?.complete && i.naturalWidth > 0 && i.getAttribute('src') !== was }, was); await check(e, 'e7-me', true); await e.goto(CHECK + '/expert/profile/edit'); await e.locator('form.aform').waitFor(); await check(e, 'e7-profile', true); await e.goto(CHECK + '/expert/notifications'); await e.locator('.nlist > *').first().waitFor(); await check(e, 'e8-alerts'); await e.context().close()
     await c.goto(CHECK + bookingPath); await c.locator('.payslip img').waitFor(); await check(c, 'k9-pay', true)
     await c.getByRole('button', { name: '입금했어요' }).click(); await c.getByText('입금 확인 중').waitFor()
   })
@@ -246,11 +246,11 @@ try {
     await e.getByText('99 Nguyễn').waitFor(); await check(e, 'e9-confirmed', true)
     await e.getByRole('button', { name: '예약 취소' }).click(); await e.locator('dialog textarea, [role=dialog] textarea').fill('차가 고장 났습니다'); await e.locator('dialog button[type=submit], [role=dialog] button[type=submit]').click(); await e.getByText('취소됨').first().waitFor(); await e.context().close()
     await c.reload(); await c.getByLabel(/환불받을 계좌/).fill('VCB 0123456 KHACH DEMO'); await c.locator('main form button[type=submit]').first().click(); await c.locator('.toast:not(.bad)').waitFor()
-    await a.goto(CARE + '/admin/check/bookings?todo=refunds'); await mine().click()
+    await a.goto(CARE + '/admin/check/bookings?status=cancelled'); await mine().click()
     await a.getByText('VCB 0123456 KHACH DEMO').waitFor(); if (await a.getByLabel(/환불한 금액/).inputValue() !== '1.090.000') problems.push('남은 환불액이 채워지지 않음')
     await a.getByLabel(/거래번호/).fill('FT-UI-2'); await a.getByRole('button', { name: '환불 등록' }).click()
     await a.locator('input[type=password]').fill(PW); await a.locator('input[type=password]').locator('xpath=ancestor::form').locator('button[type=submit]').click(); await a.locator('.toast:not(.bad)').waitFor()
-    await mine().waitFor({ state: 'detached' })
+    await a.locator('tr', { hasText: code }).locator('td').nth(7).filter({ hasText: /^-$/ }).waitFor() // 남은 환불액이 없어진다
     await c.reload(); await c.getByText('환불 완료').first().waitFor(); await check(c, 'k11-refunded', true)
     // 전문가가 취소한 예약은 차와 장소를 다시 적지 않고 다른 전문가에게 신청한다
     await c.getByRole('link', { name: '다른 전문가 찾기' }).click(); await c.locator('.expert').first().click(); await c.locator('.dock .btn').click(); await c.locator('.kept', { hasText: 'Vios' }).waitFor()

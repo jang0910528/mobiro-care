@@ -83,8 +83,8 @@
 | `POST /api/quote-requests/:id/cancel` | 로그인 | 견적 요청 취소 |  |
 | `GET /api/inquiries` | 로그인 | 내 문의 |  |
 | `POST /api/inquiries` | 로그인 | 문의 등록 | `{ ref_code: text(20).transform((s) => s.toUpperCase()).default(''), body: text(2000, 5) }` |
-| `GET /api/notifications` | 로그인 | 알림 최근 60건 |  |
-| `POST /api/notifications/read` | 로그인 | 알림 모두 읽음 |  |
+| `GET /api/notifications` | 로그인 | 알림 최근 60건. app(customer, expert, admin)을 주면 그 앱의 알림만 |  |
+| `POST /api/notifications/read` | 로그인 | 알림 읽음. app, id(하나), link(그 화면의 알림)로 좁히고 없으면 모두 | `{ app: NOTICE_APP, id: z.coerce.number().int().positive().optional(), link: z.string().min(1).max(300).optional() }` |
 
 ## 파일
 

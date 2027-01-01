@@ -52,8 +52,8 @@ POST /api/quote-requests/:id/select|견적 선택 후 예약 생성
 POST /api/quote-requests/:id/cancel|견적 요청 취소
 GET /api/inquiries|내 문의
 POST /api/inquiries|문의 등록
-GET /api/notifications|알림 최근 60건
-POST /api/notifications/read|알림 모두 읽음
+GET /api/notifications|알림 최근 60건. app(customer, expert, admin)을 주면 그 앱의 알림만
+POST /api/notifications/read|알림 읽음. app, id(하나), link(그 화면의 알림)로 좁히고 없으면 모두
 POST /api/files|사진·영상·서류 올리기(multipart). 이미지는 다시 인코딩해 위치정보를 제거
 GET /api/files/:id|파일 보기. 비공개 파일은 관련 당사자만
 DELETE /api/files/:id|아직 연결되지 않은 내 파일 삭제

@@ -12,6 +12,9 @@ export class ApiError extends Error {
   fields: string[]
   constructor(code: string, fields: string[] = []) { super(code); this.code = code; this.fields = fields }
 }
+/** 알림을 나누는 앱. Care 화면은 나누지 않는다 */
+export type Side = 'customer' | 'expert' | 'admin'
+export const sideOf = (service?: 'check'): Side | undefined => (/^\/admin(\/|$)/.test(location.pathname) ? 'admin' : service !== 'check' ? undefined : /^\/expert(\/|$)/.test(location.pathname) ? 'expert' : 'customer')
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** 조회는 통신 실패 시 두 번 더 시도한다. 변경 요청은 자동 재시도하지 않는다(중복 처리 방지 키가 있는 화면에서 사용자가 다시 누른다). */
@@ -26,7 +29,10 @@ export async function api<T = any>(method: string, path: string, body?: unknown)
       throw new ApiError('network')
     }
     const j = await r.json().catch(() => null)
-    if (r.ok) return j as T
+    if (r.ok) {
+      if (method !== 'GET' && path.startsWith('/admin/check/')) dispatchEvent(new Event('todo')) // 관리자 할 일의 수를 다시 센다
+      return j as T
+    }
     if (r.status >= 502 && i + 1 < tries) { await wait(700); continue }
     throw new ApiError(j?.error ?? 'server_error', j?.fields)
   }
@@ -83,7 +89,7 @@ export function AppProvider({ children, service, offline }: { children: ReactNod
   useUpdate(service === 'check' || /^\/admin(\/|$)/.test(location.pathname))
 
   const refresh = useCallback(async () => {
-    const s = await api('GET', '/me')
+    const s = await api('GET', '/me' + (sideOf(service) ? `?app=${sideOf(service)}` : ''))
     setSession(s)
     if (s.user && !chosen.current) setLangState(known(s.user.lang, service))
   }, [service])

@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import pg from 'pg'
 import { createHash, createHmac, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
@@ -111,6 +112,9 @@ export async function settings(db: Db = pool): Promise<Record<string, any>> {
 }
 /** 두 주소의 알림을 나누는 조건. 문의 답변은 문의함을 함께 쓰므로 양쪽에 보인다 */
 export const NOTICE_HERE = (p: string) => `(starts_with(type,'check_')=${p} OR type='inquiry_answered')`
+/** 한 계정을 고객, 전문가, 관리자로 함께 써도 앱마다 제 알림만 보고 센다. 값이 없으면 모두 */
+export const NOTICE_APP = z.enum(['customer', 'expert', 'admin']).nullish().catch(null)
+export const NOTICE_FOR = (p: string) => `(${p}::text IS NULL OR CASE WHEN type='inquiry_answered' THEN ${p}<>'admin' WHEN link ~ '^/admin(/|$)' THEN ${p}='admin' WHEN link ~ '^/pro(/|$)' THEN ${p}='expert' ELSE ${p}='customer' END)`
 export async function notify(db: Db, userId: string, type: string, params: Row = {}, link = '', dedupe: string | null = null) {
   await db.query('INSERT INTO notifications (user_id,type,params,link,dedupe_key) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (dedupe_key) DO NOTHING', [userId, type, params, link, dedupe])
 }

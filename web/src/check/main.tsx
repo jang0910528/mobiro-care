@@ -8,6 +8,7 @@ import '../style.css'
 import '../app.css'
 import './check.css'
 import Home, { Guide, PriceList, Refund } from './Home.tsx'
+import { useSeen } from '../inbox.tsx'
 import { usePush } from '../push.tsx'
 import { Expert, Experts } from './Experts.tsx'
 import { Book } from './Book.tsx'
@@ -60,6 +61,7 @@ function Own({ of, children }: { of: 'mine' | 'reports'; children: ReactNode }) 
 function Shell() {
   const { t, me } = useApp()
   usePush('customer')
+  useSeen('customer', useLocation().pathname)
   useVisit('customer')
   const loc = useLocation()
   const joining = useMobiroLogin(), pc = usePc()

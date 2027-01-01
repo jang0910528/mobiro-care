@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { day, idOf, isCheck, need, text, uuid, regionFor } from './http.ts'
 import { claimSlot, insertBooking, lockBooking, move, vehicleSnapshot, type User } from './bookings.ts'
-import { checkOpen, code, type Db, digits, fail, localDate, must, notify, notifyShop, one, pool, q, type Row, settings, track, tx, NOTICE_HERE } from './core.ts'
+import { checkOpen, code, type Db, digits, fail, localDate, must, notify, notifyShop, one, pool, q, type Row, settings, track, tx, NOTICE_HERE, NOTICE_APP, NOTICE_FOR } from './core.ts'
 import { attach, fileIds, filesOf } from './files.ts'
 import { DIST, PRICE } from './public.ts'
 
@@ -284,9 +284,11 @@ export default async function (app: FastifyInstance) {
       UNION SELECT 1 FROM check_bookings b JOIN check_experts e ON e.id=b.expert_id WHERE b.code=$1 AND $2 IN (b.user_id,e.user_id)`, [b.ref_code, u.id]), 'code_not_found')
     return one('INSERT INTO inquiries (user_id,ref_code,body) VALUES ($1,$2,$3) RETURNING id', [u.id, b.ref_code || null, b.body])
   })
-  app.get('/api/notifications', async (req) => q(`SELECT id,type,params,link,read_at,created_at FROM notifications WHERE user_id=$1 AND ${NOTICE_HERE('$2')} ORDER BY id DESC LIMIT 60`, [need(req).id, isCheck(req)]))
+  app.get('/api/notifications', async (req) => q(`SELECT id,type,params,link,read_at,created_at FROM notifications WHERE user_id=$1 AND ${NOTICE_HERE('$2')} AND ${NOTICE_FOR('$3')} ORDER BY id DESC LIMIT 60`, [need(req).id, isCheck(req), NOTICE_APP.parse((req.query as any).app) ?? null]))
+  // id는 알림 하나, link는 그 화면을 가리키는 알림. 둘 다 없으면 모두 읽음
   app.post('/api/notifications/read', async (req) => {
-    await q(`UPDATE notifications SET read_at=now() WHERE user_id=$1 AND read_at IS NULL AND ${NOTICE_HERE('$2')}`, [need(req).id, isCheck(req)])
+    const x = z.object({ app: NOTICE_APP, id: z.coerce.number().int().positive().optional(), link: z.string().min(1).max(300).optional() }).parse(req.body ?? {})
+    await q(`UPDATE notifications SET read_at=now() WHERE user_id=$1 AND read_at IS NULL AND ${NOTICE_HERE('$2')} AND ${NOTICE_FOR('$3')} AND ($4::bigint IS NULL OR id=$4) AND ($5::text IS NULL OR split_part(link,'#',1)=$5)`, [need(req).id, isCheck(req), x.app ?? null, x.id ?? null, x.link ?? null])
     return { ok: true }
   })
 }

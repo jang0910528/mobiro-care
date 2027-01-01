@@ -539,6 +539,12 @@ describe('관리자 할 일과 출시 전환', () => {
     assert.deepEqual(after, { ...before, experts: before.experts + 1, payments: before.payments + 1, refunds: before.refunds + 1, overdue: before.overdue + 1, suspended_with_bookings: before.suspended_with_bookings + 2, report_late: before.report_late, disputes: before.disputes, reviews: before.reviews, payouts: before.payouts, accounts: before.accounts })
     for (const [k, v] of Object.entries(listed)) { assert.equal(await n(k), (after as any)[k], k); assert.equal(before[k], v, k) }
     assert.equal((await c.get('/admin/check/todo')).status, 403)
+    // 취소로 끝난 시험 예약은 세지 않고, 실제 예약은 정리할 때까지 남는다
+    const left = async () => { const t = await adm.ok('GET', '/admin/check/todo'); assert.deepEqual([t.payments, t.refunds], [await n('payments'), await n('refunds')]); return [t.payments - before.payments, t.refunds - before.refunds] }
+    await q(`UPDATE check_bookings SET status='cancelled', refund_due=1 WHERE id=ANY($1)`, [[a.id, b.id]]); assert.deepEqual(await left(), [1, 2])
+    await q('UPDATE check_bookings SET is_test=true WHERE id=ANY($1)', [[a.id, b.id]]); assert.deepEqual(await left(), [0, 0])
+    await q('UPDATE check_bookings SET is_test=false WHERE id=ANY($1)', [[a.id, b.id]]); await elevate(adm)
+    await adm.ok('POST', `/admin/check/bookings/${a.id}/not-arrived`); await adm.ok('POST', `/admin/check/bookings/${b.id}/cancel`, { refund: 0, reason: 'Đã xử lý' }); await q('UPDATE check_bookings SET refund_due=0 WHERE id=$1', [a.id]); assert.deepEqual(await left(), [0, 0])
   })
   it('계좌나 가격이 없으면 열 수 없고, 열린 동안 계좌를 지울 수 없다', async () => {
     const adm = await admin(); await elevate(adm)
