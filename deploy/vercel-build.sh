@@ -18,6 +18,7 @@ elif [ -n "${DEMO_PASSWORD:-}" ]; then
 fi
 if [ -n "${CHECK_BANK:-}${CHECK_OPEN:-}" ]; then db server/set-bank.ts; fi
 if [ -n "${EXPERT_PHOTO:-}" ]; then FILE_STORE=db db server/set-photo.ts; fi
+if [ "${COUNTS:-}" = yes ]; then db server/counts.ts || true; fi
 db server/check-mail.ts || true
 # Vercel은 CommonJS가 ES 모듈을 require하는 것을 지원하지 않아 그런 패키지만 미리 바꾼다
 npx rolldown node_modules/content-disposition/dist/index.js --format cjs --platform node --file /tmp/content-disposition.cjs
