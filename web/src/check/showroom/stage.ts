@@ -21,7 +21,7 @@ export const SPOTS: Record<Part, Spot> = {
 }
 const VIEWS: Record<View, { eye: V3; look: V3; open?: string[] }> = {
   all: { eye: [4.35, 1.7, -3.95], look: [.3, .64, -.05] }, outside: { eye: [1.2, 1.5, -5.6], look: [0, .68, 0] }, inside: { eye: [-1.0, 1.6, -2.7], look: [.3, .85, -.1], open: ['door_fl'] },
-  engine: { eye: [3.5, 2.1, -1.1], look: [1.42, .72, 0], open: ['hood'] }, under: { eye: [2.6, -2.5, -2.7], look: [0, .3, 0] }, tires: { eye: [2.6, .75, -2.9], look: [1.1, .4, -.6] }, faults: { eye: [4.35, 1.7, -3.95], look: [.3, .64, -.05] },
+  engine: { eye: [3.5, 2.1, -1.1], look: [1.42, .72, 0], open: ['hood'] }, under: { eye: [2.6, -2.5, -2.7], look: [0, .3, 0] }, tires: { eye: [3.1, .95, -4.9], look: [0, .6, 0] }, faults: { eye: [4.35, 1.7, -3.95], look: [.3, .64, -.05] },
 }
 /** 올린 모델을 맞춘 값. 없으면 기본 세단이다. spots는 돌리고 크기를 맞춘 뒤의 자리(m) */
 export type Fit = { turn: number; length: number; paint: string; parts: Partial<Record<Part, string>>; open: Part[]; spots: Partial<Record<Part, { at: V3; out: V3 }>> }
@@ -107,7 +107,7 @@ export async function openStage(box: HTMLElement, url: string | ArrayBuffer, on:
     const partOf = (o: Object3D | null): Part | null => { for (; o; o = o.parent) if (fit ? partNode.has(o) : o.name in SPOTS) return fit ? partNode.get(o)! : o.name as Part; return null }
 
     // 카메라: 목표를 정하면 부드럽게 옮긴다
-    orbit = new OrbitControls(cam, gl.domElement); Object.assign(orbit, { enableDamping: true, dampingFactor: .08, enablePan: false, minDistance: .8, maxDistance: 11 * big, autoRotateSpeed: .9, rotateSpeed: .75 }); gl.domElement.style.touchAction = 'pan-y'
+    orbit = new OrbitControls(cam, gl.domElement); Object.assign(orbit, { enableDamping: true, dampingFactor: .08, enablePan: false, minDistance: .8, maxDistance: 15 * big, autoRotateSpeed: .9, rotateSpeed: .75 }); gl.domElement.style.touchAction = 'pan-y'
     let away = 1, right = 0, bottom = 0, dirty = true, seen = true, spinning = false
     let fly: { a: Vector3; b: Vector3; ta: Vector3; tb: Vector3; t: number } | null = null
     const doors = new Map<string, { o: Object3D; axis: 'x' | 'y' | 'z'; full: number; to: number }>()
@@ -117,11 +117,21 @@ export async function openStage(box: HTMLElement, url: string | ArrayBuffer, on:
       fly = { a: cam.position.clone(), b: eye, ta: orbit!.target.clone(), tb: look, t: calm ? 1 : 0 }; dirty = true
     }
     // 세로로 긴 화면에서는 차가 잘리지 않게 물러선다
-    const back = (eye: V3, look: V3, whole: boolean) => { const l = new Vector3(...look), e = new Vector3(...eye).sub(l); return l.clone().add(e.multiplyScalar(whole ? away : Math.min(1.35, Math.max(1, away * .8)))) }
+    const back = (eye: V3, look: V3) => { const l = new Vector3(...look), e = new Vector3(...eye).sub(l); return l.clone().add(e.multiplyScalar(Math.min(1.35, Math.max(1, away * .8)))) }
+    // 차 전체가 들어오는 거리. 차를 감싼 상자의 여덟 모서리가 모두 화면 안에 들게 한다
+    const whole = (out: Vector3, look: Vector3) => {
+      const d = out.clone().normalize(), x = new Vector3(0, 1, 0).cross(d).normalize(), y = d.clone().cross(x), tan = Math.tan(MathUtils.degToRad(cam.fov / 2)) * 1.08, w = box.clientWidth || 1, h = box.clientHeight || 1
+      const tx = tan * Math.max(120, w - right) / h, ty = tan * Math.max(120, h - bottom) / h; let far = 1
+      for (const i of [-.5, .5]) for (const j of [0, 1]) for (const k of [-.5, .5]) { const c = new Vector3(i * size[0] + (fit ? 0 : MID), j * size[1], k * size[2]).sub(look), z = c.dot(d); far = Math.max(far, z + Math.abs(c.dot(x)) / tx, z + Math.abs(c.dot(y)) / ty) }
+      return look.clone().add(d.multiplyScalar(far))
+    }
+    const mid = () => new Vector3(0, size[1] * .44, 0), CLOSE: (View | Part)[] = ['inside', 'engine', 'interior', 'aircon']
     let now: View | Part = 'all'
     const show = (n: View | Part) => {
       now = n
-      if (n in VIEWS) { const v0 = VIEWS[n as View], v = { ...v0, eye: v0.eye.map((x) => x * big) as V3, look: [v0.look[0] * size[0] / SEDAN[0], v0.look[1] * size[1] / SEDAN[1], v0.look[2]] as V3 }; go(back(v.eye, v.look, ['all', 'outside', 'under', 'faults'].includes(n)), new Vector3(...v.look), v.open) }
+      // 차 안과 엔진룸만 가까이 다가간다. 나머지는 그쪽으로 돌리기만 해서 차가 잘리지 않는다
+      if (!CLOSE.includes(n)) { const v = VIEWS[n as View], s = spots[n as Part], look = mid(); go(whole(v ? new Vector3(...v.eye).sub(new Vector3(...v.look)) : new Vector3(...s.out), look), look, v ? v.open : s.open); return }
+      if (n in VIEWS) { const v0 = VIEWS[n as View], v = { ...v0, eye: v0.eye.map((x) => x * big) as V3, look: [v0.look[0] * size[0] / SEDAN[0], v0.look[1] * size[1] / SEDAN[1], v0.look[2]] as V3 }; go(back(v.eye, v.look), new Vector3(...v.look), v.open) }
       else { const s = spots[n as Part], at = new Vector3(...s.at); go(at.clone().add(new Vector3(...s.out).normalize().multiplyScalar((s.far ?? 2.5) * Math.min(1.3, Math.max(1, away * .85)))), at, s.open) }
     }
     const size2 = new Vector2(), resize = () => {
@@ -143,7 +153,8 @@ export async function openStage(box: HTMLElement, url: string | ArrayBuffer, on:
     let pins = new Map<Part, HTMLElement>(), last = performance.now(); const p = new Vector3(), n = new Vector3(), dir = new Vector3()
     const place = () => { gl.getSize(size2); for (const [part, el] of pins) {
       const s = spots[part]; p.set(...s.at); n.set(...s.out).normalize(); dir.copy(cam.position).sub(p).normalize(); const facing = dir.dot(n); p.project(cam)
-      el.style.transform = `translate(${((p.x + 1) / 2 * size2.x).toFixed(1)}px, ${((1 - p.y) / 2 * size2.y).toFixed(1)}px)`; el.toggleAttribute('data-back', facing < .05 || p.z > 1) } }
+      el.style.transform = `translate(${((p.x + 1) / 2 * size2.x).toFixed(1)}px, ${((1 - p.y) / 2 * size2.y).toFixed(1)}px)`; el.toggleAttribute('data-back', facing < .05 || p.z > 1)
+      el.toggleAttribute('data-out', Math.abs(p.x) > 1 || Math.abs(p.y) > 1 || p.z > 1) } }
     const frame = (at: number) => {
       raf = requestAnimationFrame(frame); const dt = Math.min(.05, (at - last) / 1000); last = at; if (!seen || document.hidden) return
       if (fly) {

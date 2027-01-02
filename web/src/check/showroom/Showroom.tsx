@@ -1,5 +1,5 @@
 // AI 3D 쇼룸. 리포트와 같은 자료를 받아 차의 부위에 붙인다. 예시 차량은 누구나, 실제 차량은 예약한 고객만 연다.
-import { ArrowRight, Box, Camera, CarFront, Check, ClipboardCheck, CircleQuestionMark, Eye, EyeOff, FileText, Maximize, MessageCircle, Minimize, Minus, OctagonAlert, Plus, Rotate3d, RotateCcw, Sparkles, TriangleAlert, UserRound, Wrench, X } from 'lucide-react'
+import { ArrowRight, Box, Camera, CarFront, Check, ClipboardCheck, CircleQuestionMark, FileText, Info, Maximize, MessageCircle, Minimize, Minus, OctagonAlert, Plus, Rotate3d, RotateCcw, Sparkles, TriangleAlert, UserRound, Wrench, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { carTitle } from '../../../../shared/check.ts'
@@ -25,14 +25,16 @@ const TONE: Record<Level, string> = { ok: '#1b8f52', caution: '#e0a100', repair:
 const BAD: Level[] = ['danger', 'repair', 'caution']
 const COLORS = { white: '#fff', silver: '#b4b8bd', gray: '#5d6268', black: '#15171a', red: '#97151a', blue: '#173f80' } as const
 const Dot = ({ l, size = 15 }: { l: Level; size?: number }) => { const I = ICON[l]; return <i className={'lv ' + l} aria-hidden><I size={size} strokeWidth={2.4} /></i> }
+/** 차 아래의 360° 고리와 단추가 차지하는 높이 */
+const UNDER = 74
 type Mode = View | 'photos'
 type Words = { part: (p: Part) => string; name: (i: ReportItem) => string; brief: (i: ReportItem) => string; range: (i: ReportItem) => string }
 
 /** 3D 차와 그 위의 표시. 3D를 열 수 없으면 사진을 보인다 */
-function Car({ model, onLoad, w, still, spots, shown, mode, part, tint, color, setColor, onPick, onReset, sheet, full, setFull, aim }: { model: Row | null; onLoad: (ok: boolean, ms: number) => void; w: Words; still: { src?: string; note: string; sample: boolean }; aim: number; full: boolean; setFull: (on: boolean) => void; spots: Spot[]; shown: Part[]; mode: Mode; part: Part | null; tint: Map<Part, string> | null; color: string; setColor: (c: string) => void; onPick: (p: Part) => void; onReset: () => void; sheet: ReactNode }) {
+function Car({ model, onLoad, w, still, spots, shown, mode, part, tint, color, setColor, onPick, onReset, onFaults, sheet, full, setFull, aim }: { model: Row | null; onLoad: (ok: boolean, ms: number) => void; w: Words; still: { src?: string; note: string; sample: boolean }; aim: number; full: boolean; setFull: (on: boolean) => void; spots: Spot[]; shown: Part[]; mode: Mode; part: Part | null; tint: Map<Part, string> | null; color: string; setColor: (c: string) => void; onPick: (p: Part) => void; onReset: () => void; onFaults: (on: boolean) => void; sheet: ReactNode }) {
   const { t } = useApp(), pc = usePc()
   const box = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null), els = useRef(new Map<Part, HTMLElement>()), pick = useRef(onPick)
-  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading'), [got, setGot] = useState(0), [pins, setPins] = useState(true), [spin, setSpin] = useState(false), [touched, setTouched] = useState(false)
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading'), [got, setGot] = useState(0), [spin, setSpin] = useState(false)
   pick.current = onPick
   useEffect(() => {
     const stop = new AbortController(), from = performance.now(); let mine: Stage | undefined
@@ -45,25 +47,25 @@ function Car({ model, onLoad, w, still, spots, shown, mode, part, tint, color, s
   const ready = state === 'ready'
   useEffect(() => { if (ready) stage.current?.paint(color) }, [ready, color])
   useEffect(() => { if (ready) stage.current?.tint(tint) }, [ready, tint])
-  useEffect(() => { if (ready) stage.current?.insets(part && pc ? 352 : 0, part && !pc && full ? Math.round(innerHeight * .42) : 0) }, [ready, part, pc, full])
+  useEffect(() => { if (ready) stage.current?.insets(part && pc ? 352 : 0, part && !pc && full ? Math.round(innerHeight * .46) : UNDER) }, [ready, part, pc, full])
   useEffect(() => { if (ready && mode !== 'photos') { if (part) stage.current?.focus(part); else stage.current?.view(mode) } }, [ready, mode, part, aim])
   useEffect(() => { if (ready) stage.current?.spin(spin) }, [ready, spin])
-  useEffect(() => { if (ready) stage.current?.pins(new Map(pins ? els.current : [])) }, [ready, pins, shown])
+  useEffect(() => { if (ready) stage.current?.pins(new Map(els.current)) }, [ready, shown])
   useEffect(() => { document.documentElement.classList.toggle('noscroll', full); const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && full) setFull(false) }; addEventListener('keydown', esc); return () => { removeEventListener('keydown', esc); document.documentElement.classList.remove('noscroll') } }, [full, setFull])
   const tool = (I: ComponentType<{ size?: number }>, name: string, go: () => void, on?: boolean) => <button type="button" aria-label={t(name)} title={t(name)} aria-pressed={on} onClick={go}><I size={20} /></button>
   const level = new Map(spots.map((s) => [s.part, s.level]))
   return <div className={'showcar' + (full ? ' full' : '')} data-state={state}>
-    <div className="canvas" ref={box} onPointerDown={() => setTouched(true)} role="group" aria-label={t('sr.stage')}>
-      {pins && ready && mode !== 'photos' && <div className="pins">{shown.map((p) => { const l = level.get(p)!; return <button key={p} type="button" ref={(e) => { if (e) els.current.set(p, e); else els.current.delete(p) }} className={'mark3d ' + l} aria-pressed={part === p} aria-label={`${w.part(p)}, ${t(`sr.l_${l}`)}`} onClick={() => onPick(p)}><Dot l={l} /><span>{w.part(p)}</span></button> })}</div>}
+    <div className="canvas" ref={box} role="group" aria-label={t('sr.stage')}>
+      {ready && mode !== 'photos' && <div className="pins">{shown.map((p) => { const l = level.get(p)!; return <button key={p} type="button" ref={(e) => { if (e) els.current.set(p, e); else els.current.delete(p) }} className={'mark3d ' + l} aria-pressed={part === p} aria-label={`${w.part(p)}, ${t(`sr.l_${l}`)}`} onClick={() => onPick(p)}><Dot l={l} /><span>{w.part(p)}</span></button> })}</div>}
     </div>
     {state === 'loading' && <div className="load3d" role="status"><Box size={30} strokeWidth={1.6} aria-hidden /><p>{t('sr.loading', { n: got })}</p><progress max={100} value={got} /></div>}
     {(state === 'failed' || mode === 'photos') && <figure className="still">{still.src ? <img src={still.src} alt="" /> : <span className="nopic" aria-hidden><CarFront size={56} strokeWidth={1.4} /></span>}<figcaption>{mode === 'photos' ? still.note : t('sr.failed')}</figcaption></figure>}
-    {still.sample && <span className="flag">{t('sr.badge')}</span>}
     {ready && mode !== 'photos' && <>
-      <div className="tools3d a">{tool(full ? Minimize : Maximize, full ? 'sr.unfull' : 'sr.full', () => setFull(!full))}{tool(pins ? Eye : EyeOff, 'sr.pins', () => setPins(!pins), pins)}{tool(Rotate3d, 'sr.spin', () => setSpin(!spin), spin)}</div>
-      <div className="tools3d b">{tool(Plus, 'sr.zoom_in', () => stage.current?.zoom(.78))}{tool(Minus, 'sr.zoom_out', () => stage.current?.zoom(1.28))}{tool(RotateCcw, 'sr.reset', () => { onReset(); setSpin(false) })}</div>
-      {!touched && !part && mode === 'all' && <p className="hint" aria-hidden><Rotate3d size={16} /> {t('sr.hint')}</p>}
-      {still.sample && (!model || model.conf.paint) && <div className="paints" role="group" aria-label={t('sr.paint')}>{Object.entries(COLORS).map(([k, c]) => <button key={k} type="button" style={{ '--c': c } as CSSProperties} aria-label={t(`sr.c_${k}`)} title={t(`sr.c_${k}`)} aria-pressed={color === k} onClick={() => setColor(k)} />)}</div>}
+      <label className="only"><span>{t('sr.v_faults')}</span><input type="checkbox" role="switch" checked={mode === 'faults'} onChange={(e) => onFaults(e.target.checked)} /></label>
+      <div className="tools3d a">{tool(full ? Minimize : Maximize, full ? 'sr.unfull' : 'sr.full', () => setFull(!full))}</div>
+      <button type="button" className="ring" aria-label={t('sr.spin')} title={t('sr.spin')} aria-pressed={spin} onClick={() => setSpin(!spin)}><svg viewBox="0 0 170 30" fill="none" aria-hidden><path d="M54 4.5C24 6.500 4 10.500 4 15.500c0 6.500 36 11.500 81 11.500s81-5 81-11.500c0-5-20-9-50-11" /><path d="m47 .8 8 3.600-6.500 5.500M123 .8l-8 3.600 6.500 5.500" /></svg><b>360°</b></button>
+      <div className="under3d">{still.sample && (!model || model.conf.paint) && <div className="paints" role="group" aria-label={t('sr.paint')}>{Object.entries(COLORS).map(([k, c]) => <button key={k} type="button" style={{ '--c': c } as CSSProperties} aria-label={t(`sr.c_${k}`)} title={t(`sr.c_${k}`)} aria-pressed={color === k} onClick={() => setColor(k)} />)}</div>}
+        <div className="tools3d b">{tool(Minus, 'sr.zoom_out', () => stage.current?.zoom(1.28))}{tool(Plus, 'sr.zoom_in', () => stage.current?.zoom(.78))}{tool(RotateCcw, 'sr.reset', () => { onReset(); setSpin(false) })}</div></div>
     </>}
     {sheet}
   </div>
@@ -110,7 +112,7 @@ function Room({ d, shared }: { d: Row; shared?: Shared }) {
   const r = d.report, c = r.content, room = d.showroom, v = c.inspected_vehicle, b = d.booking as Row | undefined, src = shared?.src ?? fileUrl, ev = v.fuel === 'ev', notes = textsIn(d, lang)?.notes ?? null
   const spots = useMemo(() => showroomOf(c.sections, room.spots), [c, room]), n = useMemo(() => tally(c.sections), [c]), at = useMemo(() => new Map(spots.map((s) => [s.part, s])), [spots])
   const [mode, setMode] = useState<Mode>('all'), [part, setPart] = useState<Part | null>(null), [level, setLevel] = useState<Level | null>(null), [color, setColor] = useState<string>(room.color ?? room.model?.color ?? 'silver'), [talk, setTalk] = useState<Talk[]>([]), [all, setAll] = useState(false), [full, setFull] = useState(false), [aim, setAim] = useState(0)
-  const top = useRef<HTMLDivElement>(null), model = (room.model ?? null) as Row | null
+  const top = useRef<HTMLDivElement>(null), pc = usePc(), model = (room.model ?? null) as Row | null
   // 이용 통계. 미리보기는 세지 않는다
   const place: Place = shared ? 'shared' : b ? 'own' : 'example', off = !!d.preview, note = useCallback((name: Parameters<typeof seen>[1], more = {}) => { if (!off) seen(place, name, { ...(place === 'own' ? { booking: b!.id } : {}), ...(model ? { model: model.id } : {}), ...more }) }, [off, place, b, model])
   useEffect(() => {
@@ -131,9 +133,9 @@ function Room({ d, shared }: { d: Row; shared?: Shared }) {
     const list = keep.map((s) => s.part); return part && at.has(part) && !list.includes(part) ? [...list, part] : list
   }, [spots, level, mode, part, at])
   const tint = useMemo(() => (level && level !== 'ok' ? new Map(spots.filter((s) => s.items.some((x) => x.level === level)).map((s) => [s.part, TONE[level]])) : mode === 'faults' ? new Map(spots.filter((s) => BAD.includes(s.level)).map((s) => [s.part, TONE[s.level]])) : null), [spots, mode, level])
-  const show = useCallback(() => { if (!full) top.current?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, [full])
+  const show = useCallback(() => { if (!full) (pc ? top.current : top.current?.querySelector('.showcar'))?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, [full, pc])
   const go = useCallback((p: Part) => { setMode((m) => (m === 'faults' ? m : 'all')); setPart(p); setAim((n) => n + 1); show() }, [show])
-  const pick = useCallback((p: Part) => { if (at.has(p)) { setPart(p); setAim((n) => n + 1) } }, [at]), close = useCallback(() => setPart(null), [])
+  const pick = useCallback((p: Part) => { if (at.has(p)) { setPart(p); setAim((n) => n + 1); if (!pc) show() } }, [at, pc, show]), close = useCallback(() => setPart(null), [])
   const view = (m: Mode) => { if (m === 'faults') note('faults'); setPart(null); setLevel(null); setMode(m); setAim((n) => n + 1) }
   const filter = (l: Level) => { const next = level === l ? null : l; setPart(null); setAll(false); setLevel(next); setMode(next && next !== 'ok' ? 'faults' : 'all') }
   const ask = (x: Talk) => setTalk((o) => [...o, x])
@@ -146,15 +148,19 @@ function Room({ d, shared }: { d: Row; shared?: Shared }) {
   const found = useMemo(() => { const seen = new Map<string, { f: Found; parts: Part[] }>(); for (const s of spots) for (const f of s.items) if (level ? f.level === level : BAD.includes(f.level)) { const o = seen.get(f.item.code); if (o) o.parts.push(s.part); else seen.set(f.item.code, { f, parts: [s.part] }) } return [...seen.values()].sort((a, b) => LEVELS.indexOf(a.f.level) - LEVELS.indexOf(b.f.level)) }, [spots, level])
   const list = all ? found : found.slice(0, 8), advice = adviceOf(c.result.grade, n), now = part ? at.get(part) : undefined
   const points = (k: string, items: [string, Part?][]) => <div className={'pts ' + k}><h3>{t(`sr.ai_${k}`)}</h3><ul>{items.map(([x, p]) => <li key={x}><span>{t(`sr.ai_${x}`, { v: sum })}</span>{p && <button type="button" className="link" onClick={() => go(p)}>{t('sr.in3d')}</button>}</li>)}</ul></div>
+  const seeResult = <><FileText size={20} aria-hidden /> {t('sr.see_result')}</>, results = useRef<HTMLElement>(null)
   return <div className="showroom">
-    <div className="sleft"><header className="carhead"><h2>{carTitle(v)} {v.year}</h2><p>{[c.odometer != null && `${c.odometer.toLocaleString(LOCALE[lang])} km`, t(`fuel.${v.fuel}`), room.gear && t(`sr.gear_${room.gear}`), room.color && t(`sr.c_${room.color}`)].filter(Boolean).join(' · ')}</p>
-      <dl><div><dt><Check size={16} strokeWidth={2.6} aria-hidden /> {t('sr.done')}</dt><dd>{date(c.inspected_at)}</dd></div>{!shared && <div><dt>{t('sr.city')}</dt><dd>{room.city ? t(`ck.city_${room.city.toLowerCase()}`) : L(room, 'region')}</dd></div>}{room.price && <div><dt>{t('sr.price')}</dt><dd>{money(room.price)}</dd></div>}</dl></header>
-      <div className="stagebox" ref={top}><div className="views" role="group" aria-label={t('sr.views')}>{([...VIEWS, 'photos'] as Mode[]).map((m) => <button key={m} type="button" aria-pressed={mode === m && !level} onClick={() => view(m)}>{t(`sr.v_${m === 'engine' && ev ? 'ev' : m}`)}</button>)}</div>
-        <Car model={model} onLoad={(ok, ms) => note(ok ? 'ready' : 'failed', ok ? { ms } : {})} w={w} still={still} aim={aim} full={full} setFull={setFull} spots={spots} shown={shown} mode={mode} part={part} tint={part ? null : tint} color={color} setColor={setColor} onPick={pick} onReset={() => view('all')} sheet={now && <Detail src={src} s={now} d={d} w={w} onClose={close} onAsk={d.example ? () => { setPart(null); askPart(now) } : undefined} />} />
-        <p className="kind"><b>{model ? t(model.kind === 'own' ? 'sr.kind_own' : `sr.body_${model.body}`, { v: carTitle(v) }) : t('sr.kind_common')}</b> {t(model?.kind === 'own' ? 'sr.kind_own_d' : model && b ? 'sr.kind_body_d' : b ? 'sr.kind_real' : 'sr.kind_d')}{b && !room.color && (!model || model.conf.paint) && ` ${t('sr.no_color', { v: t(`sr.c_${model?.color ?? 'silver'}`) })}`}{b && room.color && model && !model.conf.paint && ` ${t('sr.no_paint')}`}</p></div></div>
+    <div className="sleft"><header className="carhead"><div className="cname"><h2>{carTitle(v)} {v.year}</h2><span className="okchip"><Check size={16} strokeWidth={2.6} aria-hidden /> {t('sr.done')}</span></div><p>{[c.odometer != null && `${c.odometer.toLocaleString(LOCALE[lang])} km`, t(`fuel.${v.fuel}`), room.gear && t(`sr.gear_${room.gear}`), room.color && t(`sr.c_${room.color}`)].filter(Boolean).join(' · ')}</p>
+      <dl><div><dt>{t('sr.date')}</dt><dd>{date(c.inspected_at)}</dd></div>{!shared && <div><dt>{t('sr.city')}</dt><dd>{room.city ? t(`ck.city_${room.city.toLowerCase()}`) : L(room, 'region')}</dd></div>}{room.price && <div><dt>{t('sr.price')}</dt><dd>{money(room.price)}</dd></div>}</dl></header>
+      <div className="stagebox" ref={top}><div className="views" role="group" aria-label={t('sr.views')}>{VIEWS.filter((m) => m !== 'faults').map((m) => <button key={m} type="button" aria-pressed={mode === m || (m === 'all' && mode === 'faults')} onClick={() => view(m)}>{t(`sr.v_${m === 'engine' && ev ? 'ev' : m}`)}</button>)}</div>
+        <Car model={model} onLoad={(ok, ms) => note(ok ? 'ready' : 'failed', ok ? { ms } : {})} w={w} still={still} aim={aim} full={full} setFull={setFull} spots={spots} shown={shown} mode={mode} part={part} tint={part ? null : tint} color={color} setColor={setColor} onPick={pick} onReset={() => view('all')} onFaults={(on) => view(on ? 'faults' : 'all')} sheet={now && <Detail src={src} s={now} d={d} w={w} onClose={close} onAsk={d.example ? () => { setPart(null); askPart(now) } : undefined} />} />
+        <ul className="legend">{(['caution', 'repair', 'danger', 'unknown'] as Level[]).filter((l) => l !== 'danger' || n.danger).map((l) => <li key={l}><Dot l={l} /> {t(`sr.l_${l}`)}</li>)}</ul>
+        <details className="kind"><summary><Info size={17} aria-hidden /> <span>{t('sr.differs', { v: model ? t(model.kind === 'own' ? 'sr.kind_own' : `sr.body_${model.body}`, { v: carTitle(v) }) : t('sr.kind_common') })}{b && !room.color && (!model || model.conf.paint) && ` ${t('sr.no_color', { v: t(`sr.c_${model?.color ?? 'silver'}`) })}`}{b && room.color && model && !model.conf.paint && ` ${t('sr.no_paint')}`}</span></summary><p>{t(model?.kind === 'own' ? 'sr.kind_own_d' : model && b ? 'sr.kind_body_d' : b ? 'sr.kind_real' : 'sr.kind_d')}</p></details>
+        <div className="see2"><button type="button" className="btn alt" onClick={() => view(mode === 'photos' ? 'all' : 'photos')}>{mode === 'photos' ? <><Rotate3d size={20} aria-hidden /> {t('sr.see_3d')}</> : <><Camera size={20} aria-hidden /> {t('sr.see_photos')}</>}</button>
+          {shared ? <button type="button" className="btn" onClick={shared.onReport}>{seeResult}</button> : d.preview ? <button type="button" className="btn" onClick={() => results.current?.scrollIntoView({ block: 'center' })}>{seeResult}</button> : <Link className="btn" to={b ? `/bookings/${b.id}/report` : '/example'}>{seeResult}</Link>}</div></div></div>
     <div className="sright">
       {n.danger > 0 && <p className="alarm" role="alert"><OctagonAlert size={22} aria-hidden /> {t('sr.danger', { n: n.danger })}</p>}
-      <section><h2>{t('sr.result')}</h2><p className="small muted">{t('sr.result_d')}</p><div className="counts">{(['ok', 'caution', 'repair', 'danger', 'unknown'] as Level[]).map((l) => <button key={l} type="button" className={l} aria-pressed={level === l} disabled={!n[l]} onClick={() => filter(l)}><Dot l={l} /><b>{n[l]}</b><span>{t(`sr.l_${l}`)}</span></button>)}</div></section>
+      <section ref={results}><h2>{t('sr.result')}</h2><p className="small muted">{t('sr.result_d')}</p><div className="counts">{(['ok', 'caution', 'repair', 'danger', 'unknown'] as Level[]).map((l) => <button key={l} type="button" className={l} aria-pressed={level === l} disabled={!n[l]} onClick={() => filter(l)}><Dot l={l} /><b>{n[l]}</b><span>{t(`sr.l_${l}`)}</span></button>)}</div></section>
       <section className="scorebox"><h2>{t('sr.score')}</h2><GradeMark r={c.result} brief /></section>
       {b ? <Guide d={d} spots={spots} w={w} sum={sum} advice={advice} go={go} /> : <section className="ai"><h2><Sparkles size={24} aria-hidden /> {t('sr.ai')}</h2><small className="muted">{t('sr.ai_sample')}</small><p className="advice">{t(`sr.adv_${advice}`)}</p><p>{t('sr.ai_lead')}</p>
         {points('good', [['good1', 'engine'], ['good2', 'transmission'], ['good3', 'aircon']])}{points('before', [['before1', 'tire_fl'], ['before2', 'door_fl'], ['before3', 'underbody']])}
@@ -172,7 +178,7 @@ function Room({ d, shared }: { d: Row; shared?: Shared }) {
 /** 주소에 예약이 있으면 그 예약의 쇼룸, 없으면 예시 */
 export default function Showroom() {
   const { id } = useParams(), { t } = useApp()
-  return <Page title={t('sr.title')} sub={id ? '' : t('sr.sub')}><Load q={useApi(id ? `/check/bookings/${id}/showroom` : '/check/example')}>{(d) => <Room key={id ?? ''} d={d} />}</Load></Page>
+  return <Page title={t('sr.title')} sub={id ? '' : t('sr.sub')} tag={id ? undefined : t('sr.badge')}><Load q={useApi(id ? `/check/bookings/${id}/showroom` : '/check/example')}>{(d) => <Room key={id ?? ''} d={d} />}</Load></Page>
 }
 /** 관리자가 보는 고객의 쇼룸 */
 export const AdminRoom = ({ d }: { d: Row }) => <Room d={d} />
