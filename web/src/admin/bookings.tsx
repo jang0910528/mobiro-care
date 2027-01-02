@@ -5,6 +5,7 @@ import { ChevronRight, Phone, UserRound, Wrench } from 'lucide-react'
 import { api, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Form, Load, Sheet, Status, Timeline } from '../ui.tsx'
 import { useSeen } from '../inbox.tsx'
+import { ModeTag } from '../check/Mode.tsx'
 import { MakeLogo } from '../check/Brand.tsx'
 import { carTitle, PAY_STATES, payState } from '../../../shared/check.ts'
 import { Choose, ChooseExpert, ChoosePeriod, ChooseRegion, Field, usePut } from './filters.tsx'
@@ -15,7 +16,7 @@ import { H, secure } from './ui.tsx'
 
 const OVER = ['cancelled', 'no_show'], STATES = ['requested', 'accepted', 'confirmed', 'inspecting', 'reporting', 'disputed', 'completed', 'cancelled', 'no_show']
 const TABS = [['all', ''], ['new', 'requested,accepted'], ['work', 'confirmed,inspecting,reporting,disputed'], ['done', 'completed'], ['off', 'cancelled,no_show']] as const
-const FILTERS = ['status', 'from', 'to', 'by', 'pay', 'region', 'expert', 'real']
+const FILTERS = ['status', 'from', 'to', 'by', 'pay', 'mode', 'region', 'expert', 'real']
 const carOf = (b: Row) => [carTitle(b.vehicle), b.seen_year ?? b.vehicle.year].filter(Boolean).join(' ')
 
 export function Bookings() {
@@ -27,11 +28,11 @@ export function Bookings() {
   return <List q={q} counts={n.data} list={list} leave={() => { at.current = scrollY }} />
 }
 function List({ q, counts, list, leave }: { q: { data?: Row[]; error?: any; reload: () => void }; counts?: Row; list: URLSearchParams; leave: () => void }) {
-  const { t } = useApp(), [sp, put] = usePut(), todo = sp.get('todo'), n = ['status', 'pay', 'region', 'expert', 'real'].filter((k) => sp.get(k)).length + (sp.get('from') || sp.get('to') ? 1 : 0), some = n > 0 || !!todo || !!sp.get('q')
+  const { t } = useApp(), [sp, put] = usePut(), todo = sp.get('todo'), n = ['status', 'pay', 'mode', 'region', 'expert', 'real'].filter((k) => sp.get(k)).length + (sp.get('from') || sp.get('to') ? 1 : 0), some = n > 0 || !!todo || !!sp.get('q')
   return <><H title={t('cka.bookings')} /><Counts tabs={TABS} ns="bk" counts={counts} />
     <Find hint={t('bk.search')} keys={FILTERS} n={n}><Choose k="status" name={t('f.status')} list={[...TABS.slice(1).filter(([, v]) => v.includes(',')).map(([k, v]) => [v, t(`bk.n_${k}`)] as const), ...STATES.map((x) => [x, t('cst.' + x)] as const)]} />
       <ChoosePeriod><select aria-label={t('af.by')} value={sp.get('by') ?? ''} onChange={(e) => put({ by: e.target.value })}><option value="">{t('af.by_created')}</option><option value="slot">{t('af.by_slot')}</option></select></ChoosePeriod>
-      <Choose k="pay" name={t('ck.ps')} list={PAY_STATES.map((x) => [x, t(`ck.ps_${x}`)] as const)} /><ChooseRegion /><ChooseExpert />
+      <Choose k="pay" name={t('ck.ps')} list={PAY_STATES.map((x) => [x, t(`ck.ps_${x}`)] as const)} /><Choose k="mode" name={t('ck.modes')} list={['accompany', 'proxy'].map((x) => [x, t(`ck.mode_${x}`)] as const)} /><ChooseRegion /><ChooseExpert />
       <Field name={t('test')}><select name="real" value={sp.get('real') ?? ''} onChange={(e) => put({ real: e.target.value })}><option value="">{t('af.test_in')}</option><option value="1">{t('af.test_out')}</option></select></Field></Find>
     {todo && <button type="button" className="chip xtodo" aria-pressed="true" onClick={() => put({ todo: '' })}>{t(`cka.t_${todo}`)} ×</button>}
     <Load q={q} empty={<p>{t(some ? 'af.none' : 'empty.data')}</p>}>{(d: Row[]) => <>{(some || d.length >= 300) && <p className="afcount" aria-live="polite">{t(d.length < 300 ? 'af.count' : 'mb.first', { n: d.length })}</p>}<BookingCards rows={d} list={list} leave={leave} /></>}</Load></>
@@ -46,7 +47,7 @@ export function BookingCards({ rows, list, leave }: { rows: Row[]; list?: URLSea
       <span>{date(b.slot_start, { time: true })} · {L(b, 'region')}</span>
       <span className="xpair"><span><UserRound size={15} role="img" aria-label={t('actor.customer')} /><i>{b.customer}</i></span><span><Wrench size={15} role="img" aria-label={t('actor.expert')} /><i>{b.expert}</i></span></span>
       <span><strong>{money(b.refund_due || b.total)}</strong> · {b.refund_due ? <em className="warn">{t('cka.refund_due')}</em> : told ? <em className="warn">{t('cka.reported')}</em> : <em className={b.pay === 'done' ? 'ok' : ''}>{t(`ck.ps_${b.pay}`)}</em>}</span>
-      <small>{b.code}{b.is_test && ` · ${t('test')}`}{b.expert_status === 'suspended' && <em className="bad"> · {t('bk.stopped')}</em>}</small></span><ChevronRight size={22} aria-hidden /></Link>
+      <small className="xmode"><ModeTag m={b.mode} />{b.code}{b.is_test && ` · ${t('test')}`}{b.expert_status === 'suspended' && <em className="bad"> · {t('bk.stopped')}</em>}</small></span><ChevronRight size={22} aria-hidden /></Link>
   })}</div>
 }
 
@@ -87,13 +88,13 @@ function Booking({ id, reload }: { id: string; reload: () => void }) {
     const who = (name: string, phone: string | null, bad = false) => <span className="xwho"><span><b>{name}</b>{bad && <em className="bad"> {t('ss.suspended')}</em>}<small>{phone ?? t('cx.no_phone')}</small></span>{phone && <a className="btn line" href={`tel:${phone}`} aria-label={`${t('cx.call')} ${name}`}><Phone size={17} aria-hidden />{t('cx.call')}</a>}</span>
     return <>
       <div className="xbox xhero xbhero"><span className="xface xlogo"><MakeLogo make={b.vehicle.make} /></span>
-        <div><p className="xname"><b>{carOf(b)}</b><Status s={b.status} ns="cst" />{b.is_test && <small>{t('test')}</small>}</p><p>{t('bk.code')} <b>{b.code}</b></p></div>
+        <div><p className="xname"><b>{carOf(b)}</b><Status s={b.status} ns="cst" />{b.is_test && <small>{t('test')}</small>}</p><p className="xmode"><ModeTag m={b.mode} /><span>{t('bk.code')} <b>{b.code}</b></span></p></div>
         <ul>{[[t('cka.when'), date(b.slot_start, { time: true })], [t('f.region'), L(b, 'region')], [t('ck.ps'), t(`ck.ps_${payState(b, m)}`)], [t('ck.total'), money(b.total)]].map(([k, v]) => <li key={k}><span>{k}</span><b>{v}</b></li>)}</ul></div>
       <div className="xsplit"><div>
         {wait && work}
         {b.status === 'disputed' && <Quality b={b} dispute={dispute} review={review} net={net} done={done} />}
         <Box title={t('bk.people')}><Rows rows={[['actor.customer', who(b.user_name, b.user_phone)], ['actor.expert', who(b.expert_name, b.expert_phone, b.expert_status === 'suspended')], ['ck.seller', [b.seller_name, b.seller_phone].filter(Boolean).join(' ')]]} /></Box>
-        <Box title={t('bk.info')}><Rows rows={[['cka.when', date(b.slot_start, { time: true, long: true })], ['ck.where', `${b.address}, ${L(b, 'region')}`], ['ck.modes', t(`ck.mode_${b.mode}`)], ['ck.ask', b.notes], ['cka.agreed', agreed.n ? t('cka.agreed_v', { n: agreed.n, at: date(agreed.at, { time: true }) }) : t('cka.agreed_none')], ['f.reason', b.cancel_reason]]} /></Box>
+        <Box title={t('bk.info')}><Rows rows={[['cka.when', date(b.slot_start, { time: true, long: true })], ['ck.where', `${b.address}, ${L(b, 'region')}`], ['ck.modes', `${t(`ck.mode_${b.mode}`)}${b.contract ? ` · ${t('ck.contract')}` : ''}`], ['ck.ask', b.notes], ['cka.agreed', agreed.n ? t('cka.agreed_v', { n: agreed.n, at: date(agreed.at, { time: true }) }) : t('cka.agreed_none')], ['f.reason', b.cancel_reason]]} /></Box>
         {b.status !== 'disputed' && <Quality b={b} dispute={dispute} review={review} net={net} done={done} />}
         {!wait && work}
       </div><div>

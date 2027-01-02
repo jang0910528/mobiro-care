@@ -79,6 +79,7 @@ it('예약 관리: 위의 건수가 그 칸을 눌렀을 때 나오는 예약 �
   assert.equal(n.all, n.new + n.work + n.done + n.off); assert.ok(n.all > 0 && n.new > 0)
   const phone = (await one('SELECT coalesce(u.phone,u.contact_phone) AS p FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1', [b.expertId]))!.p
   assert.deepEqual((await list('q=' + encodeURIComponent(phone))).sort(), (await list('expert=' + b.expertId)).sort())
-  const row = (await adm.ok('GET', '/admin/check/bookings?expert=' + b.expertId))[0]; assert.ok(row.region_ko && row.region_vi && row.vehicle.make)
+  await q(`UPDATE check_bookings SET mode='proxy' WHERE id=$1`, [x.id]); assert.deepEqual(await list('mode=proxy'), [x.id]); assert.equal((await list('mode=accompany')).length, n.all - 1)
+  const row = (await adm.ok('GET', '/admin/check/bookings?expert=' + b.expertId))[0]; assert.equal(row.mode, 'accompany'); assert.ok(row.region_ko && row.region_vi && row.vehicle.make)
   assert.equal((await x.c.get('/admin/check/bookings/counts')).status, 403)
 })

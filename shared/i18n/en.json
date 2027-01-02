@@ -1530,5 +1530,6 @@
  "cv.f_all": "See all reviews",
  "cp.b_history": "See full history",
  "cp.b_all": "See all ({n})",
- "ck.brands_open": "Show {n} more makes"
+ "ck.brands_open": "Show {n} more makes",
+ "ck.extra": "Extra service"
 }

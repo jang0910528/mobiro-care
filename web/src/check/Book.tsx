@@ -8,6 +8,7 @@ import { SignIn } from './SignIn.tsx'
 import { Agree, Btn, Load, Login } from '../ui.tsx'
 import { Face } from './Experts.tsx'
 import { ClassPrice, Cost, ModelSelect, RefundRules, useCatalog } from './Home.tsx'
+import { ModePick } from './Mode.tsx'
 import { RegionField } from './Where.tsx'
 import { dropTrip, readTrip, saveTrip, tripQuery } from './trip.ts'
 import { CHECK_HOURS, carTitle } from '../../../shared/check.ts'
@@ -101,21 +102,20 @@ export function Book() {
     if (!boot.check.open) return <p className="state">{t('ck.opening')}</p>
     return <><ol className="stepper">{STEPS.map((s, i) => <li key={s} className={i <= step ? 'on' : ''} aria-current={i === step ? 'step' : undefined}>{t(`ck.s_${s}`)}</li>)}</ol>
       <form onSubmit={next} id="book">
-        {step === 0 && <section><h2>{t('ck.which_car')}</h2><div className="form">
+        {step === 0 && <><section><ModePick value={v.mode} onChange={(mode) => set({ mode })} /></section><section><h2>{t('ck.which_car')}</h2><div className="form">
           {m && !ask.car ? <><div className="kept"><CarFront size={22} aria-hidden /><b>{carTitle(m)}</b><button type="button" className="link" onClick={() => setAsk({ ...ask, car: true })}>{t('ck.change')}</button></div><ClassPrice m={m} c={cls} /></>
             : <ModelSelect classes={c.classes} models={c.models} value={String(v.model ?? '')} onChange={(model) => { setAsk({ ...ask, car: true }); set({ model }) }} required />}
           <label className="field">{t('ck.listing')}<input name="listing_url" type="url" placeholder="https://" value={v.listing_url} onChange={on('listing_url')} /><small>{t('ck.listing_hint')}</small></label>
           <p className="note">{t('ck.car_later')}</p>
-        </div>{refused && <p className="error" role="alert">{t(refused)}</p>}</section>}
+        </div>{refused && <p className="error" role="alert">{t(refused)}</p>}</section></>}
         {step === 1 && <><section><h2>{t('ck.where_car')}</h2><div className="form">
           {area && !ask.place ? <div className="kept"><MapPin size={22} aria-hidden /><b>{L(area, 'name')}</b><button type="button" className="link" onClick={() => setAsk({ ...ask, place: true })}>{t('ck.change')}</button></div>
             : <RegionField label={t('f.region')} required ask value={area ? String(v.region) : ''} ids={(e.regions ?? []).map((r: Row) => r.region_id)} onChange={(region) => { setAsk((o) => ({ ...o, place: true })); set({ region }) }} />}
           <label className="field">{t('f.address')}<input name="address" required minLength={5} maxLength={300} value={v.address} onChange={on('address')} /><small>{t('ck.address_hint')}</small></label>
           <label className="check"><input name="seller_agreed" type="checkbox" required checked={v.seller_agreed} onChange={on('seller_agreed')} /><span>{t('ck.seller_agreed')}<small>{t('ck.private_note')}</small></span></label>
-        </div></section><section><h2>{t('ck.modes')}</h2><div className="choice">
-          {(['accompany', 'proxy'] as const).map((k) => <label key={k}><input type="radio" name="mode" value={k} checked={v.mode === k} onChange={on('mode')} /><span><b>{t(`ck.mode_${k}`)}</b><small>{t(`ck.mode_${k}_d`)}</small></span></label>)}
-          {c.contractPrice != null && <label><input type="checkbox" name="contract" checked={v.contract} onChange={on('contract')} /><span><b>{t('ck.contract')}</b><small>{t('ck.contract_d')}</small></span><span className="cost">+{money(c.contractPrice)}</span></label>}
-        </div></section></>}
+        </div></section>{c.contractPrice != null && <section><h2>{t('ck.extra')}</h2><div className="choice">
+          <label><input type="checkbox" name="contract" checked={v.contract} onChange={on('contract')} /><span><b>{t('ck.contract')}</b><small>{t('ck.contract_d')}</small></span><span className="cost">+{money(c.contractPrice)}</span></label>
+        </div></section>}</>}
         {step === 2 && <section><h2>{t('ck.pick_time')}</h2><p className="muted">{t('ck.time_note')}</p><Slots id={id!} date={v.date ?? ''} time={v.time} onChange={(d, time) => { setBad(''); set({ date: d, time }) }} />
           <label className="field">{t('ck.ask')}<textarea name="notes" rows={3} maxLength={1000} placeholder={t('ck.ask_hint')} value={v.notes} onChange={on('notes')} /></label></section>}
         {step === 3 && m && area && <><section><h2>{t('ck.check_once')}</h2><dl className="info">

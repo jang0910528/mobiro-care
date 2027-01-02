@@ -1,4 +1,5 @@
 // 전문가 앱의 예약 카드와 예약 상태 표시. 홈, 예약, 진행 탭이 같은 짧은 카드를 쓴다
+import { ModeTag } from './Mode.tsx'
 import { CalendarDays, Check, ChevronRight, Clock, MapPin } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -56,12 +57,12 @@ export function Progress({ b }: { b: Row }) {
 const Line = ({ icon: I, children, strong }: { icon: typeof MapPin; children: ReactNode; strong?: boolean }) => <span className={'eline' + (strong ? ' strong' : '')}><I size={18} strokeWidth={1.8} aria-hidden /><span>{children}</span></span>
 
 const year = (v: string | number) => new Date(new Date(v).getTime() + 7 * 3600e3).getUTCFullYear()
-/** 예약 카드: 로고, 차(연식은 뺀다), 상태, 일시, 지역만. 나머지는 눌러서 상세에서 본다. 새 신청은 상태 대신 답할 시간이 얼마나 남았는지 보인다. 올해가 아닌 날짜에는 연도를 붙인다 */
+/** 예약 카드: 로고, 차(연식은 뺀다), 상태, 일시, 검수 방식, 지역만. 나머지는 눌러서 상세에서 본다. 새 신청은 상태 대신 답할 시간이 얼마나 남았는지 보인다. 올해가 아닌 날짜에는 연도를 붙인다 */
 export function JobCard({ b, reload }: { b: Row; reload?: () => void }) {
   const { t, L, date } = useApp(), ask = b.status === 'requested', m = useLeft(ask ? b.accept_by : null, reload)
   return <Link className="job ecard bcard" to={`/bookings/${b.id}`}><span className="mpic"><MakeLogo make={b.vehicle.make} /></span>
     <span className="bcbody"><span className="bchead"><b>{b.vehicle.make} {b.vehicle.model}</b>{ask ? <DueChip m={m} /> : revising(b) ? <span className="status es-bad">{t('cp.act_revise')}</span> : answered(b) ? <span className="status es-work">{t(`cp.act_${todoOf(b)}`)}</span> : <Badge b={b} />}</span>
-      <Line icon={CalendarDays} strong>{date(b.slot_start, { time: true, long: year(b.slot_start) === year(Date.now()) })}</Line><Line icon={MapPin}>{L(b, 'region')} · {t(`ck.mode_${b.mode}`)}</Line></span><ChevronRight className="ego" size={20} aria-hidden /></Link>
+      <Line icon={CalendarDays} strong>{date(b.slot_start, { time: true, long: year(b.slot_start) === year(Date.now()) })}</Line><span className="mdrow"><ModeTag m={b.mode} /><Line icon={MapPin}>{L(b, 'region')}</Line></span></span><ChevronRight className="ego" size={20} aria-hidden /></Link>
 }
 
 /** 진행 기록: 무엇이 언제 바뀌었고 누가 왜 바꿨는지. 고객의 예약 이력처럼 최신순이다 */

@@ -39,7 +39,7 @@ await Promise.all([
     need(await rgb(p.locator('.pcount [aria-selected=true]'), 'border-top-color') === 'rgb(49, 95, 245)', '고른 칸의 테두리가 브랜드 색이 아님')
     need((await p.locator('.pcount button svg').evaluateAll((l: Element[]) => l.map((x) => getComputedStyle(x).color))).join('|') === 'rgb(49, 95, 245)|rgb(245, 158, 11)|rgb(16, 185, 129)|rgb(100, 116, 139)', '칸 아이콘 색이 다름')
     need(await p.locator('.psort button').count() === 3, '예약이 둘 이상인데 정렬 단추가 없음')
-    const card = flat(await p.locator('.ecard').first().innerText()); for (const x of ['응답 마감 25분', 'Kia Seltos', '7군(푸미흥) · 동행 검수']) need(card.includes(x), `홈 카드에 없음: ${x} / ${card}`)
+    const card = flat(await p.locator('.ecard').first().innerText()); for (const x of ['응답 마감 25분', 'Kia Seltos', '동행 검수 7군(푸미흥)']) need(card.includes(x), `홈 카드에 없음: ${x} / ${card}`)
     for (const x of ['Khách', '정산금액', '예약번호', '예약 확인']) need(!card.includes(x), `홈 카드가 짧지 않음: ${x} / ${card}`)
     need(await p.locator('.ecard .mpic img').count() && !(await p.locator('.car-art').count()), '차 그림 대신 로고가 아님')
     for (const [name, text] of [['진행', 'City'], ['완료', 'CX-5'], ['취소', '취소됨']]) { await p.getByRole('tab', { name }).click(); await p.locator('.ecard', { hasText: text }).first().waitFor(); await look(p, 'home-' + name); const tall = await p.locator('.bcard').evaluateAll((l: Element[]) => l.map((x) => Math.round(x.getBoundingClientRect().height)).filter((h) => h > 100)); need(!tall.length, `${name} 홈 카드가 높음 ${tall}`) }
@@ -60,7 +60,7 @@ await Promise.all([
   run('상세: 정산 내역과 접는 진행 기록', async () => {
     const { p } = await open(390); await p.goto(CHECK + '/expert/bookings/' + data.of('K-WORK1').id); await p.locator('.earn').waitFor(); await look(p, 'detail'); need(flat(await p.locator('.bdetail .prog').innerText()) === '확정 검수 리포트 완료' && await p.locator('.prog .past').count() === 1, '상세에 진행 단계가 없음')
     const t = flat(await p.locator('.esum').innerText()); need(t.startsWith('정산 내역 기본 검수비 790.000 ₫ 계약서 작성 동행 200.000 ₫ 출장비 50.000 ₫ 모비로 이용료 (50%) -495.000 ₫ 예상 정산금액 545.000 ₫ 출장비는 모비로 이용료 부과 대상에서 제외됩니다.'), '정산 내역이 다름: ' + t)
-    need(flat(await p.locator('.bhead').innerText()).includes('동행 검수 · 계약서 작성 동행'), '위 카드에 검수 방식이 없음'); need((await p.locator('.info').innerText()).includes('1,212km'), '주행거리 단위가 없음')
+    need(flat(await p.locator('.bhead').innerText()).includes('동행 검수 계약서 작성 동행'), '위 카드에 검수 방식이 없음'); need((await p.locator('.info').innerText()).includes('1,212km'), '주행거리 단위가 없음')
     const log = p.locator('.efoldcard'); need(flat(await log.innerText()) === '진행 기록 (3)' && !(await log.locator('li').first().isVisible()), '진행 기록이 처음부터 펼쳐짐')
     await log.locator('summary').click(); need((await log.locator('li b').allInnerTexts()).join('|') === '입금 확인, 예약 확정|예약 수락|예약 신청 접수', '진행 기록이 다름'); await p.context().close()
   }),

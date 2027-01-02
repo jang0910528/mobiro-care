@@ -1,3 +1,4 @@
+import { ModeTag } from './Mode.tsx'
 import { useVisit } from './visit.ts'
 import { FileText, Banknote, Bell, CalendarClock, CalendarDays, ChevronDown, ChevronRight, CircleX, ClipboardList, Globe, House, IdCard, Landmark, ListChecks, LogOut, MapPin, Monitor, Phone, RotateCcw, Search, ShieldCheck, type LucideIcon } from 'lucide-react'
 import { StrictMode, useEffect, useLayoutEffect, useRef, useState, type ReactNode, lazy, Suspense } from 'react'
@@ -102,7 +103,7 @@ function Booking() {
     const open = b.address != null, end = groupOf(b) === 'off', off = offOf(b)
     return <div className="bdetail">
       <section className="bhead"><div><h2>{carName(b)}</h2><Badge b={b} /></div>
-        <p><CalendarDays size={20} strokeWidth={1.8} aria-hidden /><b>{date(b.slot_start, { time: true, long: true })}</b></p><p><MapPin size={20} strokeWidth={1.8} aria-hidden />{L(b, 'region')}</p><p><ShieldCheck size={20} strokeWidth={1.8} aria-hidden />{t(`ck.mode_${b.mode}`)}{b.contract && ` · ${t('ck.contract')}`}</p>
+        <p><CalendarDays size={20} strokeWidth={1.8} aria-hidden /><b>{date(b.slot_start, { time: true, long: true })}</b></p><p><MapPin size={20} strokeWidth={1.8} aria-hidden />{L(b, 'region')}</p><p><ShieldCheck size={20} strokeWidth={1.8} aria-hidden /><ModeTag m={b.mode} />{b.contract && t('ck.contract')}</p>
         <small>{t('f.code')} {b.code}</small></section>
       {groupOf(b) === 'work' && <section><Progress b={b} /></section>}
       {end && <div className="offbox"><CircleX size={22} strokeWidth={1.8} aria-hidden /><div><b>{off.title}</b>{off.text && <p>{off.text}</p>}</div></div>}
