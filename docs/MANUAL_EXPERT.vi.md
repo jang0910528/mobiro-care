@@ -24,7 +24,8 @@ Mục **Lịch hẹn** chỉ có yêu cầu mới và lịch đang chờ khách 
 1. Trước khi đi, khi còn mạng, hãy mở lịch hẹn và bấm **Chuẩn bị đi kiểm tra**. Sau đó bạn có thể kiểm tra cả khi mất mạng. Số điện thoại không được lưu trên máy, hãy xem trước.
 2. Bạn có thể bấm **Bắt đầu kiểm tra** từ 1 giờ trước giờ hẹn. Khách chỉ chọn dòng xe khi đặt lịch, nên bạn ghi đời xe, nhiên liệu và số km trên đồng hồ ở mục **Thông tin xe**. Nếu dòng xe khác thực tế, hãy sửa lại.
 3. Mở từng phần và trả lời. **Lỗi** cần ít nhất 1 ảnh và cụm từ hoặc ghi chú. **Không kiểm tra được** cần lý do. Hạng mục thường có thể đánh dấu tốt cùng lúc. Hạng mục an toàn và quan trọng phải trả lời từng mục.
-4. Chụp đủ 9 ảnh bắt buộc, nhập số km trên đồng hồ, rồi bấm **Kết thúc kiểm tra tại chỗ**.
+4. Thêm ảnh bằng **Chụp ảnh** hoặc **Thư viện**. Lần đầu chụp, nếu được hỏi quyền dùng máy ảnh, hãy bấm **Cho phép**. Bấm **Dùng ảnh này** là ảnh tự lưu và tự gửi. Với ảnh lỗi, hãy chọn đúng một vị trí trên xe 3D để khách bấm vào bộ phận đó là thấy ảnh.
+5. Chụp đủ ảnh bắt buộc, nhập số km trên đồng hồ, rồi bấm **Kết thúc kiểm tra tại chỗ**.
 
 Trạng thái lưu luôn hiện ở đầu màn hình. Nếu còn mục **chưa gửi**, hãy mở ứng dụng ở nơi có mạng. Đăng xuất hoặc xóa dữ liệu trình duyệt trước khi gửi hết sẽ làm mất nội dung còn lại.
 

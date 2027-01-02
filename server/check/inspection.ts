@@ -1,7 +1,7 @@
 import { LANGS, type Lang } from '../../shared/lang.ts'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { type AnswerRow, ALL_PHOTOS, ANSWERS, BASE_PHOTOS, checklist, type Checklist, grade, GUIDE, hasDefect, itemsFor, PHOTOS_PER_ITEM, PHOTOS_PER_JOB, PLATE_PHOTOS, problems, RULES, sectionsFor, shotsFor, SKIPS, START_BEFORE } from '../../shared/inspection.ts'
+import { type AnswerRow, ALL_PHOTOS, ANSWERS, BASE_PHOTOS, checklist, type Checklist, grade, GUIDE, hasDefect, itemsFor, PHOTOS_PER_ITEM, PHOTOS_PER_JOB, PHOTO_SIZE, PLATE_PHOTOS, problems, RULES, sectionsFor, shotsFor, SKIPS, START_BEFORE } from '../../shared/inspection.ts'
 import { COLORS, GEARS, PARTS } from '../../shared/showroom.ts'
 import { carTitle } from '../../shared/check.ts'
 import type { User } from '../bookings.ts'
@@ -165,7 +165,7 @@ export default async function (app: FastifyInstance) {
       if (!PHOTO_ITEMS.includes(x.item) && !(await checklistOf(i.checklist_version, db)).sections.some((s) => s.items.some((y) => y.code === x.item))) fail(400, 'invalid_input')
       return false
     })) return { ok: true }
-    const file = await saveImage(await must(await req.file(), 'invalid_file').toBuffer())
+    const file = await saveImage(await must(await req.file(), 'invalid_file').toBuffer(), PHOTO_SIZE, 80)
     try {
       await edit(req, x.device, async ({ db, u, b }) => {
         if (await known(db, b.id)) throw new Again()

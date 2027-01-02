@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, 
 import { Link, useParams } from 'react-router'
 import { carTitle } from '../../../../shared/check.ts'
 import { costOf, digest, type ReportItem } from '../../../../shared/inspection.ts'
-import { adviceOf, LEVELS, showroomOf, tally, VIEW_PARTS, VIEWS, type Found, type Level, type Part, type Spot, type View } from '../../../../shared/showroom.ts'
+import { adviceOf, LEVELS, showroomOf, tally, VIEW_PARTS, VIEWS, type Found, type Level, type Part, type Spot, type View, seenIn } from '../../../../shared/showroom.ts'
 import { fileUrl, useApi, useApp, type Row, textsIn } from '../../lib.tsx'
 import { paintOf } from '../../../../shared/paint.ts'
 import { toBuy, todoText } from '../../../../shared/tobuy.ts'
@@ -82,7 +82,7 @@ function Car({ model, onLoad, w, still, spots, shown, mode, part, tint, color, s
 /** 누른 부위의 결과: 휴대폰은 아래, PC는 차 오른쪽. 전문가 의견이 먼저, 정상 항목은 접어 둔다 */
 function Detail({ s, d, w, src, onClose, onAsk }: { src: (id: string) => string; s: Spot; d: Row; w: Words; onClose: () => void; onAsk?: () => void }) {
   const { t, lang } = useApp(), c = d.report.content, head = useRef<HTMLHeadingElement>(null), from = useRef(0)
-  const notes = textsIn(d, lang)?.notes ?? null, look = s.items.filter((x) => x.level !== 'ok'), ok = s.items.filter((x) => x.level === 'ok')
+  const notes = textsIn(d, lang)?.notes ?? null, look = s.items.filter((x) => x.level !== 'ok'), ok = s.items.filter((x) => x.level === 'ok'), whole = seenIn(s.part, c.base_photos).map((x) => x.file)
   useEffect(() => { head.current?.focus({ preventScroll: true }) }, [s.part])
   useEffect(() => { const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); onClose() } }; addEventListener('keydown', esc, true); return () => removeEventListener('keydown', esc, true) }, [onClose])
   const view = ({ item: i, section, level }: Found) => {
@@ -95,7 +95,7 @@ function Detail({ s, d, w, src, onClose, onAsk }: { src: (id: string) => string;
       {paint && <Coat i={i} />}<ReportPics ids={i.photos} src={src} /></article>
   }
   return <aside className="spot" aria-label={w.part(s.part)}><header onTouchStart={(e) => { from.current = e.touches[0]!.clientY }} onTouchEnd={(e) => { if (e.changedTouches[0]!.clientY - from.current > 50) onClose() }}><i className="grab" aria-hidden /><h2 ref={head} tabIndex={-1}>{w.part(s.part)}</h2><b className={'lvchip ' + s.level}>{(() => { const I = ICON[s.level]; return <I size={17} strokeWidth={2.2} aria-hidden /> })()} {t(`sr.l_${s.level}`)}</b><button type="button" className="icon" aria-label={t('sr.close')} onClick={onClose}><X size={24} /></button></header>
-    <div className="sbody" key={s.part}>{look.map(view)}{ok.length > 0 && <details className="fines" open={!look.length}><summary><Dot l="ok" /> {t('sr.oks', { n: ok.length })}<ChevronDown size={22} aria-hidden /></summary><p>{ok.map((x) => w.name(x.item)).join(', ')}</p></details>}{look.length > 0 && d.example && <p className="small muted">{t('cr.shot_example')}</p>}</div>
+    <div className="sbody" key={s.part}>{look.map(view)}{ok.length > 0 && <details className="fines" open={!look.length}><summary><Dot l="ok" /> {t('sr.oks', { n: ok.length })}<ChevronDown size={22} aria-hidden /></summary><p>{ok.map((x) => w.name(x.item)).join(', ')}</p><ReportPics ids={ok.flatMap((x) => x.item.photos)} src={src} /></details>}{whole.length > 0 && <div className="wholepics"><h3>{t('sr.whole')}</h3><ReportPics ids={whole} src={src} /></div>}{look.length > 0 && d.example && <p className="small muted">{t('cr.shot_example')}</p>}</div>
     {onAsk && <button type="button" className="btn" onClick={onAsk}><Sparkles size={20} aria-hidden /> {t('sr.ask')}</button>}</aside>
 }
 

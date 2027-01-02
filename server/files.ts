@@ -22,9 +22,9 @@ export const fileIds = z.array(uuid).max(8).default([])
 export const filesOf = async (kind: string, ref: string, db: Db = pool) => q('SELECT id, mime FROM files WHERE kind=$1 AND ref_id=$2 ORDER BY created_at', [kind, ref], db)
 
 /** 다시 인코딩하며 크기를 줄이고 촬영 위치(EXIF)를 제거 */
-const shrink = async (buf: Buffer): Promise<Buffer> => {
+const shrink = async (buf: Buffer, size = 1600, quality = 78): Promise<Buffer> => {
   if (buf.length > 15 * 1024 * 1024) fail(413, 'file_too_large')
-  return sharp(buf, { limitInputPixels: 60e6 }).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 78 }).toBuffer().catch(() => fail(400, 'invalid_file'))
+  return sharp(buf, { limitInputPixels: 60e6 }).rotate().resize(size, size, { fit: 'inside', withoutEnlargement: true }).webp({ quality }).toBuffer().catch(() => fail(400, 'invalid_file'))
 }
 const store = async (out: Buffer) => {
   await mkdir(dir, { recursive: true })
@@ -44,7 +44,7 @@ export async function ensure(path: string) {
 }
 /** 이미지가 아닌 파일을 그대로 저장한다. 내용은 부르는 쪽이 먼저 확인한다 */
 export const saveRaw = store
-export async function saveImage(buf: Buffer) { const out = await shrink(buf); return { path: await store(out), mime: 'image/webp', size: out.length } }
+export async function saveImage(buf: Buffer, size?: number, quality?: number) { const out = await shrink(buf, size, quality); return { path: await store(out), mime: 'image/webp', size: out.length } }
 /** 파일 기록을 지우고 경로를 돌려준다. 디스크에서는 커밋 뒤 unlinkAll로 지운다 */
 export const dropFiles = async (db: Db, ids: string[]): Promise<string[]> => (await q('DELETE FROM files WHERE id=ANY($1) RETURNING path', [ids], db)).map((f) => f.path)
 export const unlinkAll = async (paths: string[]) => {

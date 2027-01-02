@@ -65,6 +65,7 @@ if (process.env.DEMO_PASSWORD) await run('실제 예약의 쇼룸', async () => 
     await p.locator('.mcard .mact.report').first().click(); await ready(p); url = p.url(); need(await wide(p) <= 0, `${w} ${l} 쇼룸이 가로로 넘침`)
     need(await p.locator('.carshots img').count() === 19 && !await p.locator('.chat, .paints, .htag').count(), `${w} ${l} 사진이 없거나 예시의 것이 보임`)
     await p.locator('.founds li button').last().click(); await p.locator('.spot .files img').first().waitFor(); need(await wide(p) <= 0, `${w} ${l} 상세가 가로로 넘침`)
+    let seen = 0; for (const b of await p.locator('.founds li button').all()) { await p.keyboard.press('Escape'); await b.evaluate((x: HTMLElement) => x.click()); await p.locator('.spot h2').waitFor(); if (await p.locator('.wholepics img').count()) { seen++; await p.locator('.wholepics').scrollIntoViewIfNeeded(); await p.waitForTimeout(500); await p.screenshot({ path: `${process.env.SHOTS || 'test/ui/shots'}/whole-${w}-${l}.png` }) } } need(seen, `${w} ${l} 부위에 그 부위가 나온 사진이 없음`); need(await wide(p) <= 0, `${w} ${l} 부위 사진이 가로로 넘침`)
     if (l === 'ko') { await p.keyboard.press('Escape'); await p.getByRole('button', { name: '실제 사진 보기' }).click(); await p.waitForFunction(() => document.querySelector<HTMLImageElement>('.still img')!.naturalWidth > 0); need((await p.locator('.kind').innerText()).includes('은색으로'), '색을 모른다고 알리지 않음') }
   }
   const p = await open(gl, 390, 'ko', '/legal'); await into(p, 'khach@demo.care'); await p.goto(url); await p.locator('main .state').waitFor(); need(!await p.locator('.showroom').count(), '다른 고객의 쇼룸이 열림')

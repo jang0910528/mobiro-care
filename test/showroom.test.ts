@@ -2,10 +2,15 @@ import assert from 'node:assert/strict'
 import { readdirSync as readdir, readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { digest, type Answer, type Weight } from '../shared/inspection.ts'
-import { adviceOf, levelOf, PARTS, partsOf, showroomOf, tally, VIEW_PARTS } from '../shared/showroom.ts'
+import { adviceOf, levelOf, PARTS, partsOf, seenIn, showroomOf, tally, VIEW_PARTS } from '../shared/showroom.ts'
 
 const item = (code: string, answer: Answer, weight: Weight = 'normal') => ({ code, answer, weight, name_ko: code, name_vi: code, phrases: [], note: '', cost_min: null, cost_max: null, photos: [] })
 describe('쇼룸: 검수 결과를 차의 부위에 붙인다', () => {
+  it('필수 사진은 그 부위가 나온 것만 부위에 붙인다', () => {
+    const p = ['front', 'left', 'tire_fl', 'vin'].map((item) => ({ item, file: 'f-' + item })), at = (x: any) => seenIn(x, p).map((y) => y.file)
+    assert.deepEqual([at('door_fl'), at('door_fr'), at('tire_fl'), at('front_bumper'), at('frame')], [['f-left'], [], ['f-tire_fl'], ['f-front'], []])
+    assert.ok(!PARTS.some((x) => at(x).includes('f-vin')), '차대번호 사진이 부위에 나옴')
+  })
   it('답과 중요도로 색을 정하고 해당 없음은 표시하지 않는다', () => {
     const at = (a: Answer, w: Weight) => levelOf({ answer: a, weight: w })
     assert.deepEqual([at('ok', 'safety'), at('unknown', 'normal'), at('na', 'normal')], ['ok', 'unknown', null])

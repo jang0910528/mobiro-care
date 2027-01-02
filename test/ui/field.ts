@@ -22,9 +22,10 @@ const booking = async (model: string): Promise<string> => {
   return (await one(`INSERT INTO check_bookings (${k.join(',')}) VALUES (${k.map((_, i) => '$' + (i + 1)).join(',')}) RETURNING id`, k.map((x) => b[x]))).id
 }
 const status = async (id: string) => (await one('SELECT status FROM check_bookings WHERE id=$1', [id])).status
+const shot = (n: string) => e.screenshot({ path: `${process.env.SHOTS || 'test/ui/shots'}/${n}.png` })
 const wait = async (f: () => Promise<boolean>, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await f()) return true; await new Promise((r) => setTimeout(r, 150)) } return false }
 
-const browser = await chromium.launch()
+const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })
 const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, locale: 'vi-VN' })
 await ctx.addInitScript(() => {
   localStorage.setItem('lang', 'ko')
@@ -102,13 +103,34 @@ await step('응답을 잃은 사진을 지우면 서버에서도 지운다', asy
   await e.locator('.icard').first().getByRole('button', { name: '제거' }).click(); await e.locator('.thumb').waitFor({ state: 'detached' }); await net({})
   need(await wait(async () => (await photos(D)) === 0, 4000), '지운 사진이 서버에 남음')
 })
+await step('카메라: 바로 열려 다시 찍거나 쓰고, 쓰면 저절로 올라간다', async () => {
+  const slot = e.locator('[data-shot=front]'), cam = e.locator('dialog.camera'), shoot = async () => { await cam.locator('.shutter:enabled').click(); await cam.getByRole('button', { name: '사진 사용' }).waitFor() }
+  await slot.getByRole('button', { name: /직접 촬영/ }).click(); await cam.locator('.shutter:enabled').waitFor(); await e.waitForTimeout(400); await shot('cam-live')
+  await shoot(); await shot('cam-shot'); need(await photos(D) === 0, '쓰기 전에 사진이 올라감')
+  await cam.getByRole('button', { name: '다시 찍기' }).click(); await shoot(); await cam.getByRole('button', { name: '사진 사용' }).click(); await cam.waitFor({ state: 'detached' })
+  await slot.locator('.thumb .up.ok').waitFor(); need(await photos(D) === 1, '쓴 사진이 올라가지 않음')
+  need(await e.evaluate(() => (document.querySelector('video') ?? null) === null), '카메라가 켜진 채 남음')
+})
+await step('카메라: 검수 항목은 이어서 찍고, 갤러리에서 여러 장을 고르며 여섯 장까지만 넣는다', async () => {
+  await go(D, '/brake'); const card = e.locator('.icard').first(), cam = e.locator('dialog.camera'); await card.locator('button.caution').click(); await card.getByRole('button', { name: /직접 촬영/ }).click()
+  for (let i = 1; i <= 2; i++) { await cam.locator('.shutter:enabled').click(); await cam.getByRole('button', { name: '사진 사용' }).click(); await cam.getByText(`${i}/6`).waitFor() }
+  await cam.getByRole('button', { name: '완료' }).click(); await cam.waitFor({ state: 'detached' }); need(await card.locator('.thumb').count() === 2, '이어서 찍은 두 장이 없음')
+  await card.locator('.gal input').setInputFiles([pic, pic, pic, pic, pic].map((x, i) => ({ ...x, name: i + '.png' }))); await card.locator('.thumb').nth(5).waitFor(); await e.locator('.toast', { hasText: '4장만' }).waitFor(); need(await card.locator('.take').count() === 0, '여섯 장인데 더 넣을 수 있음')
+  need(await wait(async () => (await photos(D)) === 7), '고른 사진이 서버에 없음: ' + await photos(D)); await card.scrollIntoViewIfNeeded(); await shot('cam-item')
+  await card.locator('.see').first().click(); const v = e.locator('.viewer'); await v.getByText('1/6').waitFor(); await v.getByRole('button', { name: '다음 사진' }).click(); await v.getByText('2/6').waitFor(); await v.getByRole('button', { name: '사진 지우기' }).click(); await v.waitFor({ state: 'detached' }); need(await wait(async () => (await photos(D)) === 6), '지운 사진이 서버에 남음')
+})
+await step('카메라: 거부하면 이유와 다른 방법을 보이고, 휴대폰 카메라를 고르면 다음부터 바로 연다', async () => {
+  await e.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError')) })
+  const card = e.locator('.icard').nth(1), cam = e.locator('dialog.camera'); await card.locator('button.caution').click(); await card.getByRole('button', { name: /직접 촬영/ }).click(); await cam.getByText('카메라를 쓸 수 없습니다').waitFor(); await shot('cam-denied')
+  await cam.locator('input[capture]').evaluate((x: HTMLElement) => x.parentElement!.parentElement!.dispatchEvent(new MouseEvent('click', { bubbles: true }))); await cam.locator('input[capture]').setInputFiles([pic]); await cam.waitFor({ state: 'detached' }); await card.locator('.thumb').waitFor(); need(await card.locator('.cam input[capture]').count() === 1, '다음에도 앱 안 카메라를 엶')
+})
 await step('보낼 수 없는 사진은 찍은 것으로 세지 않는다', async () => {
   await begin(F); await go(F, '/photos'); await e.locator('.icard').first().waitFor()
   await ctx.route('**/photos/**', (r: any) => r.fulfill({ status: 409, json: { error: 'too_many_photos' } }))
   await e.locator('.gal input').first().setInputFiles([pic]); await e.locator('.thumb.failed').waitFor(); await ctx.unroute('**/photos/**')
   await e.goBack(); await go(F); await e.locator('.when').first().waitFor()
   const row = await e.locator('.job', { hasText: '필수 사진' }).innerText(); need(row.includes('0/19'), '보내지 못한 사진을 셈: ' + row)
-  need((await e.locator('.syncline').innerText()).includes('보낼 수 없는 사진'), '보내지 못한 사진을 알리지 않음')
+  need((await e.locator('.syncline').innerText()).includes('보내지 못한 사진'), '보내지 못한 사진을 알리지 않음')
 })
 await step('보내는 중에 로그아웃했다가 다시 들어와도 계속 저장된다', async () => {
   await begin(G)

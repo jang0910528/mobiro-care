@@ -2,7 +2,7 @@
 // 고객과 판매자의 이름과 전화번호는 저장하지 않는다.
 import type { Lang } from '../../../shared/lang.ts'
 import { dropDraft } from './draft.ts'
-import { GUIDE, itemsFor, PHOTOS_PER_ITEM, PHOTOS_PER_JOB, problems, shotsFor, type AnswerRow, type Checklist, type Item } from '../../../shared/inspection.ts'
+import { GUIDE, itemsFor, PHOTOS_PER_ITEM, PHOTOS_PER_JOB, PHOTO_SIZE, problems, shotsFor, type AnswerRow, type Checklist, type Item } from '../../../shared/inspection.ts'
 import { api, ApiError, newKey, type Row } from '../lib.tsx'
 
 export type Entry = AnswerRow & { rev: number }
@@ -16,7 +16,7 @@ export type Job = {
 /** other_device: 다른 기기로 넘어감, other_tab: 같은 기기의 다른 창, closed: 더는 고칠 수 없는 예약 */
 export type Block = '' | 'other_device' | 'other_tab' | 'closed'
 export type Net = 'idle' | 'sending' | 'offline' | 'login' | 'error'
-export type View = { job: Job | null; block: Block; net: Net; full: boolean; error: string }
+export type View = { job: Job | null; block: Block; net: Net; full: boolean; error: string; /** 지금 보내는 사진 */ now?: string }
 
 /* ── IndexedDB ── */
 let db: Promise<IDBDatabase> | undefined
@@ -70,14 +70,24 @@ export function lackOf(j: Job) {
   return { items, byItem, base, unanswered, car, summary: j.info.summary.trim().length < 10, onsite: unanswered + base.length + car, all: byItem.size + base.length + car + (j.info.summary.trim().length < 10 ? 1 : 0) }
 }
 
+/** 사진을 연다. createImageBitmap이 읽지 못하는 형식(아이폰의 HEIC 등)도 브라우저가 그림으로 보일 수 있으면 쓴다 */
+async function read(file: Blob): Promise<{ src: CanvasImageSource; width: number; height: number; done: () => void }> {
+  const b = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null)
+  if (b) return { src: b, width: b.width, height: b.height, done: () => b.close() }
+  const u = URL.createObjectURL(file), i = new Image()
+  i.src = u
+  try { await i.decode() } catch { URL.revokeObjectURL(u); throw new ApiError('invalid_file') }
+  return { src: i, width: i.naturalWidth, height: i.naturalHeight, done: () => URL.revokeObjectURL(u) }
+}
+/** 긴 쪽을 2048로 줄인다. 서버가 한 번 더 줄여 저장하므로 여기서는 화질을 높게 남긴다 */
 async function shrink(file: Blob): Promise<Blob> {
-  const img = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => { throw new ApiError('invalid_file') })
-  const k = Math.min(1, 1600 / Math.max(img.width, img.height))
+  const img = await read(file)
+  const k = Math.min(1, PHOTO_SIZE / Math.max(img.width, img.height))
   const c = document.createElement('canvas')
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k)
-  c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
-  img.close()
-  return new Promise((ok, no) => c.toBlob((b) => b ? ok(b) : no(new ApiError('invalid_file')), 'image/jpeg', 0.82))
+  c.getContext('2d')!.drawImage(img.src, 0, 0, c.width, c.height)
+  img.done()
+  return new Promise((ok, no) => c.toBlob((b) => b ? ok(b) : no(new ApiError('invalid_file')), 'image/jpeg', 0.9))
 }
 
 export class Field {
@@ -154,6 +164,8 @@ export class Field {
     this.edit({ shots: [...this.view.job!.shots, { id, item, sent: false }] })
     if (instead) await this.drop(instead)
   }
+  /** 보내지 못한 사진을 바로 다시 보낸다 */
+  resend(id: string) { this.edit({ shots: this.view.job!.shots.map((s) => (s.id === id ? { ...s, bad: false } : s)) }); this.later(0) }
   async drop(id: string) {
     const j = this.view.job!, s = j.shots.find((x) => x.id === id)
     if (!s) return
@@ -299,13 +311,14 @@ export class Field {
     if (shot) {
       const b = await readShot(shot.id)
       if (!b) return change(shot.id, (s) => ({ ...s, bad: true }))
+      this.set({ now: shot.id })
       const f = new FormData()
       f.append('file', new Blob([b.data], { type: b.type }), 'photo.jpg')
       try { await api('POST', `${this.base}/photos/${shot.id}?item=${encodeURIComponent(shot.item)}&device=${d}`, f) } catch (e) {
         // 받아들일 수 없는 사진 한 장 때문에 나머지 전송이 멈추지 않게 한다
         if (e instanceof ApiError && ['invalid_file', 'file_too_large', 'too_many_photos', 'invalid_input'].includes(e.code)) return change(shot.id, (s) => ({ ...s, bad: true }))
         throw e
-      }
+      } finally { this.set({ now: undefined }) }
       return change(shot.id, (s) => ({ ...s, sent: true }))
     }
     if (j.finish) {

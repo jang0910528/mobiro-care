@@ -35,6 +35,13 @@ const AT: Record<string, Part[]> = {
   cabin2: ['aircon'], cabin3: ['aircon'], cabin4: ['glass'], cabin5: ['door_fl'], cabin8: ['roof'], cabin9: ['mirror'], road1: ['engine'], road5: ['engine'],
 }
 export const partsOf = (code: string, section: string): Part[] => AT[code] ?? BASE[section] ?? []
+/** 부위가 나온 필수 사진. 그 부위를 누르면 항목의 사진 뒤에 함께 보인다 */
+const SEEN: Partial<Record<Part, string[]>> = {
+  hood: ['cover', 'front', 'front_right'], front_bumper: ['front', 'cover', 'front_right'], rear_bumper: ['rear', 'rear_left', 'rear_right'], door_fl: ['left'], door_rl: ['left'], door_fr: ['right'], door_rr: ['right'],
+  trunk: ['trunk', 'rear'], windshield: ['front'], headlight: ['front'], taillight: ['rear'], glass: ['left', 'right'], mirror: ['left', 'right'], engine: ['engine'], underbody: ['under'], interior: ['seat_front', 'seat_driver', 'seat_passenger', 'seat_rear', 'dash'], aircon: ['dash'],
+  tire_fl: ['tire_fl'], tire_fr: ['tire_fr'], tire_rl: ['tire_rl'], tire_rr: ['tire_rr'],
+}
+export const seenIn = (part: Part, photos: { item: string; file: string }[]) => (SEEN[part] ?? []).flatMap((x) => photos.filter((p) => p.item === x))
 /** 메뉴를 고르면 보이는 부위 */
 export const VIEW_PARTS: Record<Exclude<View, 'all' | 'faults'>, Part[]> = {
   outside: ['hood', 'front_bumper', 'rear_bumper', ...DOORS, 'trunk', 'roof', 'frame', 'windshield', 'glass', 'headlight', 'taillight', 'mirror'],

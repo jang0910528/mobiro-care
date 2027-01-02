@@ -1,4 +1,4 @@
-import { CalendarDays, Camera, Check, ChevronRight, CircleHelp, ClipboardCheck, CloudOff, Images, List, MessageCircle, Minus, RefreshCw, TriangleAlert, X } from 'lucide-react'
+import { CalendarDays, Camera, Check, ChevronRight, CircleHelp, ClipboardCheck, CloudOff, List, MessageCircle, Minus, RefreshCw, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { ANSWERS, grade, itemsFor, MORE_PHOTOS, PHOTOS_PER_ITEM, sectionsFor, shotsFor, SHOTS, SKIPS, START_BEFORE, type Item } from '../../../shared/inspection.ts'
@@ -8,6 +8,7 @@ import { say } from '../../../shared/lang.ts'
 import { Page } from '../shell.tsx'
 import { Btn, Form, Sheet, Stars } from '../ui.tsx'
 import { MakeLogo } from './Brand.tsx'
+import { AddSheet, Camera as PhoneCamera, Take, Viewer } from './Camera.tsx'
 import { GroupIcon } from './parts.tsx'
 import guide from './parts/shots.webp'
 import { useLeft } from './ProCard.tsx'
@@ -73,38 +74,46 @@ const DRAWN = ['front', 'cover', 'left', 'rear_left', 'rear', 'rear_right', 'rig
 const Guide = ({ shot }: { shot: string }) => { const n = DRAWN.indexOf(shot === 'seat_front' ? 'seat_driver' : shot); return n < 0 ? <span className="gpic none" aria-hidden>{shot === 'vin' ? 'VIN' : <Camera size={30} strokeWidth={1.5} />}</span> : <span className="gpic" aria-hidden style={{ backgroundImage: `url(${guide})`, backgroundPosition: `${(n % 5) * 25}% ${Math.floor(n / 5) * (100 / 3)}%` }} /> }
 function useShoot(f: Field, item: string) {
   const { t, toast } = useApp(), [busy, setBusy] = useState(false)
-  return { busy, add: async (files: FileList | null, instead?: string) => {
+  return { busy, add: async (files: Iterable<Blob> | null, instead?: string) => {
+    const all = Array.from(files ?? []), room = instead ? 1 : Math.max(0, PHOTOS_PER_ITEM - shotsOf(f.view.job!, item).length)
     setBusy(true)
-    try { for (const x of Array.from(files ?? [])) await f.shoot(item, x, instead); return true } catch (e) { toast(t('err.' + (e instanceof ApiError ? e.code : 'server_error')), true); return false } finally { setBusy(false) }
+    try {
+      for (const x of all.slice(0, room || 1)) await f.shoot(item, x, instead)
+      if (all.length > room) toast(t('ci.cut', { n: room, max: PHOTOS_PER_ITEM }), true)
+      return true
+    } catch (e) { toast(t('err.' + (e instanceof ApiError ? e.code : 'server_error')), true); return false } finally { setBusy(false) }
   } }
 }
-/** 카메라를 바로 여는 단추와 갤러리에서 고르는 단추. 카메라가 없는 기기에서는 둘 다 파일을 고른다 */
-function Take({ label, busy, add }: { label: string; busy: boolean; add: (x: FileList | null) => void }) {
-  const { t } = useApp(), on = (e: React.ChangeEvent<HTMLInputElement>) => { add(e.target.files); e.target.value = '' }
-  return <div className="take"><label className="cam">{busy ? <span className="spinner small" /> : <Camera size={20} aria-hidden />}<span>{t('ci.camera')}</span><input type="file" accept="image/*" capture="environment" disabled={busy} aria-label={`${label} ${t('ci.camera')}`} onChange={on} /></label>
-    <label className="gal" title={t('ci.gallery')}><Images size={20} aria-hidden /><input type="file" accept="image/*" multiple disabled={busy} aria-label={`${label} ${t('ci.gallery')}`} onChange={on} /></label></div>
-}
 function useShot(f: Field, s: Shot) { const [u, setU] = useState(''); useEffect(() => { let live = true; f.url(s).then((x) => live && setU(x)); return () => { live = false } }, [f, s]); return u }
+/** 사진 한 장과 전송 상태. 누르면 크게 보인다 */
 function Thumb({ f, s, label, onSee }: { f: Field; s: Shot; label: string; onSee: () => void }) {
-  const { t } = useApp(), u = useShot(f, s)
-  return <span className={'thumb' + (s.bad ? ' failed' : '')}>{u ? <button type="button" className="see" aria-label={`${label} ${t('ci.zoom')}`} onClick={onSee}><img src={u} alt="" /></button> : <span />}<button type="button" className="gone" aria-label={t('remove')} onClick={() => f.drop(s.id)}><X size={16} /></button></span>
+  const { t } = useApp(), u = useShot(f, s), v = f.view, stuck = !s.sent && (s.bad || ['offline', 'login', 'error'].includes(v.net)), now = v.now === s.id
+  return <span className={'thumb' + (s.bad ? ' failed' : '')}>{u ? <button type="button" className="see" aria-label={`${label} ${t('ci.zoom')}`} onClick={onSee}><img src={u} alt="" /></button> : <span />}
+    {stuck ? <button type="button" className="again" onClick={() => f.resend(s.id)}><RefreshCw size={14} aria-hidden />{t('retry')}</button> : s.sent ? <span className="up ok" role="img" aria-label={t('ci.up_done')}><Check size={13} strokeWidth={3} aria-hidden /></span> : <span className="up">{now && <span className="spinner small" aria-hidden />}{t(now ? 'ci.up_now' : 'ci.up_wait')}</span>}
+    <button type="button" className="gone" aria-label={t('remove')} onClick={() => f.drop(s.id)}><X size={16} /></button></span>
 }
-/** 크게 보기. 다시 찍으면 새 사진이 이 사진을 대신한다 */
-function BigShot({ f, s, label, onClose }: { f: Field; s: Shot; label: string; onClose: () => void }) {
-  const { t } = useApp(), u = useShot(f, s), { busy, add } = useShoot(f, s.item)
-  return <Sheet title={label} onClose={onClose}><img className="bigshot" src={u || undefined} alt={label} /><div className="two"><Btn kind="line" onClick={() => { f.drop(s.id); onClose() }}>{t('ci.drop')}</Btn><label className="btn reshoot">{busy ? <span className="spinner small" /> : <Camera size={20} aria-hidden />} {t('ci.retake')}<input type="file" accept="image/*" capture="environment" disabled={busy} aria-label={t('ci.retake')} onChange={async (e) => { if (e.target.files?.length && await add(e.target.files, s.id)) onClose() }} /></label></div></Sheet>
+/** 한 곳의 사진: 찍은 것, 두 버튼, 카메라와 크게 보기. one이면 한 장을 쓴 뒤 카메라를 닫는다. empty는 사진이 없을 때의 그림이고 누르면 고르는 팝업이 나온다 */
+function Shoot({ f, j, item, label, one, empty }: { f: Field; j: Job; item: string; label: string; one?: boolean; empty?: ReactNode }) {
+  const { t } = useApp(), { busy, add } = useShoot(f, item), list = shotsOf(j, item), [big, setBig] = useState(''), [open, setOpen] = useState<'' | 'pick' | 'camera'>(''), [instead, setInstead] = useState<string>()
+  const at = list.findIndex((s) => s.id === big), put = async (x: Iterable<Blob> | null) => { const ok = await add(x, instead); if (ok && instead) setBig(''); return ok }
+  const start = (x: 'pick' | 'camera', swap?: string) => { setInstead(swap); setOpen(x) }
+  return <>{!list.length && empty && <button type="button" className="tapguide" aria-label={`${label} ${t('ci.add')}`} onClick={() => start('pick')}>{empty}</button>}
+    {list.length > 0 && <div className="files">{list.map((s) => <Thumb key={s.id} f={f} s={s} label={label} onSee={() => setBig(s.id)} />)}</div>}
+    {list.length < PHOTOS_PER_ITEM && <Take label={label} busy={busy} add={(x) => add(x)} onCamera={() => start('camera')} />}{list.some((s) => s.bad) && <p className="error">{t('ci.photo_bad')}</p>}
+    {at >= 0 && <Big f={f} s={list[at]!} label={label} n={at} all={list.length} onMove={(by) => setBig(list[at + by]!.id)} onSwap={() => start('pick', big)} onClose={() => setBig('')} />}
+    {open === 'pick' && <AddSheet title={instead ? t('ci.swap') : label} one={!!instead} add={put} onCamera={() => start('camera', instead)} onClose={() => setOpen('')} />}
+    {open === 'camera' && <PhoneCamera title={label} one={one || !!instead} has={list.length} max={PHOTOS_PER_ITEM} busy={busy} add={put} onClose={() => setOpen('')} />}</>
 }
-function Shoot({ f, j, item, label }: { f: Field; j: Job; item: string; label: string }) {
-  const { t } = useApp(), { busy, add } = useShoot(f, item), list = shotsOf(j, item), [big, setBig] = useState<Shot | null>(null)
-  return <>{list.length > 0 && <div className="files">{list.map((s) => <Thumb key={s.id} f={f} s={s} label={label} onSee={() => setBig(s)} />)}</div>}{list.length < PHOTOS_PER_ITEM && <Take label={label} busy={busy} add={add} />}{list.some((s) => s.bad) && <p className="error">{t('ci.photo_bad')}</p>}{big && <BigShot f={f} s={big} label={label} onClose={() => setBig(null)} />}</>
+function Big({ f, s, ...p }: { f: Field; s: Shot; label: string; n: number; all: number; onMove: (by: number) => void; onSwap: () => void; onClose: () => void }) {
+  return <Viewer {...p} title={p.label} url={useShot(f, s)} onDrop={() => { f.drop(s.id); p.onClose() }} />
 }
 /** 촬영할 한 곳: 찍기 전에는 안내 그림, 찍은 뒤에는 사진 */
 function Slot({ f, j, shot, n, must }: { f: Field; j: Job; shot: string; n?: number; must: boolean }) {
   const { t } = useApp(), item = 'base:' + shot, taken = shotsOf(j, item).length > 0, why = !taken && j.info.skips?.[shot]
   const name = t(shot === 'engine' && fuelOf(j) === 'ev' ? 'cr.p_frunk' : `cr.p_${shot}`), done = must && !lackOf(j).base.includes(shot)
   return <div className={'icard' + (done ? ' full' : '')} data-shot={shot}><h3><span>{n != null && <i>{String(n).padStart(2, '0')}</i>}{name}</span>{done && !why && <Check size={16} strokeWidth={3} className="fine" aria-label={t('ci.done')} />}</h3>
-    {!taken && (why ? <div className="skipped"><p>{t(`ci.skip_${why}`)}</p><button type="button" className="link" onClick={() => f.skip(shot, '')}>{t('ci.skip_undo')}</button></div> : <Guide shot={shot} />)}
-    {shot === 'cover' && !taken && <p className="small muted">{t('ci.cover_how')}</p>}<Shoot f={f} j={j} item={item} label={name} />
+    {!taken && (why ? <div className="skipped"><p>{t(`ci.skip_${why}`)}</p><button type="button" className="link" onClick={() => f.skip(shot, '')}>{t('ci.skip_undo')}</button></div> : null)}
+    <Shoot f={f} j={j} item={item} label={name} one empty={!why && <Guide shot={shot} />} />{shot === 'cover' && !taken && <p className="small muted">{t('ci.cover_how')}</p>}
     {must && !taken && !why && j.guide === 2 && <select className="noshot" aria-label={`${name} ${t('ci.skip')}`} value="" onChange={(e) => f.skip(shot, e.target.value)}><option value="">{t('ci.skip')}</option>{SKIPS.map((x) => <option key={x} value={x}>{t(`ci.skip_${x}`)}</option>)}</select>}</div>
 }
 function Photos({ f, j }: { f: Field; j: Job }) {

@@ -41,3 +41,4 @@
 .showcar .nopic { display: grid; place-items: center; color: #9aa6ba; background: #eef2f8 } .plinks { display: flex; flex-wrap: wrap; gap: 0 18px } .showroom .fact .face { width: 52px; height: 52px; flex: none } .showroom .ai .pre { line-height: 1.6 } .spot .files { margin-top: 8px }
 @media (prefers-reduced-motion: reduce) { .mark3d::after, .spot { animation: none !important } }
 @media (max-width: 360px) { .counts span { font-size: .75rem } .counts b { font-size: 1.125rem; white-space: nowrap } .paints button::before { width: 18px; height: 18px } .under3d { inset-inline: 6px; gap: 5px } .under3d .paints + .tools3d { padding-left: 5px } .tools3d { gap: 4px } .tools3d.b button { width: 38px } .carhead dl div { padding: 0 7px } .carhead dd { font-size: .8125rem } .legend { column-gap: 16px } .see2 svg { display: none } }
+.wholepics { margin-top: 14px } .app .wholepics h3, .wholepics h3 { margin: 0 0 8px; font-size: 1.0625rem }
