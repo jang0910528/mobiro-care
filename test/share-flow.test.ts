@@ -35,7 +35,7 @@ describe('PDF', () => {
     const x = await published(adm, e, { answers: BAD })
     const text = async (lang: 'ko' | 'vi' | 'en') => outline(await reportFor(x.id), lang, await wordsFor(lang)).map((b: any) => [b.text, b.side, b.sub, ...(b.rows ?? []).map((r: any) => `${r.name} ${r.side}`)].filter(Boolean).join(' ')).join('\n')
     const ko = await text('ko'), vi = await text('vi'), en = await text('en')
-    const order = ['Toyota Vios 2022', '중요 항목 이상으로 B등급 제한', '\n예상 수리비\n', '사고·침수 흔적', '이상 및 주의 항목', '냉각수 누수', '앞 범퍼', '미확인 1건', '엔진 온도', '전문가 종합 의견', '구매 전 확인 사항', '정비 필요', '추가 점검', '차량 사진', '전체 검수 항목 120개', '검수 책임 범위', '검수 전문가 확인'].map((s) => ko.indexOf(s))
+    const order = ['Toyota Vios 2022', '중요 항목 이상으로 B등급 제한', '\n예상 수리비\n', '사고·침수 흔적', '이상 및 주의 항목', '냉각수 누수', '앞 범퍼', '확인 불가 1건', '엔진 온도', '전문가 종합 의견', '구매 전 확인 사항', '정비 필요', '추가 점검', '차량 사진', '전체 검수 항목 120개', '검수 책임 범위', '검수 전문가 확인'].map((s) => ko.indexOf(s))
     assert.ok(order.every((n, i) => n >= 0 && (!i || n > order[i - 1])), order.join())
     for (const s of ['51K-123.45', 'RLA1234567ABCDEFG', '품질 보증이 아닙니다', '3.000.000', '전문가가 베트남어로 작성', 'Lê Minh']) assert.ok(ko.includes(s), s)
     for (const s of ['Rò nước làm mát', 'không phải bảo hành', 'Chuyên gia xác nhận']) assert.ok(vi.includes(s), s)
