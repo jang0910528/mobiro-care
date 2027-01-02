@@ -10,7 +10,7 @@ const CARD = `e.id,u.name,e.intro,e.notice,e.career_years,e.career,e.certificate
   (SELECT f.id FROM files f WHERE f.kind='expert_photo' AND f.ref_id=e.id ORDER BY f.created_at DESC LIMIT 1) AS photo`
 // 전문가가 자기에게 신청해 본 시험 예약의 후기는 세지 않는다
 const REAL = `EXISTS (SELECT 1 FROM check_bookings t WHERE t.id=r.booking_id AND t.is_test=e.is_test)`
-const STATS = `(SELECT json_build_object('rating',round(avg(r.rating),1),'reviews',count(*),'completed',(SELECT count(*) FROM check_bookings b WHERE b.expert_id=e.id AND b.status='completed' AND b.is_test=e.is_test)) FROM check_reviews r WHERE ${REAL} AND r.expert_id=e.id AND r.status<>'hidden') AS stats`
+export const STATS = `(SELECT json_build_object('rating',round(avg(r.rating),1),'reviews',count(*),'completed',(SELECT count(*) FROM check_bookings b WHERE b.expert_id=e.id AND b.status='completed' AND b.is_test=e.is_test)) FROM check_reviews r WHERE ${REAL} AND r.expert_id=e.id AND r.status<>'hidden') AS stats`
 const RATING = `(SELECT avg(r.rating) FROM check_reviews r WHERE ${REAL} AND r.expert_id=e.id AND r.status<>'hidden') DESC NULLS LAST`
 const RECENT = `(SELECT count(*) FROM check_bookings b JOIN check_inspections i ON i.booking_id=b.id WHERE b.expert_id=e.id AND b.status='completed' AND b.is_test=e.is_test AND i.published_at>now()-interval '90 days') DESC`
 const REGIONS = `(SELECT json_agg(json_build_object('region_id',r.region_id,'travel_fee',${travelFee('r')},'name_ko',g.name_ko,'name_vi',g.name_vi,'city',g.city) ORDER BY g.sort) FROM check_expert_regions r JOIN regions g ON g.id=r.region_id WHERE r.expert_id=e.id AND g.active) AS regions`

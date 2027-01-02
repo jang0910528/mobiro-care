@@ -77,7 +77,7 @@ describe('Zalo 로그인', () => {
     const o = new Browser(), { devCode } = (await o.go('POST', '/api/auth/otp/request', { phone: form.phone })).json()
     assert.ok((await o.go('POST', '/api/auth/otp/verify', { phone: form.phone, code: devCode })).json().signupTicket, '그 번호의 주인은 따로 가입할 수 있다')
     await q(`INSERT INTO check_experts (user_id,intro,career_years,career,not_dealer) VALUES ($1,'x',5,'x',true)`, [me.id]); assert.equal(await start(new Browser()), '/expert')
-    assert.equal((await (await admin()).ok('GET', '/admin/check/experts?q=901555666'))[0].phone, '+84901555666', '관리자는 적은 연락처를 본다')
+    const adm = await admin(), [row] = await adm.ok('GET', '/admin/check/experts?q=901555666'); assert.equal(row.phone, '+84 901 *** 666', '목록은 가운데를 가린다'); assert.equal((await adm.ok('GET', '/admin/check/experts/' + row.id)).expert.phone, '+84901555666', '관리자는 상세에서 적은 연락처를 본다')
     who.id = ''; assert.equal(await start(new Browser()), '/expert/apply?zalo=failed')
   })
   it('Zalo가 베트남 밖이라며 이름을 주지 않으면 번호만으로 이어가고, 번호도 주지 않으면 까닭을 기록에 남긴다', async () => {

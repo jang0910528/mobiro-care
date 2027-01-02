@@ -10,6 +10,8 @@ import { afterOf } from './after.ts'
 import { aiTodo } from './ai.ts'
 import { consultTodo } from './consult.ts'
 import { expertRegions } from './expert.ts'
+import { KINDS, LIVE } from './members.ts'
+import { STATS } from './public.ts'
 import { guardPaid, payoutTodo, payOf } from './payouts.ts'
 import { sharesOf } from './share.ts'
 import { BODIES } from '../../shared/showroom.ts'
@@ -19,6 +21,8 @@ const region = z.coerce.number().int().optional()
 const filters = z.object({ q: z.string().max(80).default(''), status: z.string().max(200).default('') })
 /** 고객에게 안내하는 회사 계좌. 입금을 등록할 때 미리 채운다 */
 const ourAccount = async (db: Db): Promise<string> => { const b = (await settings(db)).check_bank as Row | null; return b ? `${b.bank} ${b.account} ${b.name}` : '' }
+/** +84901234567 → +84 901 *** 567 */
+export const hidePhone = (v: string): string => { const [, cc = '', n] = /^(\+84|\+82)?(.*)$/.exec(v.replace(/[\s.-]/g, ''))!; return [cc, n.slice(0, 3), '***', n.length > 6 ? n.slice(-3) : ''].filter(Boolean).join(' ') }
 const like = (s: string) => (s ? `%${s.replace(/[%_\\]/g, '\\$&')}%` : null)
 
 /** 관리자가 처리해야 하는 예약. 건수와 목록이 같은 조건을 쓴다 */
@@ -38,21 +42,32 @@ export default async function (app: FastifyInstance) {
     need(req, ...A)
     return { ...await one(`SELECT (SELECT count(*) FROM check_experts WHERE status IN ('applied','reviewing')) AS experts, (SELECT count(*) FROM check_reviews WHERE status='reported') AS reviews, ${Object.entries(TODO).map(([k, w]) => `count(*) FILTER (WHERE ${w}) AS ${k}`).join(', ')} FROM check_bookings b`), ...await payoutTodo(), ...await consultTodo(), ...await aiTodo() }
   })
+  // all=1이면 전문가로 가입만 하고 신청서를 내지 않은 사람(unfinished)도 함께 준다. 목록의 연락처는 가운데를 가리고, 전체 번호는 열람 기록이 남는 상세에서만 준다
   app.get('/api/admin/check/experts', async (req) => {
     need(req, ...A)
-    const f = filters.extend({ region, ev: z.enum(['1', '0']).optional() }).parse(req.query)
-    return q(`SELECT e.id,u.name,coalesce(u.phone,u.contact_phone) AS phone,e.status,e.career_years,e.is_test,e.created_at,
-        (SELECT string_agg(g.name_vi, ', ' ORDER BY g.sort) FROM check_expert_regions r JOIN regions g ON g.id=r.region_id WHERE r.expert_id=e.id) AS regions
-      FROM check_experts e JOIN users u ON u.id=e.user_id WHERE ($1::text IS NULL OR u.name ILIKE $1 OR u.phone ILIKE $1 OR u.contact_phone ILIKE $1) AND ($2='' OR e.status=ANY(string_to_array($2,',')))
-        AND ($3::int IS NULL OR EXISTS (SELECT 1 FROM check_expert_regions r WHERE r.expert_id=e.id AND r.region_id=$3)) AND ($4::bool IS NULL OR e.ev=$4)
-      ORDER BY (e.status IN ('applied','reviewing')) DESC, e.created_at DESC LIMIT 300`, [like(f.q), f.status, f.region ?? null, f.ev ? f.ev === '1' : null])
+    const f = filters.extend({ region, ev: z.enum(['1', '0']).optional(), all: z.literal('1').optional() }).parse(req.query)
+    return (await q(`WITH x AS (
+        SELECT e.id,u.name,u.phone,u.contact_phone,e.status,e.career_years,e.ev,e.is_test,e.created_at FROM check_experts e JOIN users u ON u.id=e.user_id
+        UNION ALL SELECT u.id,u.name,u.phone,u.contact_phone,'unfinished',NULL,NULL,u.is_test,u.created_at FROM users u WHERE ${LIVE} AND ${KINDS.unfinished})
+      SELECT id,name,coalesce(phone,contact_phone) AS phone,status,career_years,is_test,created_at,
+        (SELECT array_agg(g.name_vi ORDER BY g.sort) FROM check_expert_regions r JOIN regions g ON g.id=r.region_id WHERE r.expert_id=x.id) AS regions,
+        (SELECT p.id FROM files p WHERE p.kind='expert_photo' AND p.ref_id=x.id ORDER BY p.created_at DESC LIMIT 1) AS photo
+      FROM x WHERE ($1::text IS NULL OR name ILIKE $1 OR phone ILIKE $1 OR contact_phone ILIKE $1) AND (status=ANY(string_to_array($2,',')) OR ($2='' AND ($5 OR status<>'unfinished')))
+        AND ($3::int IS NULL OR EXISTS (SELECT 1 FROM check_expert_regions r WHERE r.expert_id=x.id AND r.region_id=$3)) AND ($4::bool IS NULL OR ev=$4)
+      ORDER BY created_at DESC,id LIMIT 300`, [like(f.q), f.status, f.region ?? null, f.ev ? f.ev === '1' : null, f.all === '1'])).map((e) => ({ ...e, phone: e.phone && hidePhone(e.phone) }))
+  })
+  app.get('/api/admin/check/experts/counts', async (req) => {
+    need(req, ...A)
+    const n = must(await one(`SELECT count(*)::int AS experts,count(*) FILTER (WHERE status IN ('applied','reviewing'))::int AS waiting,count(*) FILTER (WHERE status='approved')::int AS approved,(SELECT count(*)::int FROM users u WHERE ${LIVE} AND ${KINDS.unfinished}) AS unfinished FROM check_experts`))
+    return { all: n.experts + n.unfinished, waiting: n.waiting, approved: n.approved, unfinished: n.unfinished }
   })
   app.get('/api/admin/check/experts/:id', async (req) => {
     const u = need(req, ...A)
     const e = must(await one('SELECT e.*, u.name, coalesce(u.phone,u.contact_phone) AS phone FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1', [idOf(req)]))
+    const { stats } = must(await one(`SELECT ${STATS} FROM check_experts e WHERE e.id=$1`, [e.id]))
     await audit(pool, u.id, 'pii.read_expert', e.id, {}, req.ip)
     return {
-      expert: e, regions: await expertRegions(e.id), certs: await filesOf('expert_cert', e.id), docs: await filesOf('expert_doc', e.id), photos: await filesOf('expert_photo', e.id),
+      expert: e, stats, regions: await expertRegions(e.id), certs: await filesOf('expert_cert', e.id), docs: await filesOf('expert_doc', e.id), photos: await filesOf('expert_photo', e.id),
       history: await q(`SELECT a.action,a.detail,a.at,u.name AS actor FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id WHERE target=$1 AND action LIKE 'check_expert.%' ORDER BY a.id DESC LIMIT 50`, [e.id]),
     }
   })

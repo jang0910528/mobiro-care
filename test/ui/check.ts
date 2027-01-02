@@ -257,7 +257,7 @@ try {
     await c.getByRole('link', { name: '다른 전문가 찾기' }).click(); await c.locator('.expert').first().click(); await c.locator('.dock .btn').click(); await c.locator('.kept', { hasText: 'Vios' }).waitFor()
     await c.locator('.dock .btn').click(); need(await c.locator('input[name=address]').inputValue() === '99 Nguyễn Thị Thập', '다시 찾을 때 주소를 다시 물음')
     for (const [n, u] of [['a3-experts', 'experts'], ['a4-bookings', 'bookings'], ['a5-prices', 'prices'], ['a6-settings', 'settings']]) { await a.goto(`${CARE}/admin/check/${u}`); await a.locator('h1').waitFor(); await check(a, n) }
-    await a.goto(CARE + '/admin/check/experts'); await a.getByRole('button', { name: '상세' }).first().click(); await a.locator('.info').first().waitFor(); await check(a, 'a7-expert', true)
+    await a.goto(CARE + '/admin/check/experts'); await a.locator('.xpcard').first().click(); await a.locator('.xhero').waitFor(); await check(a, 'a7-expert', true)
     await a.goto(CARE + '/admin/check/bookings'); await mine().click(); await a.locator('.ledger').first().waitFor(); await check(a, 'a8-ledger', true)
     await a.getByLabel(/지급할 출장비/).fill('50000'); await a.locator('form', { has: a.getByRole('button', { name: '출장비 저장' }) }).getByLabel(/사유/).fill('현장에 도착함'); await a.getByRole('button', { name: '출장비 저장' }).click(); await a.getByText('출장비 50.000 ₫ 포함').first().waitFor({ timeout: 8000 }).catch(() => problems.push('출장비가 저장되지 않음')); await check(a, 'a8-trip', true)
     await a.setViewportSize({ width: 390, height: 844 }); for (const u of ['', '/bookings', '/prices', '/settings']) { await a.goto(`${CARE}/admin/check${u}`); await a.locator('h1').waitFor(); await check(a, 'a9-m' + u.replace('/', '-')) }

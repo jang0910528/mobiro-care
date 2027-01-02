@@ -389,8 +389,9 @@
 | 메서드·경로 | 권한 | 설명 | 입력 |
 |---|---|---|---|
 | `GET /api/admin/check/todo` | 운영 관리자 | 처리할 일 건수 |  |
-| `GET /api/admin/check/experts` | 운영 관리자 | 전문가 목록 |  |
-| `GET /api/admin/check/experts/:id` | 운영 관리자 | 전문가 상세와 서류. 열람 기록이 남음 |  |
+| `GET /api/admin/check/experts` | 운영 관리자 | 전문가 목록. 연락처는 가운데를 가림. all=1이면 신청서를 내지 않은 가입자도 함께 |  |
+| `GET /api/admin/check/experts/counts` | 운영 관리자 | 전문가 관리의 상태별 인원 |  |
+| `GET /api/admin/check/experts/:id` | 운영 관리자 | 전문가 상세와 서류, 완료 건수와 평점. 열람 기록이 남음 |  |
 | `POST /api/admin/check/experts/:id` | 운영 관리자 | 심사 결과와 정지 | `{ status: z.enum(['reviewing', 'needs_info', 'approved', 'rejected', 'suspended']), note: text(1000).default('') }` |
 | `GET /api/admin/check/prices` | 운영 관리자 | 차급별 검수비와 차종 |  |
 | `PUT /api/admin/check/classes/:code` | 운영 관리자 + 비밀번호 재확인 | 할인가(price)와 정상가(regular_price) 변경. price가 null이면 신청받지 않음 | `{ price: money.min(1).nullable(), regular_price: money.min(1).nullable().optional() }` |

@@ -18,11 +18,11 @@ export async function seen(req: FastifyRequest) {
 }
 export const purgeAccess = () => q(`DELETE FROM check_access WHERE at<now()-$1::interval`, [KEEP])
 
-const KINDS = {
+export const KINDS = {
   customer: `(EXISTS (SELECT 1 FROM consents c WHERE c.user_id=u.id AND c.type='terms' AND c.granted) OR EXISTS (SELECT 1 FROM check_access a WHERE a.user_id=u.id AND a.app='customer') OR EXISTS (SELECT 1 FROM check_bookings b WHERE b.user_id=u.id))`,
   unfinished: `EXISTS (SELECT 1 FROM consents c WHERE c.user_id=u.id AND c.type='pro_terms' AND c.granted) AND NOT EXISTS (SELECT 1 FROM check_experts e WHERE e.user_id=u.id)`,
 }
-const LIVE = `u.role='customer' AND u.status<>'deleted'`, LIMIT = 300
+export const LIVE = `u.role='customer' AND u.status<>'deleted'`, LIMIT = 300
 const query = z.object({ kind: z.enum(['customer', 'unfinished']).default('customer'), q: z.string().max(80).default(''), seen: z.enum(['d7', 'd30', 'away']).optional(), booked: z.enum(['yes', 'no']).optional() })
 const SEEN = `greatest(u.last_active_at,(SELECT max(a.last_at) FROM check_access a WHERE a.user_id=u.id))`, BOOKED = 'EXISTS (SELECT 1 FROM check_bookings b WHERE b.user_id=u.id)'
 /** 오래 안 들어옴은 30일 넘게 접속이 없는 사람이다 */

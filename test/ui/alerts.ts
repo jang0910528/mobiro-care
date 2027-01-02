@@ -32,7 +32,7 @@ try {
   await a.locator('dialog.sheet').press('Escape'); await a.locator('dialog.sheet').waitFor({ state: 'detached' }); need(!a.url().includes('id='), '닫은 뒤에도 주소에 id가 남음')
   await pc.goto(CHECK + '/admin/alerts'); await pc.locator('.nlist a.new').first().waitFor(); await pc.screenshot({ path: OUT + '/alerts-1360.png' })
   await pc.getByRole('button', { name: '모두 읽기' }).click(); await none(pc); await pc.locator('.nlist .new').first().waitFor({ state: 'detached' }); need(await pc.getByRole('button', { name: '모두 읽기' }).isDisabled(), '다 읽었는데 모두 읽기가 눌림')
-  await a.goBack(); await a.locator('.nlist a', { hasText: '전문가 심사' }).click(); await a.locator('dialog.sheet').waitFor(); need(a.url().includes('/admin/check/experts'), '전문가 상세로 가지 않음')
+  await a.goBack(); await a.locator('.nlist a', { hasText: '전문가 심사' }).click(); await a.locator('.xhero').waitFor(); need(a.url().includes('/admin/check/experts'), '전문가 상세로 가지 않음')
   // 고객과 전문가 앱: 모두 읽기, 알림을 거치지 않고 상세를 봐도 읽음
   for (const [email, base, link] of [['khach2@demo.care', '', '/bookings/' + r.json.id], ['chuyengia1@demo.care', '/expert', '/pro/bookings/' + r.json.id]] as const) {
     const add = () => db.query(`INSERT INTO notifications (user_id,type,params,link,created_at) SELECT id,$2,$3,x.l,now()-x.d*interval '1 day' FROM users, (VALUES ($4,0),('/support',1),('/bookings',4),('/pro/bookings',4)) x(l,d) WHERE email=$1`, [email, base ? 'check_pro_confirmed' : 'check_booking_confirmed', { code }, link])

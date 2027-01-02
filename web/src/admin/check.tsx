@@ -7,11 +7,12 @@ import { H, secure, Table } from './ui.tsx'
 import { AiPanel, ConsultAdmin, Stats } from './more.tsx'
 import { Checklists, Quality, Reviews, Storage } from './quality.tsx'
 import { PayBox, Payouts } from './payouts.tsx'
-import { ALL_BRANDS, carTitle, CLASS_MARK, PAY_STATES } from '../../../shared/check.ts'
+import { carTitle, CLASS_MARK, PAY_STATES } from '../../../shared/check.ts'
 import { BODIES } from '../../../shared/showroom.ts'
 import { Showrooms } from './showrooms.tsx'
 import { Choose, ChooseExpert, ChoosePeriod, ChooseRegion, Field, More, usePut } from './filters.tsx'
-import { Members, Unfinished } from './members.tsx'
+import { Experts } from './experts.tsx'
+import { Members } from './members.tsx'
 import { Performance } from './performance.tsx'
 import { Visits } from './visits.tsx'
 import { ThisMonth } from './summary.tsx'
@@ -46,25 +47,6 @@ function Filters({ ns, statuses }: { ns: string; statuses: string[] }) {
   const st = sp.get('status') ?? '', todo = sp.get('todo')
   const put = (k: string, v: string) => setSp((o) => { const n = new URLSearchParams(o); v ? n.set(k, v) : n.delete(k); if (k === 'status') n.delete('todo'); return n })
   return <form className="filters" onSubmit={(e) => { e.preventDefault(); put('q', term) }}><input type="search" placeholder={t('search')} aria-label={t('search')} value={term} onChange={(e) => setTerm(e.target.value)} /><select aria-label={t('f.status')} value={st} onChange={(e) => put('status', e.target.value)}><option value="">{t('all')}</option>{st.includes(',') && <option value={st}>{st.split(',').map((x) => t(`${ns}.${x}`)).join(' + ')}</option>}{statuses.map((x) => <option key={x} value={x}>{t(`${ns}.${x}`)}</option>)}</select>{todo && <button type="button" className="chip" aria-pressed="true" onClick={() => put('todo', '')}>{t(`cka.t_${todo}`)} ×</button>}<Btn type="submit" kind="line">{t('search')}</Btn></form>
-}
-function Experts() {
-  const { t, date } = useApp()
-  const { id, setId, list, close } = useOpened()
-  const q = useApi<Row[]>(`/admin/check/experts?${list}`)
-  return <><H title={t('cka.experts')} /><Filters ns="ss" statuses={['applied', 'reviewing', 'needs_info', 'approved', 'rejected', 'suspended']} /><More keys={['region', 'ev']}><ChooseRegion /><Choose k="ev" name={t('ck.ev_cars')} list={[['1', t('af.ev_yes')], ['0', t('af.ev_no')]]} /></More><Unfinished />
-    <Load q={q} empty={<p>{t('empty.data')}</p>}>{(d: Row[]) => <Table><thead><tr>{['c.name', 'f.phone', 'f.status', 'cp.years', 'f.region', 'c.created_at'].map((k) => <th key={k}>{t(k)}</th>)}<th /></tr></thead><tbody>{d.map((e) => <tr key={e.id}><td>{e.name}{e.is_test && <small className="muted"> {t('test')}</small>}</td><td>{e.phone}</td><td><Status s={e.status} ns="ss" /></td><td className="n">{e.career_years}</td><td><span className="cut">{e.regions ?? '-'}</span></td><td>{date(e.created_at)}</td><td><button type="button" className="link" onClick={() => setId(e.id)}>{t('open_detail')}</button></td></tr>)}</tbody></Table>}</Load>
-    {id && <Expert key={id} id={id} close={close} reload={q.reload} />}</>
-}
-function Expert({ id, close, reload }: { id: string; close: () => void; reload: () => void }) {
-  const { t, L, money, date, toast } = useApp()
-  const q = useApi(`/admin/check/experts/${id}`)
-  useSeen('admin', `/check/experts?id=${id}`)
-  return <Sheet title={t('cka.expert')} onClose={close}><Load q={q}>{({ expert: e, regions, certs, docs, photos, history }) => <>
-    <h3>{e.name}</h3><Status s={e.status} ns="ss" />{e.status === 'approved' && <p><Link className="link" to={`/check/performance?expert=${e.id}${e.is_test ? '&test=1' : ''}`}>{t('kp.see')}</Link></p>}{e.review_note && <blockquote>{e.review_note}</blockquote>}
-    <Info rows={[['f.phone', e.phone && <a href={`tel:${e.phone}`}>{e.phone}</a>], ['cp.years', e.career_years], ['cp.career', <span className="pre">{e.career}</span>], ['cp.certs', e.certificates && <span className="pre">{e.certificates}</span>], ['cp.intro', <span className="pre">{e.intro}</span>], ['cp.notice', e.notice], ['ck.brands', e.brands.map((b: string) => b === ALL_BRANDS ? t('ck.all_brands') : b).join(', ')], ['ck.equipment', e.equipment.map((x: string) => t(`eq.${x}`)).join(', ')], ['cp.ev', t(e.ev ? 'yes' : 'no')], ['cp.bank', e.bank_account ? <Link className="link" to={`/check/payouts?expert=${e.id}`}>{t('cpo.see_account')}</Link> : e.bank_info], ['ck.travel', regions.map((r: Row) => `${L(r, 'name')} ${money(r.travel_fee)}`).join(', ')]]} />
-    <h3>{t('cp.cert_file')}</h3>{certs.length ? <Files list={certs} /> : <p className="muted">{t('none')}</p>}<h3>{t('cp.docs')}</h3>{docs.length ? <Files list={docs} /> : <p className="muted">{t('none')}</p>}{photos.length > 0 && <><h3>{t('cp.photo')}</h3><Files list={photos} /></>}
-    <h3>{t('shop.review')}</h3><Form submit={t('save')} init={{ status: e.status === 'approved' ? '' : 'approved' }} fields={[{ k: 'status', label: t('f.status'), type: 'select', req: true, opts: ['reviewing', 'approved', 'needs_info', 'rejected', 'suspended'].filter((x) => x !== e.status).map((x) => [x, t('ss.' + x)]) }, { k: 'note', label: t('shop.note'), type: 'area', hint: t('shop.note_hint') }]} onSubmit={async (v) => { await api('POST', `/admin/check/experts/${id}`, v); toast(t('ok.saved')); close(); reload() }} />
-    <h3>{t('history')}</h3><ul className="plain">{history.map((h: Row, i: number) => <li key={i}>{date(h.at, { time: true })} {h.actor} {typeof h.detail.after === 'string' ? t('ss.' + h.detail.after) : t('cka.edited')} {h.detail.note}</li>)}</ul></>}</Load></Sheet>
 }
 function BookingTable({ rows, open }: { rows: Row[]; open: (id: string) => void }) {
   const { t, money, date } = useApp()

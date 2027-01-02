@@ -24,16 +24,13 @@ export function Members() {
       <tbody>{d.rows.map((m: Row) => <tr key={m.id}><td>{m.name}{m.is_test && <small className="muted"> {t('test')}</small>}{m.status === 'blocked' && <small className="bad-text"> {t('us.blocked')}</small>}</td><td><b>{ago(m.seen_at)}</b>{m.seen_at && <small className="muted vway">{date(m.seen_at, { time: true })}</small>}</td><td>{t('vs.times', { n: m.opens })}</td><td>{m.phone ? <a href={`tel:${m.phone}`}>{m.phone}</a> : '-'}<small className="muted vway">{m.zalo ? t('mb.zalo') : m.email}</small></td><td>{date(m.created_at, { time: true })}</td>{kind === 'customer' && <td className="n">{t('ks.n', { n: m.bookings })}</td>}<td><button type="button" className="link" onClick={() => setId(m.id)}>{t('mb.open')}</button></td></tr>)}</tbody></Table></> : <p className="state">{t(sp.get('seen') || sp.get('booked') ? 'af.none' : term ? 'mb.not_found' : `mb.${kind}_none`)}</p>}</Load>
     {id && <One key={id} id={id} close={() => setId('')} />}</>
 }
-function One({ id, close }: { id: string; close: () => void }) {
+const One = ({ id, close }: { id: string; close: () => void }) => { const { t } = useApp(); return <Sheet title={t('mb.detail')} onClose={close}><MemberInfo id={id} /></Sheet> }
+/** 회원 한 사람의 연락처와 접속 이력. 전문가 관리의 미제출 상세도 쓴다 */
+export function MemberInfo({ id }: { id: string }) {
   const { t, date } = useApp(), q = useApi(`/admin/check/members/${id}`), ago = useAgo()
-  return <Sheet title={q.data?.member.name ?? t('mb.title')} onClose={close}><Load q={q}>{({ member: m, access }) => { const facts: [string, React.ReactNode][] = [['seen', m.seen_at ? `${ago(m.seen_at)}, ${date(m.seen_at, { time: true })}` : ago(null)], ['phone', m.phone && <a href={`tel:${m.phone}`}>{m.phone}</a>], ['email', m.email], ['login', m.zalo && t('mb.zalo')], ['joined', date(m.created_at, { time: true })], ['state', m.unfinished ? t('mb.unfinished_state') : m.expert && `${t('actor.expert')}, ${t('ss.' + m.expert)}`]]; return <>
-    <dl className="info">{facts.filter(([, v]) => v).map(([k, v]) => <div key={k} className="pair"><dt>{t(`mb.${k}`)}</dt><dd>{v}</dd></div>)}</dl>
+  return <Load q={q}>{({ member: m, access }) => { const facts: [string, React.ReactNode][] = [['seen', m.seen_at ? `${ago(m.seen_at)}, ${date(m.seen_at, { time: true })}` : ago(null)], ['phone', m.phone && <a href={`tel:${m.phone}`}>{m.phone}</a>], ['email', m.email], ['login', m.zalo && t('mb.zalo')], ['joined', date(m.created_at, { time: true })], ['state', m.unfinished ? t('mb.unfinished_state') : m.expert && `${t('actor.expert')}, ${t('ss.' + m.expert)}`]]; return <>
+    <h3>{m.name}</h3><dl className="info">{facts.filter(([, v]) => v).map(([k, v]) => <div key={k} className="pair"><dt>{t(`mb.${k}`)}</dt><dd>{v}</dd></div>)}</dl>
     {m.bookings > 0 && m.phone && <p><Link className="link" to={`/check/bookings?q=${encodeURIComponent(m.phone)}`}>{t('mb.see_bookings', { n: m.bookings })}</Link></p>}
     <h3>{t('mb.history')}</h3>{access.length ? <ol className="entries mbhist">{access.map((a: Row) => <li key={a.id}><b>{date(a.at, { time: true })}</b><small>{a.app ? [t(`vs.a_${a.app}`), t(`vs.d_${a.device}`), t(`vs.o_${a.os}`)].join(', ') : t('mb.login_only')}</small></li>)}</ol> : <p className="muted">{t('mb.no_history')}</p>}
-    <p className="muted">{t('mb.how')}</p></> }}</Load></Sheet>
-}
-/** 전문가 화면에서 미완료 가입자로 가는 길. 없으면 나오지 않는다 */
-export function Unfinished() {
-  const { t } = useApp(), q = useApi('/admin/check/members/count'), n = q.data?.unfinished ?? 0
-  return n ? <p className="note mbnote">{t('mb.unfinished_n', { n })} <Link className="link" to="/check/members?kind=unfinished">{t('vs.bots_see')}</Link></p> : null
+    <p className="muted">{t('mb.how')}</p></> }}</Load>
 }

@@ -37,6 +37,17 @@ it('전문가를 지역과 전기차로 거른다', async () => {
   const of = async (s: string) => (await adm.ok('GET', '/admin/check/experts?' + s)).map((r: any) => r.id)
   assert.deepEqual(await of('region=1'), [b.expertId]); assert.deepEqual(await of('ev=1'), [b.expertId]); assert.deepEqual(await of('ev=0'), [a.expertId]); assert.equal((await of('region=5')).length, 2)
 })
+it('전문가 관리: 상태마다 인원을 세고, 신청서를 내지 않은 사람은 청할 때만 함께 준다', async () => {
+  const get = (s: string) => adm.ok('GET', '/admin/check/experts' + s), was = await get('/counts')
+  const u = (await one(`INSERT INTO users (name,email,contact_phone) VALUES ('Chưa Nộp Đơn','chuanopdon@that.vn','0912345678') RETURNING id`))!.id; await q(`INSERT INTO consents (user_id,type,version,granted) VALUES ($1,'pro_terms','x',true)`, [u])
+  await q(`UPDATE check_experts SET status='reviewing' WHERE id=$1`, [a.expertId])
+  assert.deepEqual(await get('/counts'), { all: was.all + 1, waiting: was.waiting + 1, approved: was.approved - 1, unfinished: was.unfinished + 1 })
+  const all = await get('?all=1'), me = all.find((r: any) => r.id === u); assert.equal(all.length, was.all + 1); assert.deepEqual([me.status, me.phone, me.regions, me.career_years], ['unfinished', '091 *** 678', null, null])
+  assert.ok(!(await get('')).some((r: any) => r.id === u)); assert.deepEqual((await get('?status=unfinished')).map((r: any) => r.id), [u]); assert.ok(!(await get('?all=1&region=5')).some((r: any) => r.id === u)); assert.ok(!(await get('?all=1&ev=0')).some((r: any) => r.id === u))
+  const row = all.find((r: any) => r.id === b.expertId); assert.ok(Array.isArray(row.regions) && row.regions.length && !/\d{7}/.test(row.phone.replace(/\s/g, '')), '목록에 전체 번호가 있다')
+  const seen = await get('/' + b.expertId); assert.ok(!seen.expert.phone.includes('*')); assert.deepEqual(Object.keys(seen.stats).sort(), ['completed', 'rating', 'reviews'])
+  assert.equal((await x.c.get('/admin/check/experts/counts')).status, 403); await q(`UPDATE check_experts SET status='approved' WHERE id=$1`, [a.expertId])
+})
 it('회원을 최근 접속과 예약으로 거른다', async () => {
   const old = await customer('Lâu Rồi'), id = (await old.ok('GET', '/me')).user.id, of = async (s: string) => (await adm.ok('GET', '/admin/check/members?' + s)).rows.map((r: any) => r.id)
   const at = (v: string) => q(`UPDATE users SET last_active_at=now()-$2::interval WHERE id=$1`, [id, v])

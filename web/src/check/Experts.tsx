@@ -1,3 +1,4 @@
+import { WorkHours } from './WorkHours.tsx'
 import { ArrowUpFromLine, BadgeCheck, BatteryCharging, CalendarDays, Camera, Calendar, Car, ChevronDown, ChevronRight, Clock, Droplet, GraduationCap, Info, Layers, MapPin, ShieldCheck, Snowflake, Star, Stethoscope, Thermometer, Wrench, X, Zap, type LucideIcon } from 'lucide-react'
 import { MakePick } from './MakePick.tsx'
 import { useEffect, useState } from 'react'
@@ -75,17 +76,6 @@ export function Review({ r }: { r: Row }) {
   return <article className="creview"><div className="rline"><span className="five" role="img" aria-label={`${r.rating}/5`}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={24} className={n <= r.rating ? 'on' : ''} aria-hidden />)}</span><time className="muted">{date(r.created_at)}</time></div>
     <p className="rcar"><MakeLogo make={r.make ?? ''} /><b>{r.model}</b></p>
     <p className="pre">{r.body}</p>{r.keywords.length > 0 && <ul className="tags">{r.keywords.map((k: string) => <li key={k}>{t(`cv.k_${k}`)}</li>)}</ul>}<p className="small muted">{[r.author, r.grade && t('cv.result', { g: r.grade, n: r.defects })].filter(Boolean).join(' • ')}</p>{r.reply && <p className="note pre"><b>{t('cv.expert_said')}</b> {r.reply}</p>}</article>
-}
-/** 시간이 같은 요일끼리 묶는다. 월요일부터 시작한다 */
-function WorkHours({ hours }: { hours: Row }) {
-  const { t } = useApp()
-  const rows: { from: number; to: number; time: string }[] = []
-  for (const d of [1, 2, 3, 4, 5, 6, 0]) {
-    const time = hours[d]?.join(' – ') ?? t('closed_day'), last = rows.at(-1)
-    if (last && last.time === time) last.to = d
-    else rows.push({ from: d, to: d, time })
-  }
-  return <dl className="worktime">{rows.map((r) => <div key={r.from}><dt className={r.from === 0 ? 'sun' : ''}>{r.from === r.to ? t('ck.day_full', { d: t('day.' + r.from) }) : r.from === 1 && r.to === 0 ? t('ck.every_day') : t('ck.day_range', { a: t('day.' + r.from), b: t('day.' + r.to) })}</dt><dd>{r.time}</dd></div>)}</dl>
 }
 export function Expert() {
   const { id } = useParams()
