@@ -27,7 +27,9 @@ try {
     need(m.over <= 0, `${n}: 가로로 넘침 ${m.over}`); need(m.text.b <= m.intro.b, `${n}: 배너 글이 넘침`); need(m.shown === 0, `${n}: 입력 칸 제목이 보임`)
     need(new Set(m.tiles.map((x: any) => `${x.y} ${x.h}`)).size === 1 && Math.max(...m.tiles.map((x: any) => x.w)) - Math.min(...m.tiles.map((x: any) => x.w)) <= 1, `${n}: 바로가기 크기가 다름 ${JSON.stringify(m.tiles)}`)
     need(new Set(m.icons.map((x: any) => `${x.y} ${x.w} ${x.h}`)).size === 1, `${n}: 바로가기 아이콘 줄이 다름`); need(!m.words, `${n}: 바로가기 글이 잘림`)
-    if (w < 600) { need(m.intro.h <= 140, `${n}: 배너가 높음 ${m.intro.h}`); need(m.promo.h <= 60, `${n}: 할인 줄이 높음 ${m.promo.h}`); need(m.finder.h <= 360, `${n}: 예약 영역이 높음 ${m.finder.h}`); need(m.try3d.h <= 190, `${n}: 3D 배너가 큼 ${m.try3d.h}`) }
+    if (w < 600) { need(m.intro.h <= 140, `${n}: 배너가 높음 ${m.intro.h}`); need(m.promo.h <= 60, `${n}: 할인 줄이 높음 ${m.promo.h}`); need(m.finder.h <= 380, `${n}: 예약 영역이 높음 ${m.finder.h}`); need(m.try3d.h <= 190, `${n}: 3D 배너가 큼 ${m.try3d.h}`) }
+    const both = await p.locator('.finder .both').evaluate((e: HTMLElement) => ({ h: e.getBoundingClientRect().height, under: e.getBoundingClientRect().top >= e.parentElement!.querySelector('.btn')!.getBoundingClientRect().bottom, over: e.scrollWidth - e.clientWidth, said: e.innerText.trim() }))
+    need(both.h < 30 && both.under && both.over <= 0 && await p.locator('.ways').count() === 0, `${n}: 버튼 아래 안내 ${JSON.stringify(both)}`); if (lang === 'ko') need(both.said === '동행 검수와 대리 검수 모두 가능해요.', '버튼 아래 문구가 다름')
     // 제목이 보이지 않아도 이름으로 찾을 수 있다
     if (n === 'ko-390') for (const x of ['제조사', '모델', '차량 소재지', '방문 희망일']) need(await p.locator('.finder').getByLabel(x, { exact: false }).count() >= 1, `${x} 칸에 이름이 없음`)
     // 전문가 카드: 이름과 인증 표시, 경력, 신규 등록이나 별점, 프로필 보기. 넘기면 아래 점이 따라온다

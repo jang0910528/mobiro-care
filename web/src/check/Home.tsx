@@ -1,4 +1,4 @@
-import { ArrowRight, BadgeCheck, Calendar, CalendarDays, CarFront, Check, ChevronDown, ChevronRight, ClipboardCheck, Engine, Star, Ticket, TriangleAlert, UserRound, UsersRound, Wallet, Wrench, Zap } from 'lucide-react'
+import { ArrowRight, BadgeCheck, Calendar, CalendarDays, CarFront, Check, ChevronDown, ChevronRight, Engine, Star, Ticket, TriangleAlert, UserRound, UsersRound, Wallet, Wrench, Zap } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type UIEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { fileUrl, isoDay, useApi, useApp, type Row } from '../lib.tsx'
@@ -87,6 +87,7 @@ export function Finder({ title }: { title?: string }) {
     <RegionField bare label={t('ck.where')} value={v.region} onChange={(region) => set({ region })} />
     <label className="field"><span className="sr">{t('ck.when')}</span><span className={'datebox' + (v.date ? '' : ' empty')}><input type="date" name="date" min={isoDay()} max={isoDay(60)} value={v.date} onChange={(e) => set({ date: e.target.value })} />{!v.date && <span className="ph" aria-hidden>{t('ck.pick_when')}</span>}<Calendar size={20} strokeWidth={1.8} aria-hidden /></span></label>
     <Btn type="submit">{t('ck.find')}</Btn>
+    <p className="both"><UsersRound size={22} strokeWidth={1.8} aria-hidden />{t('ck.both_modes')}</p>
   </form>
 }
 
@@ -171,7 +172,6 @@ export default function Home() {
     <HomePromo />
     <Finder title={t('ck.finder')} />
     <nav className="quick" aria-label={t('ck.quick')}>{quick.map(([to, k, i]) => <Link key={k} to={to}>{i < 0 ? <><i className="car3d" style={{ backgroundImage: `url(${carIcon})` }} aria-hidden /><em>{t('sr.new')}</em></> : <i style={{ backgroundImage: `url(${icons})`, backgroundPositionX: `${i * 25}%` }} aria-hidden />}<span>{t(k)}</span></Link>)}</nav>
-    <section className="ways"><h2>{t('ck.modes')}</h2>{([['accompany', UsersRound], ['proxy', ClipboardCheck]] as const).map(([m, I]) => <div key={m}><i aria-hidden><I size={22} strokeWidth={1.8} /></i><span><b>{t(`ck.mode_${m}`)}</b><span className="small muted">{t(`ck.mode_${m}_d`)}</span></span></div>)}</section>
     <Link className="try3d" to="/showroom" ref={banner}><div><h2>{t('sr.b_title')}</h2><p>{t('sr.b_d')}</p><span className="go">{t('sr.b_go')} <ArrowRight size={16} aria-hidden /></span></div><span className="shot" aria-hidden><img src={own3d ? fileUrl(own3d) : car3d} width={1100} height={620} alt="" loading="lazy" />{!own3d && ([['ok', 44.5, 33], ['caution', 57.5, 52], ['repair', 41, 74]] as const).map(([l, x, y]) => <i key={l} className={'lv ' + l} style={{ left: x + '%', top: y + '%' }}>{l === 'ok' ? <Check size={11} strokeWidth={3} /> : l === 'caution' ? <TriangleAlert size={11} strokeWidth={2.4} /> : <Wrench size={11} strokeWidth={2.4} />}</i>)}</span></Link>
     <ReviewStrip />
     <ExpertStrip />
