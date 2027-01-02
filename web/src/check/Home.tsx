@@ -13,7 +13,6 @@ import car3d from './showroom/banner.webp'
 import { once, seen } from './showroom/visits.ts'
 import './showroom/banner.css'
 import { Brand } from './Brand.tsx'
-import { ModePick } from './Mode.tsx'
 import { MakePick } from './MakePick.tsx'
 import car from './parts/car.webp'
 import engine from './parts/engine.webp'
@@ -84,7 +83,6 @@ export function Finder({ title }: { title?: string }) {
     nav('/experts?' + (s.size ? s : 'all=1'))
   }
   return <form className="finder" onSubmit={go}>{title && <h2>{title}</h2>}
-    <ModePick bare value={v.mode} onChange={(mode) => set({ mode })} />
     <ModelSelect bare classes={cat.data?.classes} models={cat.data?.models ?? []} value={v.model} onChange={(model) => set({ model })} />
     <RegionField bare label={t('ck.where')} value={v.region} onChange={(region) => set({ region })} />
     <label className="field"><span className="sr">{t('ck.when')}</span><span className={'datebox' + (v.date ? '' : ' empty')}><input type="date" name="date" min={isoDay()} max={isoDay(60)} value={v.date} onChange={(e) => set({ date: e.target.value })} />{!v.date && <span className="ph" aria-hidden>{t('ck.pick_when')}</span>}<Calendar size={20} strokeWidth={1.8} aria-hidden /></span></label>

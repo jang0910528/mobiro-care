@@ -1,4 +1,4 @@
-import { CalendarCheck, CarFront, ChevronLeft, ChevronRight, MapPin } from 'lucide-react'
+import { ArrowRight, CalendarCheck, CarFront, ChevronLeft, ChevronRight, Info, Link2, MapPin } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, ApiError, isoDay, newKey, useAction, useApi, useApp, type Row } from '../lib.tsx'
@@ -55,7 +55,19 @@ function Slots({ id, date: want, time, onChange }: { id: string; date: string; t
         {time && day === want && <p className="chosen-time" role="status"><CalendarCheck size={20} aria-hidden /><span>{show(day, { long: true })} <b>{time}~{String(Number(time.slice(0, 2)) + CHECK_HOURS).padStart(2, '0')}{time.slice(2)}</b></span></p>}</> : <p className="state">{t('ck.no_slots')}</p>}</Load></div>
   </>}</Load>
 }
+/** 판매 글 주소. 복사해 둔 주소를 버튼으로 붙여 넣는다. 읽기를 막은 기기에서는 칸을 길게 눌러 넣는다 */
+function Listing({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { t, toast } = useApp(), box = useRef<HTMLInputElement>(null)
+  const paste = async () => {
+    const s = await navigator.clipboard?.readText?.().catch(() => null)
+    if (s == null) { box.current?.focus(); return toast(t('ck.paste_self')) }
+    const url = s.match(/https?:\/\/\S+/)?.[0]
+    if (url) onChange(url); else toast(t('ck.paste_none'), true)
+  }
+  return <div className="field"><label htmlFor="listing">{t('ck.listing')}{' '}<span className="opt">{t('ck.optional')}</span></label><div className="linkbox"><Link2 size={22} strokeWidth={1.8} aria-hidden /><input id="listing" ref={box} name="listing_url" type="url" placeholder="https://" aria-describedby="listing_hint" value={value} onChange={(e) => onChange(e.target.value)} /><button type="button" onClick={paste}>{t('ck.paste')}</button></div><small id="listing_hint">{t('ck.listing_hint')}</small></div>
+}
 const STEPS = ['vehicle', 'place', 'time', 'confirm'] as const
+const GO = ['ck.go_place', 'ck.go_time', 'ck.go_confirm', 'ck.request'] as const
 export function Book() {
   const { expert: id } = useParams()
   const [sp, setSp] = useSearchParams()
@@ -102,11 +114,11 @@ export function Book() {
     if (!boot.check.open) return <p className="state">{t('ck.opening')}</p>
     return <><ol className="stepper">{STEPS.map((s, i) => <li key={s} className={i <= step ? 'on' : ''} aria-current={i === step ? 'step' : undefined}>{t(`ck.s_${s}`)}</li>)}</ol>
       <form onSubmit={next} id="book">
-        {step === 0 && <><section><ModePick value={v.mode} onChange={(mode) => set({ mode })} /></section><section><h2>{t('ck.which_car')}</h2><div className="form">
+        {step === 0 && <><section className="bkflat"><ModePick value={v.mode} onChange={(mode) => set({ mode })} /></section><section className="bkflat"><h2>{t('ck.which_car')}</h2><div className="form">
           {m && !ask.car ? <><div className="kept"><CarFront size={22} aria-hidden /><b>{carTitle(m)}</b><button type="button" className="link" onClick={() => setAsk({ ...ask, car: true })}>{t('ck.change')}</button></div><ClassPrice m={m} c={cls} /></>
-            : <ModelSelect classes={c.classes} models={c.models} value={String(v.model ?? '')} onChange={(model) => { setAsk({ ...ask, car: true }); set({ model }) }} required />}
-          <label className="field">{t('ck.listing')}<input name="listing_url" type="url" placeholder="https://" value={v.listing_url} onChange={on('listing_url')} /><small>{t('ck.listing_hint')}</small></label>
-          <p className="note">{t('ck.car_later')}</p>
+            : <div className="carpair"><ModelSelect classes={c.classes} models={c.models} value={String(v.model ?? '')} onChange={(model) => { setAsk({ ...ask, car: true }); set({ model }) }} required /></div>}
+          <Listing value={v.listing_url} onChange={(listing_url) => set({ listing_url })} />
+          <p className="note"><Info size={22} strokeWidth={1.8} aria-hidden /><span>{t('ck.car_later')}</span></p>
         </div>{refused && <p className="error" role="alert">{t(refused)}</p>}</section></>}
         {step === 1 && <><section><h2>{t('ck.where_car')}</h2><div className="form">
           {area && !ask.place ? <div className="kept"><MapPin size={22} aria-hidden /><b>{L(area, 'name')}</b><button type="button" className="link" onClick={() => setAsk({ ...ask, place: true })}>{t('ck.change')}</button></div>
@@ -126,6 +138,6 @@ export function Book() {
         {bad && <p className="error pad" role="alert">{bad}</p>}
       </form>
       {step === 3 && !me && <section><h2>{t('ck.login_to_book')}</h2><SignIn /></section>}
-      <div className="dock">{total != null && <div className="sum"><small>{t('ck.total')}</small><Cost price={total} regular={cls.regular && cls.regular - cls.price + total} /></div>}<Btn type="submit" form="book" busy={busy} disabled={(step === 0 && !!refused) || (step === 3 && (!me || total == null))}>{t(step === 3 ? 'ck.request' : 'ck.next')}</Btn></div></>
+      <div className="dock">{total != null && <div className="sum"><small>{t('ck.total')}</small><Cost price={total} regular={cls.regular && cls.regular - cls.price + total} /></div>}<Btn type="submit" form="book" busy={busy} disabled={(step === 0 && !!refused) || (step === 3 && (!me || total == null))}>{t(GO[step])}{step < 3 && <ArrowRight size={20} aria-hidden />}</Btn></div></>
   }}</Load>}</Load></Page>
 }
