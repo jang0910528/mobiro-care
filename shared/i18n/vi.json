@@ -3072,5 +3072,7 @@
  "af.seen_away": "Quá 30 ngày",
  "af.booked_yes": "Đã đặt lịch",
  "af.booked_no": "Chưa đặt lịch",
- "cv.f_all": "Xem tất cả đánh giá"
+ "cv.f_all": "Xem tất cả đánh giá",
+ "cp.b_history": "Xem toàn bộ lịch sử",
+ "cp.b_all": "Xem tất cả ({n})"
 }

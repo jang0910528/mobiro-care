@@ -78,6 +78,14 @@ export function JobCard({ b, reload }: { b: Row; reload?: () => void }) {
     <span className="ecode">{t('f.code')} {b.code}</span></Link>
 }
 
+/** 홈의 짧은 카드: 로고, 차(연식은 뺀다), 상태, 일시, 지역만. 나머지는 눌러서 상세에서 본다. 새 신청은 상태 대신 답할 시간이 얼마나 남았는지 보인다 */
+export function BriefCard({ b, reload }: { b: Row; reload?: () => void }) {
+  const { t, L, date } = useApp(), ask = b.status === 'requested', m = useLeft(ask ? b.accept_by : null, reload)
+  return <Link className="job ecard bcard" to={`/bookings/${b.id}`}><span className="mpic"><MakeLogo make={b.vehicle.make} /></span>
+    <span className="bcbody"><span className="bchead"><b>{b.vehicle.make} {b.vehicle.model}</b>{ask ? <DueChip m={m} /> : revising(b) ? <span className="status es-bad">{t('cp.act_revise')}</span> : answered(b) ? <span className="status es-work">{t(`cp.act_${todoOf(b)}`)}</span> : <Badge b={b} />}</span>
+      <Line icon={CalendarDays} strong>{date(b.slot_start, { time: true, long: true })}</Line><Line icon={MapPin}>{L(b, 'region')} · {t(`ck.mode_${b.mode}`)}</Line></span><ChevronRight className="ego" size={20} aria-hidden /></Link>
+}
+
 /** 진행 기록: 무엇이 언제 바뀌었고 누가 왜 바꿨는지. 고객의 예약 이력처럼 최신순이다 */
 export function Trail({ events }: { events: Row[] }) {
   const { t, date } = useApp()

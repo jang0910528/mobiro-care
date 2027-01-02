@@ -3072,5 +3072,7 @@
  "af.seen_away": "30일 넘게 없음",
  "af.booked_yes": "예약한 적 있음",
  "af.booked_no": "예약한 적 없음",
- "cv.f_all": "후기 모두 보기"
+ "cv.f_all": "후기 모두 보기",
+ "cp.b_history": "전체 이력 보기",
+ "cp.b_all": "전체 {n}건 보기"
 }

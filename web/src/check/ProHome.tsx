@@ -50,7 +50,7 @@ function Dash({ e, regions, photo }: { e: Row; regions: Row[]; photo?: string })
     {/* 진행은 아래 목록이 '확인할 업무'와 '다가오는 검수'로 나뉘어 제목이 따로 있다 */}
     {on !== 'work' && <section className="pnew"><div className="between"><h2>{t(`cp.h_${on}`)}</h2><Renew go={list.reload} label={t('renew_do')} /></div>
       {on === 'new' && asks > 1 && <div className="psort" role="group" aria-label={t('cp.h_sort')}>{(Object.keys(SORTS) as Sort[]).map((k) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{t(`cp.s_${k}`)}</button>)}</div>}</section>}
-    <Load q={list}>{(d: Row[]) => <JobList d={d} on={on} sort={SORTS[sort]} reload={list.reload} empty={on !== 'new' ? <p className="state">{t(`cp.none_${on}`)}</p>
+    <Load q={list}>{(d: Row[]) => <JobList brief d={d} on={on} sort={SORTS[sort]} reload={list.reload} empty={on !== 'new' ? <p className="state">{t(`cp.none_${on}`)}</p>
       : <section className="pempty"><EmptyArt /><b>{t('cp.h_empty')}</b><p>{t('cp.h_empty_d')}</p><p className="ptip"><Bell size={19} aria-hidden />{t('cp.h_tip')}</p></section>} />}</Load>
     <LocalJobs /></>
 }

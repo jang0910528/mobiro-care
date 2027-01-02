@@ -1,12 +1,12 @@
 // 전문가 앱의 여러 화면이 함께 쓰는 조각
-import { BadgeCheck, RotateCw } from 'lucide-react'
+import { BadgeCheck, ChevronRight, RotateCw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useApp, type Row } from '../lib.tsx'
 import { ApplyHow, ProfileForm } from './Apply.tsx'
 import { Face } from './Experts.tsx'
 import { PhotoPick } from './PhotoPick.tsx'
-import { groupOf, JobCard, todoOf } from './ProCard.tsx'
+import { BriefCard, groupOf, JobCard, todoOf } from './ProCard.tsx'
 
 export const Banner = ({ e }: { e: Row }) => {
   const { t } = useApp()
@@ -28,17 +28,20 @@ export const GROUPS = ['new', 'work', 'done', 'off'] as const
 export const by = (k: string) => (x: Row, y: Row) => (x[k] ?? '').localeCompare(y[k] ?? '')
 /** 고른 칸. 고르지 않았으면 비어 있지 않은 첫 칸 */
 export const openGroup = (d: Row[], tab: string | null) => GROUPS.find((k) => k === tab) ?? GROUPS.find((k) => d.some((b) => groupOf(b) === k)) ?? 'new'
-/** 한 단계(접수, 진행, 완료, 취소)의 예약 목록 */
-export function JobList({ d, on, empty, sort = by('accept_by'), reload }: { d: Row[]; on: (typeof GROUPS)[number]; empty: ReactNode; sort?: (a: Row, b: Row) => number; reload?: () => void }) {
+/** 홈에서 묶음마다 보이는 최대 건수. 많아져도 길게 내리지 않게 한다 */
+const BRIEF = 5
+/** 한 단계(접수, 진행, 완료, 취소)의 예약 목록. brief는 홈: 짧은 카드로 몇 건만 보이고 나머지는 그 탭에서 본다 */
+export function JobList({ d, on, empty, sort = by('accept_by'), reload, brief }: { brief?: boolean; d: Row[]; on: (typeof GROUPS)[number]; empty: ReactNode; sort?: (a: Row, b: Row) => number; reload?: () => void }) {
   const { t } = useApp()
   const g = d.filter((b) => groupOf(b) === on)
   const parts: [string, Row[]][] = on === 'new' ? [['cp.g_requested', g.filter((b) => b.status === 'requested').sort(sort)], ['cp.g_accepted', g.filter((b) => b.status === 'accepted').sort(by('pay_by'))]]
-    : on === 'work' ? [['cp.g_working', g.filter((b) => b.status !== 'confirmed' && !waits(b))], ['cp.g_confirmed', g.filter((b) => b.status === 'confirmed').sort(by('slot_start'))], ['cp.g_waiting', g.filter(waits)]] : [['', g]]
+    : on === 'work' ? [['cp.g_working', g.filter((b) => b.status !== 'confirmed' && !waits(b))], ['cp.g_confirmed', g.filter((b) => b.status === 'confirmed').sort(by('slot_start'))], ['cp.g_waiting', g.filter(waits)]] : [['', brief ? [...g].sort(by('slot_start')).reverse() : g]]
   if (!g.length) return empty
   // 새 신청만 있으면 화면 제목이 이미 같은 말이라 소제목을 붙이지 않는다
-  const shown = parts.filter(([, x]) => x.length), bare = shown.length === 1 && shown[0][0] === 'cp.g_requested'
-  return <>{shown.map(([k, x]) => <section key={k}>{k && !bare && <h2>{t(k)}</h2>}<div className="prows">{x.map((b) => <JobCard key={b.id} b={b} reload={reload} />)}</div></section>)}
-    {['done', 'off'].includes(on) && <p className="center"><Link className="link" to="/working?tab=history">{t('cp.h_find')}</Link></p>}</>
+  const shown = parts.filter(([, x]) => x.length), bare = shown.length === 1 && shown[0][0] === 'cp.g_requested', past = ['done', 'off'].includes(on), Card = brief ? BriefCard : JobCard
+  return <>{shown.map(([k, x]) => <section key={k}>{k && !bare && <h2>{t(k)}</h2>}<div className="prows">{(brief ? x.slice(0, BRIEF) : x).map((b) => <Card key={b.id} b={b} reload={reload} />)}</div></section>)}
+    {brief ? (past || shown.some(([, x]) => x.length > BRIEF)) && <p className="center"><Link className="link ball" to={past ? '/working?tab=history' : on === 'new' ? '/bookings' : '/working'}>{past ? t('cp.b_history') : t('cp.b_all', { n: g.length })}<ChevronRight size={18} aria-hidden /></Link></p>
+      : past && <p className="center"><Link className="link" to="/working?tab=history">{t('cp.h_find')}</Link></p>}</>
 }
 /** 가입 양식. 처음 신청할 때와 보완해서 다시 낼 때 쓴다 */
 export function ApplyForm({ q }: { q: Row }) {

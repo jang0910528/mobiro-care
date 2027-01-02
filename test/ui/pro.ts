@@ -39,14 +39,22 @@ await Promise.all([
     need(await rgb(p.locator('.pcount [aria-selected=true]'), 'border-top-color') === 'rgb(49, 95, 245)', '고른 칸의 테두리가 브랜드 색이 아님')
     need((await p.locator('.pcount button svg').evaluateAll((l: Element[]) => l.map((x) => getComputedStyle(x).color))).join('|') === 'rgb(49, 95, 245)|rgb(245, 158, 11)|rgb(16, 185, 129)|rgb(100, 116, 139)', '칸 아이콘 색이 다름')
     need(await p.locator('.psort button').count() === 3, '예약이 둘 이상인데 정렬 단추가 없음')
-    const card = flat(await p.locator('.ecard').first().innerText()); for (const x of ['전문가 응답 대기', '응답 마감 25분', 'Kia Seltos', '동행 검수', 'Khách A', '예상 정산금액 545.000 ₫', '예약 확인', '예약번호 K-NEW1']) need(card.includes(x), `새 예약 카드에 없음: ${x} / ${card}`)
+    const card = flat(await p.locator('.ecard').first().innerText()); for (const x of ['응답 마감 25분', 'Kia Seltos', '7군(푸미흥) · 동행 검수']) need(card.includes(x), `홈 카드에 없음: ${x} / ${card}`)
+    for (const x of ['Khách', '정산금액', '예약번호', '예약 확인']) need(!card.includes(x), `홈 카드가 짧지 않음: ${x} / ${card}`)
     need(await p.locator('.ecard .mpic img').count() && !(await p.locator('.car-art').count()), '차 그림 대신 로고가 아님')
-    for (const [name, text] of [['진행', '예상 정산금액'], ['완료', '정산'], ['취소', '전문가 응답 기한 초과']]) { await p.getByRole('tab', { name }).click(); await p.locator('.ecard', { hasText: text }).first().waitFor(); await look(p, 'home-' + name) }
+    for (const [name, text] of [['진행', 'City'], ['완료', 'CX-5'], ['취소', '취소됨']]) { await p.getByRole('tab', { name }).click(); await p.locator('.ecard', { hasText: text }).first().waitFor(); await look(p, 'home-' + name); const tall = await p.locator('.bcard').evaluateAll((l: Element[]) => l.map((x) => Math.round(x.getBoundingClientRect().height)).filter((h) => h > 100)); need(!tall.length, `${name} 홈 카드가 높음 ${tall}`) }
+    await p.locator('.ball', { hasText: '전체 이력 보기' }).click(); await p.waitForURL(/working\?tab=history/); await p.goto(CHECK + '/expert/?tab=off'); await p.locator('.bcard').first().click(); await p.locator('.offbox').waitFor()
     await p.context().close()
     for (const n of [0, 1]) { const { p } = await open(390, 'ko', data.all.filter((b) => b.status === 'requested').slice(0, n)); await p.goto(CHECK + '/expert/?tab=new'); await p.locator(n ? '.ecard' : '.pempty').first().waitFor(); need(!(await p.locator('.psort').count()), `예약이 ${n}건인데 정렬 단추가 보임`); await look(p, `home-${n}`); await p.context().close() }
   }),
+  run('홈: 많아도 묶음마다 다섯 건만 보이고 나머지는 그 탭에서 본다', async () => {
+    const many = (code: string, n: number) => Array.from({ length: n }, (_, i) => ({ ...data.of(code), id: data.of(code).id.slice(0, -4) + (code === 'K-NEW1' ? 'a0' : 'b0') + String(i).padStart(2, '0'), code: code + i, slot_start: new Date(Date.now() + (i - 20) * 864e5).toISOString() }))
+    const { p } = await open(390, 'ko', [...many('K-NEW1', 7), ...many('K-OFF1', 12)]); await p.goto(CHECK + '/expert/?tab=off'); await p.locator('.bcard').first().waitFor(); need(await p.locator('.bcard').count() === 5, '취소가 다섯 건보다 많이 보임'); need(await p.locator('.pcount .off b').innerText() === '12', '취소 건수가 다름'); await look(p, 'home-many')
+    const at = await p.locator('.bcard .strong').allInnerTexts(), day = (i: number) => new Date(Date.now() + (i - 20) * 864e5 + 7 * 3600e3).getUTCDate() + '일'; need(at[0].includes(day(11)) && at[4].includes(day(7)), '최근 취소가 위에 없음: ' + at)
+    await p.goto(CHECK + '/expert/?tab=new'); await p.locator('.bcard').first().waitFor(); need(await p.locator('.bcard').count() === 5, '새 신청이 다섯 건보다 많이 보임'); await p.getByRole('link', { name: '전체 7건 보기' }).click(); await p.waitForURL(/expert\/bookings/); await p.locator('.ecard .btn').first().waitFor(); need(await p.locator('.ecard').count() === 7, '예약 탭에 모두 나오지 않음'); need(flat(await p.locator('.ecard').first().innerText()).includes('예상 정산금액 545.000 ₫'), '예약 탭 카드에 금액이 없음'); await p.context().close()
+  }),
   run('응답 기한이 지나면 단추가 막히고 목록을 새로 받는다', async () => {
-    const { p, seen } = await open(390, 'ko', data.closing(14)); await p.goto(CHECK + '/expert/?tab=new'); await p.locator('.ecard .btn:not(.shut)').waitFor(); const n = seen.list
+    const { p, seen } = await open(390, 'ko', data.closing(14)); await p.goto(CHECK + '/expert/bookings'); await p.locator('.ecard .btn:not(.shut)').waitFor(); const n = seen.list
     await p.locator('.ecard .btn.shut', { hasText: '응답 기한이 지났습니다' }).waitFor({ timeout: 25_000 }); await p.waitForTimeout(300); need(seen.list > n, '기한이 지났는데 예약을 새로 받지 않음'); await p.context().close()
   }),
   run('상세: 정산 내역과 접는 진행 기록', async () => {
