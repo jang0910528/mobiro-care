@@ -23,7 +23,7 @@ import { Welcome } from './Welcome.tsx'
 import { BANKS } from '../../../shared/banks.ts'
 import { BankPage, PayLine, Payouts } from './Payouts.tsx'
 import { ApplyForm, Banner, by, JobList, Renew, Who } from './pro-parts.tsx'
-import { Badge, BriefCard, DueChip, groupOf, Progress, Trail, useLeft, useOff } from './ProCard.tsx'
+import { Badge, DueChip, groupOf, JobCard, Progress, Trail, useLeft, useOff } from './ProCard.tsx'
 import { ProHome, ready } from './ProHome.tsx'
 import { Safe } from './Safe.tsx'
 import { PcSide, usePc } from './Pc.tsx'
@@ -62,7 +62,7 @@ function History() {
   const clear = () => { setWord(''); setSp({ tab: 'history' }, { replace: true }) }
   const y = new Date(Date.now() + 7 * 3600e3), months = Array.from({ length: 13 }, (_, i) => new Date(Date.UTC(y.getUTCFullYear(), y.getUTCMonth() + 1 - i, 1)).toISOString().slice(0, 7))
   return <><div className="hfind"><label><Search size={19} aria-hidden /><input type="search" value={word} maxLength={60} placeholder={t('cp.h_ph')} aria-label={t('search')} onChange={(e) => setWord(e.target.value)} /></label><select value={month} aria-label={t('f.month')} onChange={(e) => put('month', e.target.value)}><option value="">{t('cp.h_all')}</option>{months.map((m) => <option key={m} value={m}>{m.slice(5)}/{m.slice(0, 4)}</option>)}</select></div>
-    <Load q={q}>{(d) => d.rows.length ? <div className="hist prows">{d.rows.map((b: Row) => <BriefCard key={b.id} b={b} reload={q.reload} />)}{d.more && <p className="note">{t('cp.h_more')}</p>}</div> : <div className="state"><p>{t('cp.h_none')}</p>{(find || month) && <Btn kind="line" onClick={clear}><RotateCcw size={18} aria-hidden />{t('cp.h_clear')}</Btn>}</div>}</Load></>
+    <Load q={q}>{(d) => d.rows.length ? <div className="hist prows">{d.rows.map((b: Row) => <JobCard key={b.id} b={b} reload={q.reload} />)}{d.more && <p className="note">{t('cp.h_more')}</p>}</div> : <div className="state"><p>{t('cp.h_none')}</p>{(find || month) && <Btn kind="line" onClick={clear}><RotateCcw size={18} aria-hidden />{t('cp.h_clear')}</Btn>}</div>}</Load></>
 }
 const VIEWS = ['work', 'done', 'off', 'history'] as const
 /** 접수가 끝난 예약: 진행, 완료, 취소와 전체 이력 */
@@ -76,7 +76,7 @@ function Working() {
   const empty = (k: string) => <p className="state">{t(k)}</p>
   return <Page title={t('cp.work_title')} back={false} action={<BellLink />}><Seg label={t('cp.work_title')} on={on} flip={(k) => setSp(k === 'work' ? {} : { tab: k }, { replace: true })} list={VIEWS.map((k) => k === 'history' ? [k, t('cp.w_history')] as const : [k, t(`cp.b_${k}`), of(k)?.length] as const)} />
     {on === 'history' ? none ? empty('cp.h_none') : <History /> : <>{list.error && !none && <LocalJobs />}<Load q={{ ...list, data: all, error: none ? undefined : list.error }}>{(d: Row[]) => on !== 'work' ? <JobList d={d} on={on} empty={empty(`cp.none_${on}`)} />
-      : of('work')?.length ? <div className="wlist">{of('work')!.sort(by('slot_start')).map((b) => <BriefCard key={b.id} b={b} />)}</div> : empty('cp.none_work')}</Load></>}</Page>
+      : of('work')?.length ? <div className="wlist">{of('work')!.sort(by('slot_start')).map((b) => <JobCard key={b.id} b={b} />)}</div> : empty('cp.none_work')}</Load></>}</Page>
 }
 /** 정산 내역: 받을 돈이 어떻게 나왔는지. 이용료는 기본 검수비와 추가 서비스에만 붙는다 */
 function Earn({ b, box }: { b: Row; box: boolean }) {

@@ -6,7 +6,7 @@ import { useApp, type Row } from '../lib.tsx'
 import { ApplyHow, ProfileForm } from './Apply.tsx'
 import { Face } from './Experts.tsx'
 import { PhotoPick } from './PhotoPick.tsx'
-import { BriefCard, groupOf, JobCard, todoOf } from './ProCard.tsx'
+import { groupOf, JobCard, todoOf } from './ProCard.tsx'
 
 export const Banner = ({ e }: { e: Row }) => {
   const { t } = useApp()
@@ -38,8 +38,8 @@ export function JobList({ d, on, empty, sort = by('accept_by'), reload, brief }:
     : on === 'work' ? [['cp.g_working', g.filter((b) => b.status !== 'confirmed' && !waits(b))], ['cp.g_confirmed', g.filter((b) => b.status === 'confirmed').sort(by('slot_start'))], ['cp.g_waiting', g.filter(waits)]] : [['', brief ? [...g].sort(by('slot_start')).reverse() : g]]
   if (!g.length) return empty
   // 새 신청만 있으면 화면 제목이 이미 같은 말이라 소제목을 붙이지 않는다
-  const shown = parts.filter(([, x]) => x.length), bare = shown.length === 1 && shown[0][0] === 'cp.g_requested', past = ['done', 'off'].includes(on), Card = brief || on !== 'new' ? BriefCard : JobCard
-  return <>{shown.map(([k, x]) => <section key={k}>{k && !bare && <h2>{t(k)}</h2>}<div className="prows">{(brief ? x.slice(0, BRIEF) : x).map((b) => <Card key={b.id} b={b} reload={reload} />)}</div></section>)}
+  const shown = parts.filter(([, x]) => x.length), bare = shown.length === 1 && shown[0][0] === 'cp.g_requested', past = ['done', 'off'].includes(on)
+  return <>{shown.map(([k, x]) => <section key={k}>{k && !bare && <h2>{t(k)}</h2>}<div className="prows">{(brief ? x.slice(0, BRIEF) : x).map((b) => <JobCard key={b.id} b={b} reload={reload} />)}</div></section>)}
     {brief ? (past || shown.some(([, x]) => x.length > BRIEF)) && <p className="center"><Link className="link ball" to={past ? '/working?tab=history' : on === 'new' ? '/bookings' : '/working'}>{past ? t('cp.b_history') : t('cp.b_all', { n: g.length })}<ChevronRight size={18} aria-hidden /></Link></p>
       : past && <p className="center"><Link className="link" to="/working?tab=history">{t('cp.h_find')}</Link></p>}</>
 }

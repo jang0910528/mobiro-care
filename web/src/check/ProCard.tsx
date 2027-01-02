@@ -1,9 +1,8 @@
-// 전문가 앱의 예약 카드와 예약 상태 표시. 예약 탭은 자세한 카드, 홈과 진행 탭은 짧은 카드를 쓴다
-import { CalendarDays, Check, ChevronRight, Clock, MapPin, UserRound } from 'lucide-react'
+// 전문가 앱의 예약 카드와 예약 상태 표시. 홈, 예약, 진행 탭이 같은 짧은 카드를 쓴다
+import { CalendarDays, Check, ChevronRight, Clock, MapPin } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useApp, type Row } from '../lib.tsx'
-import { carName } from './Bookings.tsx'
 import { MakeLogo } from './Brand.tsx'
 
 export const revising = (b: Row) => !!(b.revise_requested_at || b.revising_at)
@@ -56,19 +55,9 @@ export function Progress({ b }: { b: Row }) {
 }
 const Line = ({ icon: I, children, strong }: { icon: typeof MapPin; children: ReactNode; strong?: boolean }) => <span className={'eline' + (strong ? ' strong' : '')}><I size={18} strokeWidth={1.8} aria-hidden /><span>{children}</span></span>
 
-/** 예약 탭의 카드: 답을 기다리는 신청과 입금 대기. 받을지 정하는 데 필요한 금액과 마감이 있다. 카드 어디를 눌러도 상세로 간다. reload는 답할 시간이 지났을 때 목록을 새로 받는다 */
-export function JobCard({ b, reload }: { b: Row; reload?: () => void }) {
-  const { t, L, date, money } = useApp(), ask = b.status === 'requested', m = useLeft(ask ? b.accept_by : null, reload)
-  return <Link className="job ecard" to={`/bookings/${b.id}`}>
-    <span className="ehead"><span className="mpic"><MakeLogo make={b.vehicle.make} /></span><span className="ename"><span className="etags"><Badge b={b} /></span><b>{carName(b)}</b></span><ChevronRight className="ego" size={20} aria-hidden /></span>
-    <span className="elines"><Line icon={CalendarDays} strong>{date(b.slot_start, { time: true, long: true })}</Line><Line icon={MapPin}>{L(b, 'region')} · {t(`ck.mode_${b.mode}`)}</Line><Line icon={UserRound}>{b.user_name}</Line></span>
-    <span className="emoney"><span>{t('cp.share')}</span><b>{money(b.share)}</b></span>
-    {ask && <><span className="edue"><DueChip m={m} />{date(b.accept_by, { time: true })}</span><span className={'btn' + (m ? '' : ' shut')} aria-disabled={!m || undefined}>{t(m ? 'cp.act_requested' : 'cp.due_over')}</span></>}
-    <span className="ecode">{t('f.code')} {b.code}</span></Link>
-}
 const year = (v: string | number) => new Date(new Date(v).getTime() + 7 * 3600e3).getUTCFullYear()
-/** 홈과 진행 탭의 짧은 카드: 로고, 차(연식은 뺀다), 상태, 일시, 지역만. 나머지는 눌러서 상세에서 본다. 새 신청은 상태 대신 답할 시간이 얼마나 남았는지 보인다. 올해가 아닌 날짜에는 연도를 붙인다 */
-export function BriefCard({ b, reload }: { b: Row; reload?: () => void }) {
+/** 예약 카드: 로고, 차(연식은 뺀다), 상태, 일시, 지역만. 나머지는 눌러서 상세에서 본다. 새 신청은 상태 대신 답할 시간이 얼마나 남았는지 보인다. 올해가 아닌 날짜에는 연도를 붙인다 */
+export function JobCard({ b, reload }: { b: Row; reload?: () => void }) {
   const { t, L, date } = useApp(), ask = b.status === 'requested', m = useLeft(ask ? b.accept_by : null, reload)
   return <Link className="job ecard bcard" to={`/bookings/${b.id}`}><span className="mpic"><MakeLogo make={b.vehicle.make} /></span>
     <span className="bcbody"><span className="bchead"><b>{b.vehicle.make} {b.vehicle.model}</b>{ask ? <DueChip m={m} /> : revising(b) ? <span className="status es-bad">{t('cp.act_revise')}</span> : answered(b) ? <span className="status es-work">{t(`cp.act_${todoOf(b)}`)}</span> : <Badge b={b} />}</span>

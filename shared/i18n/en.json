@@ -595,7 +595,6 @@
  "cp.new_count": "New requests",
  "cp.none_new_d": "We will notify you when a new request arrives.",
  "cp.renew_jobs": "Refresh bookings",
- "cp.act_requested": "View request",
  "cp.act_wait_customer": "Replied · customer is checking",
  "cp.act_wait_admin": "Replied · MOBIRO is checking",
  "cp.act_revise": "Revise report",

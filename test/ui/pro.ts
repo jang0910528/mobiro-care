@@ -23,7 +23,7 @@ const look = async (p: any, name: string) => {
   await p.waitForLoadState('networkidle').catch(() => {})
   need(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name + ' 가로로 넘침')
   // 글자가 칸을 넘어 잘리거나 삐져나오지 않는다
-  const over = await p.evaluate(() => [...document.querySelectorAll('.ecard, .pcount button, .tabs a, .paybox, .emoney, .bhead, .pcard, .pseg button, .hfind label')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.className || x.textContent))
+  const over = await p.evaluate(() => [...document.querySelectorAll('.ecard, .pcount button, .tabs a, .paybox, .bhead, .pcard, .pseg button, .hfind label')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.className || x.textContent))
   need(!over.length, `${name} 칸을 넘침: ${over}`)
   need(!(await p.evaluate(() => document.body.innerText.match(/\b(?:cst|ck|cp|cpo|f|actor|note)\.[a-z_0-9]+\b|\{\w+\}|NaN|undefined|Invalid Date/g))), name + ' 번역이 빠짐')
   if (OUT) await p.screenshot({ path: `${OUT}/r-${name}.png`, fullPage: true })
@@ -51,11 +51,11 @@ await Promise.all([
     const many = (code: string, n: number) => Array.from({ length: n }, (_, i) => ({ ...data.of(code), id: data.of(code).id.slice(0, -4) + (code === 'K-NEW1' ? 'a0' : 'b0') + String(i).padStart(2, '0'), code: code + i, slot_start: new Date(Date.now() + (i - 20) * 864e5).toISOString() }))
     const { p } = await open(390, 'ko', [...many('K-NEW1', 7), ...many('K-OFF1', 12)]); await p.goto(CHECK + '/expert/?tab=off'); await p.locator('.bcard').first().waitFor(); need(await p.locator('.bcard').count() === 5, '취소가 다섯 건보다 많이 보임'); need(await p.locator('.pcount .off b').innerText() === '12', '취소 건수가 다름'); await look(p, 'home-many')
     const at = await p.locator('.bcard .strong').allInnerTexts(), day = (i: number) => { const d = new Date(Date.now() + (i - 20) * 864e5 + 7 * 3600e3), n = String(d.getUTCDate()).padStart(2, '0'); return d.getUTCFullYear() === new Date(Date.now() + 7 * 3600e3).getUTCFullYear() ? n + '일' : `${d.getUTCFullYear()}. ${String(d.getUTCMonth() + 1).padStart(2, '0')}. ${n}.` }; need(at[0].includes(day(11)) && at[4].includes(day(7)), '최근 취소가 위에 없음: ' + at)
-    await p.goto(CHECK + '/expert/?tab=new'); await p.locator('.bcard').first().waitFor(); need(await p.locator('.bcard').count() === 5, '새 신청이 다섯 건보다 많이 보임'); await p.getByRole('link', { name: '전체 7건 보기' }).click(); await p.waitForURL(/expert\/bookings/); await p.locator('.ecard .btn').first().waitFor(); need(await p.locator('.ecard').count() === 7, '예약 탭에 모두 나오지 않음'); need(flat(await p.locator('.ecard').first().innerText()).includes('예상 정산금액 545.000 ₫'), '예약 탭 카드에 금액이 없음'); await p.context().close()
+    await p.goto(CHECK + '/expert/?tab=new'); await p.locator('.bcard').first().waitFor(); need(await p.locator('.bcard').count() === 5, '새 신청이 다섯 건보다 많이 보임'); await p.getByRole('link', { name: '전체 7건 보기' }).click(); await p.waitForURL(/expert\/bookings/); await p.locator('.pfresh').waitFor(); await p.locator('.bcard').nth(6).waitFor(); need(await p.locator('.bcard').count() === 7 && await p.locator('.ecard').count() === 7, '예약 탭에 모두 나오지 않음'); const one = flat(await p.locator('.bcard').first().innerText()); need(one.includes('응답 마감') && !/정산금액|예약번호|Khách/.test(one), '예약 탭 카드가 홈과 다름: ' + one); await look(p, 'jobs-many'); await p.context().close()
   }),
-  run('응답 기한이 지나면 단추가 막히고 목록을 새로 받는다', async () => {
-    const { p, seen } = await open(390, 'ko', data.closing(14)); await p.goto(CHECK + '/expert/bookings'); await p.locator('.ecard .btn:not(.shut)').waitFor(); const n = seen.list
-    await p.locator('.ecard .btn.shut', { hasText: '응답 기한이 지났습니다' }).waitFor({ timeout: 25_000 }); await p.waitForTimeout(300); need(seen.list > n, '기한이 지났는데 예약을 새로 받지 않음'); await p.context().close()
+  run('응답 기한이 지나면 카드에 알리고 목록을 새로 받는다', async () => {
+    const { p, seen } = await open(390, 'ko', data.closing(14)); await p.goto(CHECK + '/expert/bookings'); await p.locator('.bcard .duechip:not(.over)').waitFor(); const n = seen.list
+    await p.locator('.bcard .duechip.over', { hasText: '응답 기한이 지났습니다' }).waitFor({ timeout: 25_000 }); await p.waitForTimeout(300); need(seen.list > n, '기한이 지났는데 예약을 새로 받지 않음'); await p.context().close()
   }),
   run('상세: 정산 내역과 접는 진행 기록', async () => {
     const { p } = await open(390); await p.goto(CHECK + '/expert/bookings/' + data.of('K-WORK1').id); await p.locator('.earn').waitFor(); await look(p, 'detail'); need(flat(await p.locator('.bdetail .prog').innerText()) === '확정 검수 리포트 완료' && await p.locator('.prog .past').count() === 1, '상세에 진행 단계가 없음')
