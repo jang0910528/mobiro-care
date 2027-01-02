@@ -57,7 +57,7 @@ await Promise.all([
     need(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w} 가로 스크롤`)
     if (!zalo) return p.context().close() // 잘로가 연결되지 않은 서버
     await p.context().setExtraHTTPHeaders({ 'x-zalo-id': String(Date.now() + w) }); await p.locator('.wbtn.zalo').click(); await p.locator('.wform input[type=tel]').waitFor(); await shot('join')
-    await p.locator('.wform input[autocomplete=name]').fill('Thợ mới'); await p.locator('.wform input[type=tel]').fill('0901234567'); await p.locator('.wform .agree .all input').check()
+    await p.locator('.wform input[autocomplete=name]').fill('Thợ mới'); await p.locator('.wform input[type=tel]').fill('0901234567'); await p.locator('.wform .agree .all input').check(); await p.locator('.wform button[type=submit]').click(); await p.waitForTimeout(200); need(await p.locator('.wform .pledge input').count() === 1 && /\/expert\/apply$/.test(p.url()) && !await p.locator('.aform').count(), '서약하지 않고 가입됨'); need(await p.locator('.wform .pledge .legal h3').count() === 7, '서약서 본문이 모두 나오지 않음'); await p.locator('.wform .pledge input').check(); await p.locator('.wform .pledge').scrollIntoViewIfNeeded(); await shot('pledge')
     need(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w} 가입 화면 가로 스크롤`); await p.locator('.wform button[type=submit]').click()
     await p.locator('.aform').waitFor(); need(/\/expert\/apply$/.test(p.url()), '가입 뒤 신청서가 아닌 곳: ' + p.url()); await p.locator('.tabs').waitFor(); await shot('form')
     let asked = 0; p.on('dialog', (d: any) => { asked++; asked === 1 ? d.dismiss() : d.accept() })

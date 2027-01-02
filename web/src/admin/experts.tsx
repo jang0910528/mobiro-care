@@ -6,11 +6,12 @@ import { api, fileUrl, useApi, useApp, type Row } from '../lib.tsx'
 import { Files, Form, Load, Sheet, Status } from '../ui.tsx'
 import { useSeen } from '../inbox.tsx'
 import { WorkHours } from '../check/WorkHours.tsx'
-import { ALL_BRANDS } from '../../../shared/check.ts'
+import { ALL_BRANDS, PRO_DOCS } from '../../../shared/check.ts'
 import { BANKS } from '../../../shared/banks.ts'
 import { Choose, ChooseRegion } from './filters.tsx'
 import { MemberInfo } from './members.tsx'
 import { Box, Counts, Find, Rows, Top } from './parts.tsx'
+import { label } from './terms.tsx'
 import { H } from './ui.tsx'
 
 const WAITING = 'applied,reviewing', TABS = [['all', ''], ['waiting', WAITING], ['approved', 'approved'], ['unfinished', 'unfinished']] as const
@@ -55,7 +56,7 @@ function Unfinished({ id, back }: { id: string; back: () => void }) {
 function Expert({ id, back, reload }: { id: string; back: () => void; reload: () => void }) {
   const { t, L, money, date } = useApp(), q = useApi(`/admin/check/experts/${id}`)
   useSeen('admin', `/check/experts?id=${id}`)
-  return <><Top title={t('cx.detail')} back={back} /><Load q={q}>{({ expert: e, stats, regions, certs, docs, photos, history }) => {
+  return <><Top title={t('cx.detail')} back={back} /><Load q={q}>{({ expert: e, stats, agreed, regions, certs, docs, photos, history }) => {
     const bank = !e.bank_account ? '' : e.bank_confirmed_at ? 'ok' : e.bank_note ? 'rejected' : 'waiting', review = <Review key="review" e={e} done={() => { q.reload(); reload() }} />, wait = WAITING.includes(e.status)
     return <>
       <div className="xbox xhero"><a className="xpic" href={photos.length ? fileUrl(photos.at(-1).id) : undefined} target="_blank" rel="noopener" aria-label={t('cp.photo')}><Face id={photos.at(-1)?.id} /></a>
@@ -70,6 +71,7 @@ function Expert({ id, back, reload }: { id: string; back: () => void; reload: ()
         <Box title={t('ck.travel')}>{regions.length ? <ul className="xfees">{regions.map((r: Row) => <li key={r.region_id}><span>{L(r, 'name')}</span><b>{money(r.travel_fee)}</b></li>)}</ul> : <p className="muted">{t('cx.no_region')}</p>}</Box>
         <Box title={t('ck.hours')}>{Object.keys(e.hours).length ? <WorkHours hours={e.hours} /> : <p className="muted">{t('cx.no_hours')}</p>}</Box>
         <Box title={t('cp.bank')}>{bank ? <p className="xbank"><span>{BANKS[e.bank_bin]} ****{e.bank_account.slice(-4)}</span><span className={'status ' + (bank === 'ok' ? 'ok' : bank === 'waiting' ? 'warn' : 'bad')}>{t(`cp.acct_${bank}`)}</span><Link className="link" to={`/check/payouts?expert=${e.id}`}>{t('cpo.see_account')}</Link></p> : <p className={e.bank_info ? 'pre' : 'muted'}>{e.bank_info || t('none')}</p>}</Box>
+        <Box title={t('pl.box')}><Rows rows={[['pl.id', <span className="plid">{e.user_id}</span>], ...PRO_DOCS.map((k): [string, React.ReactNode] => { const x = agreed.find((y: Row) => y.type === k); return [`legal.${k}`, x ? `${date(x.at, { time: true })}, ${label(t, x.version)}` : <span className="status warn">{t('pl.none')}</span>] })]} /><p><Link className="link" to="/check/terms?doc=pro_pledge">{t('pl.see')}</Link></p></Box>
         {!wait && review}
         <Box title={t('history')}>{history.length ? <ol className="xhist">{history.map((h: Row, i: number) => <li key={i}><b>{typeof h.detail.after === 'string' ? t('ss.' + h.detail.after) : t('cka.edited')}</b><small>{date(h.at, { time: true })} {h.actor}</small>{h.detail.note && <p className="pre">{h.detail.note}</p>}</li>)}</ol> : <p className="muted">{t('none')}</p>}</Box>
       </div></> }}</Load></>

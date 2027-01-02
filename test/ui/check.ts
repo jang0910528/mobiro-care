@@ -202,7 +202,7 @@ try {
     await one.click(); await allOf.click(); need(await allOf.getAttribute('aria-pressed') === 'true' && await one.getAttribute('aria-pressed') === 'false', '전 브랜드를 골라도 낱개가 남음'); await check(n, 'e1-all-brands', true); await one.click(); need(await allOf.getAttribute('aria-pressed') === 'false' && await one.getAttribute('aria-pressed') === 'true', '낱개를 골라도 전 브랜드가 남음'); await one.click()
     await n.getByRole('button', { name: '추가', exact: true }).click(); need(await n.locator('.sheet .chip').count() > 25, '차종 목록의 제조사가 나오지 않음'); await n.locator('.sheet').getByRole('button', { name: 'Kia' }).click(); await check(n, 'e1-brands'); await n.getByRole('button', { name: '선택 완료' }).click()
     need(await n.locator('.aform').getByRole('button', { name: 'Kia', pressed: true }).count() === 1, '고른 제조사가 표시되지 않음')
-    await n.getByRole('button', { name: '도장 두께 측정기' }).click(); await n.getByRole('switch', { name: '전기차 검수 가능' }).check(); await n.locator('.aform .agree .all input').check()
+    await n.getByRole('button', { name: '도장 두께 측정기' }).click(); await n.getByRole('switch', { name: '전기차 검수 가능' }).check(); await n.locator('.aform .agree .all input').check(); await n.locator('.aform .pledge input').check()
     await n.getByRole('button', { name: '심사 신청하기' }).click(); await n.getByText('정비 자격증 또는 경력증명서를 올려 주세요').waitFor()
     await n.locator('input[type=file][multiple]').first().setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') })
     await n.locator('.thumb').waitFor(); await check(n, 'e1-filled', true); await n.getByRole('button', { name: '심사 신청하기' }).click()

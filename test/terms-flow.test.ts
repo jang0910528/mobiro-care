@@ -10,17 +10,17 @@ const put = (c: any, doc: string, from: string, over: any = {}) => c.put(`${L}/$
 const boot = async (service = 'check') => (await new Client().get('/bootstrap' + (service === 'check' ? '?service=check' : ''))).json
 const over = async (key: string, lang: string) => (await boot()).translations.filter((x: any) => x.key === key && x.lang === lang).at(-1)?.value
 let n = 0
-const join = async (h: string, marketing = true, as?: string) => {
-  const c = new Client(), r = await c.call('POST', '/auth/email/signup', { name: 'Lan', lang: 'vi', terms: true, privacy: true, marketing, email: `lan${++n}@that.vn`, password: 'mat-khau-dai-12', phone: '0901234567', as }, { host: h })
+const join = async (h: string, marketing = true, as?: string, pledge: boolean | undefined = as ? true : undefined) => {
+  const c = new Client(), r = await c.call('POST', '/auth/email/signup', { name: 'Lan', lang: 'vi', terms: true, privacy: true, marketing, email: `lan${++n}@that.vn`, password: 'mat-khau-dai-12', phone: '0901234567', as, pledge }, { host: h })
   assert.equal(r.status, 200, r.text); const id = (await one('SELECT id FROM users WHERE email=$1', [`lan${n}@that.vn`]))!.id
   return { c, versions: Object.fromEntries((await q('SELECT type,version FROM consents WHERE user_id=$1', [id])).map((x) => [x.type, x.version])) }
 }
 
 describe('약관과 동의 문구 고치기', () => {
   it('처음에는 기본 문구가 세 언어로 나온다. 운영자는 보기만 한다', async () => {
-    const d = await docs(staff); assert.deepEqual(Object.keys(d), ['terms', 'privacy', 'booking', 'pro_terms', 'pro_privacy', 'marketing'])
+    const d = await docs(staff); assert.deepEqual(Object.keys(d), ['terms', 'privacy', 'booking', 'pro_terms', 'pro_privacy', 'pro_pledge', 'marketing'])
     assert.notEqual(d.terms.texts.ko.body, d.pro_terms.texts.ko.body); assert.notEqual(d.privacy.texts.vi.body, d.pro_privacy.texts.vi.body)
-    assert.deepEqual(Object.fromEntries(Object.values(d).map((x: any) => [x.doc, x.version])), { terms: 'check-4', privacy: 'check-4', booking: '2027-01-01', pro_terms: 'check-3', pro_privacy: 'check-4', marketing: 'check-2' })
+    assert.deepEqual(Object.fromEntries(Object.values(d).map((x: any) => [x.doc, x.version])), { terms: 'check-4', privacy: 'check-4', booking: '2027-01-01', pro_terms: 'check-3', pro_privacy: 'check-4', pro_pledge: '2027-01-02', marketing: 'check-2' })
     for (const x of Object.values(d) as any[]) { assert.ok(!('draft' in x)); for (const l of ['vi', 'ko', 'en']) assert.ok(x.texts[l].body.length > 80 && x.texts[l].agree) }
     for (const l of ['vi', 'ko', 'en']) for (const k of ['privacy', 'pro_privacy']) assert.ok(d[k].texts[l].body.includes('jhs1982@mobiro.co'), k + l)
     for (const l of ['vi', 'ko', 'en']) for (const k of ['terms', 'privacy', 'pro_terms', 'pro_privacy']) assert.match(d[k].texts[l].body, /^(?=[\s\S]*0318874786)(?=[\s\S]*Phường Tân Thuận)[\s\S]*2027/, k + l)
@@ -71,9 +71,20 @@ describe('약관과 동의 문구 고치기', () => {
   it('고객용과 전문가용은 따로 고치고, 가입한 앱의 글에 동의한 것으로 남는다', async () => {
     const d = await docs(), t = texts('전문가'), r = await put(boss, 'pro_terms', d.pro_terms.version, { texts: t }); assert.equal(r.status, 200, r.text)
     assert.equal(await over('ck.legal_pro_terms_body', 'ko'), t.ko.body); assert.equal(await over('consent.s_pro_terms', 'vi'), t.vi.agree); assert.equal((await docs()).terms.version, d.terms.version); assert.notEqual(await over('ck.legal_terms_body', 'ko'), t.ko.body)
-    const e = await join(host, true, 'expert'); assert.deepEqual(Object.keys(e.versions).sort(), ['marketing', 'pro_privacy', 'pro_terms']); const v = (await docs()).pro_terms; assert.equal(e.versions.pro_terms, v.version); assert.equal(v.history[0].agreed, 1)
+    const e = await join(host, true, 'expert'); assert.deepEqual(Object.keys(e.versions).sort(), ['marketing', 'pro_pledge', 'pro_privacy', 'pro_terms']); const v = (await docs()).pro_terms; assert.equal(e.versions.pro_terms, v.version); assert.equal(v.history[0].agreed, 1)
     assert.deepEqual(Object.keys((await join(host)).versions).sort(), ['marketing', 'privacy', 'terms'])
     assert.deepEqual(await e.c.ok('GET', '/check/pro/agreed'), { need: [] }) // 신청할 때 다시 묻지 않는다
+  })
+  it('활동 서약서는 전문가 가입에서 꼭 받고, 회원 ID와 일시와 버전이 명단에 남는다', async () => {
+    const send = (pledge?: boolean) => new Client().call('POST', '/auth/email/signup', { name: 'Thợ', lang: 'vi', terms: true, privacy: true, marketing: false, email: 'khong-cam-ket@that.vn', password: 'mat-khau-dai-12', phone: '0901234567', as: 'expert', pledge }, { host })
+    const r = await send(); assert.equal(r.status, 400); assert.equal(r.json.error, 'pro_agree_required'); assert.equal((await send(false)).status, 400); assert.equal(await one(`SELECT 1 FROM users WHERE email='khong-cam-ket@that.vn'`), undefined) // 서약하지 않으면 계정도 만들지 않는다
+    const list = async (c = staff) => c.ok('GET', '/admin/check/pledges') as Promise<any[]>, e = await join(host, false, 'expert'), id = (await one('SELECT id FROM users WHERE email=$1', [`lan${n}@that.vn`]))!.id, mine = (await list()).find((x) => x.user_id === id)
+    assert.deepEqual([mine.version, mine.status, mine.expert_id], ['2027-01-02', 'unfinished', null]); assert.ok(Date.now() - +new Date(mine.at) < 60_000); assert.equal(e.versions.pro_pledge, '2027-01-02')
+    await put(boss, 'pro_pledge', '2027-01-02'); assert.equal((await join(host, false, 'expert')).versions.pro_pledge, 'check-2'); assert.equal((await list()).find((x) => x.user_id === id).version, '2027-01-02'); assert.deepEqual(await e.c.ok('GET', '/check/pro/agreed'), { need: [] }) // 글을 고쳐도 한 번만 받고, 그때 본 버전이 남는다
+    assert.equal((await e.c.get('/admin/check/pledges')).status, 403)
+    // 서약서가 생기기 전에 승인된 전문가는 서약 전으로 맨 위에 나온다
+    const old = await expert(boss); await q(`DELETE FROM consents WHERE type='pro_pledge' AND user_id=(SELECT user_id FROM check_experts WHERE id=$1)`, [old.expertId]); const top = (await list())[0]; assert.deepEqual([top.expert_id, top.at, top.status], [old.expertId, null, 'approved'])
+    const d = await staff.ok('GET', `/admin/check/experts/${old.expertId}`); assert.ok(!d.agreed.some((x: any) => x.type === 'pro_pledge'))
   })
   it('고객으로 가입한 사람은 전문가를 신청할 때 전문가용에 동의해야 한다', async () => {
     const c = await customer(), cert = (await c.upload('expert_cert', await png())).json.id, body = { ...expertProfile, certs: [cert], agree: undefined }

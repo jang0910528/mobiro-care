@@ -626,7 +626,7 @@
  "cp.wel_zalo_new": "Fill this in once to open the form. Next time you can log in directly with Zalo.",
  "cp.wel_zalo_linked": "Zalo account linked.",
  "cp.wel_join": "Apply with Zalo",
- "cp.wel_join_go": "Sign up and fill in the form",
+ "cp.wel_join_go": "Agree and sign up",
  "cp.wel_join_off": "Applying with Zalo is not ready yet. If you already have an account, log in with email and apply.",
  "cp.wel_join_failed": "The Zalo check was not completed. Please try again.",
  "cp.wel_phone": "Contact number",
@@ -1539,5 +1539,8 @@
  "ck.go_place": "Choose place",
  "ck.go_time": "Choose time",
  "ck.go_confirm": "Review",
- "ck.again": "Book again"
+ "ck.again": "Book again",
+ "ck.legal_pro_pledge_body": "MOBIRO CHECK Expert Pledge\nAs a vehicle expert working with Mobiro Check, I pledge to follow the rules below in good faith.\n\nArticle 1. No direct deals\nWith customers I meet through Mobiro, I will not make or encourage direct deals outside the platform, for the first inspection or for any later inspection.\n\nArticle 2. No outside payments\nExcept for travel fees that Mobiro has separately allowed, I will not ask customers to pay me directly or ask for any extra charge.\n\nArticle 3. Protection of personal information\nI will not use customers' personal information or contact details for anything other than the inspection, or give them to third parties.\n\nArticle 4. Fair and honest inspection\nI will not make financial deals or improper arrangements with vehicle sellers, and I will provide objective and accurate inspection results.\n\nArticle 5. Responsibilities of the expert\nI will keep to appointment times, inspect with care, record accurate results and treat customers kindly.\n\nArticle 6. Consequences of a breach\nI understand and agree that if I break this pledge, Mobiro may act under its operating policy, including suspension, loss of membership and a permanent ban.",
+ "legal.pro_pledge": "Activity pledge",
+ "consent.s_pro_pledge": "I have read the whole pledge above, agree to it and promise to follow it in good faith."
 }

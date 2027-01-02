@@ -185,6 +185,7 @@
 | 메서드·경로 | 권한 | 설명 | 입력 |
 |---|---|---|---|
 | `GET /api/admin/check/terms` | 운영 관리자 | 약관과 동의 문구, 바뀐 기록, 버전마다 동의한 사람 수 |  |
+| `GET /api/admin/check/pledges` | 운영 관리자 | 전문가 활동 서약 명단: 회원 ID, 서약 일시, 버전 |  |
 | `GET /api/admin/check/terms/:doc/:version` | 운영 관리자 | 그 버전의 글 |  |
 | `PUT /api/admin/check/terms/:doc` | 최고 관리자 + 비밀번호 재확인 | 약관과 동의 문구 고치기. 새 버전으로 남김 |  |
 

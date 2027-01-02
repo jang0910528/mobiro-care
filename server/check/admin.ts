@@ -1,3 +1,4 @@
+import { proAgreed } from './terms.ts'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import type { User } from '../bookings.ts'
@@ -67,7 +68,7 @@ export default async function (app: FastifyInstance) {
     const { stats } = must(await one(`SELECT ${STATS} FROM check_experts e WHERE e.id=$1`, [e.id]))
     await audit(pool, u.id, 'pii.read_expert', e.id, {}, req.ip)
     return {
-      expert: e, stats, regions: await expertRegions(e.id), certs: await filesOf('expert_cert', e.id), docs: await filesOf('expert_doc', e.id), photos: await filesOf('expert_photo', e.id),
+      expert: e, stats, agreed: await proAgreed(e.user_id), regions: await expertRegions(e.id), certs: await filesOf('expert_cert', e.id), docs: await filesOf('expert_doc', e.id), photos: await filesOf('expert_photo', e.id),
       history: await q(`SELECT a.action,a.detail,a.at,u.name AS actor FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id WHERE target=$1 AND action LIKE 'check_expert.%' ORDER BY a.id DESC LIMIT 50`, [e.id]),
     }
   })

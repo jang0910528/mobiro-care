@@ -1,6 +1,6 @@
 // 모비로 체크의 약관, 개인정보, 소식 받기 동의 문구. 저장할 때마다 새 버전이 되고 앞의 글도 남는다
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { PRO_DOCS } from '../../../shared/check.ts'
 import { LANG_NAME, type Lang } from '../../../shared/lang.ts'
 import { api, ApiError, useApi, useApp, type Row } from '../lib.tsx'
@@ -10,9 +10,19 @@ import './terms.css'
 
 const LS: Lang[] = ['ko', 'vi', 'en']
 type Edit = { from: string; texts: Record<Lang, { agree: string; body: string }> }
-const label = (t: (k: string, p?: Row) => string, x: string) => t('tm.version_n', { n: x.startsWith('check-') ? x.slice(6) : 1 })
+/** 화면에 보이는 버전 이름. 처음 글이 버전 1이다 */
+export const label = (t: (k: string, p?: Row) => string, x: string) => t('tm.version_n', { n: x.startsWith('check-') ? x.slice(6) : 1 })
 const same = (a: Edit, d: Row) => LS.every((l) => a.texts[l].agree === d.texts[l].agree && a.texts[l].body === d.texts[l].body)
 
+/** 서약 명단: 누가 언제 어느 버전에 서약했는지. 이름을 누르면 그 전문가의 상세로 간다 */
+function Pledges() {
+  const { t, date } = useApp(), q = useApi<Row[]>('/admin/check/pledges'), [on, setOn] = useState<'all' | 'yes' | 'no'>('all')
+  return <><h2>{t('pl.h')}</h2><Load q={q}>{(all: Row[]) => {
+    const of = { all, yes: all.filter((x) => x.at), no: all.filter((x) => !x.at) }, rows = of[on]
+    return <><div className="satabs" role="tablist" aria-label={t('pl.h')}>{(['all', 'yes', 'no'] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={on === k} onClick={() => setOn(k)}>{t(`pl.${k}`, { n: of[k].length })}</button>)}</div>
+      {rows.length ? <Table><thead><tr>{['name', 'id', 'at', 'version', 'state'].map((k) => <th key={k}>{t(`pl.${k}`)}</th>)}</tr></thead><tbody>{rows.map((x) => <tr key={x.user_id}><td><Link className="link" to={`/check/experts?${x.expert_id ? 'id=' + x.expert_id : 'member=' + x.user_id}`}>{x.name}</Link>{x.is_test && <small className="muted"> {t('test')}</small>}</td><td><span className="plid" title={x.user_id}>{x.user_id.slice(0, 8)}</span></td><td>{x.at ? date(x.at, { time: true }) : <span className="status warn">{t('pl.none')}</span>}</td><td>{x.version ? label(t, x.version) : '-'}</td><td>{x.status === 'unfinished' ? t('cx.n_unfinished') : t('ss.' + x.status)}</td></tr>)}</tbody></Table> : <p className="muted">{t('pl.empty')}</p>}</>
+  }}</Load></>
+}
 function Editor({ d, edit, set, saved }: { d: Row; edit?: Edit; set: (e?: Edit) => void; saved: () => Promise<unknown> }) {
   const { t, lang: ui, me, date, toast } = useApp()
   const [lang, setLang] = useState<Lang>(ui === 'ko' ? 'ko' : 'vi'), [show, setShow] = useState(false), [old, setOld] = useState<Row | null>(null), [busy, setBusy] = useState(false), [bad, setBad] = useState('')
@@ -40,6 +50,7 @@ function Editor({ d, edit, set, saved }: { d: Row; edit?: Edit; set: (e?: Edit) 
     </form>
     <h2>{t('tm.history')}</h2><p className="muted tmhow">{t('tm.history_how')}</p>
     <Table><thead><tr>{['tm.version', 'tm.at', 'tm.by', 'tm.agreed'].map((k) => <th key={k}>{t(k)}</th>)}<th /></tr></thead><tbody>{d.history.map((h: Row, i: number) => <tr key={h.version}><td>{label(t, h.version)}{i === 0 && <small className="muted"> {t('tm.now')}</small>}</td><td>{h.version.startsWith('check-') ? date(h.created_at, { time: true }) : t('tm.first')}</td><td>{h.by ?? '-'}</td><td>{t('tm.people', { n: h.agreed })}</td><td><button type="button" className="link" onClick={async () => setOld({ ...h, texts: await api('GET', `/admin/check/terms/${d.doc}/${h.version}`) })}>{t('consent.see')}</button></td></tr>)}</tbody></Table>
+    {d.doc === 'pro_pledge' && <Pledges />}
     {show && <Sheet title={t('tm.preview')} onClose={() => setShow(false)}><LegalText body={cur.body} /></Sheet>}
     {old && <Sheet title={`${t('legal.' + d.doc)}, ${label(t, old.version)}`} onClose={() => setOld(null)}><p><b>{old.texts[lang].agree}</b> <span className="muted">{LANG_NAME[lang]}</span></p><LegalText body={old.texts[lang].body} />{own && old.version !== d.version && <Btn onClick={() => { put({ texts: old.texts }); setOld(null); scrollTo(0, 0); toast(t('tm.loaded')) }}>{t('tm.load')}</Btn>}</Sheet>}
   </>

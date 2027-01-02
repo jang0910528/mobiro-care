@@ -222,6 +222,7 @@ GET /api/admin/check/consults|상담 신청 목록
 GET /api/admin/check/consults/:id|상담 상세. 열람 기록을 남김
 POST /api/admin/check/consults/:id|상담 상태, 제휴사 동의 요청, 메모
 GET /api/admin/check/terms|약관과 동의 문구, 바뀐 기록, 버전마다 동의한 사람 수
+GET /api/admin/check/pledges|전문가 활동 서약 명단: 회원 ID, 서약 일시, 버전
 GET /api/admin/check/terms/:doc/:version|그 버전의 글
 PUT /api/admin/check/terms/:doc|약관과 동의 문구 고치기. 새 버전으로 남김
 GET /api/admin/check/partners|제휴사 목록

@@ -10,8 +10,8 @@ import { need, needElevated } from '../http.ts'
 
 /** pro_는 전문가용, booking은 예약할 때 받는 동의다. 소식 받기는 사람마다 하나라서 고객과 전문가가 함께 쓴다 */
 export const DOCS = ['terms', 'privacy', 'booking', ...PRO_DOCS, 'marketing'] as const
-const PRO_FIRST = '2026-12-31-draft', BOOKING_FIRST = '2027-01-01'
-const first = (doc: Doc) => (doc === 'booking' ? BOOKING_FIRST : doc.startsWith('pro_') ? PRO_FIRST : cfg.termsVersion)
+const PRO_FIRST = '2026-12-31-draft', BOOKING_FIRST = '2027-01-01', PLEDGE_FIRST = '2027-01-02'
+const first = (doc: Doc) => (doc === 'booking' ? BOOKING_FIRST : doc === 'pro_pledge' ? PLEDGE_FIRST : doc.startsWith('pro_') ? PRO_FIRST : cfg.termsVersion)
 type Doc = (typeof DOCS)[number]
 type ProDoc = (typeof PRO_DOCS)[number]
 type Texts = Record<Lang, { agree: string; body: string }>
@@ -41,6 +41,8 @@ export async function needPro(user: string, db: Db = pool): Promise<ProDoc[]> {
   const had = new Set((await q('SELECT DISTINCT type FROM consents WHERE user_id=$1 AND type=ANY($2) AND granted', [user, PRO_DOCS], db)).map((r) => r.type))
   return PRO_DOCS.filter((d) => !had.has(d))
 }
+/** 전문가 한 사람이 지금까지 한 필수 동의. 문서마다 가장 나중 것 */
+export const proAgreed = (user: string) => q('SELECT DISTINCT ON (type) type,version,at FROM consents WHERE user_id=$1 AND type=ANY($2) AND granted ORDER BY type,id DESC', [user, PRO_DOCS])
 /** 예약할 때 꼭 받는 동의. 어느 예약에서 어떤 글에 동의했는지 남긴다 */
 export async function agreeBooking(db: Db, user: string, booking: string) {
   await db.query(`INSERT INTO consents (user_id,type,version,granted,booking_id) VALUES ($1,'booking',$2,true,$3)`, [user, await termsVersion('booking', true, db), booking])
@@ -69,6 +71,13 @@ export default async function (app: FastifyInstance) {
       const rows = saved ? await q('SELECT t.version,t.created_at,u.name AS by FROM check_terms t LEFT JOIN users u ON u.id=t.created_by WHERE doc=$1 ORDER BY t.id DESC', [doc]) : [{ version: now.version, created_at: null, by: null }]
       return { doc, ...now, history: rows.map((r) => ({ ...r, agreed: agreed.get(r.version) ?? 0 })) }
     }))
+  })
+  /** 서약 명단: 전문가로 신청했거나 가입만 한 사람 모두. 아직 서약하지 않은 사람이 위에 나온다 */
+  app.get('/api/admin/check/pledges', async (req) => {
+    need(req, ...A)
+    return q(`SELECT u.id AS user_id,u.name,u.is_test,e.id AS expert_id,coalesce(e.status,'unfinished') AS status,c.version,c.at
+      FROM users u LEFT JOIN check_experts e ON e.user_id=u.id LEFT JOIN LATERAL (SELECT version,at FROM consents WHERE user_id=u.id AND type='pro_pledge' AND granted ORDER BY id DESC LIMIT 1) c ON true
+      WHERE u.status<>'deleted' AND (e.id IS NOT NULL OR EXISTS (SELECT 1 FROM consents p WHERE p.user_id=u.id AND p.type='pro_terms' AND p.granted)) ORDER BY c.at DESC NULLS FIRST,u.created_at DESC LIMIT 1000`)
   })
   app.get('/api/admin/check/terms/:doc/:version', async (req) => {
     need(req, ...A)

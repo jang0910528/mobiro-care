@@ -89,8 +89,8 @@ export const canBookToday = (now: Date) => {
 /** 상담 신청 동의 문구의 판. shared/i18n의 cs.terms_* 를 고치면 함께 바꾼다 */
 export const CONSULT_TERMS = '2026-12-draft'
 export const CONSULT_KINDS = ['loan', 'insurance'] as const
-/** 전문가가 꼭 동의하는 것. 프로필 공개, 예약 고객에게 제공, 정산 정보는 pro_privacy에 들어 있다 */
-export const PRO_DOCS = ['pro_terms', 'pro_privacy'] as const
+/** 전문가가 꼭 동의하는 것. 프로필 공개, 예약 고객에게 제공, 정산 정보는 pro_privacy에 들어 있다. pro_pledge는 활동 서약서다 */
+export const PRO_DOCS = ['pro_terms', 'pro_privacy', 'pro_pledge'] as const
 
 /** 고객에게 보이는 입금 상태. 확인한 돈은 장부에서만 나오고, 고객이 알린 것만으로는 확인 완료가 되지 않는다 */
 export const PAY_STATES = ['later', 'before', 'part', 'checking', 'done', 'refund_due', 'refunded', 'none'] as const

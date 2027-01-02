@@ -23,11 +23,12 @@ export async function startSession(db: Db, reply: FastifyReply, user: Row) {
   sessionCookie(reply, t, hours)
 }
 /** 가입한 사람을 만들고 동의를 남긴 뒤 로그인시킨다. who에는 본인을 알아볼 값만 준다 */
-export async function enroll(db: Db, reply: FastifyReply, b: { name: string; lang: string; country: string; marketing: boolean; source?: string; as?: 'expert' }, who: Partial<Record<'phone' | 'contact_phone' | 'email' | 'password_hash' | 'zalo_user_id' | 'mobiro_user_id', string | null>>) {
+export async function enroll(db: Db, reply: FastifyReply, b: { name: string; lang: string; country: string; marketing: boolean; source?: string; as?: 'expert'; pledge?: true }, who: Partial<Record<'phone' | 'contact_phone' | 'email' | 'password_hash' | 'zalo_user_id' | 'mobiro_user_id', string | null>>) {
   const row = { ...who, name: b.name, lang: b.lang, country: b.country, marketing_consent: b.marketing, source: b.source || null }, keys = Object.keys(row)
   const u = must(await one(`INSERT INTO users (${keys}) VALUES (${keys.map((_, i) => '$' + (i + 1))}) RETURNING *`, Object.values(row), db)) as any
   // 전문가 앱에서 가입하면 전문가용 글에 동의한 것이다
   const check = isCheck(reply.request), pro = check && b.as === 'expert'
+  if (pro && !b.pledge) fail(400, 'pro_agree_required')
   if (pro) await agreePro(db, u.id)
   for (const [type, granted] of [...(pro ? [] : [['terms', true], ['privacy', true]]), ['marketing', b.marketing]]) await db.query('INSERT INTO consents (user_id,type,version,granted) VALUES ($1,$2,$3,$4)', [u.id, type, await termsVersion(type as 'terms', check, db), granted])
   await track(db, 'signup', u, '', { source: b.source })
@@ -51,7 +52,7 @@ export async function throttle(key: string, max: number) {
 export const strike = (key: string) => q('INSERT INTO login_attempts (key) VALUES ($1)', [key])
 
 export const profile = { name: text(60, 1), lang: z.enum(LANGS) }
-export const consents = { ...profile, terms: z.literal(true), privacy: z.literal(true), marketing: z.boolean(), country: z.string().default('VN'), source: text(60).optional(), as: z.literal('expert').optional() }
+export const consents = { ...profile, terms: z.literal(true), privacy: z.literal(true), marketing: z.boolean(), country: z.string().default('VN'), source: text(60).optional(), as: z.literal('expert').optional(), pledge: z.literal(true).optional() }
 const password = z.string().min(8).max(128)
 const JOIN = 'mobiro_join'
 const joining = (t = '') => one('SELECT * FROM mobiro_joins WHERE ticket_hash=$1 AND expires_at>now()', [sha(t)])

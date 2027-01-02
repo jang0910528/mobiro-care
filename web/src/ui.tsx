@@ -154,17 +154,19 @@ export function Files({ list }: { list: Row[] }) {
 /* ── 로그인·가입: 세 화면이 함께 쓴다 ── */
 /** 가입할 때 늘 받는 것: 쓸 언어와 약관 동의. docs면 전체 선택과 약관마다 보기 버튼이 붙는다(CHECK) */
 type AgreeDoc = { k: string; label?: ReactNode; req?: boolean; doc?: string }
-/** 약관 동의 칸: 전체 동의, 항목마다 [보기] */
-export function Agree({ docs, v, put }: { docs: AgreeDoc[]; v: Row; put: (o: Row) => void }) {
-  const { t } = useApp(), [doc, setDoc] = useState(''), opt = docs.some((d) => !d.req)
-  return <div className="agree" role="group" aria-label={t('consent.h')}><h3>{t('consent.h')}</h3>
+/** 약관 동의 칸: 전체 동의, 항목마다 [보기]. 활동 서약서는 본문을 펼쳐 보이고 따로 체크한다 */
+export function Agree({ docs: every, v, put }: { docs: AgreeDoc[]; v: Row; put: (o: Row) => void }) {
+  const { t } = useApp(), [doc, setDoc] = useState(''), docs = every.filter((d) => d.doc !== 'pro_pledge'), pledge = every.find((d) => d.doc === 'pro_pledge'), opt = docs.some((d) => !d.req)
+  return <>{docs.length > 0 && <div className="agree" role="group" aria-label={t('consent.h')}><h3>{t('consent.h')}</h3>
     {docs.length > 1 && <label className="check all"><input type="checkbox" checked={docs.every((d) => v[d.k])} onChange={(e) => put(Object.fromEntries(docs.map((d) => [d.k, e.target.checked])))} /><span><b>{t('consent.all')}</b>{opt && <> <small>{t('consent.all_d')}</small></>}</span></label>}
     {docs.map((d) => <div key={d.k}><label className="check"><input type="checkbox" checked={!!v[d.k]} required={d.req} onChange={(e) => put({ [d.k]: e.target.checked })} /><span><b className={d.req ? 'must' : ''}>{t(d.req ? 'consent.req' : 'consent.opt')}</b> {d.label}</span></label><button type="button" className="see" aria-label={`${t('legal.' + d.doc)} ${t('consent.see')}`} onClick={() => setDoc(d.doc!)}><ChevronRight size={22} aria-hidden /></button></div>)}
     {opt && <p>{t('consent.opt_note')}</p>}
-    {doc && <Sheet title={t('legal.' + doc)} onClose={() => setDoc('')}><LegalText body={t(`ck.legal_${doc}_body`)} /><Btn className="wide" onClick={() => setDoc('')}>{t('close')}</Btn></Sheet>}</div>
+    {doc && <Sheet title={t('legal.' + doc)} onClose={() => setDoc('')}><LegalText body={t(`ck.legal_${doc}_body`)} /><Btn className="wide" onClick={() => setDoc('')}>{t('close')}</Btn></Sheet>}</div>}
+    {pledge && <div className="agree pledge" role="group" aria-label={t('legal.pro_pledge')}><div className="pltext" tabIndex={0} role="region" aria-label={t('legal.pro_pledge')}><LegalText body={t('ck.legal_pro_pledge_body')} /></div>
+      <div><label className="check"><input type="checkbox" checked={!!v[pledge.k]} required onChange={(e) => put({ [pledge.k]: e.target.checked })} /><span><b className="must">{t('consent.req')}</b> {pledge.label}</span></label></div></div>}</>
 }
 /** docs는 CHECK의 약관 동의 칸을 쓴다는 뜻이고, 'pro'면 전문가용 글을 보인다 */
-export const joinFields = (t: (k: string) => string, docs: boolean | 'pro' = false): F[] => { const nameOf = (k: string) => (docs === 'pro' && k !== 'marketing' ? 'pro_' : '') + k; return [{ k: 'lang', label: t('f.lang'), type: 'select', req: true, opts: langsOf(docs ? 'check' : undefined).map((l): [string, string] => [l, LANG_NAME[l]]), icon: docs && <Globe size={22} aria-hidden /> }, ...(['terms', 'privacy', 'marketing'] as const).map((k): F => ({ k, type: 'check', req: k !== 'marketing', label: t((docs ? 'consent.s_' : 'consent.') + nameOf(k)), doc: docs ? nameOf(k) : undefined }))] }
+export const joinFields = (t: (k: string) => string, docs: boolean | 'pro' = false): F[] => { const nameOf = (k: string) => (docs === 'pro' && k !== 'marketing' ? 'pro_' : '') + k; return [{ k: 'lang', label: t('f.lang'), type: 'select', req: true, opts: langsOf(docs ? 'check' : undefined).map((l): [string, string] => [l, LANG_NAME[l]]), icon: docs && <Globe size={22} aria-hidden /> }, ...(['terms', 'privacy', 'marketing'] as const).map((k): F => ({ k, type: 'check', req: k !== 'marketing', label: t((docs ? 'consent.s_' : 'consent.') + nameOf(k)), doc: docs ? nameOf(k) : undefined })), ...(docs === 'pro' ? [{ k: 'pledge', type: 'check', req: true, label: t('consent.s_pro_pledge'), doc: 'pro_pledge' } as F] : [])] }
 export function Login({ done, emailOnly, legal }: { done?: () => void; emailOnly?: boolean; legal?: string }) {
   const { t, lang, boot, refresh } = useApp()
   const [step, setStep] = useState<Row>({ s: emailOnly ? 'email' : 'phone' })

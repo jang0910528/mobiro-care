@@ -5,3 +5,4 @@
 .tmdot { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: #e0434b; vertical-align: middle } .tmact { display: flex; align-items: center; gap: 20px; margin-top: 16px } .tmact .link { min-height: 44px }
 @media (max-width: 860px) { .tmgroups { grid-template-columns: minmax(0, 1fr) } .tmdocs button { min-height: 52px; display: flex; justify-content: space-between; align-items: center; gap: 12px } .tmdocs small { flex: none } .tmact > :first-child { flex: 1 } }
 .desk main .tmgroup h2 { margin: 0 0 8px }
+.plid { font-family: ui-monospace, monospace; font-size: .875rem; overflow-wrap: anywhere }
