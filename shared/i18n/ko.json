@@ -1608,6 +1608,7 @@
  "cr.act_ask": "사유 확인",
  "cr.act_check": "추가 점검",
  "cr.do_replace": "{v} 교체하세요.",
+ "cr.do_replace_of": "{v} 관련 부품이나 소모품을 교체하세요.",
  "cr.do_repair": "{v} 문제를 정비하세요.",
  "cr.do_ask": "{v} 관련 사유를 판매자에게 확인하세요.",
  "cr.do_ask_at": "{at} {what} 사유를 판매자에게 확인하세요.",

@@ -1608,6 +1608,7 @@
  "cr.act_ask": "Hỏi lý do",
  "cr.act_check": "Kiểm tra thêm",
  "cr.do_replace": "Hãy thay {v}.",
+ "cr.do_replace_of": "Hãy thay phụ tùng hoặc vật tư liên quan đến {v}.",
  "cr.do_repair": "Hãy xử lý vấn đề về {v}.",
  "cr.do_ask": "Hãy hỏi người bán lý do về {v}.",
  "cr.do_ask_at": "Hãy hỏi người bán lý do: {at} {what}.",

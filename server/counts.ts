@@ -7,6 +7,7 @@ const DAY = `(%s AT TIME ZONE 'Asia/Ho_Chi_Minh')::date::text`, day = (c: string
 const show = async (name: string, sql: string) => { console.log('## ' + name); for (const r of await q(sql)) console.log(JSON.stringify(Object.values(r))) }
 try {
   await show('회원 수에서 뺀 테스트 회원', 'SELECT count(*)::int FROM check_member_tests'); console.log('## 회원 현황'); console.log(JSON.stringify((await people({ unit: 'year' })).now))
+  await show('교체 필요를 고를 수 있는 묶음', `SELECT version, status, string_agg(s->>'code', ' ' ORDER BY s->>'code') AS sections FROM check_checklists, jsonb_array_elements(content->'sections') s WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(s->'phrases') p WHERE p->>'ko'='교체 필요') GROUP BY version, status`)
   await show('now', `SELECT ${day('now()')}`)
   await show('전문가 신청: 날짜, 상태, 시험, 수', `SELECT ${day('created_at')},status,is_test,count(*)::int FROM check_experts GROUP BY 1,2,3 ORDER BY 1 DESC`)
   await show('가입: 날짜, 전문가 약관 동의, 신청서 냄, 시험, 수', `SELECT ${day('u.created_at')} AS d,EXISTS (SELECT 1 FROM consents c WHERE c.user_id=u.id AND c.type='pro_terms') AS p,EXISTS (SELECT 1 FROM check_experts e WHERE e.user_id=u.id) AS e,u.is_test,count(*)::int FROM users u WHERE u.role='customer' GROUP BY 1,2,3,4 ORDER BY 1 DESC LIMIT 40`)

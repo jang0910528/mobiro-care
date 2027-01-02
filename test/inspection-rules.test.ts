@@ -22,6 +22,10 @@ describe('체크리스트', () => {
     assert.ok(!itemsFor(c, 'ev').some((i) => i.section === 'engine' || i.section === 'drive'))
     assert.ok(c.sections.every((s) => s.items.every((i) => !(i.na && i.weight === 'safety'))))
   })
+  it('부품을 바꿀 수 있는 묶음에는 교체 필요가 하나씩 있다', async () => {
+    const c = await active(), n = (s: string) => c.sections.find((x) => x.code === s)!.phrases.filter((p) => p.ko === '교체 필요' && p.vi === 'Cần thay').length
+    assert.deepEqual(['body', 'engine', 'drive', 'ev', 'hybrid', 'under', 'brake', 'elec', 'cabin'].map(n), Array(9).fill(1)); assert.deepEqual(['doc', 'frame', 'flood', 'road'].map(n), [0, 0, 0, 0])
+  })
   it('첫 판은 정비사 검토 전으로 표시된다', async () => assert.equal((await one(`SELECT reviewed_by FROM check_checklists WHERE version=1`))!.reviewed_by, ''))
 })
 describe('등급', () => {

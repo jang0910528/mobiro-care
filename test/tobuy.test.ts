@@ -33,5 +33,7 @@ it('문장의 조사와 대소문자가 맞다', () => {
   const r = { act: 'replace' as const, items: [item('brake1', 'safety', 'caution')] }, a = { act: 'ask' as const, items: [item('body4', 'major', 'caution', { phrases: [PAINT], spots: ['door_fl'] })] }
   assert.equal(todoText(r, 'ko', t(ko)), '앞 타이어를 교체하세요.'); assert.equal(todoText(r, 'vi', t(vi)), 'Hãy thay lốp trước.')
   assert.equal(todoText({ act: 'check', items: [item('elec6', 'major', 'caution', { name_ko: '충전 전압', name_vi: 'ABS' })] }, 'ko', t(ko)), '충전 전압을 추가로 점검하세요.')
+  // 이름이 부품이 아니면 그 부품을 바꾸라고 적는다
+  assert.equal(todoText({ act: 'replace', items: [item('elec5', 'major', 'caution', { name_ko: '배터리(12V) 전압', name_vi: 'Điện áp ắc quy 12V' })] }, 'ko', t(ko)), '배터리(12V) 전압 관련 부품이나 소모품을 교체하세요.')
   assert.equal(todoText(a, 'ko', t(ko)), '왼쪽 앞문 재도장 사유를 판매자에게 확인하세요.')
 })

@@ -897,6 +897,7 @@
  "cr.act_ask": "Ask why",
  "cr.act_check": "Check further",
  "cr.do_replace": "Replace: {v}.",
+ "cr.do_replace_of": "Replace the part or fluid related to: {v}.",
  "cr.do_repair": "Repair the problem with: {v}.",
  "cr.do_ask": "Ask the seller to explain: {v}.",
  "cr.do_ask_at": "Ask the seller why: {at}, {what}.",
