@@ -1,9 +1,10 @@
-import { Camera, ChevronRight, CircleAlert, CircleCheck, CircleQuestionMark, FileText, Car as CarIcon, Info, Layers, MessageCircle, TriangleAlert, UserRound, Wrench } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Camera, ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleQuestionMark, FileText, Car as CarIcon, Info, Layers, MessageCircle, TriangleAlert, UserRound, Wrench } from 'lucide-react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { costOf, digest, SHARES, type ReportItem, type Result } from '../../../shared/inspection.ts'
 import { fileUrl, useApi, useApp, type Row, textsIn } from '../lib.tsx'
 import { LOCALE, say } from '../../../shared/lang.ts'
+import { toBuy, todoText, type Todo } from '../../../shared/tobuy.ts'
 import { Page } from '../shell.tsx'
 import { Load } from '../ui.tsx'
 import { GroupIcon, PartImage } from './parts.tsx'
@@ -38,13 +39,27 @@ export function Said({ text, tr, from }: { text: string; tr?: string; from: stri
   if (from === lang) return <p className="pre">{text}</p>
   return tr ? <><p className="pre">{tr} <small className="muted">{t('cr.auto')}</small></p><p className="pre small muted orig" lang={from}>{t('cr.original')} {text}</p></> : <p className="pre">{text} <small className="muted">{t(`cr.wrote_${from}`)}</small></p>
 }
+/** 종합 의견. 번역이 있으면 번역만 먼저 보이고 원문은 접어 둔다 */
+function Opinion({ text, tr, from }: { text: string; tr?: string; from: string }) {
+  const { t, lang } = useApp()
+  if (from === lang || !tr) return <div className="say"><Said text={text} from={from} /></div>
+  return <><div className="say"><p className="pre">{tr}</p></div><p className="small muted">{t('cr.auto_note')}</p><details className="source"><summary>{t('cr.see_original')}<ChevronDown size={18} aria-hidden /></summary><p className="pre small muted orig" lang={from}>{text}</p></details></>
+}
+/** 구매 전 확인 사항: 할 일의 종류, 할 일, 전문가가 적은 근거 */
+function ToBuy({ list, rest, why }: { list: Todo[]; rest: number; why: (i: ReportItem) => string }) {
+  const { t, lang } = useApp(), [all, setAll] = useState(false), FIRST = 8
+  return <><h3>{t('cr.tobuy')}</h3>{list.length ? <ul className="tobuy">{list.slice(0, all ? undefined : FIRST).map((x) => <li key={x.act + x.items[0]!.code} className={'act-' + x.act}><em>{t(`cr.act_${x.act}`)}</em><div><b>{todoText(x, lang, t)}</b>{why(x.items[0]!) && <p>{why(x.items[0]!)}</p>}</div></li>)}</ul> : <p>{t('cr.tobuy_none')}</p>}
+    {!all && list.length > FIRST && <button type="button" className="btn line wide" onClick={() => setAll(true)}>{t('cr.tobuy_more', { n: list.length - FIRST })}</button>}{rest > 0 && <p className="small muted">{t('cr.tobuy_rest', { n: rest })}</p>}</>
+}
 type View = { d: Row; onEdition?: (n: number) => void; src?: (id: string) => string }
 export function Report({ d, onEdition, src = fileUrl }: View) {
   const { t, L, lang, date, money } = useApp()
   const r = d.report, c = r.content, v = c.inspected_vehicle, x = digest(c.sections), changed = new Set<string>(d.changed), tr = textsIn(d, lang)
   const range = (c: [number, number] | null) => (c ? (c[0] === c[1] ? money(c[0]) : `${c[0].toLocaleString('vi-VN')} ~ ${money(c[1])}`) : '')
+  const buy = toBuy(c.sections), last = useRef<HTMLElement>(null)
+  const noteOf = (i: ReportItem): string => (c.lang !== lang && tr?.notes?.[i.code]) || i.note
   /** 접힌 줄에 보일 한 줄 설명. 번역이 있으면 번역을 쓴다 */
-  const brief = (i: ReportItem) => [i.phrases.map((p) => say(p, lang)).join(', '), (c.lang !== lang && tr?.notes?.[i.code]) || i.note].filter(Boolean).join(' · ')
+  const brief = (i: ReportItem) => [i.phrases.map((p) => say(p, lang)).join(', '), noteOf(i)].filter(Boolean).join(' · ')
   const mark = (i: ReportItem) => changed.has(i.code) && <span className="mark">{t('cr.changed')}</span>
   const more = (i: ReportItem) => <>{i.phrases.length > 0 && <p>{i.phrases.map((p) => say(p, lang)).join(', ')}</p>}<Facts i={i} spots /><Said text={i.note} tr={tr?.notes?.[i.code]} from={c.lang} />{costOf(i) && <p className="small">{t('cr.cost_one', { v: range(costOf(i)) })}</p>}<Pics ids={i.photos} src={src} /></>
   const item = (i: ReportItem) => <li key={i.code} className={'ritem ' + i.answer}><div className="between"><b>{L(i, 'name')}{mark(i)}</b><span className="ans">{t(`cr.a_${i.answer}`)}</span></div>{more(i)}</li>
@@ -65,7 +80,7 @@ export function Report({ d, onEdition, src = fileUrl }: View) {
       {(r.private?.plate || r.private?.vin) && <p className="muted">{[r.private.plate, r.private.vin].filter(Boolean).join(' · ')}</p>}</div>
     {c.vehicle.mileage != null && c.odometer != null && c.vehicle.mileage !== c.odometer && <div className="differs"><Info size={30} aria-hidden /><div><b>{t('cr.km_gap', { n: km(Math.abs(c.odometer - c.vehicle.mileage)) })}</b><p><span>{t('cr.km_said', { n: km(c.vehicle.mileage) })}</span> <span>{t('cr.km_seen', { n: km(c.odometer) })}</span></p></div></div>}
     {other && <div className="differs"><Info size={30} aria-hidden /><div><p>{t('cr.car_differs', { v: other })}</p></div></div>}
-    <section><GradeMark r={c.result} /></section>
+    <section><GradeMark r={c.result} />{buy.list.length > 0 && <button type="button" className="btn line wide gobuy" onClick={() => last.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}>{t('cr.tobuy_go', { n: buy.list.length })}<ChevronDown size={20} aria-hidden /></button>}</section>
     {r.reason && <div className="next"><b>{t('cr.edition_why', { n: r.edition })}</b><Said text={r.reason} tr={tr?.reason} from={c.lang} />{d.changed.length > 0 && <span>{t('cr.changed_n', { n: d.changed.length })}</span>}</div>}
     <section className="fact"><i><Wrench size={26} aria-hidden /></i><div><h2>{t('cr.cost')}</h2><p className="sum">{x.cost ? range(x.cost) : t('cr.cost_none')}</p><p className="small muted">{x.unpriced > 0 && <>{t('cr.cost_missing', { n: x.unpriced })} · </>}{t('cr.cost_note')}</p></div></section>
     <section className="fact"><i><CarIcon size={26} aria-hidden /></i><div><h2>{t('cr.traces')}</h2><dl className="traces">{trace('frame')}{trace('flood')}</dl><p className="small muted">{t('cr.trace_note')}</p></div></section>
@@ -73,8 +88,8 @@ export function Report({ d, onEdition, src = fileUrl }: View) {
       {x.unknown.length > 0 && <details className="issue miss"><summary><span className="ptile"><FileText size={28} aria-hidden /></span><span className="what"><b>{t('cr.unknown', { n: x.unknown.length })}</b><span className="brief">{x.unknown.map((i) => L(i, 'name')).join(', ')}</span></span><ChevronRight className="go" size={20} aria-hidden /></summary><ul className="ritems inside">{x.unknown.map(item)}</ul></details>}</div>
     {c.base_photos.length > 0 && <section><h2>{t('cr.photos')}</h2><div className="carshots">{c.base_photos.map((p: Row) => <a key={p.file} href={src(p.file)} target="_blank" rel="noopener"><img src={src(p.file)} alt="" loading="lazy" /><span>{t(p.item === 'engine' && v.fuel === 'ev' ? 'cr.p_frunk' : `cr.p_${p.item}`)}</span></a>)}</div><Missed list={c.skipped} /></section>}
     <div className="rblock"><h2><Layers size={26} aria-hidden /> {t('cr.all', { n: x.all.length })}</h2><div className="groups">{c.sections.map((s: Row) => { const bad = s.items.filter((i: Row) => ['defect', 'caution', 'unknown'].includes(i.answer)).length; return <details key={s.code}><summary><GroupIcon code={s.code} /><span>{L(s, 'name')}</span>{bad > 0 && <em>{t('cr.look_n', { n: bad })}</em>}<b>{s.items.length}</b><ChevronRight className="go" size={20} aria-hidden /></summary><ul className="ritems">{s.items.map(item)}</ul></details> })}</div></div>
-    <section className="opinion"><h2><MessageCircle size={24} aria-hidden /> {t('cr.opinion')}</h2><Said text={c.summary} tr={tr?.summary} from={c.lang} />{tr && <p className="small muted">{t('cr.auto_note')}</p>}</section>
-    {r.signature && <section className="signed"><h2><UserRound size={24} aria-hidden /> {t('cr.signature')}</h2><div className="ink"><svg viewBox="0 0 320 130" role="img" aria-label={t('cr.signature')}><path d={r.signature} /></svg><p><b>{d.example ? t('sr.pro_name') : r.signed_name}</b> · {date(r.at, { time: true })}</p></div><p className="small muted">{t('cr.signed')}</p><p className="small muted">{t('cr.edition', { n: r.edition })}, {t('cr.checklist_v', { n: c.checklist.version })}</p>
+    <section className="opinion" ref={last}><h2><MessageCircle size={24} aria-hidden /> {t('cr.opinion')}</h2><Opinion text={c.summary} tr={tr?.summary} from={c.lang} /><ToBuy {...buy} why={noteOf} /></section>
+    {r.signature && <section className="signed"><h2><UserRound size={24} aria-hidden /> {t('cr.signature')}</h2><div className="ink"><p><b>{d.example ? t('sr.pro_name') : r.signed_name}</b><span>{date(r.at, { time: true })}</span></p><svg viewBox="0 0 320 130" role="img" aria-label={t('cr.signature')}><path d={r.signature} /></svg></div><p className="muted">{t('cr.signed')}</p><p className="small muted">{t('cr.report_v', { n: r.edition })} · {t('cr.checklist_v', { n: c.checklist.version })}</p>
       {d.editions.length > 1 && onEdition && <label className="field">{t('cr.editions')}<select value={r.edition} onChange={(e) => onEdition(Number(e.target.value))}>{d.editions.map((e: Row) => <option key={e.edition} value={e.edition}>{t('cr.edition', { n: e.edition })}, {date(e.at)}</option>)}</select></label>}</section>}
     <div className="limits"><Info size={22} aria-hidden /><div><h2>{t('cr.limits')}</h2><p>{t('cr.limits_d')}</p>{!c.checklist.reviewed && <p>{t('cr.unreviewed')}</p>}</div></div>
   </article>

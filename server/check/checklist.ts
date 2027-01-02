@@ -22,7 +22,7 @@ const versionOf = (req: FastifyRequest) => z.coerce.number().int().parse((req.pa
 /** 예시 리포트와 3D 쇼룸이 함께 쓰는 가상의 차량. 실제 고객의 자료를 쓰지 않는다 */
 const LIFT = 'Không có cầu nâng nên chưa xem được gầm xe.'
 const EXAMPLE: Record<string, Partial<AnswerRow>> = {
-  brake1: { answer: 'caution', phrases: ['p1'], note: 'Gai lốp trước còn 2,5 mm, nên thay cả hai lốp.', cost_min: 1_800_000, cost_max: 2_600_000 },
+  brake1: { answer: 'caution', phrases: ['p1', 'p6'], note: 'Gai lốp trước còn 2,5 mm, nên thay cả hai lốp.', cost_min: 1_800_000, cost_max: 2_600_000 },
   body4: { answer: 'caution', phrases: ['p3'], note: 'Cửa trước trái dày 230 µm, các tấm khác 110 đến 130 µm.' },
   body5: { answer: 'caution', phrases: ['p1'], note: 'Cửa sau phải có vết xước nhẹ dài khoảng 6 cm.', cost_min: 400_000, cost_max: 700_000 },
   body1: { answer: 'caution', phrases: ['p1'], note: 'Góc trái cản trước bị xước nhẹ.', cost_min: 500_000, cost_max: 900_000 },
@@ -34,7 +34,7 @@ const EXAMPLE: Record<string, Partial<AnswerRow>> = {
 /** 자동 번역이 어떻게 보이는지 함께 보여 준다 */
 const LIFT_KO = '리프트가 없어 하부를 확인하지 못함'
 const EXAMPLE_KO = { lang: 'ko', texts: {
-  summary: '엔진과 변속기는 정상 작동하고 사고 흔적은 확인한 범위에서 보이지 않습니다. 앞 타이어 두 개는 교체가 필요하고, 왼쪽 앞문은 재도장되어 있어 판매자에게 사유를 물어보는 것이 좋습니다. 하부는 리프트가 있는 곳에서 한 번 더 확인하세요.',
+  summary: '엔진과 변속기는 정상적으로 작동하며, 점검한 범위에서는 사고 흔적이 보이지 않았습니다. 다만 왼쪽 앞문에 재도장 흔적이 있어 판매자에게 수리 이유와 당시 사진을 요청해 보시길 권합니다.\n\n앞 타이어 두 개는 교체가 필요하므로 예상 비용을 구매 예산에 반영하세요. 하부는 리프트로 차량을 들어 올려 누유나 부식이 있는지 확인한 뒤 구매를 결정하시는 것이 좋겠습니다.',
   notes: { brake1: '앞 타이어 트레드 2.5mm 남음, 두 개 모두 교체 권장', body4: '왼쪽 앞문 230 µm, 다른 패널 110~130 µm', body5: '오른쪽 뒷문에 약 6cm의 가벼운 긁힘', body1: '앞 범퍼 왼쪽 모서리 가벼운 긁힘', body8: '운전자 시야 밖에 약 3mm의 돌 튐 자국', elec5: '시동 끈 상태 12.1V로 조금 낮음', frame5: LIFT_KO, flood9: LIFT_KO, under10: LIFT_KO },
 } }
 /** 관리자가 바꾼 예시. 없으면 위의 기본 예시다 */
@@ -45,20 +45,20 @@ type Example = z.infer<typeof exampleSchema>
 /** 예시 사진이 붙는 자리. 예약이 아니라서 정해 둔 번호를 쓴다 */
 const EXAMPLE_REF = '00000000-0000-4000-8000-000000000001'
 const SAMPLE: Example = {
-  make: 'Toyota', model: 'Vios', year: 2022, mileage: 58_320, gear: 'auto', color: 'white', price: 385_000_000, summary_vi: 'Máy và hộp số hoạt động bình thường, chưa thấy dấu hiệu va chạm ở phần đã kiểm tra. Hai lốp trước cần thay. Cửa trước trái đã sơn lại, nên hỏi rõ người bán. Nên kiểm tra thêm gầm xe ở nơi có cầu nâng.', summary_ko: EXAMPLE_KO.texts.summary, photo: null, banner: null,
+  make: 'Toyota', model: 'Vios', year: 2022, mileage: 58_320, gear: 'auto', color: 'white', price: 385_000_000, summary_vi: 'Động cơ và hộp số hoạt động bình thường, chưa thấy dấu vết va chạm trong phạm vi đã kiểm tra. Tuy nhiên cửa trước trái có dấu sơn lại, nên hỏi người bán lý do sửa và xin ảnh lúc đó.\n\nHai lốp trước cần thay, hãy tính chi phí này vào ngân sách mua xe. Nên đưa xe lên cầu nâng để xem gầm có rò rỉ hay gỉ sét không rồi hãy quyết định mua.', summary_ko: EXAMPLE_KO.texts.summary, photo: null, banner: null,
   findings: Object.entries(EXAMPLE).map(([code, x]) => ({ code, answer: x.answer as 'caution', note_vi: x.note ?? '', note_ko: (EXAMPLE_KO.texts.notes as Record<string, string>)[code] ?? '', cost_min: x.cost_min ?? null, cost_max: x.cost_max ?? null, spot: (({ body4: 'door_fl', body5: 'door_rr' }) as Record<string, 'door_fl' | 'door_rr'>)[code] ?? null, photo: null })),
 }
 const chosen = async (db: Db = pool): Promise<Example | null> => { const r = exampleSchema.safeParse((await one(`SELECT value FROM settings WHERE key='check_example'`, [], db))?.value); return r.success ? r.data : null }
 const example = (list: Checklist, version: number, reviewed: boolean, own: Example | null) => {
   const x = own ?? SAMPLE, at = new Date('2026-12-15T02:00:00Z'), vehicle = { make: x.make, model: x.model, year: x.year, fuel: 'gasoline', mileage: x.mileage }, by = new Map(x.findings.map((f) => [f.code, f]))
-  const answers = new Map(itemsFor(list, 'gasoline').map((i) => { const f = by.get(i.code); return [i.code, { answer: f?.answer ?? 'ok', phrases: own ? [] : EXAMPLE[i.code]?.phrases ?? [], note: f?.note_vi ?? '', cost_min: f?.cost_min ?? null, cost_max: f?.cost_max ?? null } as unknown as AnswerRow] }))
+  const answers = new Map(itemsFor(list, 'gasoline').map((i) => { const f = by.get(i.code); return [i.code, { answer: f?.answer ?? 'ok', phrases: own ? [] : EXAMPLE[i.code]?.phrases ?? [], note: f?.note_vi ?? '', spots: f?.spot ? [f.spot] : [], cost_min: f?.cost_min ?? null, cost_max: f?.cost_max ?? null } as unknown as AnswerRow] }))
   const photos = x.findings.flatMap((f) => (f.photo ? [{ item: f.code, file_id: f.photo }] : []))
   const content = buildContent({ list, version, reviewed, vehicle, booked: vehicle, odometer: x.mileage, inspectedAt: at, lang: 'vi', answers, photos, summary: x.summary_vi })
   const translation = { lang: 'ko', texts: { summary: x.summary_ko, notes: Object.fromEntries(x.findings.flatMap((f) => (f.note_ko ? [[f.code, f.note_ko]] : []))) } }
   // 영어는 적어 둔 문장에만 있다. 관리자가 고친 글은 원문 그대로 보인다
   const notes = x.findings.flatMap((f) => { const e = inEnglish(f.note_vi); return e ? [[f.code, e]] : [] }), english = { lang: 'en', texts: { summary: inEnglish(x.summary_vi), notes: Object.fromEntries(notes) } }
   const showroom = { spots: Object.fromEntries(x.findings.flatMap((f) => (f.spot ? [[f.code, [f.spot]]] : []))), price: x.price, gear: x.gear, color: x.color, city: 'HCM', photo: x.photo, own: !!own }
-  return { example: true, report: { edition: 1, at, reason: '', signed_name: 'Chuyên gia mẫu', signature: 'M8 40C20 5 30 60 44 28S70 10 78 38 104 44 130 22', content, private: {} }, editions: [{ edition: 1, at, reason: '' }], changed: [], translation, translations: [translation, english], showroom }
+  return { example: true, report: { edition: 1, at, reason: '', signed_name: 'Chuyên gia mẫu', signature: 'M20 88C46 14 66 128 97 62S154 22 172 84 229 97 286 48', content, private: {} }, editions: [{ edition: 1, at, reason: '' }], changed: [], translation, translations: [translation, english], showroom }
 }
 
 export default async function (app: FastifyInstance) {

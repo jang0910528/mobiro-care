@@ -8,7 +8,7 @@ import type { Block } from './pdf.ts'
 
 const fonts = resolve(import.meta.dirname, '../fonts'), { blocks, files, code, uploads } = workerData as { blocks: Block[]; files: Record<string, string>; code: string; uploads: string }
 const M = 48, W = 595.28 - M * 2, BOTTOM = 841.89 - 60
-const INK = '#1d2320', MUTED = '#5f6964', RULE = '#d5dad7', TONE: Record<string, string> = { defect: '#b3261e', caution: '#8a5a00', unknown: '#5f6964' }
+const INK = '#1d2320', MUTED = '#5f6964', RULE = '#d5dad7', TONE: Record<string, string> = { defect: '#b3261e', caution: '#8a5a00', unknown: '#5f6964', ask: '#1f49d1' }
 const BAR: Record<string, string> = { ok: '#1a8540', defect: '#d92d20', caution: '#f0a92e', unknown: '#8d97ab', na: '#d5dbe8' }
 /** 글꼴에 없는 글자는 네모로 나오므로 뺀다 */
 const clean = (doc: any, s: string) => [...s.normalize('NFC')].filter((ch) => ch === '\n' || doc._font.font.hasGlyphForCodePoint(ch.codePointAt(0))).join('')

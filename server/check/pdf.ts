@@ -5,6 +5,7 @@ import vi from '../../shared/i18n/vi.json' with { type: 'json' }
 import en from '../../shared/i18n/en.json' with { type: 'json' }
 import { bookedCar, carTitle, CHECK_TZ } from '../../shared/check.ts'
 import { costOf, digest, SHARES, type ReportItem } from '../../shared/inspection.ts'
+import { toBuy, todoText } from '../../shared/tobuy.ts'
 import { cfg, fail, q, type Row } from '../core.ts'
 import { ensure } from '../files.ts'
 
@@ -55,7 +56,11 @@ export function outline(d: Row, lang: Lang, t: Words): Block[] {
   for (const k of ['frame', 'flood'] as const) { const s = x.traces[k]; if (s) add({ kind: 'row', text: t(`cr.trace_${k}`), side: [s.found ? t('cr.trace_found', { n: s.found }) : t('cr.trace_none'), s.miss ? t('cr.trace_miss', { n: s.miss }) : ''].filter(Boolean).join(' ') }) }
   add({ kind: 'muted', text: t('cr.trace_note') }, { kind: 'head', text: t('cr.issues') }, ...(x.issues.length ? x.issues.flatMap(item) : [{ kind: 'text' as const, text: t('cr.issues_none') }]))
   if (x.unknown.length) add({ kind: 'head', text: t('cr.unknown', { n: x.unknown.length }) }, ...x.unknown.flatMap(item))
-  add({ kind: 'head', text: t('cr.opinion') }, { kind: 'text', text: said(c.summary, tr?.summary) })
+  add({ kind: 'head', text: t('cr.opinion') }, { kind: 'text', text: said(c.summary, tr?.summary) }, { kind: 'head', text: t('cr.tobuy') })
+  const buy = toBuy(c.sections)
+  for (const k of buy.list) add({ kind: 'item', text: todoText(k, lang, t), side: t(`cr.act_${k.act}`), answer: k.act === 'replace' || k.act === 'repair' ? 'caution' : 'ask', sub: (other && tr?.notes?.[k.items[0]!.code]) || k.items[0]!.note })
+  if (!buy.list.length) add({ kind: 'text', text: t('cr.tobuy_none') })
+  if (buy.rest) add({ kind: 'muted', text: t('cr.tobuy_rest', { n: buy.rest }) })
   if (c.base_photos.length) add({ kind: 'head', text: t('cr.photos') }, { kind: 'photos', ids: c.base_photos.map((p: Row) => p.file), labels: c.base_photos.map((p: Row) => t(p.item === 'engine' && v.fuel === 'ev' ? 'cr.p_frunk' : `cr.p_${p.item}`)) })
   if (c.skipped?.length) add({ kind: 'text', text: t('cr.skipped', { v: c.skipped.map((s: Row) => `${t(`cr.p_${s.item}`)} (${t(`ci.skip_${s.reason}`)})`).join(', ') }) })
   add({ kind: 'head', text: t('cr.all', { n: x.all.length }) })
@@ -63,7 +68,7 @@ export function outline(d: Row, lang: Lang, t: Words): Block[] {
   add({ kind: 'head', text: t('cr.limits') }, { kind: 'text', text: t('cr.limits_d') })
   if (tr) add({ kind: 'text', text: t('cr.auto_note') })
   if (!c.checklist.reviewed) add({ kind: 'text', text: t('cr.unreviewed') })
-  add({ kind: 'head', text: t('cr.signature') }, { kind: 'sign', path: r.signature, text: `${r.signed_name}, ${day(r.at, true)}`, sub: `${t('cr.signed')}\n${t('cr.edition', { n: r.edition })}, ${t('cr.checklist_v', { n: c.checklist.version })}` })
+  add({ kind: 'head', text: t('cr.signature') }, { kind: 'sign', path: r.signature, text: `${r.signed_name}, ${day(r.at, true)}`, sub: `${t('cr.signed')}\n${t('cr.report_v', { n: r.edition })}, ${t('cr.checklist_v', { n: c.checklist.version })}` })
   return out
 }
 
