@@ -24,6 +24,8 @@ try {
   await c.evaluate(() => { const k = 'visit_customer', x = JSON.parse(localStorage.getItem(k)!); localStorage.setItem(k, JSON.stringify({ ...x, last: x.last - 31 * 60_000 })) })
   await c.goto(CHECK + '/reviews'); const two = await until((r) => r.length === 2, '쉬었다 온 것이 새 방문이 아님'); need(two[0].visitor === two[1]?.visitor && two[1]?.source === 'direct', '다시 온 사람 ' + JSON.stringify(two[1]))
   await c.goto(CHECK + '/expert/'); await until((r) => r.some((x) => x.area === 'expert' && x.landing === 'pro_home'), '정비사 화면 기록이 없음')
+  // 안드로이드의 모비로 앱이 열면 앞 사이트 자리에 앱 이름이 온다
+  const m = await open(390, 'ko', {}, guest); await m.addInitScript(() => Object.defineProperty(document, 'referrer', { get: () => 'android-app://com.fixed.mobiro.prod.app/' })); await m.goto(CHECK + '/'); await until((r) => r.some((x) => x.source === 'mobiro_app' && x.via === 'inapp' && !x.ref), '모비로 앱에서 온 기록이 없음'); await m.context().close(); await new Promise((z) => setTimeout(z, 400)); await db.query(`DELETE FROM check_visits WHERE source='mobiro_app'`)
   // 로봇과 관리자 화면은 세지 않는다
   const n = (await rows()).length, bot = await open(390, 'vi'); await bot.goto(CHECK + '/'); await bot.waitForTimeout(1500); await bot.goto(CHECK + '/admin'); await bot.waitForTimeout(1000); need((await rows()).length === n, '로봇이나 관리자 화면을 셈')
 

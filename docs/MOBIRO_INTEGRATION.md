@@ -70,3 +70,15 @@ MOBIRO에서 만들 것: 회원별 차량 목록 조회 API, 정비 내역 받�
 ```
 200 {"vehicles":[{"id":"...","plate":"51K-123.45","make":"Toyota","model":"Vios","year":2021,"fuel":"gasoline","mileage":46320}]}
 ```
+
+## 모비로 앱에서 온 방문 구분
+
+관리자의 방문 현황은 모비로에서 온 사람을 **모비로 › 모비로 앱 / 모비로 웹사이트**로 나눕니다. 안드로이드 앱은 표시가 없어도 구분되지만, 아이폰 앱(SFSafariViewController)과 웹(`noreferrer`)은 아무 흔적이 남지 않습니다. 모비로에서 CHECK을 여는 주소에 이름을 붙이면 모두 구분됩니다. 모비로의 다른 동작은 바뀌지 않습니다.
+
+| 여는 곳 | 주소 |
+|---|---|
+| 앱, 위쪽 바로가기 | `https://check.mobiro.co/?utm_source=mobiro-app&utm_medium=shortcut` |
+| 앱, 배너 | `https://check.mobiro.co/?utm_source=mobiro-app&utm_medium=banner` |
+| 웹(mobiro.co) | `https://check.mobiro.co/?utm_source=mobiro-web` |
+
+통합 로그인 코드를 함께 보낼 때는 `/?utm_source=mobiro-app#mobiro_code=<코드>`처럼 `#` 앞에 둡니다. `utm_medium`은 어느 버튼인지 나누어 보고 싶을 때만 씁니다.

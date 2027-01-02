@@ -17,6 +17,13 @@ it('들어온 곳을 가른다', () => {
   assert.deepEqual(['l.facebook.com', 'www.google.com.vn', 'com.zing.zalo', 'm.search.naver.com', 'mobiro.co', 'www.mobiro.co', 'care.mobiro.co', 'mail.google.com', 'www.chotot.com', 't.me', 'l.instagram.com'].map((ref) => s({ ref })), ['facebook', 'google', 'zalo', 'naver', 'mobiro', 'mobiro', 'care', 'email', 'chotot.com', 'telegram', 'instagram'])
   assert.deepEqual([s({}, PHONE + ' Zalo iOS/500'), s({}, PHONE + ' KAKAOTALK 11'), s({}, PHONE + ' [FBAN/FBIOS]'), s({ app: true }), s({})], ['zalo', 'kakao', 'facebook', 'app', 'direct'])
 })
+it('모비로 앱에서 온 방문을 모비로 웹사이트와 나누어 남긴다', async () => {
+  assert.deepEqual([{ ref: 'com.fixed.mobiro.prod.app' }, { utm: 'mobiro-app' }, { utm: 'Mobiro_App' }, { utm: 'mobiro-web' }, { utm: 'mobiro' }, { ref: 'mobiro.co' }, { utm: 'mobirocare' }, { ref: 'com.zing.zalo' }].map((f) => sourceOf(f, PHONE)), ['mobiro_app', 'mobiro_app', 'mobiro_app', 'mobiro', 'mobiro', 'mobiro', 'care', 'zalo'])
+  const adm = await admin(), a = visit({ from: { ref: 'com.fixed.mobiro.prod.app' } }), b = visit({ from: { utm: 'mobiro-app', medium: 'banner' } }); await hit(a); await hit(b)
+  const own = (await adm.ok('GET', `/admin/check/visits?${range}`)).sources.find((x: any) => x.key === 'own'), rows = await q('SELECT source,via,ref FROM check_visits WHERE id=ANY($1)', [[a.id, b.id]])
+  assert.deepEqual(own.items.map((x: any) => [x.key, x.visits, x.items.map((y: any) => y.key).sort()]), [['mobiro_app', 2, ['inapp', 'inapp|banner']]]); assert.deepEqual(rows, [1, 2].map(() => ({ source: 'mobiro_app', via: 'inapp', ref: null })))
+  await q('DELETE FROM check_visits WHERE id=ANY($1)', [[a.id, b.id]])
+})
 it('세부 인입경로, 운영체제, 묶음을 가른다', () => {
   assert.equal(sourceOf({ utm: 'pwa', app: true }, PHONE), 'app')
   assert.deepEqual([{ utm: 'zalo' }, { click: 'facebook' as const, ref: 'l.facebook.com' }, { ref: 'www.google.com' }, { utm: 'pwa' }, {}].map((f) => viaOf(f, PHONE)), ['link', 'ad', 'site', null, null]); assert.equal(viaOf({}, PHONE + ' Zalo iOS/500'), 'inapp')

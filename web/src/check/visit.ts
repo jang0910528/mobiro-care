@@ -10,12 +10,13 @@ const get = (k: string) => { try { return localStorage.getItem(k) } catch { retu
 const put = (k: string, v: string) => { mem.set(k, v); try { localStorage.setItem(k, v) } catch { /* 저장을 막은 브라우저 */ } }
 const uid = () => { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128; return [...b].map((x, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + x.toString(16).padStart(2, '0')).join('') }
 
-/** 들어온 곳. 화면이 주소를 바꾸기 전에 읽어 둔다 */
+/** 들어온 곳. 화면이 주소를 바꾸기 전에 읽어 둔다. 안드로이드 앱이 열면 앞 사이트 자리에 android-app://앱이름 이 온다. 통합 로그인 코드를 달고 오면 모비로에서 온 것이다 */
 const came: From & { medium?: string; campaign?: string } = (() => {
   const p = new URLSearchParams(location.search), cut = (k: string, n: number) => p.get(k)?.slice(0, n) || undefined
   let ref: string | undefined
-  try { const u = new URL(document.referrer); if (u.host !== location.host && !LOGIN_HOSTS.includes(u.host)) ref = u.host } catch { /* 없음 */ }
-  return { ref, utm: cut('utm_source', 60), medium: cut('utm_medium', 40), campaign: cut('utm_campaign', 80), click: p.has('gclid') ? 'google' : p.has('fbclid') ? 'facebook' : p.has('ttclid') ? 'tiktok' : undefined, app: matchMedia('(display-mode: standalone)').matches || undefined }
+  const droid = /^android-app:\/\/([\w.]+)/.exec(document.referrer)?.[1]
+  if (droid) ref = droid; else try { const u = new URL(document.referrer); if (u.host !== location.host && !LOGIN_HOSTS.includes(u.host)) ref = u.host } catch { /* 없음 */ }
+  return { ref, utm: cut('utm_source', 60) ?? (/[#&]mobiro_code=/.test(location.hash) ? 'mobiro' : undefined), medium: cut('utm_medium', 40), campaign: cut('utm_campaign', 80), click: p.has('gclid') ? 'google' : p.has('fbclid') ? 'facebook' : p.has('ttclid') ? 'tiktok' : undefined, app: matchMedia('(display-mode: standalone)').matches || undefined }
 })()
 type Now = { id: string; last: number; sig: string; landing: PageName; from: typeof came }
 

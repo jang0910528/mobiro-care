@@ -88,8 +88,9 @@ export default async function (app: FastifyInstance) {
     // 한 곳에서 지나치게 많이 보내면 더 적지 않는다. 손님에게는 오류를 보이지 않는다
     try { await throttle('visit:' + req.ip, 200) } catch { return ok }
     await strike('visit:' + req.ip)
+    const source = sourceOf(b.from, ua)
     await q(`INSERT INTO check_visits (id,visitor,area,country,region,city,source,campaign,landing,pages,views,seconds,device,lang,via,ref,medium,os,bot) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,greatest($11::int,1),least($12::int,$15),$13,$14,$16,$17,$18,$19,$20) ON CONFLICT (id) DO NOTHING`,
-      [b.id, b.visitor, b.area, ...placeOf(req), sourceOf(b.from, ua), b.from.campaign ?? null, b.landing, b.pages, b.views, sec, deviceOf(ua), b.lang, MOST, viaOf(b.from, ua), b.from.ref?.toLowerCase() ?? null, b.from.medium ?? null, osOf(ua), await botOf(req, b)])
+      [b.id, b.visitor, b.area, ...placeOf(req), source, b.from.campaign ?? null, b.landing, b.pages, b.views, sec, deviceOf(ua), b.lang, MOST, viaOf(b.from, ua), (source !== 'mobiro_app' && b.from.ref?.toLowerCase()) || null, b.from.medium ?? null, osOf(ua), await botOf(req, b)])
     return ok
   })
   app.get('/api/admin/check/visits', async (req) => { need(req, ...A); return overview(query.parse(req.query)) })

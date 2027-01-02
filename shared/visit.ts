@@ -12,11 +12,11 @@ export function pageOf(area: Area, path: string): PageName {
 }
 
 /** 이름을 따로 보여 주는 인입경로. 이 밖의 곳은 사이트 주소나 링크에 적은 이름이 그대로 나온다 */
-export const SOURCES = ['zalo', 'facebook', 'instagram', 'tiktok', 'youtube', 'kakao', 'telegram', 'google', 'coccoc', 'naver', 'bing', 'mobiro', 'care', 'email', 'app', 'direct'] as const
+export const SOURCES = ['zalo', 'facebook', 'instagram', 'tiktok', 'youtube', 'kakao', 'telegram', 'google', 'coccoc', 'naver', 'bing', 'mobiro_app', 'mobiro', 'care', 'email', 'app', 'direct'] as const
 /** 인입경로의 큰 묶음. 여기 없는 곳은 다른 사이트(site)다 */
-export const KINDS: Record<string, string> = { zalo: 'chat', kakao: 'chat', telegram: 'chat', facebook: 'sns', instagram: 'sns', tiktok: 'sns', youtube: 'sns', google: 'search', coccoc: 'search', naver: 'search', bing: 'search', mobiro: 'own', care: 'own', email: 'mail', app: 'direct', direct: 'direct' }
+export const KINDS: Record<string, string> = { zalo: 'chat', kakao: 'chat', telegram: 'chat', facebook: 'sns', instagram: 'sns', tiktok: 'sns', youtube: 'sns', google: 'search', coccoc: 'search', naver: 'search', bing: 'search', mobiro_app: 'own', mobiro: 'own', care: 'own', email: 'mail', app: 'direct', direct: 'direct' }
 const KNOWN: [RegExp, (typeof SOURCES)[number]][] = [
-  [/^pwa$/, 'app'], [/zalo/, 'zalo'], [/^care\.mobiro\.|^mobiro.?care$/, 'care'], [/(^|\.)mobiro\.co$|^mobiro$/, 'mobiro'], [/mail|outlook\.live|outlook\.office/, 'email'], [/instagram|^ig$/, 'instagram'], [/facebook|^fb$|(^|\.)fb\.(com|me)$|messenger/, 'facebook'],
+  [/^pwa$/, 'app'], [/zalo/, 'zalo'], [/^care\.mobiro\.|^mobiro.?care$/, 'care'], [/^mobiro[-_. ]?app$|^com\.[\w.]*mobiro(\.|$)/, 'mobiro_app'], [/(^|\.)mobiro\.co$|^mobiro([-_. ]?web)?$/, 'mobiro'], [/mail|outlook\.live|outlook\.office/, 'email'], [/instagram|^ig$/, 'instagram'], [/facebook|^fb$|(^|\.)fb\.(com|me)$|messenger/, 'facebook'],
   [/tiktok/, 'tiktok'], [/youtube|(^|\.)youtu\.be$/, 'youtube'], [/kakao/, 'kakao'], [/telegram|^t\.me$/, 'telegram'], [/coccoc/, 'coccoc'], [/google/, 'google'], [/naver/, 'naver'], [/bing/, 'bing'],
 ]
 const INSIDE: [RegExp, (typeof SOURCES)[number]][] = [[/zalo/i, 'zalo'], [/kakaotalk/i, 'kakao'], [/instagram/i, 'instagram'], [/FBAN|FBAV|FB_IAB/, 'facebook'], [/tiktok|musical_ly|bytedance/i, 'tiktok'], [/naver\(inapp/i, 'naver']]
@@ -31,7 +31,7 @@ export function sourceOf(f: From, ua: string): string {
 export const VIAS = ['link', 'ad', 'site', 'inapp'] as const
 export function viaOf(f: From, ua: string): (typeof VIAS)[number] | null {
   const s = sourceOf(f, ua)
-  return ['app', 'direct'].includes(s) ? null : f.click ? 'ad' : f.utm?.trim() ? 'link' : f.ref?.trim() ? 'site' : 'inapp'
+  return ['app', 'direct'].includes(s) ? null : s === 'mobiro_app' ? 'inapp' : f.click ? 'ad' : f.utm?.trim() ? 'link' : f.ref?.trim() ? 'site' : 'inapp'
 }
 /** 화면의 큰 묶음 */
 export const SECTIONS: Record<PageName, string> = {

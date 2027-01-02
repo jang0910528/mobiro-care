@@ -2835,7 +2835,7 @@
  "vs.again": "Quay lại",
  "vs.none": "Chưa có lượt truy cập trong thời gian này.",
  "vs.since": "Dữ liệu truy cập được ghi từ {at}. Không có dữ liệu trước đó.",
- "vs.how": "Một lượt truy cập kết thúc khi khách nghỉ quá 30 phút. Thời gian xem chỉ tính lúc màn hình đang mở và khách có thao tác.\nQuốc gia và khu vực được đoán từ địa chỉ mạng nên thành phố có thể không đúng. Khi dùng dữ liệu di động, hệ thống có thể hiện thành phố của nhà mạng.\nLiên kết bấm từ Zalo hoặc KakaoTalk sẽ hiện là truy cập trực tiếp nếu điện thoại không báo nguồn. Thêm ?utm_source=zalo&utm_campaign=tên vào cuối liên kết để đếm chính xác đến từng nguồn chi tiết.\nMã khách trong từng lượt chỉ giúp nhận ra cùng một trình duyệt quay lại, không gắn với tên hay số điện thoại.\nHệ thống không lưu danh tính, không tính thiết bị mà quản trị viên đã mở màn hình này và robot tìm kiếm. Với thiết bị thử nghiệm khác, hãy bấm \"Loại thiết bị này\" trong từng lượt để loại cả lượt cũ lẫn lượt sau này. Dữ liệu được xóa sau 400 ngày.\nCác lượt nghi là truy cập tự động không tính vào thống kê và được gom riêng trong mục Xem lượt nghi tự động. Đây là phỏng đoán nên có thể sai.",
+ "vs.how": "Một lượt truy cập kết thúc khi khách nghỉ quá 30 phút. Thời gian xem chỉ tính lúc màn hình đang mở và khách có thao tác.\nQuốc gia và khu vực được đoán từ địa chỉ mạng nên thành phố có thể không đúng. Khi dùng dữ liệu di động, hệ thống có thể hiện thành phố của nhà mạng.\nLiên kết bấm từ Zalo hoặc KakaoTalk sẽ hiện là truy cập trực tiếp nếu điện thoại không báo nguồn. Thêm ?utm_source=zalo&utm_campaign=tên vào cuối liên kết để đếm chính xác đến từng nguồn chi tiết.\nMã khách trong từng lượt chỉ giúp nhận ra cùng một trình duyệt quay lại, không gắn với tên hay số điện thoại.\nHệ thống không lưu danh tính, không tính thiết bị mà quản trị viên đã mở màn hình này và robot tìm kiếm. Với thiết bị thử nghiệm khác, hãy bấm \"Loại thiết bị này\" trong từng lượt để loại cả lượt cũ lẫn lượt sau này. Dữ liệu được xóa sau 400 ngày.\nCác lượt nghi là truy cập tự động không tính vào thống kê và được gom riêng trong mục Xem lượt nghi tự động. Đây là phỏng đoán nên có thể sai.\nLượt vào từ ứng dụng Mobiro trên Android được nhận biết tự động. Trên iPhone, ứng dụng không để lại dấu hiệu nào nên liên kết trong ứng dụng phải có tên (utm_source=mobiro-app); trước đó sẽ hiện là không rõ nguồn.",
  "vs.d_phone": "Điện thoại",
  "vs.d_tablet": "Máy tính bảng",
  "vs.d_pc": "Máy tính",
@@ -2850,7 +2850,7 @@
  "vs.s_coccoc": "Cốc Cốc",
  "vs.s_naver": "Naver",
  "vs.s_bing": "Bing",
- "vs.s_mobiro": "Mobiro",
+ "vs.s_mobiro": "Trang web Mobiro",
  "vs.s_care": "MOBIRO Care",
  "vs.s_email": "Email",
  "vs.s_app": "Ứng dụng đã cài",
@@ -2894,7 +2894,7 @@
  "vs.k_chat": "Ứng dụng nhắn tin",
  "vs.k_sns": "Mạng xã hội",
  "vs.k_search": "Tìm kiếm",
- "vs.k_own": "Trang của Mobiro",
+ "vs.k_own": "Mobiro",
  "vs.k_mail": "Email",
  "vs.k_direct": "Truy cập trực tiếp",
  "vs.k_site": "Trang khác, liên kết khác",
@@ -3159,5 +3159,6 @@
  "pl.saved": "Đã lưu cam kết.",
  "pl.f": "Cam kết",
  "pl.f_yes": "Đã cam kết",
- "pl.f_no": "Chưa cam kết"
+ "pl.f_no": "Chưa cam kết",
+ "vs.s_mobiro_app": "Ứng dụng Mobiro"
 }
