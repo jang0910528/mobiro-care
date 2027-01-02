@@ -174,7 +174,7 @@
 | 메서드·경로 | 권한 | 설명 | 입력 |
 |---|---|---|---|
 | `GET /api/check/catalog` | 공개 | 차급별 지금 가격과 정상가, 할인 여부, 차종, 부가 서비스 가격, 취소 수수료 |  |
-| `GET /api/check/experts` | 공개 | 조건(차종, 지역, 날짜)에 맞는 승인된 전문가와 예상 금액 | `{ model: z.coerce.number().int().optional(), make: z.string().trim().max(40).optional(), region: z.coerce.number().int().optional(), date: day.optional(), ev: z.string().optional(), free: z.string().optional(), sort: z.enum(['recommended', 'career', 'new', 'rating']).default('recommended') }` |
+| `GET /api/check/experts` | 공개 | 조건(차종, 지역, 날짜)에 맞는 승인된 전문가와 예상 금액 | `{ model: z.coerce.number().int().optional(), make: z.string().trim().max(40).optional(), region: z.coerce.number().int().optional(), date: day.optional(), ev: z.string().optional(), sort: z.enum(['recommended', 'career', 'new', 'rating']).default('recommended') }` |
 | `GET /api/check/experts/:id` | 공개 | 전문가 소개 |  |
 | `GET /api/check/reviews` | 공개 | 검수를 마친 고객이 남긴 후기 최신순 60건. 이름은 첫 글자만, 숨긴 후기와 시험 예약은 빠진다 | `{ stars: z.enum(['5', '4', 'low']).optional(), make: z.string().trim().max(40).default('') }` |
 | `GET /api/check/experts/:id/days` | 공개 | 60일 안에서 빈 시간이 있는 날 |  |

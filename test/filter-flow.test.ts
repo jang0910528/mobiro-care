@@ -54,9 +54,9 @@ it('회원을 최근 접속과 예약으로 거른다', async () => {
   for (const [v, d7, d30, away] of [['2 days', true, true, false], ['10 days', false, true, false], ['40 days', false, false, true]] as const) { await at(v); assert.deepEqual([(await of('seen=d7')).includes(id), (await of('seen=d30')).includes(id), (await of('seen=away')).includes(id)], [d7, d30, away], v) }
   const has = (await x.c.ok('GET', '/me')).user.id; assert.ok((await of('booked=yes')).includes(has) && !(await of('booked=yes')).includes(id)); assert.ok((await of('booked=no')).includes(id) && !(await of('booked=no')).includes(has))
 })
-it('출장비 무료와 평점순으로 전문가를 찾고, 무료가 없으면 알리고 보여 준다', async () => {
+it('평점순으로 전문가를 찾고, 없어진 출장비 무료 조건은 무시한다', async () => {
   const find = async (s: string) => { const r = await guest.ok('GET', '/check/experts?' + s); return [r.experts.map((e: any) => e.id), r.eased] }
-  assert.deepEqual(await find('free=1'), [[b.expertId], []]); assert.deepEqual(await find('region=5&free=1'), [[b.expertId], []]); assert.deepEqual(await find('region=1&free=1'), [[b.expertId], ['free']])
+  for (const s of ['', 'region=5', 'region=1']) assert.deepEqual(await find(s + '&free=1'), await find(s)); assert.equal((await find('free=1'))[0].length, 2)
   const rate = (bid: string, e: string, n: number) => q(`INSERT INTO check_reviews (booking_id,user_id,expert_id,rating,body) SELECT id,user_id,$2,$3,'Tốt' FROM check_bookings WHERE id=$1`, [bid, e, n])
   await rate(y.id, a.expertId, 5); await rate(z.id, b.expertId, 3); assert.deepEqual((await find('sort=rating'))[0], [a.expertId, b.expertId])
   await q('UPDATE check_reviews SET rating=6-rating'); await q('UPDATE check_reviews SET rating=4 WHERE rating=3'); assert.deepEqual((await find('sort=rating'))[0], [b.expertId, a.expertId])
