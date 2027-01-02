@@ -327,14 +327,15 @@
 
 | 메서드·경로 | 권한 | 설명 | 입력 |
 |---|---|---|---|
-| `GET /api/admin/check/people` | 운영 관리자 | 지금 일반 회원과 활동 중인 전문가의 수, 일별(unit=day, at=YYYY-MM)·월별(month, at=YYYY)·연도별(year) 가입과 누적. 탈퇴한 사람은 뺀다 |  |
+| `GET /api/admin/check/people` | 운영 관리자 | 지금 일반 회원과 활동 중인 전문가의 수, 일별(unit=day, at=YYYY-MM)·월별(month, at=YYYY)·연도별(year) 가입과 누적. 탈퇴한 사람과 테스트 회원은 뺀다 |  |
 
 ## CHECK 회원·접속
 
 | 메서드·경로 | 권한 | 설명 | 입력 |
 |---|---|---|---|
-| `GET /api/admin/check/members` | 운영 관리자 | 고객 앱 회원 또는 전문가 신청서를 내지 않은 가입자(최대 300명)와 전체 수. sort는 seen(최근 접속), joined, opens, bookings |  |
+| `GET /api/admin/check/members` | 운영 관리자 | 고객 앱 회원 또는 전문가 신청서를 내지 않은 가입자(최대 300명)와 전체 수. sort는 seen(최근 접속), joined, opens, bookings. 테스트 회원은 빼고, test=1이면 그들만 |  |
 | `GET /api/admin/check/members/count` | 운영 관리자 | 전문가 신청서를 내지 않은 가입자 수 |  |
+| `PUT /api/admin/check/members/:id/test` | 운영 관리자 | 회원이나 전문가를 테스트 회원으로 정해 회원 수에서 빼거나 되돌린다 | `{ test: z.boolean() }` |
 | `GET /api/admin/check/members/:id` | 운영 관리자 | 회원 한 사람과 최근 접속 이력 100건 |  |
 
 ## CHECK 통계

@@ -20,5 +20,6 @@ export function People() {
         {unit !== 'year' && <select aria-label={t('kp.period')} value={at} onChange={(e) => setAt(e.target.value)}><option value="">{t(`pp.last_${unit}`)}</option>{d.choices.map((c: string) => <option key={c} value={c}>{label(c)}</option>)}</select>}</div>
       <div className="pgrow"><Bars key={unit + at} title={t('pp.chart')} d={d} series={[{ k: 'customers', c: BLUE }, { k: 'experts', c: ORANGE }]} show={n} name={(r) => label(r.at)} />
         <div className="kchart">{rows.length ? <table className="ptab"><thead><tr><th>{t('ks.when')}</th>{WHO.map(([k]) => <th key={k}>{t(`pp.${k}`)}</th>)}</tr></thead><tbody>{rows.map((r: Row) => <tr key={r.at}><th scope="row">{label(r.at)}</th>{WHO.map(([k]) => <td key={k}><b>{r[k] ? `+${r[k]}` : '0'}</b><small>{t('pp.all', { n: r[`${k}_all`] })}</small></td>)}</tr>)}</tbody></table> : <p className="muted">{t('pp.none')}</p>}</div></div>
+      {d.now.tests > 0 && <p className="note ptests">{t('mb.tests', { n: d.now.tests })}</p>}
       <details className="khow"><summary>{t('ks.how_title')}</summary><p className="pre">{t('pp.how')}</p></details></> }}</Load></>
 }

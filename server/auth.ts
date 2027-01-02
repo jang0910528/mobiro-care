@@ -322,6 +322,7 @@ export default async function (app: FastifyInstance) {
       await db.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1', [u.id])
       await db.query('DELETE FROM push_subs WHERE user_id=$1', [u.id])
       await db.query('DELETE FROM check_access WHERE user_id=$1', [u.id])
+      await db.query('DELETE FROM check_member_tests WHERE user_id=$1', [u.id])
       await audit(db, u.id, 'user.delete_self', u.id, {}, req.ip)
       await closeShares(db, u.id)
       return forgetCustomer(db, u.id)

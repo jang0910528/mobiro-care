@@ -1,10 +1,12 @@
 // 배포할 때 COUNTS=yes를 주면 신청, 가입, 방문의 수를 배포 기록에 남긴다. 읽기만 하며 이름, 연락처, 손님 번호는 쓰지 않는다
+import { people } from './check/people.ts'
 import { overview } from './check/visits.ts'
 import { pool, q } from './core.ts'
 
 const DAY = `(%s AT TIME ZONE 'Asia/Ho_Chi_Minh')::date::text`, day = (c: string) => DAY.replace('%s', c)
 const show = async (name: string, sql: string) => { console.log('## ' + name); for (const r of await q(sql)) console.log(JSON.stringify(Object.values(r))) }
 try {
+  await show('회원 수에서 뺀 테스트 회원', 'SELECT count(*)::int FROM check_member_tests'); console.log('## 회원 현황'); console.log(JSON.stringify((await people({ unit: 'year' })).now))
   await show('now', `SELECT ${day('now()')}`)
   await show('전문가 신청: 날짜, 상태, 시험, 수', `SELECT ${day('created_at')},status,is_test,count(*)::int FROM check_experts GROUP BY 1,2,3 ORDER BY 1 DESC`)
   await show('가입: 날짜, 전문가 약관 동의, 신청서 냄, 시험, 수', `SELECT ${day('u.created_at')} AS d,EXISTS (SELECT 1 FROM consents c WHERE c.user_id=u.id AND c.type='pro_terms') AS p,EXISTS (SELECT 1 FROM check_experts e WHERE e.user_id=u.id) AS e,u.is_test,count(*)::int FROM users u WHERE u.role='customer' GROUP BY 1,2,3,4 ORDER BY 1 DESC LIMIT 40`)

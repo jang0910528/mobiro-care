@@ -11,7 +11,7 @@ import { afterOf } from './after.ts'
 import { aiTodo } from './ai.ts'
 import { consultTodo } from './consult.ts'
 import { expertRegions } from './expert.ts'
-import { KINDS, LIVE } from './members.ts'
+import { KINDS, LIVE, TEST } from './members.ts'
 import { STATS } from './public.ts'
 import { guardPaid, payoutTodo, payOf } from './payouts.ts'
 import { sharesOf } from './share.ts'
@@ -65,7 +65,7 @@ export default async function (app: FastifyInstance) {
   })
   app.get('/api/admin/check/experts/:id', async (req) => {
     const u = need(req, ...A)
-    const e = must(await one('SELECT e.*, u.name, coalesce(u.phone,u.contact_phone) AS phone FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1', [idOf(req)]))
+    const e = must(await one(`SELECT e.*, u.name, coalesce(u.phone,u.contact_phone) AS phone,(e.is_test OR ${TEST}) AS uncounted,EXISTS (SELECT 1 FROM check_member_tests x WHERE x.user_id=u.id) AS marked FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1`, [idOf(req)]))
     const { stats } = must(await one(`SELECT ${STATS} FROM check_experts e WHERE e.id=$1`, [e.id]))
     await audit(pool, u.id, 'pii.read_expert', e.id, {}, req.ip)
     return {

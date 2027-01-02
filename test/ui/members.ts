@@ -11,6 +11,8 @@ const login = async (email: string, more = {}) => { const x = await browser.newC
 try {
   const { rows: [{ id }] } = await db.query(`INSERT INTO users (name,email,contact_phone,last_active_at) VALUES ('Thợ Chưa Nộp','chuanop@that.vn','+84909000111',now()-interval '1 day') RETURNING id`)
   await db.query(`INSERT INTO consents (user_id,type,version,granted) VALUES ($1,'pro_terms','x',true)`, [id]); await db.query(`INSERT INTO check_access (user_id,at,last_at) VALUES ($1,now()-interval '1 day',now()-interval '1 day')`, [id])
+  // 데모 계정은 모두 시험용이라 수에서 빠진다. 여기서는 실제 회원인 것처럼 본다
+  await db.query(`UPDATE users SET is_test=false WHERE role='customer'`); await db.query('UPDATE check_experts SET is_test=false')
   const guest = await login('khach@demo.care', { userAgent: 'Mozilla/5.0 (Linux; Android 15; SM-S921) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36' }); await guest.p.goto(CHECK + '/'); await guest.p.waitForLoadState('networkidle'); await guest.x.close()
   const { x } = await login('admin@demo.care'), state = await x.storageState()
   for (const [w, lang] of [[1280, 'ko'], [390, 'ko'], [320, 'vi']] as const) {
@@ -28,6 +30,11 @@ try {
     await line.first().locator('.mbopen').click(); await p.locator('.mbhist li').first().waitFor(); await p.waitForTimeout(300); await shot('one'); if (lang === 'ko') need(/고객 화면, 휴대폰, 안드로이드/.test(await p.locator('.mbhist').innerText()), `${w} 접속 이력 ` + await p.locator('.mbhist').innerText()); await p.keyboard.press('Escape'); await p.locator('dialog').waitFor({ state: 'detached' })
     await p.goto(CHECK + '/admin/check/experts'); await p.locator('.xcount .unfinished').click(); await p.locator('.xpcard', { hasText: 'Thợ Chưa Nộp' }).click(); await p.locator('.xone .mbhist li').first().waitFor(); await shot('xone'); await p.goto(CHECK + '/admin/check/members?kind=unfinished'); await p.locator('.mbcard', { hasText: 'Thợ Chưa Nộp' }).waitFor(); need(await line.count() === 1, `${w} 미완료 수 ${await line.count()}`); await shot('unfinished')
     await line.first().locator('.mbopen').click(); await p.locator('.mbhist li').first().waitFor(); await p.waitForTimeout(300); await shot('unone'); await p.keyboard.press('Escape'); await p.locator('dialog').waitFor({ state: 'detached' })
+    // 테스트 회원으로 정하면 목록과 수에서 빠지고, 되돌리면 다시 나온다
+    await p.goto(CHECK + '/admin/check/members'); await line.nth(1).waitFor(); await line.first().locator('.mbopen').click(); await p.locator('.mbtest .btn').click(); await p.waitForFunction(() => document.querySelectorAll('.mbcard').length === 1); await p.locator('.mbtest .btn').waitFor(); await shot('test'); await p.keyboard.press('Escape'); await p.locator('dialog').waitFor({ state: 'detached' })
+    await shot('out'); await p.goto(CHECK + '/admin/check'); await p.locator('.ptests').waitFor(); if (lang === 'ko') need(/일반 회원\s+1명/.test(await now.innerText()), `${w} 테스트 회원이 수에 남음`)
+    await p.goto(CHECK + '/admin/check/members'); await p.locator('.mbnote .link').click(); await p.waitForURL(/test=1/); await line.first().locator('.mbopen').click(); await p.locator('.mbtest .btn').click(); await p.locator('.mblist').waitFor({ state: 'detached' }); await p.keyboard.press('Escape'); await p.locator('dialog').waitFor({ state: 'detached' }); await p.locator('.mbnote .link').click(); await line.nth(1).waitFor()
+    await p.goto(CHECK + '/admin/check/experts?status=approved'); await p.locator('.xpcard').first().click(); await p.locator('.mbtest').scrollIntoViewIfNeeded(); await shot('xtest'); await p.goto(CHECK + '/admin/check/members')
     await p.locator('input[type=search]').fill('없는 사람'); await p.keyboard.press('Enter'); await p.locator('.state').waitFor(); await c.close()
   }
 } catch (e) { problems.push('중단: ' + (e as Error).message.slice(0, 600)) }

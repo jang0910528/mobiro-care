@@ -3187,5 +3187,16 @@
  "pp.none": "Không có ai đăng ký trong thời gian này.",
  "ks.c_customers": "Khách hàng",
  "ks.c_experts": "Chuyên gia",
- "pp.how": "Chỉ tính những người hiện còn tài khoản. Người đã xóa tài khoản cũng không được tính trong số liệu của các ngày trước.\nKhách hàng là thành viên ứng dụng khách. Chuyên gia có dùng ứng dụng khách được tính ở cả hai bên.\nChuyên gia là người đã được duyệt và đang hoạt động, tính theo ngày nộp hồ sơ. Hồ sơ đang xét duyệt, bị từ chối hoặc tạm ngưng không được tính.\nNgày tính theo giờ Việt Nam."
+ "pp.how": "Chỉ tính những người hiện còn tài khoản. Người đã xóa tài khoản và thành viên thử nghiệm cũng không được tính trong số liệu của các ngày trước.\nKhách hàng là thành viên ứng dụng khách. Chuyên gia có dùng ứng dụng khách được tính ở cả hai bên.\nChuyên gia là người đã được duyệt và đang hoạt động, tính theo ngày nộp hồ sơ. Hồ sơ đang xét duyệt, bị từ chối hoặc tạm ngưng không được tính.\nNgày tính theo giờ Việt Nam.",
+ "mb.tests": "{n} thành viên thử nghiệm không tính trong các số này.",
+ "mb.tests_see": "Xem",
+ "mb.tests_on": "Đang xem các thành viên thử nghiệm đã loại khỏi số liệu.",
+ "mb.tests_back": "Xem tất cả thành viên",
+ "mb.test_title": "Thành viên thử nghiệm",
+ "mb.test_how": "Nếu đây là tài khoản tạo để thử, bạn có thể loại khỏi số thành viên. Người dùng vẫn sử dụng ứng dụng bình thường.",
+ "mb.test_is": "Đây là thành viên thử nghiệm nên không tính vào số thành viên.",
+ "mb.test_do": "Loại khỏi số liệu",
+ "mb.test_undo": "Tính lại",
+ "mb.test_done": "Đã loại khỏi số thành viên.",
+ "mb.test_undone": "Đã tính lại vào số thành viên."
 }

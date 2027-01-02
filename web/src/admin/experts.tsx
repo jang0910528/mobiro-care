@@ -9,7 +9,7 @@ import { WorkHours } from '../check/WorkHours.tsx'
 import { ALL_BRANDS, PRO_DOCS } from '../../../shared/check.ts'
 import { BANKS } from '../../../shared/banks.ts'
 import { Choose, ChooseRegion } from './filters.tsx'
-import { MemberInfo } from './members.tsx'
+import { MemberInfo, TestMark } from './members.tsx'
 import { Box, Counts, Find, Rows, Top } from './parts.tsx'
 import { label } from './terms.tsx'
 import { H } from './ui.tsx'
@@ -60,7 +60,7 @@ function Expert({ id, back, reload }: { id: string; back: () => void; reload: ()
     const bank = !e.bank_account ? '' : e.bank_confirmed_at ? 'ok' : e.bank_note ? 'rejected' : 'waiting', review = <Review key="review" e={e} done={() => { q.reload(); reload() }} />, wait = WAITING.includes(e.status)
     return <>
       <div className="xbox xhero"><a className="xpic" href={photos.length ? fileUrl(photos.at(-1).id) : undefined} target="_blank" rel="noopener" aria-label={t('cp.photo')}><Face id={photos.at(-1)?.id} /></a>
-        <div><p className="xname"><b>{e.name}</b><Status s={e.status} ns="ss" />{e.is_test && <small>{t('test')}</small>}</p><p>{e.phone ?? t('cx.no_phone')}</p><p className="xdates"><small>{t('cx.registered', { at: date(e.created_at) })}</small>{e.approved_at && <small>{t('cx.approved_at', { at: date(e.approved_at) })}</small>}<small className={agreed.some((x: Row) => x.type === 'pro_pledge') ? 'plyes' : 'plno'}>{t(agreed.some((x: Row) => x.type === 'pro_pledge') ? 'pl.f_yes' : 'pl.f_no')}</small></p></div>
+        <div><p className="xname"><b>{e.name}</b><Status s={e.status} ns="ss" />{e.uncounted && <small>{t('test')}</small>}</p><p>{e.phone ?? t('cx.no_phone')}</p><p className="xdates"><small>{t('cx.registered', { at: date(e.created_at) })}</small>{e.approved_at && <small>{t('cx.approved_at', { at: date(e.approved_at) })}</small>}<small className={agreed.some((x: Row) => x.type === 'pro_pledge') ? 'plyes' : 'plno'}>{t(agreed.some((x: Row) => x.type === 'pro_pledge') ? 'pl.f_yes' : 'pl.f_no')}</small></p></div>
         <ul>{[[t('cp.years'), t('cx.n_years', { n: e.career_years })], [t('cx.done'), t('cx.n_done', { n: stats.completed })], [t('cx.rating'), stats.rating ? `★ ${stats.rating} (${stats.reviews})` : '-'], [t('cx.areas'), t('cx.n_areas', { n: regions.length })]].map(([k, v]) => <li key={k}><span>{k}</span><b>{v}</b></li>)}</ul>
         <div className="xlinks">{e.phone && <a className="btn line" href={`tel:${e.phone}`}><Phone size={18} aria-hidden />{t('cx.call')}</a>}<Link className="btn line" to={`/check/performance?expert=${e.id}${e.is_test ? '&test=1' : ''}`}>{t('kp.see')}</Link></div></div>
       <div className="xcols">
@@ -72,6 +72,7 @@ function Expert({ id, back, reload }: { id: string; back: () => void; reload: ()
         <Box title={t('ck.hours')}>{Object.keys(e.hours).length ? <WorkHours hours={e.hours} /> : <p className="muted">{t('cx.no_hours')}</p>}</Box>
         <Box title={t('cp.bank')}>{bank ? <p className="xbank"><span>{BANKS[e.bank_bin]} ****{e.bank_account.slice(-4)}</span><span className={'status ' + (bank === 'ok' ? 'ok' : bank === 'waiting' ? 'warn' : 'bad')}>{t(`cp.acct_${bank}`)}</span><Link className="link" to={`/check/payouts?expert=${e.id}`}>{t('cpo.see_account')}</Link></p> : <p className={e.bank_info ? 'pre' : 'muted'}>{e.bank_info || t('none')}</p>}</Box>
         <Box title={t('pl.box')}><Rows rows={[['pl.id', <span className="plid">{e.user_id}</span>], ...PRO_DOCS.map((k): [string, React.ReactNode] => { const x = agreed.find((y: Row) => y.type === k); return [`legal.${k}`, x ? `${date(x.at, { time: true })}, ${label(t, x.version)}` : <span className="status warn">{t('pl.none')}</span>] })]} /><p><Link className="link" to="/check/terms?doc=pro_pledge">{t('pl.see')}</Link></p></Box>
+        {(!e.uncounted || e.marked) && <Box title={t('mb.test_title')}><TestMark id={e.user_id} test={e.uncounted} marked={e.marked} done={q.reload} /></Box>}
         {!wait && review}
         <Box title={t('history')}>{history.length ? <ol className="xhist">{history.map((h: Row, i: number) => <li key={i}><b>{typeof h.detail.after === 'string' ? t('ss.' + h.detail.after) : t('cka.edited')}</b><small>{date(h.at, { time: true })} {h.actor}</small>{h.detail.note && <p className="pre">{h.detail.note}</p>}</li>)}</ol> : <p className="muted">{t('none')}</p>}</Box>
       </div></> }}</Load></>

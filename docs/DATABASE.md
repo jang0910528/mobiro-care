@@ -24,6 +24,7 @@
 | CHECK 약관 | `check_terms` | 약관·개인정보·소식 동의 문구를 고칠 때마다 한 줄. `pro_`로 시작하면 전문가용(`pro_pledge`는 활동 서약서), `booking`은 예약할 때의 동의(`consents.booking_id`로 어느 예약인지 찾음). 버전이 `consents.version`에 남음 |
 | CHECK 푸시 알림 | `push_subs` | 알림을 켠 기기의 주소와 열쇠. 켠 로그인이 끊기면 보내지 않음. 보낸 알림은 `notifications.pushed_at` |
 | CHECK 접속 | `check_access` | 회원이 앱을 열 때마다 한 줄: 어느 앱, 언제, 기기. 30분 안에 다시 열면 같은 줄. 접속 주소와 지역은 남기지 않고 `check_visits`와 잇지 않음. 탈퇴하면 바로, 아니면 400일 뒤 지움 |
+| CHECK 테스트 회원 | `check_member_tests` | 회원 수에서 빼기로 한 회원. `users.is_test`는 데모 정리 때 지우는 기준이라 실제 가입자에게 쓰지 않음 |
 | CHECK 방문 | `check_visits`, `check_visit_tests` | 방문 한 번에 한 줄: 나라·도시, 인입경로, 본 화면과 시간, 기기. 회원과 접속 주소는 남기지 않음. 400일 뒤 지움. `check_visit_tests`에 적힌 기기는 통계에서 뺌. `bot`은 자동 접속으로 의심하는 까닭이며 `no`는 관리자가 실제 손님으로 되돌린 것 |
 | CHECK 상담 | `check_consults`, `check_partners` | 동의 문구의 판, 제휴사별 동의, 전달과 취소 시각. 끝나고 90일 뒤 적은 내용을 지움 |
 | CHECK AI | `check_ai_uses`, `check_translations` | 월 사용량, 판과 언어별 번역. 리포트 원문은 바뀌지 않음 |
