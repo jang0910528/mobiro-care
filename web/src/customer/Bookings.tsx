@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { TRACK } from '../../../shared/status.ts'
 import { api, useAction, useApi, useApp, type Row } from '../lib.tsx'
-import { Btn, Files, Form, Load, Plate, Sheet, Stars, Status, Timeline } from '../ui.tsx'
-import { Page } from './main.tsx'
+import { Btn, CarTile, Files, Form, Load, Plate, Sheet, Stars, Status, Timeline } from '../ui.tsx'
+import { Page } from '../shell.tsx'
 
 export function Activity() {
   const { t, L, date, money, cat } = useApp()
@@ -17,15 +17,15 @@ export function Activity() {
   return <Page title={t('nav.activity')} back={false}>
     <div className="seg" role="tablist">{['bookings', 'quotes'].map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setSp({ tab: k }, { replace: true })}>{t('tab.' + k)}{k === 'quotes' && waiting ? <i>{waiting}</i> : null}</button>)}</div>
     <div className="rows">{tab === 'bookings'
-      ? <Load q={b} empty={<><p>{t('empty.bookings')}</p><Link className="btn" to="/gara">{t('find_shop')}</Link></>}>{(d) => d.map((x: Row) => <Link key={x.id} to={`/bookings/${x.id}`} className="job"><span className="grow"><b>{L(x, 'title')}</b><span className="muted">{x.shop_name}</span><span className="meta"><Plate>{x.plate}</Plate><span>{date(x.slot_start, { time: true, tz: x.timezone })}</span></span></span><span className="end"><Status s={x.status} /><b>{money(x.price_final ?? x.price_approved, x.currency)}</b></span></Link>)}</Load>
-      : <Load q={r} empty={<><p>{t('empty.quotes')}</p><Link className="btn" to="/quotes/new">{t('home.quote_btn')}</Link></>}>{(d) => d.map((x: Row) => <Link key={x.id} to={`/quotes/${x.id}`} className="job"><span className="grow"><b>{x.items}</b><span className="muted">{L(cat(x.category_id), 'name')}</span><span className="meta"><Plate>{x.plate}</Plate><span>{date(x.created_at)}</span></span></span><span className="end"><Status s={x.phase} ns="qs" /><b>{t('bid_count', { n: x.bids })}</b>{x.lowest != null && <small>{t('from_price', { price: money(x.lowest) })}</small>}</span></Link>)}</Load>}</div>
+      ? <Load q={b} empty={<><p>{t('empty.bookings')}</p><Link className="btn" to="/gara">{t('find_shop')}</Link></>}>{(d) => d.map((x: Row) => <Link key={x.id} to={`/bookings/${x.id}`} className="job"><CarTile /><span className="grow"><b>{L(x, 'title')}</b><span className="muted">{x.shop_name}</span><span className="meta"><Plate>{x.plate}</Plate><span>{date(x.slot_start, { time: true, tz: x.timezone })}</span></span></span><span className="end"><Status s={x.status} /><b>{money(x.price_final ?? x.price_approved, x.currency)}</b></span></Link>)}</Load>
+      : <Load q={r} empty={<><p>{t('empty.quotes')}</p><Link className="btn" to="/quotes/new">{t('home.quote_btn')}</Link></>}>{(d) => d.map((x: Row) => <Link key={x.id} to={`/quotes/${x.id}`} className="job"><CarTile /><span className="grow"><b>{x.items}</b><span className="muted">{L(cat(x.category_id), 'name')}</span><span className="meta"><Plate>{x.plate}</Plate><span>{date(x.created_at)}</span></span></span><span className="end"><Status s={x.phase} ns="qs" /><b>{t('bid_count', { n: x.bids })}</b>{x.lowest != null && <small>{t('from_price', { price: money(x.lowest) })}</small>}</span></Link>)}</Load>}</div>
   </Page>
 }
 
 const Pass = ({ code, booking }: { code: string; booking: string }) => {
   const { t } = useApp()
   const [src, setSrc] = useState('')
-  useEffect(() => { QR.toDataURL(`CARE:${booking}:${code}`, { margin: 1, width: 240, color: { dark: '#0c2340' } }).then(setSrc) }, [code, booking])
+  useEffect(() => { QR.toDataURL(`CARE:${booking}:${code}`, { margin: 1, width: 240, color: { dark: '#161b26' } }).then(setSrc) }, [code, booking])
   return <section className="pass">{src && <img src={src} width={120} height={120} alt="QR" />}<div><small>{t('pass.title')}</small><strong>{code.slice(0, 3)} {code.slice(3)}</strong><p className="muted">{t('pass.how')}</p></div></section>
 }
 const KEYS = ['overall', 'price', 'quality', 'kindness', 'punctual', 'clean']

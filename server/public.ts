@@ -1,7 +1,10 @@
 import type { FastifyInstance } from 'fastify'
+import { termsForBoot } from './check/terms.ts'
+import { mailOn } from './mail.ts'
+import { zaloOn } from './zalo.ts'
 import { z } from 'zod'
 import { idOf, uuid } from './http.ts'
-import { cfg, localDate, must, one, pool, q } from './core.ts'
+import { checkOpen, cfg, localDate, must, one, pool, q, settings } from './core.ts'
 import { daySlots } from './bookings.ts'
 
 export const DIST = (lat: string, lng: string, t = 's') => `round((6371*acos(least(1,sin(radians(${lat}))*sin(radians(${t}.lat))+cos(radians(${lat}))*cos(radians(${t}.lat))*cos(radians(${t}.lng-${lng})))))::numeric,1)`
@@ -15,14 +18,19 @@ const STATS = `(SELECT json_build_object('rating',round(avg(r.overall),1),'revie
 const LIVE = `s.status='approved' AND NOT s.restricted`
 
 export default async function (app: FastifyInstance) {
-  app.get('/api/bootstrap', async () => ({
+  app.get('/api/bootstrap', async (req) => {
+    const { service } = z.object({ service: z.enum(['care', 'check']).default('care') }).parse(req.query)
+    const s = await settings(), terms = service === 'check' ? await termsForBoot() : []
+    return {
     countries: await q('SELECT code,currency,dial_code,timezone,default_lang FROM countries WHERE active'),
-    regions: await q('SELECT id,country,name_ko,name_vi,lat,lng FROM regions WHERE active ORDER BY sort'),
+    regions: await q('SELECT id,country,city,name_ko,name_vi,lat,lng FROM regions WHERE active AND $1=ANY(services) ORDER BY sort', [service]),
     categories: await q('SELECT id,slug,name_ko,name_vi,icon,mode,interval_km,interval_months FROM categories WHERE active AND deleted_at IS NULL ORDER BY sort'),
-    translations: await q('SELECT key,lang,value FROM translations'),
+    translations: [...await q('SELECT key,lang,value FROM translations'), ...terms],
     map: { tiles: cfg.mapTiles, attribution: cfg.mapAttribution },
-    otp: !!cfg.smsUrl || cfg.otpEcho, mobiro: { sso: !!cfg.ssoUrl, returnUrl: cfg.returnUrl },
-  }))
+    otp: !!cfg.smsUrl || cfg.otpEcho, zalo: zaloOn(), mail: mailOn(), mobiro: { sso: !!cfg.ssoUrl, returnUrl: cfg.returnUrl },
+    check: { url: cfg.checkOrigin, open: checkOpen(s), banner3d: (s.check_example?.banner as string | null) ?? null },
+    }
+  })
 
   app.get('/api/home', async (req) => {
     const { region } = z.object({ region: z.coerce.number().int().default(1) }).parse(req.query)

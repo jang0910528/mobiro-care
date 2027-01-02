@@ -4,7 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { api, fileUrl, isoDay, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Form, Load, Sheet, Stars } from '../ui.tsx'
 import { ProductPrice, RegionSelect, ShopRow, useRegion } from './Home.tsx'
-import { Page } from './main.tsx'
+import { Page } from '../shell.tsx'
 const MapView = lazy(() => import('../Map.tsx'))
 
 export function Shops() {

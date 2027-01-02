@@ -3,8 +3,9 @@ import { lazy, StrictMode, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
 import { api, AppProvider, isoDay, useAction, useApi, useApp, type Row } from '../lib.tsx'
-import { Btn, Files, Form, Lang, Load, Login, Notifications, Photo, Plate, Sheet, Stars, Status, Timeline, type F } from '../ui.tsx'
+import { Btn, Files, Form, Hours, Lang, Load, Login, Notifications, Photo, Plate, Sheet, Stars, Status, Timeline, type F } from '../ui.tsx'
 import '../style.css'
+import '../app.css'
 const MapView = lazy(() => import('../Map.tsx'))
 
 const H = ({ title, children }: { title: string; children?: React.ReactNode }) => { useEffect(() => { document.title = `${title} | MOBIRO Care Partner` }, [title]); return <div className="split head"><h1>{title}</h1>{children}</div> }
@@ -153,7 +154,7 @@ function Edit({ d, done }: { d: Row; done: () => void }) {
   const profile = useProfileFields(false)
   if (s.member_role !== 'owner') return <p className="state">{t('err.forbidden')}</p>
   return <><Form submit={t('save')} init={{ ...s, photos: [] }} fields={[...ops, ...profile]} onSubmit={async (v) => { await api('PUT', '/partner/shop', { ...v, ...at, hours }); done() }}>{() => <>
-    <div className="field"><span className="label">{t('f.hours')}</span>{[1, 2, 3, 4, 5, 6, 0].map((x) => <div key={x} className="hour"><label className="check"><input type="checkbox" checked={!!hours[x]} onChange={(e) => { const h = { ...hours }; if (e.target.checked) h[x] = ['08:00', '18:00']; else delete h[x]; setHours(h) }} /><span>{t('day.' + x)}</span></label>{hours[x] ? <><input type="time" required aria-label={t('open')} value={hours[x][0]} onChange={(e) => setHours({ ...hours, [x]: [e.target.value, hours[x][1]] })} /><input type="time" required aria-label={t('close_time')} value={hours[x][1]} onChange={(e) => setHours({ ...hours, [x]: [hours[x][0], e.target.value] })} /></> : <span className="muted">{t('closed_day')}</span>}</div>)}</div><Pin at={at} setAt={setAt} /><p className="note">{t('shop.review_note')}</p></>}</Form>
+    <div className="field"><span className="label">{t('f.hours')}</span><Hours hours={hours} setHours={setHours} /></div><Pin at={at} setAt={setAt} /><p className="note">{t('shop.review_note')}</p></>}</Form>
     <h2>{t('shop.photos')}</h2><Files list={d.photos} />
     <h2>{t('shop.staff')}</h2><p className="muted">{t('shop.staff_how')}</p><div className="rows">{d.staff.map((u: Row) => <div key={u.id} className="job"><span className="grow">{u.name}</span><span>{t('member.' + u.role)}</span>{u.role === 'staff' && <button type="button" className="link" onClick={() => confirm(t('shop.staff_remove')) && run(() => api('DELETE', `/partner/staff/${u.id}`), t('ok.saved')).then(done)}>{t('remove')}</button>}</div>)}</div><Form submit={t('shop.staff_add')} fields={[{ k: 'phone', label: t('f.phone'), type: 'tel', req: true }]} onSubmit={async (v) => { await api('POST', '/partner/staff', v); toast(t('ok.saved')); done() }} /></>
 }
@@ -168,7 +169,7 @@ function Shell() {
   const { run } = useAction()
   const loc = useLocation()
   const full = useApi(shop && shop.status !== 'approved' ? '/partner/shop' : null)
-  useEffect(() => { scrollTo(0, 0) }, [loc.pathname])
+  useEffect(() => { scrollTo(0, 0); document.querySelector('.desk aside nav .active')?.scrollIntoView({ block: 'nearest', inline: 'center' }) }, [loc.pathname])
   const out = <button type="button" onClick={() => run(async () => { await api('POST', '/auth/logout'); await refresh() })}><LogOut size={20} aria-hidden /><span>{t('logout')}</span></button>
   const plain = (c: React.ReactNode) => <div className="gate"><header><span className="logo">MOBIRO<span>Care Partner</span></span><Lang /></header>{c}</div>
   if (!me) return plain(<div className="panel narrow"><h1>{t('partner.login')}</h1><p className="lead">{t('partner.why')}</p><Login legal="/legal" /></div>)
@@ -177,6 +178,6 @@ function Shell() {
   if (shop.status !== 'approved') return plain(<div className="panel"><Status s={shop.status} ns="ss" /><h1>{shop.name}</h1><p className="lead">{t('ss.' + shop.status + '_note')}</p><Load q={full}>{(d) => <>{d.shop.review_note && <blockquote>{d.shop.review_note}</blockquote>}{['needs_info', 'rejected'].includes(shop.status) && shop.role === 'owner' && <Apply prev={d.shop} />}</>}</Load><nav className="inline">{out}</nav></div>)
   const own = shop.role === 'owner'
   const nav = [['/', House, 'nav.home'], ['/bookings', CalendarDays, 'pn.bookings'], ['/requests', Gavel, 'pn.requests'], ['/products', Package, 'pn.products'], ...(own ? [['/settlement', Wallet, 'pn.settlement']] : []), ['/customers', Users, 'pn.customers'], ['/reviews', Star, 'reviews'], ...(own ? [['/settings', Settings, 'pn.settings']] : [])] as [string, typeof House, string][]
-  return <div className="desk"><aside><span className="logo">MOBIRO<span>Care Partner</span></span><nav aria-label="Menu">{nav.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={20} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav><div className="side"><NavLink to="/notifications"><Bell size={20} aria-hidden /><span>{t('notifications')}{unread > 0 && ` (${unread})`}</span></NavLink><Lang />{out}</div></aside><main><Routes><Route path="/" element={<Home />} /><Route path="/bookings" element={<Bookings />} /><Route path="/bookings/:id" element={<BookingView />} /><Route path="/requests" element={<Requests />} /><Route path="/requests/:id" element={<RequestView />} /><Route path="/products" element={<Products />} /><Route path="/settlement" element={<Settlement />} /><Route path="/customers" element={<Customers />} /><Route path="/reviews" element={<Reviews />} /><Route path="/settings" element={<SettingsView />} /><Route path="/notifications" element={<Alerts />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></main></div>
+  return <div className="desk"><aside><span className="logo">MOBIRO<span>Care Partner</span></span><nav aria-label="Menu">{nav.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={20} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav><div className="side"><NavLink to="/notifications"><Bell size={20} aria-hidden /><span>{t('notifications')}{unread > 0 && ` (${unread})`}</span>{unread > 0 && <i aria-hidden>{unread > 9 ? '9+' : unread}</i>}</NavLink><Lang short />{out}</div></aside><main><Routes><Route path="/" element={<Home />} /><Route path="/bookings" element={<Bookings />} /><Route path="/bookings/:id" element={<BookingView />} /><Route path="/requests" element={<Requests />} /><Route path="/requests/:id" element={<RequestView />} /><Route path="/products" element={<Products />} /><Route path="/settlement" element={<Settlement />} /><Route path="/customers" element={<Customers />} /><Route path="/reviews" element={<Reviews />} /><Route path="/settings" element={<SettingsView />} /><Route path="/notifications" element={<Alerts />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></main></div>
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><AppProvider><BrowserRouter basename="/partner"><Shell /></BrowserRouter></AppProvider></StrictMode>)

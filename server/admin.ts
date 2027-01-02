@@ -1,9 +1,12 @@
+import { isTermsKey } from './check/terms.ts'
+import { LANGS } from '../shared/lang.ts'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { day, idOf, money, need, needElevated, sendCsv, text } from './http.ts'
 import { lockBooking, move } from './bookings.ts'
-import { audit, csv, fail, must, notify, notifyShop, one, pool, q, tx, type Row } from './core.ts'
+import { audit, csv, fail, must, notify, notifyShop, one, pool, q, settings, tx, type Row } from './core.ts'
 import { attach, filesOf } from './files.ts'
+import { SHARE_DAYS } from './check/share.ts'
 
 const A = ['admin', 'super_admin']
 const filters = z.object({ q: z.string().max(80).default(''), status: z.string().max(200).default(''), format: z.string().optional() })
@@ -33,12 +36,16 @@ const CONTENT = {
   categories: { schema: z.object({ slug, name_ko: text(60, 1), name_vi: text(60, 1), icon: text(30, 1), mode: z.enum(['instant', 'quote']), interval_km: z.number().int().positive().nullish(), interval_months: z.number().int().positive().nullish(), sort: z.number().int(), active: z.boolean() }), order: 'sort', where: 'deleted_at IS NULL' },
   banners: { schema: z.object({ title_ko: text(100, 1), title_vi: text(100, 1), body_ko: text(200).default(''), body_vi: text(200).default(''), link: z.string().regex(/^\/(?!\/)/).max(200), position: z.enum(['top', 'middle']), sponsored: z.boolean(), starts_at: day, ends_at: day.nullish(), sort: z.number().int(), active: z.boolean() }), order: 'sort', where: 'true' },
   notices: { schema: z.object({ title_ko: text(100, 1), title_vi: text(100, 1), body_ko: text(5000, 1), body_vi: text(5000, 1), active: z.boolean() }), order: 'created_at DESC', where: 'true' },
-  regions: { schema: z.object({ country: z.enum(['VN', 'KR']), city: text(20, 1), name_ko: text(60, 1), name_vi: text(60, 1), lat: z.number(), lng: z.number(), sort: z.number().int(), active: z.boolean() }), order: 'sort', where: 'true' },
+  regions: { schema: z.object({ country: z.enum(['VN', 'KR']), city: text(20, 1), name_ko: text(60, 1), name_vi: text(60, 1), lat: z.number(), lng: z.number(), sort: z.number().int(), active: z.boolean(), services: z.array(z.enum(['care', 'check'])).min(1).default(['care', 'check']) }), order: 'sort', where: 'true' },
 }
 type Content = keyof typeof CONTENT
 const settingsSchema = z.object({
   bid_window_minutes: z.number().int().min(10).max(10080), bid_radius_km: z.number().min(1).max(200), commission_due_days: z.number().int().min(0).max(180), auto_close_hours: z.number().int().min(1).max(720),
   commission_on_discount: z.boolean(), commission_tax_percent: z.number().min(0).max(50), overdue_visit_hours: z.number().int().min(1).max(72),
+  check_open: z.boolean(), check_commission_rate: z.number().min(0).max(100), check_cancel_fee: money, check_travel_max: money, check_report_hours: z.number().int().min(1).max(240), check_dispute_days: z.number().int().min(1).max(60), check_call_days: z.number().int().min(1).max(60), check_contract_price: money.min(1).nullable(), check_payout_weekday: z.number().int().min(0).max(6),
+  check_consult_open: z.boolean(), check_ai_open: z.boolean(), check_ai_monthly: z.number().int().min(0).max(100_000),
+  check_share_open: z.boolean(), check_share_days: z.literal(SHARE_DAYS),
+  check_bank: z.object({ bin: z.string().regex(/^\d{6}$/), bank: text(60, 2), account: z.string().regex(/^[0-9A-Za-z]{4,19}$/), name: text(80, 2) }).nullable(),
 }).partial()
 
 export default async function (app: FastifyInstance) {
@@ -108,12 +115,12 @@ export default async function (app: FastifyInstance) {
 
   // 회원
   app.post('/api/admin/users/:id', async (req) => {
-    const b = z.object({ status: z.enum(['active', 'blocked']).optional(), role: z.enum(['customer', 'inspector', 'admin']).optional(), reason: text(300, 2) }).parse(req.body)
+    const b = z.object({ status: z.enum(['active', 'blocked']).optional(), role: z.enum(['customer', 'inspector']).optional(), reason: text(300, 2) }).parse(req.body)
     const u = needElevated(req, ...(b.role ? ['super_admin'] : A))
     await tx(async (db) => {
       const t = must(await one('SELECT * FROM users WHERE id=$1 FOR UPDATE', [idOf(req)], db))
       if (t.id === u.id || t.role === 'super_admin' || (t.role === 'admin' && u.role !== 'super_admin') || t.status === 'deleted') fail(403, 'forbidden')
-      if (b.role && ['shop_owner', 'shop_staff'].includes(t.role)) fail(409, 'forbidden')
+      if (b.role && ['shop_owner', 'shop_staff', 'admin'].includes(t.role)) fail(409, 'forbidden')
       await db.query('UPDATE users SET status=COALESCE($2,status), role=COALESCE($3,role) WHERE id=$1', [t.id, b.status, b.role])
       if (b.status === 'blocked' || b.role) await db.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL', [t.id])
       await audit(db, u.id, 'user.update', t.id, { before: { status: t.status, role: t.role }, after: b }, req.ip)
@@ -254,13 +261,16 @@ export default async function (app: FastifyInstance) {
     await tx(async (db) => {
       const before = await q('SELECT key,value FROM settings WHERE key=ANY($1)', [Object.keys(b)], db)
       for (const [k, v] of Object.entries(b)) await db.query('UPDATE settings SET value=$2, updated_at=now() WHERE key=$1', [k, JSON.stringify(v)])
+      const s = await settings(db)
+      if (s.check_open && !(s.check_bank && await one('SELECT 1 FROM check_classes WHERE price IS NOT NULL', [], db))) fail(409, 'check_not_ready')
       await audit(db, u.id, 'settings.update', '', { before, after: b }, req.ip)
     })
     return { ok: true }
   })
   app.put('/api/admin/translations', async (req) => {
     const u = need(req, ...A)
-    const b = z.object({ key: text(100, 1), lang: z.enum(['vi', 'ko']), value: text(5000) }).parse(req.body)
+    const b = z.object({ key: text(100, 1), lang: z.enum(LANGS), value: text(5000) }).parse(req.body)
+    if (isTermsKey(b.key)) fail(400, 'terms_page')
     if (b.value) await q('INSERT INTO translations VALUES ($1,$2,$3) ON CONFLICT (key,lang) DO UPDATE SET value=EXCLUDED.value', [b.key, b.lang, b.value])
     else await q('DELETE FROM translations WHERE key=$1 AND lang=$2', [b.key, b.lang]) // 비우면 기본 문구로 복귀
     await audit(pool, u.id, 'translation.update', `${b.lang}:${b.key}`, { value: b.value }, req.ip)

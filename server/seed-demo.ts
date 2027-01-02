@@ -1,12 +1,21 @@
 // 화면 확인용 데모 데이터. 모두 is_test=true 이므로 실제 통계에서 제외된다. 운영환경에서는 실행되지 않는다.
+import { termsVersion } from './check/terms.ts'
+import { PRO_DOCS } from '../shared/check.ts'
 import { randomBytes } from 'node:crypto'
 import { addDays, cfg, hashPassword, localDate, localToUtc, one, pool, q, tx, type Row } from './core.ts'
 import { insertBooking, move, type User } from './bookings.ts'
+import sharp from 'sharp'
+import { CONSULT_TERMS } from '../shared/check.ts'
+import { BASE_PHOTOS, checklist, itemsFor, type AnswerRow } from '../shared/inspection.ts'
+import { addLedger } from './check/bookings.ts'
+import { buildContent } from './check/inspection.ts'
+import { addDemoPhotos } from './demo-photos.ts'
+import { saveImage } from './files.ts'
 import { migrate } from './migrate.ts'
 
 if (cfg.prod) throw new Error('데모 데이터는 운영환경에 넣을 수 없습니다')
 await migrate()
-if (await one(`SELECT 1 FROM users WHERE email='khach@demo.care'`)) {
+if (await one(`SELECT 1 FROM users WHERE is_test AND source='demo'`)) {
   console.log('데모 데이터가 이미 있습니다')
   process.exit(0)
 }
@@ -14,7 +23,7 @@ const password = process.env.DEMO_PASSWORD || randomBytes(6).toString('base64url
 const hash = await hashPassword(password)
 const user = async (email: string, name: string, role: string, lang = 'vi', phone: string | null = null) =>
   (await one('INSERT INTO users (email,password_hash,name,role,lang,phone,is_test,source) VALUES ($1,$2,$3,$4,$5,$6,true,$7) RETURNING *', [email, hash, name, role, lang, phone, role === 'customer' ? 'demo' : null])) as User
-await user('admin@demo.care', 'Demo Admin', 'super_admin', 'ko')
+const boss = await user('admin@demo.care', 'Demo Admin', 'super_admin', 'ko')
 const kh = await user('khach@demo.care', 'Khách Demo', 'customer', 'vi', '+84901000001')
 const k2 = await user('khach2@demo.care', '데모 고객', 'customer', 'ko', '+84901000002')
 
@@ -79,9 +88,89 @@ await trade(k2, v2, shops[0], 1, -1, 'requested')
 await q(`UPDATE commissions SET status='paid', settled_at=now() WHERE id IN (SELECT id FROM commissions ORDER BY due_date LIMIT 2)`)
 await q(`INSERT INTO banners (title_ko,title_vi,body_ko,body_vi,link,position,sponsored,sort) VALUES ('엔진오일 교체 할인','Ưu đãi thay dầu động cơ','데모 배너입니다','Banner mẫu','/gara?category=1','top',true,1)`)
 await q(`INSERT INTO notices (title_ko,title_vi,body_ko,body_vi) VALUES ('데모 환경 안내','Môi trường thử nghiệm','화면 확인용 데이터입니다. 실제 정비소가 아닙니다.','Dữ liệu dùng để xem thử. Không phải gara thật.')`)
+
+// MOBIRO CHECK: 가격, 입금 계좌, 승인된 전문가. 이름과 금액은 모두 예시다
+for (const [k, v] of Object.entries({ check_open: true, check_contract_price: 200_000, check_cancel_fee: 200_000, check_bank: { bin: '970436', bank: 'Demo Bank', account: '0000000000', name: 'MOBIRO DEMO' } }))
+  await q('UPDATE settings SET value=$2 WHERE key=$1', [k, JSON.stringify(v)])
+const checkers: Row[] = []
+const hanoi = (await q(`SELECT id FROM regions WHERE city='HN' ORDER BY sort LIMIT 6`)).map((r) => r.id)
+for (const [i, [years, brands, ev, regions]] of ([[12, ['Toyota', 'Honda'], false, [1, 2, 5, 10]], [8, ['VinFast', 'Hyundai'], true, [5, 10]], [17, ['Mercedes-Benz', 'Ford'], false, hanoi]] as const).entries()) {
+  const u = await user(`chuyengia${i + 1}@demo.care`, `Chuyên gia Demo ${i + 1}`, 'customer', 'vi', `+8490200001${i}`)
+  const e = (await one(`INSERT INTO check_experts (user_id,intro,career_years,career,certificates,brands,equipment,ev,not_dealer,hours,status,approved_at,is_test)
+    VALUES ($1,'Hồ sơ mẫu để xem thử giao diện.',$2,'Kỹ thuật viên sửa chữa ô tô (dữ liệu mẫu)','Kỹ sư ô tô (dữ liệu mẫu)',$3,$4,$5,true,$6,'approved',now(),true) RETURNING id`, [u.id, years, brands, ['paint_gauge', 'scanner', 'tread_gauge', ...(ev ? ['battery_tester'] : [])], ev, hours]))!
+  for (const [n, r] of regions.entries()) await q('INSERT INTO check_expert_regions VALUES ($1,$2,$3)', [e.id, r, n * 50_000])
+  for (const doc of PRO_DOCS) await q('INSERT INTO consents (user_id,type,version,granted) VALUES ($1,$2,$3,true)', [u.id, doc, await termsVersion(doc, true)])
+  checkers.push({ id: e.id, region: regions[0] })
+}
+await addDemoPhotos()
+// 상태별 예약. 실제 진행 순서대로 기록과 장부를 남긴다
+const done = ['requested', 'accepted', 'confirmed', 'inspecting', 'reporting', 'completed']
+const PATHS = { requested: ['requested'], accepted: ['requested', 'accepted'], confirmed: ['requested', 'accepted', 'confirmed'], cancelled: ['requested', 'accepted', 'confirmed', 'cancelled'], no_show: ['requested', 'accepted', 'confirmed', 'no_show'], completed: done, disputed: [...done, 'disputed'] }
+const BY = { requested: 'customer', accepted: 'expert', confirmed: 'admin', cancelled: 'expert', no_show: 'admin', inspecting: 'expert', reporting: 'expert', completed: 'expert', disputed: 'customer' } as Record<string, string>
+const list = (await one(`SELECT version,content FROM check_checklists WHERE status='active'`))!, points = checklist.parse(list.content)
+/** 데모 리포트. 사진 자리에는 '예시'라고 적힌 그림을 넣는다 */
+async function report(id: string, vehicle: Row, expert: string, start: Date, disputed: boolean) {
+  const answers = new Map(itemsFor(points, vehicle.fuel).map((i) => [i.code, { answer: 'ok', phrases: [], note: '', cost_min: null, cost_max: null } as AnswerRow]))
+  Object.assign(answers.get('brake6')!, { answer: 'caution', phrases: ['p1'], note: 'Má phanh trước còn khoảng 30%.', cost_min: 900_000, cost_max: 1_300_000 })
+  Object.assign(answers.get('under6')!, { answer: 'defect', phrases: ['p1'], note: 'Cao su thanh cân bằng trước bị nứt.', cost_min: 500_000, cost_max: 800_000 })
+  Object.assign(answers.get('doc8')!, { answer: 'unknown', note: 'Người bán chưa đưa sổ bảo dưỡng.' })
+  const summary = 'Dữ liệu mẫu. Xe hoạt động ổn định, nên thay má phanh trước và cao su thanh cân bằng.'
+  await q(`INSERT INTO check_inspections (guide,booking_id,checklist_version,device,vehicle,odometer,plate,vin,summary,rev,started_at,finished_at,report_due,published_at,dispute_until,call_until)
+    VALUES (2,$1,$2,'demo-device',$3,60500,'51K-000.00','DEMO0000000000000',$4,1,$5::timestamptz,$5::timestamptz+interval '2 hours',$5::timestamptz+interval '50 hours',now()-interval '2 hours',now()+interval '7 days',now()+interval '3 days')`, [id, list.version, vehicle, summary, start])
+  for (const [k, a] of answers) await q('INSERT INTO check_answers (booking_id,item,answer,phrases,note,cost_min,cost_max,rev) VALUES ($1,$2,$3,$4,$5,$6,$7,1)', [id, k, a.answer, a.phrases, a.note, a.cost_min, a.cost_max])
+  const photos: Row[] = []
+  for (const item of [...BASE_PHOTOS.map((b) => 'base:' + b), 'under6']) {
+    const img = await saveImage(await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="#d5dde6"/><path d="M120 390v-70l90-20 80-90h220l90 90 90 20v70z" fill="#7b8ea3"/><circle cx="250" cy="390" r="48" fill="#33475c"/><circle cx="560" cy="390" r="48" fill="#33475c"/><text x="400" y="120" font-size="44" text-anchor="middle" fill="#33475c" font-family="sans-serif">MẪU ${item.replace('base:', '')}</text></svg>`)).png().toBuffer())
+    const f = (await one(`INSERT INTO files (owner_id,kind,ref_id,path,mime,size) SELECT user_id,'check_photo',$2,$3,$4,$5 FROM check_experts WHERE id=$1 RETURNING id`, [expert, id, img.path, img.mime, img.size]))!
+    await q('INSERT INTO check_photos (id,booking_id,file_id,item) VALUES (gen_random_uuid(),$1,$2,$3)', [id, f.id, item])
+    photos.push({ item, file_id: f.id })
+  }
+  const content = buildContent({ list: points, version: list.version, reviewed: false, vehicle, booked: vehicle, odometer: 60_500, inspectedAt: start, summary, lang: 'vi', answers, photos })
+  await q(`INSERT INTO check_reports (booking_id,edition,content,private,signed_name,signature,at) VALUES ($1,1,$2,$3,'Chuyên gia Demo','M30 80C60 20 90 110 120 60S180 40 210 80 260 90 290 50',now()-interval '2 hours')`, [id, content, { plate: '51K-000.00', vin: 'DEMO0000000000000' }])
+  if (disputed) await q(`INSERT INTO check_disputes (booking_id,reason) VALUES ($1,'Dữ liệu mẫu. Lốp sau mòn hơn so với báo cáo.')`, [id])
+  else await q(`INSERT INTO check_reviews (booking_id,expert_id,user_id,rating,keywords,body,share_result) VALUES ($1,$2,$3,5,'{kind,detailed}','Đánh giá mẫu để xem thử giao diện.',true)`, [id, expert, k2.id])
+}
+const old: string[] = [] // 문제 제기 기간이 끝나 지급할 수 있는 예약
+for (const [i, [status, make, name, days, who]] of ([['requested', 'Hyundai', 'Accent', 4, 1], ['accepted', 'Mazda', 'CX-5', 5, 1], ['confirmed', 'Ford', 'Everest', 3, 2], ['cancelled', 'Kia', 'Morning', 6, 2], ['no_show', 'Toyota', 'Camry', -2, 2],
+  ['confirmed', 'Toyota', 'Vios', 0, 1], ['completed', 'Mazda', 'Mazda3', -1, 2], ['disputed', 'Honda', 'City', -3, 2],
+  ['completed', 'Toyota', 'Vios', -14, 2], ['completed', 'Hyundai', 'Tucson', -20, 2]] as const).entries()) {
+  const steps = PATHS[status], paid = steps.includes('confirmed'), over = ['cancelled', 'no_show'].includes(status)
+  // 0일은 지금 바로 현장 검수를 시작해 볼 수 있는 예약이다
+  const start = days ? localToUtc(addDays(localDate(new Date(), 'Asia/Ho_Chi_Minh'), days), '09:00', 'Asia/Ho_Chi_Minh') : new Date(Date.now() + 30 * 60_000)
+  const m = (await one('SELECT m.id,m.class,c.price::int AS price FROM check_models m JOIN check_classes c ON c.code=m.class WHERE m.make=$1 AND m.model=$2', [make, name]))!, price = m.price as number
+  const vehicle = { model_id: m.id, make, model: name, class: m.class, ev: false, year: 2020, fuel: 'gasoline', mileage: 60_000 }
+  const id = await tx(async (db) => {
+    const b = (await one(`INSERT INTO check_bookings (code,user_id,expert_id,vehicle,region_id,address,lat,lng,mode,contract,slot_start,slot_end,status,price_inspection,price_contract,travel_fee,total,commission_rate,accept_by,pay_by,accepted_at,confirmed_at,transfer_reported_at,cancelled_by,cancel_reason,refund_due,refund_account,idempotency_key,cancel_fee,is_test)
+      SELECT $1,$2,$3,$4,g.id,'Địa chỉ mẫu',g.lat,g.lng,'accompany',false,$6::timestamptz,$6::timestamptz+interval '2 hours',$7,$8,0,0,$8,50,now()+interval '2 hours',CASE WHEN $9 THEN now()+interval '2 hours' END,CASE WHEN $9 THEN now() END,CASE WHEN $10 THEN now() END,CASE WHEN $7='accepted' THEN now() END,$11,$12,$13,$14,$1,200000,true FROM regions g WHERE g.id=$5 RETURNING id`,
+      [`K-DEMO${i + 1}`, k2.id, checkers[who].id, vehicle, checkers[who].region, start, status, price, status !== 'requested', paid, status === 'cancelled' ? 'expert' : null, over ? 'Dữ liệu mẫu' : null, over ? price : 0, over ? 'Demo Bank 0000000000 DEMO' : ''], db))!
+    for (const [n, to] of steps.entries()) await db.query('INSERT INTO check_booking_events (booking_id,from_status,to_status,actor_role) VALUES ($1,$2,$3,$4)', [b.id, steps[n - 1] ?? null, to, BY[to]])
+    if (paid) await addLedger(db, { id: b.id }, 'payment', { amount: price, bank_ref: `DEMO-${i + 1}`, note: 'Dữ liệu mẫu' }, boss.id)
+    return b.id as string
+  })
+  if (status === 'completed' || status === 'disputed') await report(id, vehicle, checkers[who].id, start, status === 'disputed')
+  if (days < -10) {
+    await q(`UPDATE check_inspections SET published_at=$2::timestamptz+interval '1 day', dispute_until=$2::timestamptz+interval '8 days', call_until=$2::timestamptz+interval '4 days' WHERE booking_id=$1`, [id, start])
+    old.push(id)
+  }
+}
+// 4단계: 번역이 붙은 리포트 한 건, 상담과 제휴사
+await q(`INSERT INTO check_translations (booking_id,edition,lang,status,texts,done_at) SELECT id,1,'ko','done',$1,now() FROM check_bookings WHERE code='K-DEMO7'`, [{ summary: '예시 자료입니다. 차는 안정적으로 움직이며, 앞 브레이크 패드와 스태빌라이저 고무를 바꾸는 것이 좋습니다.', notes: { brake6: '앞 브레이크 패드가 30% 정도 남았습니다.', under6: '앞 스태빌라이저 고무가 갈라졌습니다.', doc8: '판매자가 정비 수첩을 아직 주지 않았습니다.' } }])
+await q(`UPDATE settings SET value='true' WHERE key IN ('check_consult_open','check_ai_open')`)
+await q(`INSERT INTO check_partners (name,kinds) VALUES ('Ngân hàng Demo (mẫu)','{loan}'),('Bảo hiểm Demo (mẫu)','{insurance}')`)
+await q(`INSERT INTO check_consults (booking_id,user_id,kind,call_time,note,consent_version,is_test) SELECT id,user_id,'insurance','Sau 18 giờ','Dữ liệu mẫu',$1,true FROM check_bookings WHERE code='K-DEMO9'`, [CONSULT_TERMS])
+// 정산: 전문가 3은 지급 대기 한 건과 받은 내역 한 건, 전문가 2는 계좌 확인 대기, 전문가 1은 계좌 없음
+await q(`UPDATE check_experts SET bank_bin='970436', bank_account='0000000003', bank_holder='CHUYEN GIA DEMO 3', bank_confirmed_at=now() WHERE id=$1`, [checkers[2].id])
+await q(`UPDATE check_experts SET bank_bin='970407', bank_account='0000000002', bank_holder='CHUYEN GIA DEMO 2' WHERE id=$1`, [checkers[1].id])
+await tx(async (db) => {
+  const ref = 'DEMO-PAY-1', pay = 645_000
+  const p = (await one(`INSERT INTO check_payouts (expert_id,gross,offset_amount,deduction,bank,bank_ref,note,is_test,created_by,at) VALUES ($1,$2,0,0,$3,$4,'Dữ liệu mẫu',true,$5,now()-interval '5 days') RETURNING id`, [checkers[2].id, pay, { bin: '970436', bank: 'Vietcombank', account: '0000000003', holder: 'CHUYEN GIA DEMO 3' }, ref, boss.id], db))!
+  const l = (await one(`INSERT INTO check_ledger (booking_id,kind,amount,bank_ref,created_by,at) VALUES ($1,'payout',$2,$3,$4,now()-interval '5 days') RETURNING id`, [old[1], pay, ref, boss.id], db))!
+  await db.query('INSERT INTO check_payout_items (payout_id,booking_id,amount,kept,ledger_id) VALUES ($1,$2,$3,1290000,$4)', [p.id, old[1], pay, l.id])
+})
 await pool.query('DELETE FROM notifications WHERE user_id=$1', [k2.id])
 console.log(`데모 계정 비밀번호: ${password}
   고객   khach@demo.care
   업체   gara1@demo.care ~ gara4@demo.care
+  전문가 chuyengia1@demo.care ~ chuyengia3@demo.care (CHECK)
   관리자 admin@demo.care`)
 await pool.end()

@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { day, idOf, need, text, uuid } from './http.ts'
+import { day, idOf, isCheck, need, text, uuid, regionFor } from './http.ts'
 import { claimSlot, insertBooking, lockBooking, move, vehicleSnapshot, type User } from './bookings.ts'
-import { code, digits, fail, localDate, must, notify, notifyShop, one, pool, q, settings, track, tx, type Db, type Row } from './core.ts'
+import { checkOpen, code, type Db, digits, fail, localDate, must, notify, notifyShop, one, pool, q, type Row, settings, track, tx, NOTICE_HERE, NOTICE_APP, NOTICE_FOR } from './core.ts'
 import { attach, fileIds, filesOf } from './files.ts'
 import { DIST, PRICE } from './public.ts'
 
@@ -33,6 +33,11 @@ export async function sendToShops(db: Db, r: Row) {
       AND (NOT $4 OR s.mobile_service) AND (s.region_id=g.id OR ${DIST('g.lat', 'g.lng')} <= $3)`, [r.region_id, r.category_id, s.bid_radius_km, r.mobile], db)
   for (const x of shops) await notifyShop(db, x.id, 'shop_new_request', { code: r.code }, `/requests/${r.id}`)
   return shops.length
+}
+
+/** CHECK가 열리면 구매 전 점검은 CHECK에서만 새로 받는다 */
+async function notMoved(db: Db, category: number) {
+  if (checkOpen(await settings(db)) && await one(`SELECT 1 FROM categories WHERE id=$1 AND slug='inspection'`, [category], db)) fail(409, 'moved_to_check')
 }
 
 export default async function (app: FastifyInstance) {
@@ -108,6 +113,7 @@ export default async function (app: FastifyInstance) {
     return tx(async (db) => {
       const p = must(await one(`SELECT p.*, ${PRICE} AS sale_price FROM products p JOIN shops s ON s.id=p.shop_id JOIN countries c ON c.code=s.country WHERE p.id=$1 AND p.active AND p.deleted_at IS NULL`, [b.product_id], db), 'product_unavailable')
       if (p.price_type === 'quote') fail(400, 'quote_only')
+      await notMoved(db, p.category_id)
       const v = await myVehicle(db, u, b.vehicle_id)
       const { shop, slot } = await claimSlot(db, p.shop_id, b.date, b.time, p.duration_min)
       const dup = await one('SELECT id FROM bookings WHERE user_id=$1 AND idempotency_key=$2', [u.id, b.key], db)
@@ -199,9 +205,11 @@ export default async function (app: FastifyInstance) {
   app.post('/api/quote-requests', async (req) => {
     const u = need(req)
     const b = z.object({ vehicle_id: uuid, region_id: z.number().int(), category_id: z.number().int(), items: text(300, 2), symptom: text(2000).default(''), since: text(100).default(''), desired_date: day.nullish(), mobile: z.boolean().default(false), notes: text(1000).default(''), files: fileIds, mileage: z.number().int().min(0).max(3_000_000).optional(), parent_id: uuid.nullish(), key }).parse(req.body)
+    await regionFor('care', b.region_id)
     const again = await one('SELECT id FROM quote_requests WHERE user_id=$1 AND idempotency_key=$2', [u.id, b.key])
     if (again) return again
     return tx(async (db) => {
+      await notMoved(db, b.category_id)
       const v = await myVehicle(db, u, b.vehicle_id)
       if (b.mileage && b.mileage > v.mileage) {
         await db.query('UPDATE vehicles SET mileage=$2 WHERE id=$1', [v.id, b.mileage])
@@ -272,12 +280,15 @@ export default async function (app: FastifyInstance) {
   app.post('/api/inquiries', async (req) => {
     const u = need(req)
     const b = z.object({ ref_code: text(20).transform((s) => s.toUpperCase()).default(''), body: text(2000, 5) }).parse(req.body)
-    if (b.ref_code) must(await one(`SELECT 1 FROM bookings b WHERE code=$1 AND (user_id=$2 OR EXISTS (SELECT 1 FROM shop_members m WHERE m.shop_id=b.shop_id AND m.user_id=$2)) UNION SELECT 1 FROM quote_requests WHERE code=$1 AND user_id=$2`, [b.ref_code, u.id]), 'code_not_found')
+    if (b.ref_code) must(await one(`SELECT 1 FROM bookings b WHERE code=$1 AND (user_id=$2 OR EXISTS (SELECT 1 FROM shop_members m WHERE m.shop_id=b.shop_id AND m.user_id=$2)) UNION SELECT 1 FROM quote_requests WHERE code=$1 AND user_id=$2
+      UNION SELECT 1 FROM check_bookings b JOIN check_experts e ON e.id=b.expert_id WHERE b.code=$1 AND $2 IN (b.user_id,e.user_id)`, [b.ref_code, u.id]), 'code_not_found')
     return one('INSERT INTO inquiries (user_id,ref_code,body) VALUES ($1,$2,$3) RETURNING id', [u.id, b.ref_code || null, b.body])
   })
-  app.get('/api/notifications', async (req) => q('SELECT id,type,params,link,read_at,created_at FROM notifications WHERE user_id=$1 ORDER BY id DESC LIMIT 60', [need(req).id]))
+  app.get('/api/notifications', async (req) => q(`SELECT id,type,params,link,read_at,created_at FROM notifications WHERE user_id=$1 AND ${NOTICE_HERE('$2')} AND ${NOTICE_FOR('$3')} ORDER BY id DESC LIMIT 60`, [need(req).id, isCheck(req), NOTICE_APP.parse((req.query as any).app) ?? null]))
+  // id는 알림 하나, link는 그 화면을 가리키는 알림. 둘 다 없으면 모두 읽음
   app.post('/api/notifications/read', async (req) => {
-    await q('UPDATE notifications SET read_at=now() WHERE user_id=$1 AND read_at IS NULL', [need(req).id])
+    const x = z.object({ app: NOTICE_APP, id: z.coerce.number().int().positive().optional(), link: z.string().min(1).max(300).optional() }).parse(req.body ?? {})
+    await q(`UPDATE notifications SET read_at=now() WHERE user_id=$1 AND read_at IS NULL AND ${NOTICE_HERE('$2')} AND ${NOTICE_FOR('$3')} AND ($4::bigint IS NULL OR id=$4) AND ($5::text IS NULL OR split_part(link,'#',1)=$5)`, [need(req).id, isCheck(req), x.app ?? null, x.id ?? null, x.link ?? null])
     return { ok: true }
   })
 }
@@ -310,5 +321,7 @@ export async function runJobs() {
       await notifyShop(db, c.shop_id, 'shop_commission_overdue', { code: c.code }, '/settlement', `commission:${c.id}`)
     await db.query(`DELETE FROM login_attempts WHERE at<now()-interval '1 day'`)
     await db.query(`DELETE FROM otp_codes WHERE created_at<now()-interval '7 days'`)
+    await db.query('DELETE FROM zalo_links WHERE expires_at<now()')
+    await db.query('DELETE FROM zalo_handoffs WHERE expires_at<now()')
   })
 }

@@ -1,10 +1,11 @@
-import { ArrowLeft, Bell, CalendarCheck, House, Store, UserRound } from 'lucide-react'
-import { StrictMode, useEffect, useRef, type ReactNode } from 'react'
+import { CalendarCheck, House, Store, UserRound } from 'lucide-react'
+import { StrictMode, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
-import { api, AppProvider, useApi, useApp, type Row } from '../lib.tsx'
-import { Lang, Load, Login, Notifications } from '../ui.tsx'
+import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { api, AppProvider, useApp } from '../lib.tsx'
+import { Alerts, Auth } from '../shell.tsx'
 import '../style.css'
+import '../app.css'
 import Home from './Home.tsx'
 import { Shop, Shops } from './Shops.tsx'
 import { Book } from './Book.tsx'
@@ -16,25 +17,6 @@ const q0 = new URLSearchParams(location.search)
 if (q0.get('utm_source') && !sessionStorage.getItem('source')) sessionStorage.setItem('source', q0.get('utm_source')!.slice(0, 60))
 if (q0.get('embed') === 'mobiro') sessionStorage.setItem('embed', '1')
 
-export function Page({ title, children, back = true, action }: { title: string; children: ReactNode; back?: boolean; action?: ReactNode }) {
-  const nav = useNavigate()
-  const { t } = useApp()
-  const loc = useLocation()
-  useEffect(() => { document.title = `${title} | MOBIRO Care` }, [title])
-  // 외부에서 바로 들어온 화면은 되돌아갈 기록이 없으므로 홈으로
-  return <><header className="bar">{back && <button type="button" className="icon" aria-label={t('back')} onClick={() => (loc.key === 'default' ? nav('/') : nav(-1))}><ArrowLeft size={22} /></button>}<h1>{title}</h1>{action}</header><main>{children}</main></>
-}
-export function Auth({ children }: { children: ReactNode }) {
-  const { me, t } = useApp()
-  if (me) return children
-  return <Page title={t('login')}><div className="pad narrow"><p className="lead">{t('login.why')}</p><Login legal="/legal" /><Lang /></div></Page>
-}
-function Alerts() {
-  const { t, refresh } = useApp()
-  const q = useApi<Row[]>('/notifications')
-  useEffect(() => { if (q.data?.some((n) => !n.read_at)) api('POST', '/notifications/read').then(refresh).catch(() => {}) }, [q.data, refresh])
-  return <Page title={t('notifications')}><div className="rows"><Load q={q} empty={<p>{t('empty.notifications')}</p>}>{(d) => d.map((n: Row) => n.link ? <Link key={n.id} to={n.link}><Notifications items={[n]} /></Link> : <Notifications key={n.id} items={[n]} />)}</Load></div></Page>
-}
 function Shell() {
   const { t, boot, toast, refresh } = useApp()
   const loc = useLocation()
@@ -51,8 +33,9 @@ function Shell() {
   }, [refresh, toast, t, nav])
   const embed = sessionStorage.getItem('embed') && boot.mobiro.returnUrl
   const tabs = [['/', House, 'nav.home'], ['/gara', Store, 'nav.shops'], ['/bookings', CalendarCheck, 'nav.activity'], ['/me', UserRound, 'nav.me']] as const
+  const focus = /^\/(book|gara)\/./.test(loc.pathname)
   return (
-    <div className="app">
+    <div className={'app' + (focus ? ' focus' : '')}>
       {embed && <a className="return" href={boot.mobiro.returnUrl}>{t('back_to_mobiro')}</a>}
       <Routes>
         <Route path="/" element={<Home />} />
@@ -70,10 +53,9 @@ function Shell() {
         <Route path="/legal" element={<Legal />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-      <nav className="tabs" aria-label="Menu">{tabs.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={23} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav>
+      {!focus && <nav className="tabs" aria-label="Menu">{tabs.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={23} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav>}
     </div>
   )
 }
-export const BellLink = () => { const { unread, t } = useApp(); return <Link to="/notifications" className="icon bell" aria-label={t('notifications')}><Bell size={22} />{unread > 0 && <i>{unread > 9 ? '9+' : unread}</i>}</Link> }
 createRoot(document.getElementById('root')!).render(<StrictMode><AppProvider><BrowserRouter><Shell /></BrowserRouter></AppProvider></StrictMode>)
 if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch(() => {})

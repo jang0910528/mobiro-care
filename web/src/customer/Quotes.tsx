@@ -5,7 +5,7 @@ import { api, isoDay, newKey, useAction, useApi, useApp, type Row } from '../lib
 import { Btn, Files, Form, Load, Plate, Sheet, Stars, Status } from '../ui.tsx'
 import { SlotPick, VehiclePick } from './Book.tsx'
 import { useRegion } from './Home.tsx'
-import { Page } from './main.tsx'
+import { Page } from '../shell.tsx'
 
 export function QuoteNew() {
   const { t, L, boot } = useApp()

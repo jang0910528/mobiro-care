@@ -14,10 +14,14 @@ services:
     depends_on: { db: { condition: service_healthy } }
     environment:
       PUBLIC_ORIGIN: https://${DOMAIN:?}
+      CHECK_ORIGIN: https://${CHECK_DOMAIN:?}
       DATABASE_URL: postgres://care:${DB_PASSWORD:?}@db:5432/mobiro_care
       APP_SECRET: ${APP_SECRET:?}
       SMS_WEBHOOK_URL: ${SMS_WEBHOOK_URL:-}
       SMS_WEBHOOK_TOKEN: ${SMS_WEBHOOK_TOKEN:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
       MAP_TILE_URL: ${MAP_TILE_URL:-}
       MAP_ATTRIBUTION: ${MAP_ATTRIBUTION:-}
       MOBIRO_SSO_EXCHANGE_URL: ${MOBIRO_SSO_EXCHANGE_URL:-}
@@ -29,6 +33,6 @@ services:
     image: caddy:2
     restart: unless-stopped
     ports: ["80:80", "443:443"]
-    environment: { DOMAIN: "${DOMAIN:?}" }
+    environment: { DOMAIN: "${DOMAIN:?}", CHECK_DOMAIN: "${CHECK_DOMAIN:?}" }
     volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy:/data]
 volumes: { db: {}, uploads: {}, caddy: {} }

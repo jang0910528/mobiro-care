@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router'
 import { api, isoDay, newKey, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Form, Load, Plate, Sheet } from '../ui.tsx'
 import { ProductPrice } from './Home.tsx'
-import { Page } from './main.tsx'
+import { Page } from '../shell.tsx'
 
 /** 예약과 견적에 쓸 차량. 차량 관리는 기존 MOBIRO의 내 차고가 맡고, 여기서는 정비소에 전달할 정보만 받는다. */
 export function VehiclePick({ cars, value, onChange, reload }: { cars: Row[]; value?: string; onChange: (id?: string) => void; reload: () => void }) {
