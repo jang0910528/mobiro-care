@@ -330,7 +330,7 @@ describe('예약 신청과 수락', () => {
     await e.ok('POST', `/check/pro/bookings/${id}/decline`, { reason: 'Bận việc' })
     const b = (await c.get(`/check/bookings/${id}`)).json
     assert.equal(b.booking.status, 'cancelled')
-    assert.deepEqual(b.retry, { model: await model('Vios'), region: 5, date: tomorrow(3) })
+    assert.deepEqual(b.retry, { same: false, model: await model('Vios'), region: 5, date: tomorrow(3) })
     const second = await checkBooking(e, 'requested') // 같은 시간을 다시 예약할 수 있다
     await q(`UPDATE check_bookings SET accept_by=now()-interval '1 second' WHERE id=$1`, [second.id])
     err(await e.post(`/check/pro/bookings/${second.id}/accept`), 409, 'invalid_transition')
@@ -436,7 +436,10 @@ describe('선입금·취소·환불', () => {
     await q(`UPDATE check_bookings SET accept_by=now()-interval '1 minute' WHERE id=$1`, [silent.id])
     await runCheckJobs()
     assert.deepEqual([(await row(late.id)).status, (await row(told.id)).status, (await row(silent.id)).status], ['cancelled', 'accepted', 'cancelled'])
-    assert.ok((await silent.c.get(`/check/bookings/${silent.id}`)).json.retry)
+    // 입금하지 않아 끝났으면 같은 전문가에게, 전문가가 답하지 않았으면 다른 전문가를 찾게 한다
+    const again = async (x: { c: any; id: string }) => { const one = (await x.c.get(`/check/bookings/${x.id}`)).json.retry, list = (await x.c.get('/check/bookings')).json.find((r: any) => r.id === x.id).retry; assert.deepEqual(one, list); return one && one.same }
+    assert.deepEqual([await again(late), await again(silent), await again(told)], [true, false, null])
+    await q(`UPDATE check_experts SET status='suspended' WHERE id=$1`, [e.expertId]); assert.equal(await again(late), false)
   })
   it('입금 신고와 시간 초과가 겹쳐도 결과가 엇갈리지 않는다', async () => {
     await fresh()

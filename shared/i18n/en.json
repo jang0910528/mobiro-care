@@ -1538,5 +1538,6 @@
  "ck.paste_none": "No link has been copied.",
  "ck.go_place": "Choose place",
  "ck.go_time": "Choose time",
- "ck.go_confirm": "Review"
+ "ck.go_confirm": "Review",
+ "ck.again": "Book again"
 }

@@ -3132,5 +3132,6 @@
  "ck.paste_none": "복사한 링크가 없습니다.",
  "ck.go_place": "장소 선택하기",
  "ck.go_time": "시간 선택하기",
- "ck.go_confirm": "내용 확인하기"
+ "ck.go_confirm": "내용 확인하기",
+ "ck.again": "다시 예약하기"
 }

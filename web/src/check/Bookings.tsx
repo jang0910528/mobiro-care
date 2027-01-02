@@ -2,7 +2,7 @@ import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, ClipboardCh
 import QR from 'qrcode'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { api, ApiError, useAction, useApi, useApp, type Row } from '../lib.tsx'
+import { api, ApiError, isoDay, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { MakeLogo } from './Brand.tsx'
 import { Face } from './Experts.tsx'
@@ -54,17 +54,21 @@ export function BookingCard({ b }: { b: Row }) {
     <span className="small muted withicon"><CalendarDays size={16} aria-hidden />{date(b.slot_start, { time: true })}</span><Hint b={b} /></span><ChevronRight size={22} className="muted" aria-hidden /></Link>
 }
 const OVER = ['completed', 'cancelled', 'no_show']
-/** 카드 어디를 눌러도 상세로 가고, 할 일 단추만 따로 눌린다 */
+/** 끝난 예약을 다시 신청한다. 차, 지역, 주소, 검수 방식은 다시 묻지 않는다. 같은 전문가에게 다시 신청할 때는 날짜가 바뀌므로 판매자 동의만 새로 받는다 */
+function Again({ b, r, className }: { b: Row; r: Row; className: string }) {
+  const { t } = useApp()
+  const keep = () => { dropTrip(); saveTrip({ model: String(r.model), region: String(r.region), date: r.date, listing_url: b.listing_url ?? '', address: b.address, seller_agreed: !r.same, mode: b.mode, contract: b.contract, notes: b.notes ?? '' }) }
+  return <Link className={className} to={r.same ? `/book/${b.expert_id}` : `/experts?${tripQuery({ ...r, date: r.date < isoDay() ? '' : r.date })}`} onClick={keep}>{t(r.same || className !== 'btn' ? 'ck.again' : 'ck.find_other')}</Link>
+}
+/** 꼭 볼 것만 보인다: 로고, 차, 상태, 일시와 지역, 입금 상태, 금액. 예약번호와 전문가, 다음 단계는 상세에 있다. 카드 어디를 눌러도 상세로 가고 단추만 따로 눌린다 */
 function MineCard({ b }: { b: Row }) {
   const { t, L, date, money } = useApp()
-  const act = actionOf(b)
+  const act = actionOf(b), at = `/bookings/${b.id}`
   return <article className="mcard">
-    <div className="mhead"><State s={b.status} /><span className="mcode"><span>{t('f.code')} <b>{b.code}</b></span><ChevronRight size={18} aria-hidden /></span></div>
-    <div className="mcar"><span className="mpic"><MakeLogo make={b.vehicle.make} /></span><div><h3><Link to={`/bookings/${b.id}`}>{carName(b)}</Link></h3>
-      <p className="mrow"><CalendarDays size={17} aria-hidden />{date(b.slot_start, { time: true })}</p><p className="mrow"><MapPin size={17} aria-hidden />{L(b, 'region')}</p>{b.pay && <p className="mrow"><Wallet size={17} aria-hidden /><PayChip s={b.pay} /></p>}</div></div>
-    {!act && <Hint b={b} />}
-    <div className="mfoot"><Face e={{ photo: b.expert_photo }} /><span><small>{b.expert_name}</small><b>{money(b.total)}</b></span>{act && <Link className={`mact ${act[0]}`} to={`/bookings/${b.id}${act[1]}`}>{t(act[0] === 'report' ? 'sr.open' : `ck.act_${act[0]}`)}</Link>}</div>
-    {b.published_at && <div className="mlinks">{act?.[0] !== 'report' && <Link to={`/bookings/${b.id}/showroom`}>{t('sr.open')}</Link>}<Link to={`/bookings/${b.id}/report`}>{t('sr.report_s')}</Link>{b.status === 'completed' && !b.reviewed && <Link to={`/bookings/${b.id}#review`}>{t('cv.write')}</Link>}</div>}</article>
+    <div className="mcar"><span className="mpic"><MakeLogo make={b.vehicle.make} /></span><div><div className="mtop"><h3><Link to={at}>{carName(b)}</Link></h3><ChevronRight size={20} aria-hidden /></div>
+      <p className="mrow"><CalendarDays size={16} aria-hidden /><span><span>{date(b.slot_start, { time: true })}</span> · <span>{L(b, 'region')}</span></span></p><p className="mpay"><State s={b.status} />{b.pay && <PayChip s={b.pay} />}<b>{money(b.total)}</b></p></div></div>
+    {(act || b.published_at || b.retry) && <div className="mbtns">{act && <Link className={`mact ${act[0]}`} to={at + act[1]}>{t(act[0] === 'report' ? 'sr.open' : `ck.act_${act[0]}`)}</Link>}{b.retry && <Again b={b} r={b.retry} className="mact again" />}
+      {b.published_at && <>{act?.[0] !== 'report' && <Link className="mact more" to={at + '/showroom'}>{t('sr.open')}</Link>}<Link className="mact more" to={at + '/report'}>{t('sr.report_s')}</Link>{b.status === 'completed' && !b.reviewed && <Link className="mact more" to={at + '#review'}>{t('cv.write')}</Link>}</>}</div>}</article>
 }
 export function SignedOut({ of }: { of: 'mine' | 'reports' }) {
   const { t } = useApp()
@@ -143,8 +147,6 @@ function Steps({ events }: { events: Row[] }) {
     return <li key={i} className={over ? 'over' : ''}><b>{t(auto ? 'ck.auto_cancelled' : `csm.${e.to_status}`)}</b><time>{date(e.at, { time: true })}</time>{why && <span>{why}</span>}</li>
   })}</ol>
 }
-/** 전문가 사정으로 끝난 예약의 차와 판매자 정보. 다른 전문가를 찾을 때 다시 넣지 않게 한다 */
-const tripOf = (b: Row, r: Row) => ({ model: String(r.model), region: String(r.region), date: r.date, listing_url: b.listing_url ?? '', address: b.address, seller_agreed: true, mode: b.mode, contract: b.contract, notes: b.notes ?? '' })
 export function Booking() {
   const { id } = useParams()
   const { t, L, date, money, toast } = useApp()
@@ -156,7 +158,7 @@ export function Booking() {
   useEffect(() => { if (ready && location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView() }, [ready])
   return <Page title={t('ck.booking')}><Load q={q}>{({ booking: b, events, payment, money: m, pay, retry, dispute, review, consult_open, consults, last_account }) => <><div className="bmain">
     <section className="btop"><p className="mhead"><State s={b.status} /><span className="small muted">{t('f.code')} {b.code}</span></p><div className="rcar"><MakeLogo make={b.vehicle.make} /><h2>{carName(b)}</h2></div><p className="mrow when"><CalendarDays size={22} aria-hidden />{date(b.slot_start, { time: true, long: true })}</p></section>
-    {!payment && <div className={'next' + (['requested', 'confirmed'].includes(b.status) ? '' : ' calm')}><b>{t(b.dispute_step ? `ck.now_disputed_${b.dispute_step}` : `ck.now_${b.status}`)}</b>{b.status === 'requested' && <span><Left until={b.accept_by} /></span>}{b.started_at && b.status === 'inspecting' && <span>{t('ck.started', { at: date(b.started_at, { time: true }) })}</span>}{b.status === 'reporting' && <span>{t('ck.report_by', { at: date(b.report_due, { time: true }) })}</span>}{b.published_at && <><Link className="btn" to={`/bookings/${b.id}/showroom`}>{t('sr.open')}</Link><Link className="btn line" to={`/bookings/${b.id}/report`}>{t('cr.open')}</Link></>}{retry && <Link className="btn" to={`/experts?${tripQuery(retry)}`} onClick={() => { dropTrip(); saveTrip(tripOf(b, retry)) }}>{t('ck.find_other')}</Link>}</div>}
+    {!payment && <div className={'next' + (['requested', 'confirmed'].includes(b.status) ? '' : ' calm')}><b>{t(b.dispute_step ? `ck.now_disputed_${b.dispute_step}` : `ck.now_${b.status}`)}</b>{b.status === 'requested' && <span><Left until={b.accept_by} /></span>}{b.started_at && b.status === 'inspecting' && <span>{t('ck.started', { at: date(b.started_at, { time: true }) })}</span>}{b.status === 'reporting' && <span>{t('ck.report_by', { at: date(b.report_due, { time: true }) })}</span>}{b.published_at && <><Link className="btn" to={`/bookings/${b.id}/showroom`}>{t('sr.open')}</Link><Link className="btn line" to={`/bookings/${b.id}/report`}>{t('cr.open')}</Link></>}{retry && <Again b={b} r={retry} className="btn" />}</div>}
     <PayStatus b={b} s={pay} m={m} />
     {payment && <Pay b={b} p={payment} paid={m.paid - m.refunded} reload={q.reload} />}
     {b.refund_due > 0 && <div className="next"><b>{t('ck.refund_waiting', { v: money(b.refund_due) })}</b>{b.refund_account ? <span>{t('ck.refund_to', { v: b.refund_account })}</span> : <><span>{t('ck.refund_need_account')}</span><Form submit={t('save')} init={{ refund_account: last_account }} fields={[{ k: 'refund_account', label: t('ck.refund_account'), req: true, hint: t('ck.refund_account_hint') }]} onSubmit={async (x) => { await api('POST', `/check/bookings/${b.id}/refund-account`, x); toast(t('ok.saved')); q.reload() }} /></>}</div>}

@@ -18,7 +18,7 @@ const page = async (width: number, lang: string) => {
   // 데모 예약의 상태를 화면에서만 바꿔 모든 상태를 한 번에 본다
   await p.route('**/api/check/bookings', async (r: any) => {
     const d = await real(r), b = d[0]
-    const make = (status: string, x = {}) => ({ ...b, status, pay: ({ requested: 'later', accepted: 'before', cancelled: 'none', no_show: 'refund_due' } as any)[status] ?? 'done', code: `K-${status}`, dispute_step: null, transfer_reported_at: null, published_at: null, ...x })
+    const make = (status: string, x = {}) => ({ ...b, status, pay: ({ requested: 'later', accepted: 'before', cancelled: 'none', no_show: 'refund_due' } as any)[status] ?? 'done', code: `K-${status}`, dispute_step: null, transfer_reported_at: null, published_at: null, retry: ['cancelled', 'no_show'].includes(status) ? { same: status === 'cancelled', model: 1, region: 5, date: '2026-12-01' } : null, ...x })
     const now = new Date().toISOString()
     await r.fulfill({ json: [make('requested'), make('accepted'), make('accepted', { code: 'K-paid', pay: 'checking', transfer_reported_at: now, vehicle: { make: 'Mercedes-Benz', model: 'GLC 300 4MATIC AMG Line', year: null } }), make('confirmed', { vehicle: { make: 'Isuzu', model: 'D-Max', year: null } }), make('inspecting'), make('reporting'), make('disputed', { dispute_step: 'customer', published_at: now }), make('disputed', { code: 'K-wait', dispute_step: 'expert', published_at: now }), make('completed', { published_at: now }), make('cancelled'), make('no_show')] })
   })
@@ -34,13 +34,13 @@ const fits = async (p: any, name: string) => {
     const out: string[] = []
     if (document.documentElement.scrollWidth > innerWidth) out.push('가로 스크롤')
     for (const e of document.querySelectorAll<HTMLElement>('.mcard *, .fold *, .bfoot *, .xcard *, .expert *, .finder *, .job.card *')) if (!/^(SELECT|OPTION|OPTGROUP|INPUT)$/.test(e.tagName) && e.className !== 'sr' && !(e instanceof SVGElement) && e.clientWidth && e.scrollWidth > e.clientWidth + 1) out.push(`${e.className || e.tagName} 넘침: ${e.innerText?.slice(0, 40)}`)
-    for (const c of document.querySelectorAll('.mfoot')) { const [a, b] = [c.querySelector('b')!, c.querySelector('.mact')].map((x) => x?.getBoundingClientRect()); if (a && b && a.right > b.left && a.bottom > b.top) out.push('금액과 단추가 겹침') }
+    for (const c of document.querySelectorAll('.mcar')) { const h = c.getBoundingClientRect().height, limit = innerWidth < 350 ? 180 : 145; if (innerWidth < 600 && h > limit) out.push(`카드가 높음 ${Math.round(h)}: ${(c as HTMLElement).innerText.slice(0, 30)}`) }
     return out
   })
   for (const x of bad) problems.push(`${name}: ${x}`)
   await p.screenshot({ path: `${OUT}/${name}.png`, fullPage: true })
 }
-const ACT: Record<string, string> = { 'K-accepted': '결제하기', 'K-paid': '입금 안내 보기', 'K-disputed': '답변 확인하기', 'K-completed': 'AI 3D 쇼룸 보기' }
+const ACT: Record<string, string> = { 'K-accepted': '결제하기', 'K-paid': '입금 안내 보기', 'K-disputed': '답변 확인하기', 'K-completed': 'AI 3D 쇼룸 보기', 'K-cancelled': '다시 예약하기', 'K-no_show': '다시 예약하기' }, OVER = ['completed', 'cancelled', 'no_show']
 try {
   await Promise.all([[320, 'ko'], [320, 'vi'], [390, 'ko'], [390, 'vi'], [768, 'vi'], [1280, 'ko']].map(async ([w, lang]) => {
     const p = await page(w as number, lang as string), n = `${lang}-${w}`
@@ -67,7 +67,8 @@ try {
     const steps = await p.locator('.fold').innerText(); if (lang === 'ko') for (const x of ['예약 이력', '전문가 응답 대기', '예약 자동 취소', '전문가 응답 기한 초과']) need(steps.includes(x), `${n}: 예약 이력에 없음 ${x}`)
     if (lang === 'ko') need(steps.indexOf('예약 자동 취소') < steps.indexOf('전문가 응답 대기'), `${n}: 예약 이력이 최신순이 아님`)
     if (n !== 'ko-390') return
-    for (const c of await p.locator('.mcard').all()) { const code = await c.locator('.mcode b').innerText(), a = (await c.locator('.mact').allInnerTexts()).join(); need(lang !== 'ko' || (await c.locator('.mcode').innerText()).startsWith('예약번호'), `${code}: 예약번호라는 이름이 없음`); need(a === (ACT[code] ?? ''), `${code}: 단추가 다름 "${a}"`) }
+    await p.goto(CHECK + '/bookings'); await p.locator('.mcard').first().waitFor(); const cards = await p.evaluate(() => fetch('/api/check/bookings').then((r) => r.json())), shown = await p.locator('.mcard').all(), sorted = [...cards.filter((b: any) => !OVER.includes(b.status)), ...cards.filter((b: any) => OVER.includes(b.status))]
+    need(shown.length === cards.length, '카드 수가 다름'); for (const [i, c] of shown.entries()) { const code = sorted[i].code, a = (await c.locator('.mact:not(.more)').allInnerTexts()).join(); need(a === (ACT[code] ?? ''), `${code}: 단추가 다름 "${a}"`) }
     // 글자와 바탕의 대비
     const low = await p.evaluate(() => { const lum = (c: string) => { const [r, g, b] = c.match(/\d+/g)!.slice(0, 3).map((v) => { const x = +v / 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4 }); return .2126 * r! + .7152 * g! + .0722 * b! }; return [...document.querySelectorAll('.mcard .status, .mact')].map((e) => { const s = getComputedStyle(e), [a, b] = [lum(s.color), lum(s.backgroundColor)].sort((x, y) => y - x); return [e.className, +((a! + .05) / (b! + .05)).toFixed(2)] }).filter((x) => (x[1] as number) < 4.5) })
     need(!low.length, '글자가 잘 보이지 않음: ' + JSON.stringify(low))
@@ -77,9 +78,16 @@ try {
     if (!own) throw new Error('입금 대기인 데모 예약이 없음')
     await db.query('UPDATE check_bookings SET transfer_reported_at=NULL WHERE id=$1', [own.id]) // 데모는 이미 입금을 알린 예약이다
     const card = p.locator('.mcard', { has: p.locator(`a[href="/bookings/${own.id}"]`) })
-    await p.goto(CHECK + '/bookings'); await card.click({ position: { x: 60, y: 90 } }); await p.waitForURL(`**/bookings/${own.id}`)
+    await p.goto(CHECK + '/bookings'); await card.click({ position: { x: 40, y: 30 } }); await p.waitForURL(`**/bookings/${own.id}`)
     await p.goto(CHECK + '/bookings'); await card.locator('.mact.pay').click(); await p.locator('#pay').waitFor(); await p.waitForFunction(() => { const t = document.querySelector('#pay')!.getBoundingClientRect().top; return t >= 0 && t < innerHeight / 2 })
-    await p.goto(CHECK + '/bookings'); await p.locator('.mact.report').first().click(); await p.waitForURL('**/showroom'); await p.goto(CHECK + '/bookings'); await p.locator('.mlinks a', { hasText: '상세 검수 리포트' }).first().click(); await p.waitForURL('**/report')
+    // 고객이 취소한 예약은 같은 전문가에게 다시 신청한다. 차, 지역, 주소, 검수 방식은 다시 묻지 않고 지난 날짜와 판매자 동의는 비운다
+    const off = (await db.query(`SELECT b.id,b.expert_id,b.address,b.vehicle->>'model' AS model FROM check_bookings b JOIN users u ON u.id=b.user_id WHERE u.email='khach2@demo.care' AND b.status='cancelled' LIMIT 1`)).rows[0]
+    if (!off) throw new Error('취소된 데모 예약이 없음')
+    await db.query(`UPDATE check_bookings SET cancelled_by='customer', mode='proxy' WHERE id=$1`, [off.id])
+    await p.goto(CHECK + '/bookings'); await p.locator('.mcard', { has: p.locator(`a[href="/bookings/${off.id}"]`) }).locator('.mact.again').click(); await p.waitForURL(`**/book/${off.expert_id}`); await p.locator('.kept', { hasText: off.model }).waitFor()
+    need(await p.locator('.mdpick input[value=proxy]').isChecked(), '다시 예약할 때 검수 방식이 이어지지 않음'); await p.locator('.dock .btn').click(); await p.locator('input[name=address]').waitFor(); need(await p.locator('input[name=address]').inputValue() === off.address, '다시 예약할 때 주소를 다시 물음'); need(!await p.locator('input[name=seller_agreed]').isChecked(), '판매자 동의를 새로 받지 않음')
+    await p.goto(`${CHECK}/bookings/${off.id}`); await p.locator('.next .btn', { hasText: '다시 예약하기' }).waitFor(); need((await p.locator('main').innerText()).includes('예약번호'), '상세에 예약번호가 없음')
+    await p.goto(CHECK + '/bookings'); await p.locator('.mact.report').first().click(); await p.waitForURL('**/showroom'); await p.goto(CHECK + '/bookings'); await p.locator('.mact.more', { hasText: '상세 검수 리포트' }).first().click(); await p.waitForURL('**/report')
   }))
   // 열어 두기만 한 화면도 새 버전이 올라오면 1분 안에, 누르면 바로 다시 열린다
   for (const how of ['기다림', '누름', '단추를 누른 뒤']) {

@@ -26,6 +26,9 @@ const order = z.object({
 const lastAccount = async (userId: string): Promise<string> => (await one(`SELECT refund_account FROM check_bookings WHERE user_id=$1 AND refund_account<>'' ORDER BY created_at DESC LIMIT 1`, [userId]))?.refund_account ?? ''
 
 
+/** 끝난 예약을 다시 신청할 조건. 고객이 취소했거나 입금하지 않아 끝났으면 같은 전문가에게(same), 전문가 사정이면 같은 조건으로 다른 전문가를 찾게 한다 */
+const retryOf = (b: Record<string, any>) => !['cancelled', 'no_show'].includes(b.status) || b.published_at ? null
+  : { same: b.expert_live && b.status === 'cancelled' && (b.cancelled_by === 'customer' || b.cancelled_by === 'system' && !!b.accepted_at), model: b.vehicle.model_id, region: b.region_id, date: localDate(b.slot_start, CHECK_TZ) }
 export default async function (app: FastifyInstance) {
   app.post('/api/check/bookings', async (req) => {
     const u = need(req)
@@ -68,17 +71,15 @@ export default async function (app: FastifyInstance) {
   app.get('/api/check/bookings', async (req) => {
     const rows = await q(`${CHECK_ROW} WHERE b.user_id=$1 ORDER BY b.created_at DESC LIMIT 100`, [need(req).id])
     const sums = await q("SELECT booking_id, coalesce(sum(amount) FILTER (WHERE kind='payment'),0)::bigint AS paid, coalesce(sum(amount) FILTER (WHERE kind='refund'),0)::bigint AS refunded FROM check_ledger WHERE booking_id=ANY($1) GROUP BY booking_id", [rows.map((b) => b.id)])
-    return rows.map((b) => ({ ...viewFor(b, 'customer'), pay: payState(b as PayRow, (sums.find((s) => s.booking_id === b.id) ?? { paid: 0, refunded: 0 }) as { paid: number; refunded: number }) }))
+    return rows.map((b) => ({ ...viewFor(b, 'customer'), retry: retryOf(b), pay: payState(b as PayRow, (sums.find((s) => s.booking_id === b.id) ?? { paid: 0, refunded: 0 }) as { paid: number; refunded: number }) }))
   })
   app.get('/api/check/bookings/:id', async (req) => {
     const b = must(await one(`${CHECK_ROW} WHERE b.id=$1 AND b.user_id=$2`, [idOf(req), need(req).id]))
-    // 전문가 사정이나 시간 초과로 끝난 예약은 같은 조건으로 다시 찾게 한다
-    const retry = b.status === 'cancelled' && !b.published_at && b.cancelled_by !== 'customer' ? { model: b.vehicle.model_id, region: b.region_id, date: localDate(b.slot_start, CHECK_TZ) } : null
     const money = await moneyOf(pool, b.id)
     const bank = b.status === 'accepted' ? (await settings()).check_bank as { bin: string; bank: string; account: string; name: string } | null : null
     const due = b.total - (money.paid - money.refunded), memo = memoOf(b)
     const payment = bank && { bank: bank.bank, account: bank.account, name: bank.name, amount: due, memo, qr: vietQr({ bin: bank.bin, account: bank.account, amount: due, memo }), pay_by: b.pay_by }
-    return { booking: viewFor(b, 'customer'), events: await checkEvents(b.id), payment, money, pay: payState(b as PayRow, money), retry, last_account: await lastAccount(b.user_id), ...await afterOf(b.id), ...await consultsOf(b.id) }
+    return { booking: viewFor(b, 'customer'), events: await checkEvents(b.id), payment, money, pay: payState(b as PayRow, money), retry: retryOf(b), last_account: await lastAccount(b.user_id), ...await afterOf(b.id), ...await consultsOf(b.id) }
   })
 
   const mine = async (db: Db, userId: string, id: string) => {
