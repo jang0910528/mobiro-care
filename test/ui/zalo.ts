@@ -39,7 +39,7 @@ await Promise.all([
       await p.locator('.zcode input').fill(code === '000000' ? '111111' : '000000'); await p.locator('.zcode button[type=submit]').click(); await p.locator('.zcode .error').waitFor(); await shot(p, 'wrong-' + i)
       await p.locator('.zcode input').fill(code.slice(0, 3) + ' ' + code.slice(3)); await p.locator('.zcode button[type=submit]').click(); return p
     }
-    const p = await go(); await p.locator('.zdone').waitFor(); await p.locator('input[type=tel]').fill('0905 222 333'); const all = p.locator('.agree .all input'); await all.check(); await p.locator('form button[type=submit]').click()
+    const p = await go(); await p.locator('.zdone').waitFor(); await p.locator('input[type=tel]').fill('0905 222 333'); const all = p.locator('.agree .all input'); await all.check(); for (const x of await p.locator('.pledge input').all()) await x.check(); await p.locator('form button[type=submit]').click()
     await p.waitForFunction(async () => (await (await fetch('/api/me')).json()).user); await p.context().close()
     const n = await go(); await n.locator(end).first().waitFor(); need(await n.evaluate(async () => (await (await fetch('/api/me')).json()).user?.name) === 'Thợ Zalo', '다시 로그인되지 않음'); await n.context().close()
   })),
