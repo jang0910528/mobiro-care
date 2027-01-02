@@ -6,13 +6,13 @@ import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 import { fileUrl, useApi, useApp, type Row, isoDay } from '../lib.tsx'
 import { Page } from '../shell.tsx'
 import { Btn, Load, Stars } from '../ui.tsx'
-import { Brand, MakeLogo } from './Brand.tsx'
+import { Brand, logoOf, MakeLogo } from './Brand.tsx'
 import { Cost, RegionSelect, useCatalog } from './Home.tsx'
 import paintGauge from './parts/paint_gauge.webp'
 import scanner from './parts/scanner.webp'
 import treadGauge from './parts/tread_gauge.webp'
 import { readTrip, saveTrip, tripQuery, WHERE } from './trip.ts'
-import { carTitle } from '../../../shared/check.ts'
+import { ALL_BRANDS, carTitle } from '../../../shared/check.ts'
 
 export const Face = ({ e, big }: { e: Row; big?: boolean }) => e.photo ? <img className={'face' + (big ? ' big' : '')} src={fileUrl(e.photo)} alt="" loading="lazy" /> : <span className={'face' + (big ? ' big' : '')} aria-hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="7.6" r="4.4" /><path d="M3.4 21.4c0-5 3.6-7.7 8.6-7.7s8.6 2.7 8.6 7.7c0 .4-.3.6-.7.6H4.1c-.4 0-.7-.2-.7-.6Z" /></svg></span>
 /** 주로 보는 제조사. 많으면 앞의 몇 개와 나머지 수만 보이고 전체는 프로필에 있다 */
@@ -71,6 +71,12 @@ function Gear({ code }: { code: string }) {
   const I = GEAR_ICON[code] ?? Wrench
   return <li>{GEAR_IMAGE[code] ? <img src={GEAR_IMAGE[code]} width={300} height={240} alt="" /> : <span><I size={40} strokeWidth={1.5} aria-hidden /></span>}{t('eq.' + code)}</li>
 }
+/** 프로필의 제조사. 앞의 둘만 보이고 나머지는 펴서 본다. 로고가 없는 제조사도 같은 자리에 차 그림을 두어 줄이 맞는다 */
+function Makes({ list }: { list: string[] }) {
+  const { t } = useApp(), [open, setOpen] = useState(false), rest = list.length - 2
+  return <div className="srow smakes"><Car size={26} aria-hidden /><h3>{t('ck.brands')}</h3><ul id="makes">{(open ? list : list.slice(0, 2)).map((b) => <li key={b}>{!logoOf(b) && b !== ALL_BRANDS && <Car className="maker" size={22} strokeWidth={1.7} aria-hidden />}<Brand name={b} /></li>)}</ul>
+    {rest > 0 && <button type="button" className="mkmore" aria-expanded={open} aria-controls="makes" onClick={() => setOpen(!open)}>{open ? t('ck.fold') : t('ck.brands_open', { n: rest })}<ChevronDown size={20} aria-hidden /></button>}</div>
+}
 export function Review({ r }: { r: Row }) {
   const { t, date } = useApp()
   return <article className="creview"><div className="rline"><span className="five" role="img" aria-label={`${r.rating}/5`}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={24} className={n <= r.rating ? 'on' : ''} aria-hidden />)}</span><time className="muted">{date(r.created_at)}</time></div>
@@ -93,7 +99,7 @@ export function Expert() {
         <p className={'motto pre' + (lang === 'vi' ? ' said' : '')}>{e.intro}</p>{e.notice && <p className="note pre">{e.notice}</p>}</div>
       <section className="skill"><h2>{t('ck.skill')}</h2>
         <div className="srow"><GraduationCap size={26} aria-hidden /><h3>{t('ck.certs')}</h3><p className="pre">{[e.certificates, e.career].filter(Boolean).join(' · ')}</p></div>
-        {e.brands.length > 0 && <div className="srow"><Car size={26} aria-hidden /><h3>{t('ck.brands')}</h3><ul>{e.brands.map((b: string) => <li key={b}><Brand name={b} /></li>)}</ul></div>}
+        {e.brands.length > 0 && <Makes list={e.brands} />}
         {e.equipment.length > 0 && <div className="srow gear"><Layers size={26} aria-hidden /><h3>{t('ck.equipment')}</h3><ul>{e.equipment.map((x: string) => <Gear key={x} code={x} />)}</ul></div>}
         {cannot && <p className="cannot"><Info size={20} aria-hidden /> {t('ck.unsupported', { v: lang === 'vi' ? cannot[0].toLowerCase() + cannot.slice(1) : cannot })}</p>}
         <p className="small muted">{t('ck.reviewed_note')}</p></section>

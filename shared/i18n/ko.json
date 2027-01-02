@@ -3123,5 +3123,6 @@
  "bk.code": "예약번호",
  "bk.people": "고객과 전문가",
  "bk.info": "예약 정보",
- "bk.money": "금액"
+ "bk.money": "금액",
+ "ck.brands_open": "제조사 {n}개 더 보기"
 }

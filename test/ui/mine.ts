@@ -25,6 +25,7 @@ const page = async (width: number, lang: string) => {
   await p.route(/api\/check\/experts(\?|$)/, async (r: any) => {
     const d = await real(r); d.experts[0].brands = ['Mercedes-Benz', 'Mitsubishi', 'Volkswagen', 'Land Rover', 'Toyota', 'Honda', 'Ford', 'Kia', 'BMW']; await r.fulfill({ json: d })
   })
+  await p.route(/api\/check\/experts\/[0-9a-f-]+$/, async (r: any) => { const d = await real(r); d.expert.brands = ['Chevrolet', 'Toyota', 'Ford', 'Nissan', 'Isuzu', 'Mercedes-Benz', 'Volkswagen', 'Hyundai', 'Mitsubishi', 'Kia', 'BMW', 'VinFast']; await r.fulfill({ json: d }) })
   return p
 }
 const fits = async (p: any, name: string) => {
@@ -49,6 +50,10 @@ try {
     if ((w as number) < 500) { need(box.region[0]! > box.make[0]! * 2 && box.region[0] === box.date[0], `${n}: 소재지와 희망일이 전체 폭이 아님 ${JSON.stringify(box)}`); need(box.two, `${n}: 전문가 카드가 두 장과 다음 장의 앞부분으로 보이지 않음`) }
     await p.goto(CHECK + '/experts?all=1'); await p.locator('.expert').first().waitFor(); await fits(p, `n-experts-${n}`)
     const first = p.locator('.expert').first(); need(await first.locator('.brands i').count() === 5 && await first.locator('.rest').innerText() === '+5', `${n}: 제조사가 넷과 +5로 보이지 않음`)
+    // 프로필: 제조사는 둘만 보이고, 펴면 나머지가 같은 크기로 줄을 맞춘다
+    await first.click(); const mk = p.locator('.smakes'); await mk.waitFor(); need(await mk.locator('li').count() === 2, `${n}: 접힌 제조사가 둘이 아님`); await fits(p, `n-makes-${n}`); await mk.locator('.mkmore').click()
+    const at = await mk.locator('li').evaluateAll((x: Element[]) => x.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width), e.scrollWidth > e.clientWidth + 1] })), cols = (w as number) < 700 ? 2 : 4; need(at.length === 12 && new Set(at.map((x: any) => x[0])).size === cols && new Set(at.map((x: any) => x[1])).size === 1 && !at.some((x: any) => x[2]), `${n}: 펼친 제조사가 줄이 맞지 않음 ${JSON.stringify(at)}`)
+    await fits(p, `n-makes-open-${n}`); await mk.locator('.mkmore').click(); need(await mk.locator('li').count() === 2, `${n}: 다시 접히지 않음`)
     await p.goto(CHECK + '/bookings'); await p.locator('.mcard').first().waitFor(); need(await p.locator('.mcard .paychip').count() === await p.locator('.mcard').count(), `${n}: 입금 상태가 없는 예약 카드가 있음`); await fits(p, `n-mine-${n}`); need(await p.locator('.mpic .rlogo').count() === await p.locator('.mcard').count(), `${n}: 로고가 아닌 차 그림이 있음`)
     // 예약 이력: 접힌 채로 열리고, 펼치면 단계가 세로로 이어진다
     const past = (await db.query(`SELECT b.id FROM check_bookings b JOIN users u ON u.id=b.user_id WHERE u.email='khach2@demo.care' AND b.status='cancelled'`)).rows[0]
