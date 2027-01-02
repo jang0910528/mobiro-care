@@ -3110,5 +3110,18 @@
  "cx.how_rejected": "Từ chối đơn của {name}.",
  "cx.how_suspended": "{name} sẽ không hiện với khách và không nhận lịch mới. Các lịch đã đặt vẫn giữ nguyên, hãy kiểm tra riêng.",
  "mb.detail": "Chi tiết thành viên",
- "cx.n_done": "{n} lượt"
+ "cx.n_done": "{n} lượt",
+ "bk.n_all": "Tất cả",
+ "bk.n_new": "Mới",
+ "bk.n_work": "Đang làm",
+ "bk.n_done": "Xong",
+ "bk.n_off": "Hủy",
+ "bk.search": "Mã, tên, số điện thoại",
+ "bk.stopped": "Chuyên gia đang tạm ngưng",
+ "bk.work": "Xử lý",
+ "bk.other": "Xử lý khác",
+ "bk.code": "Mã đặt lịch",
+ "bk.people": "Khách hàng và chuyên gia",
+ "bk.info": "Thông tin lịch hẹn",
+ "bk.money": "Số tiền"
 }

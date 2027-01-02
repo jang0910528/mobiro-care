@@ -1,17 +1,17 @@
 // 전문가 관리: 상태마다 몇 명인지, 사람마다 카드 하나, 누르면 같은 주소에 id가 붙은 상세 화면. 알림의 주소(?id=)로도 바로 열린다
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { ArrowLeft, ChevronRight, Phone, Search, SlidersHorizontal, UserRound } from 'lucide-react'
+import { ChevronRight, Phone, UserRound } from 'lucide-react'
 import { api, fileUrl, useApi, useApp, type Row } from '../lib.tsx'
 import { Files, Form, Load, Sheet, Status } from '../ui.tsx'
 import { useSeen } from '../inbox.tsx'
 import { WorkHours } from '../check/WorkHours.tsx'
 import { ALL_BRANDS } from '../../../shared/check.ts'
 import { BANKS } from '../../../shared/banks.ts'
-import { Choose, ChooseRegion, usePut } from './filters.tsx'
+import { Choose, ChooseRegion } from './filters.tsx'
 import { MemberInfo } from './members.tsx'
+import { Box, Counts, Find, Rows, Top } from './parts.tsx'
 import { H } from './ui.tsx'
-import './experts.css'
 
 const WAITING = 'applied,reviewing', TABS = [['all', ''], ['waiting', WAITING], ['approved', 'approved'], ['unfinished', 'unfinished']] as const
 const FILTERS = ['status', 'region', 'ev'], REASON = ['needs_info', 'rejected', 'suspended']
@@ -29,12 +29,9 @@ export function Experts() {
   return <List q={q} counts={n.data} list={list} leave={() => { at.current = scrollY }} />
 }
 function List({ q, counts, list, leave }: { q: { data?: Row[]; error?: any; reload: () => void }; counts?: Row; list: URLSearchParams; leave: () => void }) {
-  const { t } = useApp(), [sp, put] = usePut(), now = sp.get('status') ?? '', term = sp.get('q') ?? '', [text, setText] = useState(term), [more, setMore] = useState(false), n = FILTERS.filter((k) => sp.get(k)).length
-  useEffect(() => { const x = text.trim(); if (x === term) return; const id = setTimeout(() => put({ q: x }), 350); return () => clearTimeout(id) }, [text, term])
-  return <><H title={t('cx.title')} />
-    <div className="xcount" role="group" aria-label={t('f.status')}>{TABS.map(([k, v]) => <button key={k} type="button" className={k} aria-pressed={now === v} onClick={() => put({ status: v })}><span>{t(`cx.n_${k}`)}</span><b>{counts?.[k] ?? '-'}</b></button>)}</div>
-    <div className="xfind" role="search"><label><Search size={20} aria-hidden /><input type="search" placeholder={t('cx.search')} aria-label={t('cx.search')} value={text} onChange={(e) => setText(e.target.value)} /></label><button type="button" className="btn" aria-expanded={more} onClick={() => setMore(!more)}><SlidersHorizontal size={19} aria-hidden />{t('cx.filter')}{n > 0 && <i>{n}</i>}</button></div>
-    {more && <div className="afbox xfilter"><Choose k="status" name={t('f.status')} list={[[WAITING, t('cx.n_waiting')], ...['applied', 'reviewing', 'approved', 'needs_info', 'rejected', 'suspended'].map((x) => [x, t('ss.' + x)] as const), ['unfinished', t('cx.n_unfinished')]]} /><ChooseRegion /><Choose k="ev" name={t('ck.ev_cars')} list={[['1', t('af.ev_yes')], ['0', t('af.ev_no')]]} />{n > 0 && <button type="button" className="link" onClick={() => put(Object.fromEntries(FILTERS.map((k) => [k, ''])))}>{t('af.reset')}</button>}</div>}
+  const { t } = useApp(), [sp] = useSearchParams(), term = sp.get('q'), n = FILTERS.filter((k) => sp.get(k)).length
+  return <><H title={t('cx.title')} /><Counts tabs={TABS} ns="cx" counts={counts} />
+    <Find hint={t('cx.search')} keys={FILTERS} n={n}><Choose k="status" name={t('f.status')} list={[[WAITING, t('cx.n_waiting')], ...['applied', 'reviewing', 'approved', 'needs_info', 'rejected', 'suspended'].map((x) => [x, t('ss.' + x)] as const), ['unfinished', t('cx.n_unfinished')]]} /><ChooseRegion /><Choose k="ev" name={t('ck.ev_cars')} list={[['1', t('af.ev_yes')], ['0', t('af.ev_no')]]} /></Find>
     <Load q={q} empty={<p>{t(n || term ? 'af.none' : 'empty.data')}</p>}>{(d: Row[]) => <div className="xlist">{d.map((e) => <Card key={e.id} e={e} list={list} leave={leave} />)}</div>}</Load></>
 }
 function Card({ e, list, leave }: { e: Row; list: URLSearchParams; leave: () => void }) {
@@ -49,9 +46,6 @@ function Card({ e, list, leave }: { e: Row; list: URLSearchParams; leave: () => 
 /** 신청과 검토 중은 모두 심사를 기다리는 것이라 목록에서는 한 이름으로 부른다 */
 const Badge = ({ s }: { s: string }) => { const { t } = useApp(); return s === 'unfinished' || WAITING.includes(s) ? <span className={'status ' + (s === 'unfinished' ? 'off' : 'warn')}>{t(s === 'unfinished' ? 'cx.n_unfinished' : 'cx.n_waiting')}</span> : <Status s={s} ns="ss" /> }
 
-const Top = ({ title, back }: { title: string; back: () => void }) => { const { t } = useApp(); return <><button type="button" className="xback" onClick={back}><ArrowLeft size={20} aria-hidden />{t('cx.back')}</button><H title={title} /></> }
-const Box = ({ title, children }: { title: string; children: ReactNode }) => <div className="xbox"><h2>{title}</h2>{children}</div>
-const Rows = ({ rows }: { rows: [string, ReactNode][] }) => { const { t } = useApp(); return <dl className="xrows">{rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{t(k)}</dt><dd>{v}</dd></div>)}</dl> }
 const tags = (list: string[]) => list.length > 0 && <span className="xtags">{list.map((x) => <i key={x}>{x}</i>)}</span>
 
 function Unfinished({ id, back }: { id: string; back: () => void }) {

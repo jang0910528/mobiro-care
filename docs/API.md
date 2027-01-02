@@ -399,6 +399,7 @@
 | `POST /api/admin/check/models` | 운영 관리자 | 차종 추가 |  |
 | `PUT /api/admin/check/models/:id` | 운영 관리자 | 차종 수정 |  |
 | `GET /api/admin/check/bookings` | 운영 관리자 | 예약 목록. todo로 처리할 일만 조회 |  |
+| `GET /api/admin/check/bookings/counts` | 운영 관리자 | 예약 화면의 상태별 건수 |  |
 | `GET /api/admin/check/bookings/:id` | 운영 관리자 | 예약 상세와 장부. 열람 기록이 남음 | `{ amount: money.min(1), bank_ref: text(80, 3), note: text(300).default('') }` |
 | `POST /api/admin/check/bookings/:id/payment` | 운영 관리자 | 확인한 입금 등록. 전액이면 확정 |  |
 | `POST /api/admin/check/bookings/:id/refund` | 운영 관리자 + 비밀번호 재확인 | 송금한 환불 등록 |  |

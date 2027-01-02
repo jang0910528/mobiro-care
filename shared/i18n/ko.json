@@ -3110,5 +3110,18 @@
  "cx.how_rejected": "{name} 님의 신청을 받아들이지 않습니다.",
  "cx.how_suspended": "{name} 님이 고객 화면에서 빠지고 새 예약을 받지 못합니다. 이미 잡힌 예약은 그대로이니 따로 확인해 주세요.",
  "mb.detail": "회원 상세",
- "cx.n_done": "{n}건"
+ "cx.n_done": "{n}건",
+ "bk.n_all": "전체",
+ "bk.n_new": "접수",
+ "bk.n_work": "진행",
+ "bk.n_done": "완료",
+ "bk.n_off": "취소",
+ "bk.search": "예약번호, 이름, 연락처",
+ "bk.stopped": "운영 중지된 전문가",
+ "bk.work": "처리하기",
+ "bk.other": "다른 처리",
+ "bk.code": "예약번호",
+ "bk.people": "고객과 전문가",
+ "bk.info": "예약 정보",
+ "bk.money": "금액"
 }

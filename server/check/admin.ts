@@ -138,11 +138,15 @@ export default async function (app: FastifyInstance) {
   app.get('/api/admin/check/bookings', async (req) => {
     need(req, ...A)
     const f = filters.extend({ todo: z.enum(Object.keys(TODO) as [keyof typeof TODO]).optional(), ...span, by: z.enum(['created', 'slot']).default('created'), pay: z.enum(PAY_STATES).optional(), region, expert: uuid.optional(), real: z.string().optional() }).parse(req.query)
-    return q(`SELECT b.id,b.code,b.status,b.slot_start,b.total,b.refund_due,b.transfer_reported_at,b.vehicle,b.is_test,${PAY_STATE} AS pay,cu.name AS customer,eu.name AS expert,e.status AS expert_status,g.name_vi AS region
+    return q(`SELECT b.id,b.code,b.status,b.slot_start,b.total,b.refund_due,b.transfer_reported_at,b.vehicle,(SELECT (i.vehicle->>'year')::int FROM check_inspections i WHERE i.booking_id=b.id AND i.published_at IS NOT NULL) AS seen_year,b.is_test,${PAY_STATE} AS pay,cu.name AS customer,eu.name AS expert,e.status AS expert_status,g.name_ko AS region_ko,g.name_vi AS region_vi
       FROM check_bookings b JOIN users cu ON cu.id=b.user_id JOIN check_experts e ON e.id=b.expert_id JOIN users eu ON eu.id=e.user_id JOIN regions g ON g.id=b.region_id
-      WHERE ($1::text IS NULL OR replace(b.code,'-','') ILIKE replace($1,'-','') OR cu.name ILIKE $1 OR eu.name ILIKE $1 OR cu.phone ILIKE $1 OR cu.contact_phone ILIKE $1) AND ($2='' OR b.status=ANY(string_to_array($2,','))) AND (${f.todo ? TODO[f.todo] : 'true'})
+      WHERE ($1::text IS NULL OR replace(b.code,'-','') ILIKE replace($1,'-','') OR cu.name ILIKE $1 OR eu.name ILIKE $1 OR cu.phone ILIKE $1 OR cu.contact_phone ILIKE $1 OR eu.phone ILIKE $1 OR eu.contact_phone ILIKE $1) AND ($2='' OR b.status=ANY(string_to_array($2,','))) AND (${f.todo ? TODO[f.todo] : 'true'})
         AND ${inSpan(f.by === 'slot' ? 'b.slot_start' : 'b.created_at', 3, 4)} AND ($5::text IS NULL OR ${PAY_STATE}=$5) AND ($6::int IS NULL OR b.region_id=$6) AND ($7::uuid IS NULL OR b.expert_id=$7) AND (NOT $8::bool OR NOT b.is_test)
       ORDER BY b.created_at DESC LIMIT 300`, [like(f.q), f.status, f.from, f.to, f.pay ?? null, f.region ?? null, f.expert ?? null, f.real === '1'])
+  })
+  app.get('/api/admin/check/bookings/counts', async (req) => {
+    need(req, ...A)
+    return one(`SELECT count(*)::int AS "all",count(*) FILTER (WHERE status IN ('requested','accepted'))::int AS "new",count(*) FILTER (WHERE status IN ('confirmed','inspecting','reporting','disputed'))::int AS work,count(*) FILTER (WHERE status='completed')::int AS done,count(*) FILTER (WHERE status IN ('cancelled','no_show'))::int AS off FROM check_bookings`)
   })
   app.get('/api/admin/check/bookings/:id', async (req) => {
     const u = need(req, ...A)

@@ -167,7 +167,7 @@ try {
     await c.goto(CHECK + '/bookings'); await c.locator('.mact.answer', { hasText: '답변 확인하기' }).click(); need(new URL(c.url()).pathname === new URL(link).pathname, '답변 확인하기가 다른 곳으로 감'); await c.getByRole('button', { name: '해결됐어요' }).waitFor(); await check(c, 'r7-answer', true)
     await c.getByRole('button', { name: '아직 해결 안 됐어요' }).click(); await c.locator('dialog textarea').fill('타이어 사진이 없습니다'); await check(c, 'r8-unsolved'); await c.locator('dialog button[type=submit]').click(); await toast(c); await c.getByText('모비로가 내용을 확인하고').waitFor()
     const a = await open(1280, 860, 'ko', 'block'); await a.goto(CARE + '/admin/'); await login(a, 'admin@demo.care'); await a.goto(CARE + '/admin/check'); await a.locator('.todo').first().waitFor(); await check(a, 'm1-todo')
-    await a.locator('.todo a', { hasText: '문제 제기' }).click(); await a.locator('tr', { hasText: 'K-DEMO6' }).getByRole('button', { name: '상세' }).click(); await a.getByText('타이어가 리포트와').waitFor(); await a.getByText('타이어 사진이 없습니다').waitFor(); await check(a, 'm2-dispute', true)
+    await a.locator('.todo a', { hasText: '문제 제기' }).click(); await a.locator('.xbcard', { hasText: 'K-DEMO6' }).click(); await a.getByText('타이어가 리포트와').waitFor(); await a.getByText('타이어 사진이 없습니다').waitFor(); await check(a, 'm2-dispute', true)
     await a.getByLabel(/결정/).first().selectOption('revise'); await a.getByLabel(/설명/).fill('타이어 항목을 고쳐 주세요'); await a.getByRole('button', { name: '결정 저장' }).click(); await toast(a)
     await a.goto(CARE + '/admin/check/reviews'); await a.getByText('꼼꼼하게 봐').waitFor(); await check(a, 'm3-reviews')
     await a.goto(CARE + '/admin/check/checklist'); await a.getByText('정비사 검토 전').first().waitFor(); await check(a, 'm4-checklist')

@@ -234,13 +234,12 @@ try {
   await step('관리자: 입금 확인, 전문가 취소, 환불', async () => {
     const CARE = CHECK.replace('check.', '')
     const a = await open(1280, 860); await a.goto(CARE + '/admin/'); await mailLogin(a, 'admin@demo.care')
-    const code = /\d{8}-\d{3,}/.exec(await c.locator('main').innerText())![0], mine = () => a.locator('tr', { hasText: code }).getByRole('button', { name: '상세', includeHidden: true })
-    const dialog = a.locator('dialog, [role=dialog]').last()
+    const code = /\d{8}-\d{3,}/.exec(await c.locator('main').innerText())![0], mine = () => a.locator('.xbcard', { hasText: code })
     // 관리자도 열어 둔 창이 새 버전으로 저절로 한 번 바뀐다
     const updates = async (p: any) => { let n = 0; const count = (r: any) => { if (r.isNavigationRequest()) n++ }; await p.route('**/admin', (r: any) => r.request().isNavigationRequest() ? r.continue() : r.fulfill({ contentType: 'text/html', body: '<script src="/assets/new.js"></script>' })); await p.waitForTimeout(10_200); p.on('request', count); await p.evaluate(() => dispatchEvent(new Event('focus'))); await p.waitForTimeout(1500); p.off('request', count); await p.unroute('**/admin'); need(n === 1, `관리자가 새 버전으로 ${n}번 다시 열림`); await p.locator('.todo').first().waitFor() }
     await a.goto(CARE + '/admin/check'); await a.locator('.todo').first().waitFor(); await a.locator('.ksum a').nth(3).waitFor(); await check(a, 'a1-todo'); await updates(a); await a.locator('.todo a', { hasText: '입금 확인' }).click()
     await mine().click(); await a.locator('.ledger').first().waitFor(); await check(a, 'a2-booking', true)
-    if (!(await dialog.innerText()).includes('1.090.000')) problems.push('받을 금액이 보이지 않음')
+    if (!(await a.locator('.xbhero').innerText()).includes('1.090.000')) problems.push('받을 금액이 보이지 않음')
     need(/^\S.* \d{6,}/.test(await a.getByLabel(/입금 받은 계좌/).inputValue()), '회사 계좌가 채워지지 않음'); await a.getByLabel(/거래번호/).fill('FT-UI-1'); await a.getByRole('button', { name: '입금 확인', exact: true }).click(); await a.locator('.toast:not(.bad)').waitFor()
     await c.goto(CHECK + bookingPath); await c.getByText('예약 확정').first().waitFor(); await c.locator('.paystat .pc-done', { hasText: '입금 확인 완료' }).waitFor(); need(/확인된 입금액\s+1\.090\.000/.test(await c.locator('.paystat').innerText()), '확인된 입금액이 보이지 않음'); await check(c, 'k10-confirmed', true)
     const e = await open(360); await e.goto(CHECK + '/expert'); await mailLogin(e, 'chuyengia1@demo.care'); await e.goto(CHECK + '/expert' + bookingPath)
@@ -251,7 +250,7 @@ try {
     await a.getByText('VCB 0123456 KHACH DEMO').waitFor(); if (await a.getByLabel(/환불한 금액/).inputValue() !== '1.090.000') problems.push('남은 환불액이 채워지지 않음')
     await a.getByLabel(/거래번호/).fill('FT-UI-2'); await a.getByRole('button', { name: '환불 등록' }).click()
     await a.locator('input[type=password]').fill(PW); await a.locator('input[type=password]').locator('xpath=ancestor::form').locator('button[type=submit]').click(); await a.locator('.toast:not(.bad)').waitFor()
-    await a.locator('tr', { hasText: code }).locator('td').nth(7).filter({ hasText: /^-$/ }).waitFor() // 남은 환불액이 없어진다
+    await a.locator('.xbhero', { hasText: '환불 완료' }).waitFor(); await a.locator('.xback').click(); await mine().filter({ hasText: '환불 완료' }).waitFor() // 남은 환불액이 없어진다
     await c.reload(); await c.getByText('환불 완료').first().waitFor(); await check(c, 'k11-refunded', true)
     // 전문가가 취소한 예약은 차와 장소를 다시 적지 않고 다른 전문가에게 신청한다
     await c.getByRole('link', { name: '다른 전문가 찾기' }).click(); await c.locator('.expert').first().click(); await c.locator('.dock .btn').click(); await c.locator('.kept', { hasText: 'Vios' }).waitFor()

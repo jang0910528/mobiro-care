@@ -93,7 +93,7 @@ try {
   })
   await step('관리자: 고객의 공유 링크를 닫으면 바로 열리지 않는다', async () => {
     const token = await c.evaluate(async (id: string) => { const h = { 'content-type': 'application/json', 'x-requested-with': 'mobiro' }; return (await (await fetch(`/api/check/bookings/${id}/shares`, { method: 'POST', headers: h, body: JSON.stringify({ days: 1, photos: [] }) })).json()).token }, id); need(token, '링크를 만들지 못함')
-    await admin('/bookings?q=K-DEMO7'); await a.locator('.grid tbody .link').first().click(); await sheet.getByRole('button', { name: '링크 닫기' }).click(); const top = a.locator('dialog').last(); await field(top, /사유|이유/).fill('시험으로 닫음'); await check(a, 'x12-close'); await top.getByRole('button', { name: '링크 닫기' }).click(); await a.getByText('관리자가 닫음').first().waitFor(); await check(a, 'x12-shares')
+    await admin('/bookings?q=K-DEMO7'); await a.locator('.xbcard').first().click(); await a.getByRole('button', { name: '링크 닫기' }).click(); const top = a.locator('dialog').last(); await field(top, /사유|이유/).fill('시험으로 닫음'); await check(a, 'x12-close'); await top.getByRole('button', { name: '링크 닫기' }).click(); await a.getByText('관리자가 닫음').first().waitFor(); await check(a, 'x12-shares')
     const g = await open(390); await g.goto(`${CHECK}/s/${token}`); await has(g, /닫힌 링크입니다/, '관리자가 닫은 링크'); await g.context().close()
   })
   await step('관리자: 통계와 번역, AI 사용을 본다', async () => {
@@ -106,7 +106,7 @@ try {
     // 전문가 실적: 기간을 바꾸면 숫자가 바뀌고, 상세에 예약별 근거가 있다
     await admin('/performance?test=1'); const line = a.locator('.kperf tbody tr', { hasText: 'Chuyên gia Demo 3' }); await line.waitFor(); need(!/^0/.test(await line.locator('td').nth(2).innerText()), '완료 건수가 없음'); await a.getByLabel('정렬').selectOption('unpaid'); await check(a, 'x12-perf'); await line.click({ position: { x: 20, y: 12 } }); await sheet.locator('.kbasis li').first().waitFor(); need(await sheet.locator('.kfacts > div').count() === 10, '실적 항목이 열 개가 아님'); await check(a, 'x12-perf-one'); await shut()
     await a.getByLabel('시작일').fill('2020-01-01'); await a.getByLabel('종료일').fill('2020-01-31'); await a.waitForFunction(() => [...document.querySelectorAll('.kperf tbody tr td:nth-child(3)')].every((x) => x.textContent === '0')).catch(() => problems.push('기간을 바꿔도 실적이 그대로임'))
-    await admin('/bookings?q=K-DEMO7'); await a.locator('.grid tbody .link').first().click(); await sheet.getByRole('button', { name: '리포트 보기' }).click(); await a.locator('dialog .next.calm', { hasText: '자동 번역' }).waitFor(); await check(a, 'x13-translation')
+    await admin('/bookings?q=K-DEMO7'); await a.locator('.xbcard').first().click(); await a.getByRole('button', { name: '리포트 보기' }).click(); await a.locator('dialog .next.calm', { hasText: '자동 번역' }).waitFor(); await check(a, 'x13-translation')
     await admin('/settings'); await a.locator('#ai p').first().waitFor(); await has(a, /이번 달 500회 중/, 'AI 사용량'); await check(a, 'x14-settings')
   })
   await step('화면 크기와 두 언어', async () => {

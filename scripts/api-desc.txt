@@ -142,6 +142,7 @@ PUT /api/admin/check/promo|할인 켜기·끄기와 마지막 날(until, null이
 POST /api/admin/check/models|차종 추가
 PUT /api/admin/check/models/:id|차종 수정
 GET /api/admin/check/bookings|예약 목록. todo로 처리할 일만 조회
+GET /api/admin/check/bookings/counts|예약 화면의 상태별 건수
 GET /api/admin/check/bookings/:id|예약 상세와 장부. 열람 기록이 남음
 POST /api/admin/check/bookings/:id/payment|확인한 입금 등록. 전액이면 확정
 POST /api/admin/check/bookings/:id/refund|송금한 환불 등록

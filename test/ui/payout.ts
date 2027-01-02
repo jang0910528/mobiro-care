@@ -50,7 +50,7 @@ try {
     await login(a, CARE + '/admin', 'admin@demo.care'); await admin('')
     await check(a, 'p3-todo'); await a.locator('.todos summary').click(); await a.locator('.todo a', { hasText: '계좌 확인' }).click()
     await a.locator('.asubs').waitFor(); await row('Chuyên gia Demo 3').waitFor(); await check(a, 'p4-due'); if (await row('Chuyên gia Demo 1').count()) problems.push('보낼 돈이 없는 전문가가 지급 목록에 나옴')
-    await admin('/experts'); await row('Chuyên gia Demo 1').getByRole('button').click(); await sheet.getByRole('link', { name: '계좌 보기' }).click(); await sheet.getByRole('button', { name: '계좌 확인' }).click()
+    await admin('/experts'); await a.locator('.xpcard', { hasText: 'Chuyên gia Demo 1' }).click(); await a.getByRole('link', { name: '계좌 보기' }).click(); await sheet.getByRole('button', { name: '계좌 확인' }).click()
     await a.locator('input[type=password]').fill(PW); await a.getByRole('button', { name: /^확인$/ }).click()
     await has(sheet, '확인됨', '계좌 확인 결과')
     await e.reload(); await has(e, /인증된 계좌입니다/, '확인된 계좌'); if (await e.getByText('첫 정산 전에 모비로가 확인').count()) problems.push('확인 뒤에도 전문가 화면이 대기 중')
@@ -86,10 +86,10 @@ try {
     await e.goto(CHECK + '/expert/notifications'); await has(e, /정산이 등록되었습니다. 보낸 금액 327\.500/, '지급 알림')
   })
   await step('관리자: 문제 제기를 결정할 때 전문가 지급액을 함께 본다', async () => {
-    await admin('/bookings?status=disputed'); await a.locator('.grid tbody .link').first().click()
-    await field(sheet, /^결정/).selectOption('refund'); await field(sheet, /환불할 금액/).fill('200000'); await has(sheet, /295\.000/, '비율대로 계산한 지급액')
-    await sheet.getByLabel(/전문가 지급액 바꾸기/).check(); await field(sheet, /^금액/).fill('500000'); await sheet.locator('.next textarea').fill('Thoả thuận hai bên'); await check(a, 'p9-resolve')
-    await sheet.locator('.next button[type=submit]').click(); await has(sheet, /지급할 수 있습니다/, '결정 뒤 지급 상태'); await has(sheet, /Thoả thuận hai bên/, '바꾼 이유')
+    await admin('/bookings?status=disputed'); await a.locator('.xbcard').first().click()
+    await field(a, /^결정/).selectOption('refund'); await field(a, /환불할 금액/).fill('200000'); await has(a, /295\.000/, '비율대로 계산한 지급액')
+    await a.getByLabel(/전문가 지급액 바꾸기/).check(); await field(a, /^금액/).fill('500000'); await a.locator('.xnow textarea').fill('Thoả thuận hai bên'); await check(a, 'p9-resolve')
+    await a.locator('.xnow button[type=submit]').click(); await has(a, /지급할 수 있습니다/, '결정 뒤 지급 상태'); await has(a, /Thoả thuận hai bên/, '바꾼 이유')
   })
   await step('관리자: 되돌리고, 차감을 등록하고, 돈을 맞춰 본다', async () => {
     await admin('/payouts'); await a.getByRole('tab', { name: '지급 기록' }).click(); await a.locator('.entries li', { hasText: 'FT-UI-1' }).getByRole('button', { name: '지급 되돌리기' }).click()

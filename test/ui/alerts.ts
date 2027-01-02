@@ -28,8 +28,8 @@ try {
   const count = (p: any, n: string) => p.locator('.abell .acount', { hasText: n }).waitFor(), none = (p: any) => p.locator('.abell .acount').waitFor({ state: 'detached' })
   await a.locator('.abell').click(); await a.locator('.nlist a.new').nth(1).waitFor(); await a.screenshot({ path: OUT + '/alerts-390.png' }); await a.waitForTimeout(500); need(await a.locator('.nlist a.new').count() === 2, '보기만 했는데 읽음이 됨'); await count(a, '2')
   // 하나를 누르면 그 알림만 읽는다
-  await a.locator('.nlist a', { hasText: code }).click(); await a.locator('dialog.sheet', { hasText: code }).waitFor(); await count(a, '1')
-  await a.locator('dialog.sheet').press('Escape'); await a.locator('dialog.sheet').waitFor({ state: 'detached' }); need(!a.url().includes('id='), '닫은 뒤에도 주소에 id가 남음')
+  await a.locator('.nlist a', { hasText: code }).click(); await a.locator('.xbhero', { hasText: code }).waitFor(); await count(a, '1')
+  await a.locator('.xback').click(); await a.locator('.xbcard').first().waitFor(); need(!a.url().includes('id='), '목록으로 돌아와도 주소에 id가 남음')
   await pc.goto(CHECK + '/admin/alerts'); await pc.locator('.nlist a.new').first().waitFor(); await pc.screenshot({ path: OUT + '/alerts-1360.png' })
   await pc.getByRole('button', { name: '모두 읽기' }).click(); await none(pc); await pc.locator('.nlist .new').first().waitFor({ state: 'detached' }); need(await pc.getByRole('button', { name: '모두 읽기' }).isDisabled(), '다 읽었는데 모두 읽기가 눌림')
   await a.goBack(); await a.locator('.nlist a', { hasText: '전문가 심사' }).click(); await a.locator('.xhero').waitFor(); need(a.url().includes('/admin/check/experts'), '전문가 상세로 가지 않음')
@@ -46,7 +46,7 @@ try {
   const badge = async () => Number(await a.locator('.atabs .acount').innerText().catch(() => '0')), set = (test: boolean) => db.query(`UPDATE check_bookings SET status='cancelled', transfer_reported_at=now(), is_test=$2 WHERE id=$1`, [r.json.id, test])
   await set(true); await a.goto(CHECK + '/admin/check'); await a.locator('.todo').first().waitFor(); await a.waitForTimeout(600); const was = await badge()
   await set(false); await a.goto(CHECK + '/admin/check/bookings?todo=payments'); await a.locator('.atabs .acount', { hasText: String(was + 1) }).waitFor()
-  await a.locator('tr', { hasText: code }).getByRole('button').last().click(); const s = a.locator('dialog.sheet'), clear = s.getByRole('button', { name: '입금 없음, 정리하기' }); await clear.scrollIntoViewIfNeeded(); await a.screenshot({ path: OUT + '/alerts-over-390.png' })
+  await a.locator('.xbcard', { hasText: code }).click(); const clear = a.getByRole('button', { name: '입금 없음, 정리하기' }); await clear.scrollIntoViewIfNeeded(); await a.screenshot({ path: OUT + '/alerts-over-390.png' })
   await clear.click(); await clear.waitFor({ state: 'detached' }); await a.waitForTimeout(600); need(await badge() === was, `정리했는데 숫자가 ${await badge()} (원래 ${was})`)
   const n = await open('admin@demo.care', '/admin/alerts', 320, 'vi'); await n.locator('.nlist a').first().waitFor(); need(await n.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '320: 화면이 옆으로 넘침'); await n.screenshot({ path: OUT + '/alerts-320-vi.png' })
 } catch (e) { problems.push((e as Error).message.slice(0, 400)) }

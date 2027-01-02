@@ -73,3 +73,12 @@ it('지급 내역을 기간으로 거른다', async () => {
   const of = async (s: string) => (await adm.ok('GET', '/admin/check/payouts/history?' + s)).length
   assert.deepEqual([await of(''), await of('from=2027-02-01&to=2027-02-28'), await of('to=2027-01-31'), await of('from=2027-02-01&q=없음')], [1, 1, 0, 0])
 })
+it('예약 관리: 위의 건수가 그 칸을 눌렀을 때 나오는 예약 수와 같고, 전문가 연락처로도 찾는다', async () => {
+  const n = await adm.ok('GET', '/admin/check/bookings/counts'), of = async (s: string) => (await list('status=' + s)).length
+  assert.deepEqual([n.all, n.new, n.work, n.done, n.off], [await of(''), await of('requested,accepted'), await of('confirmed,inspecting,reporting,disputed'), await of('completed'), await of('cancelled,no_show')])
+  assert.equal(n.all, n.new + n.work + n.done + n.off); assert.ok(n.all > 0 && n.new > 0)
+  const phone = (await one('SELECT coalesce(u.phone,u.contact_phone) AS p FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1', [b.expertId]))!.p
+  assert.deepEqual((await list('q=' + encodeURIComponent(phone))).sort(), (await list('expert=' + b.expertId)).sort())
+  const row = (await adm.ok('GET', '/admin/check/bookings?expert=' + b.expertId))[0]; assert.ok(row.region_ko && row.region_vi && row.vehicle.make)
+  assert.equal((await x.c.get('/admin/check/bookings/counts')).status, 403)
+})
