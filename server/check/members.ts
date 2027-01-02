@@ -23,10 +23,11 @@ export const KINDS = {
   unfinished: `EXISTS (SELECT 1 FROM consents c WHERE c.user_id=u.id AND c.type='pro_terms' AND c.granted) AND NOT EXISTS (SELECT 1 FROM check_experts e WHERE e.user_id=u.id)`,
 }
 export const LIVE = `u.role='customer' AND u.status<>'deleted'`, LIMIT = 300
-const query = z.object({ kind: z.enum(['customer', 'unfinished']).default('customer'), q: z.string().max(80).default(''), seen: z.enum(['d7', 'd30', 'away']).optional(), booked: z.enum(['yes', 'no']).optional() })
+const query = z.object({ kind: z.enum(['customer', 'unfinished']).default('customer'), q: z.string().max(80).default(''), seen: z.enum(['d7', 'd30', 'away']).optional(), booked: z.enum(['yes', 'no']).optional(), sort: z.enum(['seen', 'joined', 'opens', 'bookings']).default('seen') })
 const SEEN = `greatest(u.last_active_at,(SELECT max(a.last_at) FROM check_access a WHERE a.user_id=u.id))`, BOOKED = 'EXISTS (SELECT 1 FROM check_bookings b WHERE b.user_id=u.id)'
 /** 오래 안 들어옴은 30일 넘게 접속이 없는 사람이다 */
 const SINCE = { d7: `${SEEN}>now()-interval '7 days'`, d30: `${SEEN}>now()-interval '30 days'`, away: `${SEEN}<=now()-interval '30 days'` }
+const SORT = { seen: '', joined: 'created_at DESC,', opens: 'opens DESC,', bookings: 'bookings DESC,' }
 const COLS = `u.id,u.name,coalesce(u.phone,u.contact_phone) AS phone,u.email,u.zalo_user_id IS NOT NULL AS zalo,u.status,u.lang,u.is_test,u.created_at,
   ${SEEN} AS seen_at,
   (SELECT count(*)::int FROM check_access a WHERE a.user_id=u.id AND a.at>now()-interval '30 days') AS opens,
@@ -36,11 +37,11 @@ export default async function (app: FastifyInstance) {
   app.get('/api/admin/check/members', async (req) => {
     const u = need(req, ...A), x = query.parse(req.query), like = x.q ? `%${x.q.replace(/[%_\\]/g, '\\$&')}%` : null
     const [rows, counts] = await Promise.all([
-      q(`SELECT ${COLS} FROM users u WHERE ${LIVE} AND ${KINDS[x.kind]} AND ($1::text IS NULL OR u.name ILIKE $1 OR u.phone ILIKE $1 OR u.contact_phone ILIKE $1 OR u.email ILIKE $1) AND ${x.seen ? SINCE[x.seen] : 'true'} AND ${x.booked ? (x.booked === 'yes' ? BOOKED : 'NOT ' + BOOKED) : 'true'} ORDER BY seen_at DESC NULLS LAST,u.id LIMIT $2`, [like, LIMIT + 1]),
+      q(`SELECT ${COLS},count(*) OVER()::int AS total FROM users u WHERE ${LIVE} AND ${KINDS[x.kind]} AND ($1::text IS NULL OR u.name ILIKE $1 OR u.phone ILIKE $1 OR u.contact_phone ILIKE $1 OR u.email ILIKE $1) AND ${x.seen ? SINCE[x.seen] : 'true'} AND ${x.booked ? (x.booked === 'yes' ? BOOKED : 'NOT ' + BOOKED) : 'true'} ORDER BY ${SORT[x.sort]}seen_at DESC NULLS LAST,u.id LIMIT $2`, [like, LIMIT + 1]),
       one(`SELECT count(*) FILTER (WHERE ${KINDS.customer})::int AS customer,count(*) FILTER (WHERE ${KINDS.unfinished})::int AS unfinished FROM users u WHERE ${LIVE}`),
     ])
     await audit(pool, u.id, 'pii.list_members', '', { ...x, rows: Math.min(rows.length, LIMIT) }, req.ip)
-    return { rows: rows.slice(0, LIMIT), more: rows.length > LIMIT, counts }
+    return { rows: rows.slice(0, LIMIT).map(({ total, ...r }) => r), total: rows[0]?.total ?? 0, more: rows.length > LIMIT, counts }
   })
   app.get('/api/admin/check/members/count', async (req) => {
     need(req, ...A)

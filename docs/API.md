@@ -327,7 +327,7 @@
 
 | 메서드·경로 | 권한 | 설명 | 입력 |
 |---|---|---|---|
-| `GET /api/admin/check/members` | 운영 관리자 | 고객 앱 회원 또는 전문가 신청서를 내지 않은 가입자. 최근 접속 순(최대 300명) |  |
+| `GET /api/admin/check/members` | 운영 관리자 | 고객 앱 회원 또는 전문가 신청서를 내지 않은 가입자(최대 300명)와 전체 수. sort는 seen(최근 접속), joined, opens, bookings |  |
 | `GET /api/admin/check/members/count` | 운영 관리자 | 전문가 신청서를 내지 않은 가입자 수 |  |
 | `GET /api/admin/check/members/:id` | 운영 관리자 | 회원 한 사람과 최근 접속 이력 100건 |  |
 

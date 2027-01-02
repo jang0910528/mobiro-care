@@ -52,6 +52,10 @@ it('회원을 최근 접속과 예약으로 거른다', async () => {
   const old = await customer('Lâu Rồi'), id = (await old.ok('GET', '/me')).user.id, of = async (s: string) => (await adm.ok('GET', '/admin/check/members?' + s)).rows.map((r: any) => r.id)
   const at = (v: string) => q(`UPDATE users SET last_active_at=now()-$2::interval WHERE id=$1`, [id, v])
   for (const [v, d7, d30, away] of [['2 days', true, true, false], ['10 days', false, true, false], ['40 days', false, false, true]] as const) { await at(v); assert.deepEqual([(await of('seen=d7')).includes(id), (await of('seen=d30')).includes(id), (await of('seen=away')).includes(id)], [d7, d30, away], v) }
+  // 찾은 수와 정렬
+  const all = await adm.ok('GET', '/admin/check/members'); assert.equal(all.total, all.rows.length); assert.ok(!('total' in all.rows[0])); assert.equal((await adm.ok('GET', '/admin/check/members?q=khong-co-ai')).total, 0)
+  for (const [s, k] of [['seen', 'seen_at'], ['joined', 'created_at'], ['opens', 'opens'], ['bookings', 'bookings']] as const) { const v = (await adm.ok('GET', '/admin/check/members?sort=' + s)).rows.map((r: any) => r[k]).filter((n: any) => n !== null); assert.deepEqual(v, [...v].sort((a: any, b: any) => (a < b ? 1 : a > b ? -1 : 0)), s) }
+  assert.equal((await adm.get('/admin/check/members?sort=name')).status, 400)
   const has = (await x.c.ok('GET', '/me')).user.id; assert.ok((await of('booked=yes')).includes(has) && !(await of('booked=yes')).includes(id)); assert.ok((await of('booked=no')).includes(id) && !(await of('booked=no')).includes(has))
 })
 it('평점순으로 전문가를 찾고, 없어진 출장비 무료 조건은 무시한다', async () => {
