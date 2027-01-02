@@ -6,7 +6,7 @@ import { ReviewPics } from '../check/ReviewPics.tsx'
 import { DisputeView, ReportView } from '../check/Report.tsx'
 import { api, ApiError, isoDay, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Form, Load, Sheet, Stars, Status } from '../ui.tsx'
-import { Translation } from './more.tsx'
+import { Analyses, Translation } from './more.tsx'
 import { Choose, ChooseExpert, More, usePut } from './filters.tsx'
 import { Box } from './parts.tsx'
 import { H, secure, Table } from './ui.tsx'
@@ -36,7 +36,7 @@ function AdminReport({ id, close }: { id: string; close: () => void }) {
   const { t } = useApp()
   const [edition, setEdition] = useState(0)
   const q = useApi(`/admin/check/bookings/${id}/report${edition ? `?edition=${edition}` : ''}`)
-  return <Sheet title={t('cr.title')} onClose={close}><ReportView q={q} onEdition={setEdition} head={(d) => <Translation id={id} d={d} reload={q.reload} />} /></Sheet>
+  return <Sheet title={t('cr.title')} onClose={close}><ReportView q={q} onEdition={setEdition} head={(d) => <><Translation id={id} d={d} reload={q.reload} /><Analyses id={id} d={d} reload={q.reload} /></>} /></Sheet>
 }
 export function Reviews() {
   const { t, date, toast } = useApp()

@@ -8,7 +8,7 @@ const U = 'SELECT id FROM users WHERE is_test', S = 'SELECT id FROM shops WHERE 
 const CB = 'SELECT id FROM demo_checks', B = 'SELECT id FROM demo_bookings', R = `SELECT id FROM quote_requests WHERE user_id IN (${U})`, V = `SELECT id FROM vehicles WHERE user_id IN (${U})`
 /** 딸린 것부터 차례로 지운다 */
 const STEPS: [string, string][] = [
-  ...['check_ai_uses', 'check_booking_events', 'check_consults', 'check_disputes', 'check_reviews', 'check_shares', 'check_translations', 'check_photos', 'check_answers', 'check_reports', 'check_inspections'].map((t): [string, string] => [t, `booking_id IN (${CB})`]),
+  ...['check_ai_chats', 'check_analyses', 'check_ai_uses', 'check_booking_events', 'check_consults', 'check_disputes', 'check_reviews', 'check_shares', 'check_translations', 'check_photos', 'check_answers', 'check_reports', 'check_inspections'].map((t): [string, string] => [t, `booking_id IN (${CB})`]),
   ['check_payout_items', `booking_id IN (${CB}) OR payout_id IN (SELECT id FROM check_payouts WHERE expert_id IN (${E}))`],
   ['check_bank_refs', `ledger_id IN (SELECT id FROM check_ledger WHERE booking_id IN (${CB}))`],
   ['check_ledger', `booking_id IN (${CB})`], ['check_payouts', `expert_id IN (${E})`], ['check_debits', `expert_id IN (${E})`], ['check_bookings', `id IN (${CB})`],

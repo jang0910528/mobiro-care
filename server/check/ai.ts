@@ -10,12 +10,14 @@ export const aiReady = () => !!(cfg.ai.key && cfg.ai.model)
 export const aiOpen = async (db?: Db) => aiReady() && (await settings(db)).check_ai_open === true
 
 /* ── 부르기: 다른 회사로 바꾸려면 ask만 고친다 ── */
-const wrap = (properties: Row) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
-type Reply = { data: any; tokens_in: number | null; tokens_out: number | null }
-async function ask(name: string, instructions: string, input: unknown, schema: Row, max: number): Promise<Reply> {
+export const wrap = (properties: Row) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
+export type Reply = { data: any; tokens_in: number | null; tokens_out: number | null }
+/** 생각하는 모델은 얕게 생각하게 한다. 기록을 옮겨 적는 일이라 깊이보다 빠르기가 중요하다. 생각한 만큼도 max에 든다 */
+const thinks = (model: string) => /^gpt-[5-9]/.test(model)
+export async function ask(name: string, instructions: string, input: unknown, schema: Row, max: number, timeout = cfg.ai.timeout): Promise<Reply> {
   const r = await fetch(cfg.ai.url + '/responses', {
-    method: 'POST', signal: AbortSignal.timeout(cfg.ai.timeout), headers: { 'content-type': 'application/json', authorization: `Bearer ${cfg.ai.key}` },
-    body: JSON.stringify({ model: cfg.ai.model, store: false, instructions, input: JSON.stringify(input), max_output_tokens: max, text: { format: { type: 'json_schema', name, strict: true, schema } } }),
+    method: 'POST', signal: AbortSignal.timeout(Math.min(timeout, cfg.ai.timeout)), headers: { 'content-type': 'application/json', authorization: `Bearer ${cfg.ai.key}` },
+    body: JSON.stringify({ model: cfg.ai.model, store: false, instructions, input: JSON.stringify(input), max_output_tokens: max, ...(thinks(cfg.ai.model) ? { reasoning: { effort: 'low' } } : {}), text: { format: { type: 'json_schema', name, strict: true, schema } } }),
   })
   // 응답 글에는 보낸 내용이 섞일 수 있어 오류에 담지 않는다
   if (!r.ok) throw new Error(`ai http ${r.status}`)
@@ -29,26 +31,32 @@ async function ask(name: string, instructions: string, input: unknown, schema: R
 const MONTH = `at>=date_trunc('month', now() AT TIME ZONE '${CHECK_TZ}') AT TIME ZONE '${CHECK_TZ}'`
 const used = async (db?: Db): Promise<number> => must(await one(`SELECT count(*) n FROM check_ai_uses WHERE ${MONTH}`, [], db)).n
 /** 부르기 전에 한 번을 적어 둔다. 한도에 닿았으면 null */
-async function reserve(db: Db, bookingId: string, edition: number, kind: 'draft' | 'translate', userId: string | null): Promise<number | null> {
+export async function reserve(db: Db, bookingId: string, edition: number, kind: 'draft' | 'translate' | 'analysis' | 'chat', userId: string | null): Promise<number | null> {
   await db.query(`SELECT pg_advisory_xact_lock(hashtext('check_ai'))`)
   if (await used(db) >= (await settings(db)).check_ai_monthly) return null
   return must(await one('INSERT INTO check_ai_uses (booking_id,edition,kind,user_id) VALUES ($1,$2,$3,$4) RETURNING id', [bookingId, edition, kind, userId], db)).id
 }
-const settle = (id: number, result: 'ok' | 'bad' | 'error', r?: Reply) => q('UPDATE check_ai_uses SET result=$2,tokens_in=$3,tokens_out=$4 WHERE id=$1', [id, result, r?.tokens_in ?? null, r?.tokens_out ?? null])
+export const settle = (id: number, result: 'ok' | 'bad' | 'error', r?: Reply) => q('UPDATE check_ai_uses SET result=$2,tokens_in=$3,tokens_out=$4 WHERE id=$1', [id, result, r?.tokens_in ?? null, r?.tokens_out ?? null])
+/** 100만 토큰의 값(달러): 읽기, 쓰기. 공식 가격표에서 확인한 모델만 적는다. 없으면 비용을 보이지 않는다 */
+const PRICE: Record<string, [number, number]> = { 'gpt-6-luna': [0.1, 0.5] }
 export async function aiStatus() {
-  const s = await settings()
+  const s = await settings(), price = PRICE[cfg.ai.model]
+  const kinds = await q(`SELECT kind,count(*) n,count(*) FILTER (WHERE at>=date_trunc('day', now() AT TIME ZONE '${CHECK_TZ}') AT TIME ZONE '${CHECK_TZ}') today,count(*) FILTER (WHERE result IN ('bad','error')) failed,coalesce(sum(tokens_in),0)::float8 tokens_in,coalesce(sum(tokens_out),0)::float8 tokens_out FROM check_ai_uses WHERE ${MONTH} GROUP BY kind ORDER BY kind`)
+  const sum = (k: string) => kinds.reduce((n, x) => n + x[k], 0), chat = must(await one(`SELECT count(*) n,count(DISTINCT booking_id) cars FROM check_ai_chats WHERE status='done'`))
   return {
+    kinds: kinds.map(({ kind, n, today, failed }) => ({ kind, n, today, failed })), cost: price ? (sum('tokens_in') * price[0] + sum('tokens_out') * price[1]) / 1e6 : null, model: cfg.ai.model, chat,
+    unmade: await q(`SELECT a.booking_id,a.edition,a.lang,b.code,b.vehicle FROM check_analyses a JOIN check_bookings b ON b.id=a.booking_id WHERE a.status='failed' AND NOT a.hidden AND a.edition=(SELECT max(edition) FROM check_reports WHERE booking_id=a.booking_id) ORDER BY a.next_at DESC LIMIT 50`),
     ready: aiReady(), open: s.check_ai_open === true, used: await used(), limit: s.check_ai_monthly as number,
     failed: await q(`SELECT t.booking_id,t.edition,b.code,b.vehicle FROM check_translations t JOIN check_bookings b ON b.id=t.booking_id WHERE t.status='failed' AND NOT t.hidden ORDER BY t.next_at DESC LIMIT 50`),
   }
 }
 export async function aiTodo(): Promise<Row> {
   const s = await aiStatus()
-  return { ai_limit: s.ready && s.open && s.used >= s.limit ? 1 : 0, translations: s.failed.length }
+  return { ai_limit: s.ready && s.open && s.used >= s.limit ? 1 : 0, translations: s.failed.length, analyses: s.unmade.length }
 }
 
 /** 글에서 가릴, 이 예약에 관한 말 */
-async function knownOf(bookingId: string): Promise<string[]> {
+export async function knownOf(bookingId: string): Promise<string[]> {
   const b = must(await one(`SELECT b.code,b.address,b.seller_name,b.seller_phone,cu.name AS customer,coalesce(cu.phone,cu.contact_phone) AS phone,eu.name AS expert,coalesce(eu.phone,eu.contact_phone) AS expert_phone,i.plate,i.vin FROM check_bookings b JOIN users cu ON cu.id=b.user_id JOIN check_experts e ON e.id=b.expert_id JOIN users eu ON eu.id=e.user_id LEFT JOIN check_inspections i ON i.booking_id=b.id WHERE b.id=$1`, [bookingId]))
   return Object.values(b).filter(Boolean)
 }
@@ -65,7 +73,7 @@ Say first what needs attention most, then other findings, then what could not be
 Use only recorded facts. Do not add defects, causes, prices or advice that the records do not support. Copy numbers exactly; do not calculate new ones and do not count things yourself.
 Do not state a grade other than the given one. Do not guarantee the car's condition. "[***]" is hidden personal information: leave it out.`
 /** 적힌 값을 모두 꺼낸다. 초안에 나온 숫자가 여기 있어야 한다 */
-const valuesOf = (x: unknown): string[] => (x && typeof x === 'object' ? Object.values(x).flatMap(valuesOf) : x == null ? [] : [String(x)])
+export const valuesOf = (x: unknown): string[] => (x && typeof x === 'object' ? Object.values(x).flatMap(valuesOf) : x == null ? [] : [String(x)])
 export async function reserveDraft(db: Db, bookingId: string, edition: number, userId: string): Promise<number> {
   if (!(await aiOpen(db))) fail(409, 'ai_off')
   if (!(await customerHere(bookingId, db))) fail(409, 'customer_left')
@@ -102,8 +110,8 @@ export async function targetLang(db: Db, bookingId: string, from: string): Promi
 export async function queueTranslation(db: Db, bookingId: string, edition: number, from: string): Promise<void> {
   if (await aiOpen(db) && await customerHere(bookingId, db)) await db.query('INSERT INTO check_translations (booking_id,edition,lang) VALUES ($1,$2,$3)', [bookingId, edition, await targetLang(db, bookingId, from)])
 }
-class Full extends Error {}
-class Left extends Error {}
+export class Full extends Error {}
+export class Left extends Error {}
 let busy = false
 export async function runTranslations(): Promise<void> {
   if (busy) return

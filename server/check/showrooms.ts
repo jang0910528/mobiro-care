@@ -2,9 +2,11 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { partsOf, PARTS } from '../../shared/showroom.ts'
+import { LANGS } from '../../shared/lang.ts'
 import { CHECK_TZ } from '../../shared/check.ts'
 import { audit, fail, must, one, pool, q, track, tx, type Row } from '../core.ts'
 import { idOf, need, text, uuid } from '../http.ts'
+import { roomAi } from './analysis.ts'
 import { CHECK_ROW } from './bookings.ts'
 import { reportFor, roomOf, type ReportContent } from './inspection.ts'
 import { matchModel, modelOf, viewModel } from './models3d.ts'
@@ -45,8 +47,9 @@ export default async function (app: FastifyInstance) {
     await audit(pool, u.id, 'pii.read_check_showroom', id, {}, req.ip)
     const loads = must(await one(`SELECT count(*) FILTER (WHERE name='sr_open') opens, count(*) FILTER (WHERE name='sr_ready') ready, count(*) FILTER (WHERE name='sr_failed') failed, max(at) FILTER (WHERE name='sr_failed') failed_at, max(at) FILTER (WHERE name='sr_open') opened_at FROM events WHERE ref_id=$1 AND name LIKE 'sr\\_%'`, [id]))
     const v = c.inspected_vehicle, pin = await one('SELECT model_id,set_at,set_by IS NOT NULL AS by_admin FROM check_showrooms WHERE booking_id=$1', [id])
+    const { lang } = z.object({ lang: z.enum(LANGS).default('ko') }).parse(req.query), { analysis, status } = await roomAi(id, report!.edition, lang)
     return {
-      preview: true, report: { edition: report!.edition, at: report!.at, content: c }, translation, drawn, showroom: { ...roomOf(c, b), model: await modelOf(id) }, booking: { id, code: b.code, status: b.status },
+      ai: { open: false, analysis, status }, preview: true, report: { edition: report!.edition, at: report!.at, content: c }, translation, drawn, showroom: { ...roomOf(c, b), model: await modelOf(id) }, booking: { id, code: b.code, status: b.status },
       pin: pin ?? null, best: viewModel(await matchModel(v)), loads, shares: await sharesOf(id), photos: c.base_photos.length + items.reduce((n, i) => n + i.photos.length, 0),
       // 서류 항목은 차에 자리가 없는 것이 맞아 따로 알리지 않는다
       map: { linked: items.filter((i) => partsOf(i.code, i.section).length).length, paper: items.filter((i) => i.section === 'doc').length, loose: items.filter((i) => i.section !== 'doc' && !partsOf(i.code, i.section).length).map((i) => ({ code: i.code, name_ko: i.name_ko, name_vi: i.name_vi })) },

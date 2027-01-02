@@ -20,7 +20,7 @@ describe('약관과 동의 문구 고치기', () => {
   it('처음에는 기본 문구가 세 언어로 나온다. 운영자는 보기만 한다', async () => {
     const d = await docs(staff); assert.deepEqual(Object.keys(d), ['terms', 'privacy', 'booking', 'pro_terms', 'pro_privacy', 'pro_pledge', 'marketing'])
     assert.notEqual(d.terms.texts.ko.body, d.pro_terms.texts.ko.body); assert.notEqual(d.privacy.texts.vi.body, d.pro_privacy.texts.vi.body)
-    assert.deepEqual(Object.fromEntries(Object.values(d).map((x: any) => [x.doc, x.version])), { terms: 'check-4', privacy: 'check-4', booking: '2027-01-01', pro_terms: 'check-3', pro_privacy: 'check-4', pro_pledge: 'check-2', marketing: 'check-2' })
+    assert.deepEqual(Object.fromEntries(Object.values(d).map((x: any) => [x.doc, x.version])), { terms: 'check-4', privacy: 'check-5', booking: '2027-01-01', pro_terms: 'check-3', pro_privacy: 'check-5', pro_pledge: 'check-2', marketing: 'check-2' })
     for (const x of Object.values(d) as any[]) { assert.ok(!('draft' in x)); for (const l of ['vi', 'ko', 'en']) assert.ok(x.texts[l].body.length > 80 && x.texts[l].agree) }
     for (const l of ['vi', 'ko', 'en']) for (const k of ['privacy', 'pro_privacy']) assert.ok(d[k].texts[l].body.includes('jhs1982@mobiro.co'), k + l)
     for (const l of ['vi', 'ko', 'en']) for (const k of ['terms', 'privacy', 'pro_terms', 'pro_privacy']) assert.match(d[k].texts[l].body, /^(?=[\s\S]*0318874786)(?=[\s\S]*Phường Tân Thuận)[\s\S]*2027/, k + l)
@@ -61,7 +61,7 @@ describe('약관과 동의 문구 고치기', () => {
     assert.deepEqual(r.map((x) => x.status).sort(), [200, 409]); assert.equal(r.find((x) => x.status === 409)!.json.error, 'terms_changed'); assert.equal((await docs()).terms.history.length, 6)
   })
   it('가입한 사람의 동의에는 그때의 버전이 남고, 버전마다 동의한 사람을 센다', async () => {
-    const v = (await docs()).terms.version, a = await join(host); assert.deepEqual(a.versions, { terms: v, privacy: 'check-4', marketing: 'check-2' })
+    const v = (await docs()).terms.version, a = await join(host); assert.deepEqual(a.versions, { terms: v, privacy: 'check-5', marketing: 'check-2' })
     await customer(); assert.equal((await one(`SELECT version FROM consents WHERE type='terms' ORDER BY id DESC LIMIT 1`))!.version, cfg.termsVersion) // Care 가입
     assert.equal((await docs()).terms.history[0].agreed, 1)
     await put(boss, 'terms', v, { texts: texts('D') }); await put(boss, 'marketing', 'check-2'); const d = await docs(); assert.equal(d.terms.history[0].agreed, 0); assert.equal(d.terms.history[1].agreed, 1)

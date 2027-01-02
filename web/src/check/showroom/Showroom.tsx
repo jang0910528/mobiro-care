@@ -17,6 +17,7 @@ import { ShareButton } from '../Share.tsx'
 import { Coat } from '../Coat.tsx'
 import { Face } from '../Experts.tsx'
 import { Facts, GradeMark, Missed, ReportPics, Said } from '../Report.tsx'
+import { AiView, AskAi, Talks, useRoomAi, useTalk, type Talk } from './Ai.tsx'
 import sedan from './sedan.glb?url'
 import type { Fit, Stage } from './stage.ts'
 import { seen, tried, type Place } from './visits.ts'
@@ -101,16 +102,14 @@ function Detail({ s, d, w, src, onClose, onAsk }: { src: (id: string) => string;
 
 /** 미리 등록한 답. 부위 이름은 버튼이 되어 3D로 이어진다 */
 const ANSWERS: [string, Part[]][] = [['1', ['tire_fl', 'underbody']], ['2', ['tire_fl', 'door_fl']], ['3', ['door_fl', 'underbody']], ['4', ['interior', 'underbody']], ['5', ['tire_fl', 'battery']], ['6', ['door_fl', 'underbody']], ['7', ['tire_fl', 'front_bumper', 'door_rr']], ['8', ['underbody']], ['9', ['engine', 'tire_fl', 'door_fl']]]
-type Talk = { q: string; a: string; parts: Part[] }
 function Chat({ w, talk, ask, go, sum }: { w: Words; sum: string; talk: Talk[]; ask: (x: Talk) => void; go: (p: Part) => void }) {
-  const { t } = useApp(), end = useRef<HTMLDivElement>(null)
-  useEffect(() => { const e = end.current; if (e && talk.length) e.scrollTo({ top: e.scrollHeight, behavior: 'smooth' }) }, [talk.length])
+  const { t } = useApp()
   return <section className="chat" id="chat"><h2><MessageCircle size={24} aria-hidden /> {t('sr.chat')}</h2><p className="small muted">{t('sr.chat_d')}</p>
-    {talk.length > 0 && <div className="talk" ref={end} role="log" aria-live="polite" tabIndex={0}>{talk.map((x, n) => <div key={n}><p className="mine2"><span className="sr">{t('sr.you')}: </span>{x.q}</p><div className="reply"><Sparkles size={18} aria-hidden /><div><p>{x.a}</p><div className="jump">{x.parts.map((p) => <button key={p} type="button" onClick={() => go(p)}><Rotate3d size={16} aria-hidden /> {w.part(p)}</button>)}</div></div></div></div>)}</div>}
+    {talk.length > 0 && <Talks talk={talk} go={go} name={w.part} />}
     <div className="asks">{ANSWERS.filter(([k]) => !talk.some((x) => x.q === t(`sr.q${k}`))).map(([k, parts]) => <button key={k} type="button" onClick={() => ask({ q: t(`sr.q${k}`), a: t(`sr.a${k}`, { v: sum }), parts })}>{t(`sr.q${k}`)}</button>)}</div></section>
 }
 
-/** 실제 차량: 검수 결과를 정해진 기준으로 정리한다. AI가 쓴 글이 아니므로 AI라고 적지 않는다 */
+/** 실제 차량에 AI 분석이 없을 때: 검수 결과를 정해진 기준으로 정리한다. AI가 쓴 글이 아니므로 AI라고 적지 않는다 */
 function Guide({ d, spots, w, sum, advice, go }: { d: Row; spots: Spot[]; w: Words; sum: string; advice: number; go: (p: Part) => void }) {
   const { t, lang } = useApp(), c = d.report.content, tr = textsIn(d, lang)
   const fine = spots.filter((s) => s.level === 'ok'), miss = spots.filter((s) => s.items.some((x) => x.level === 'unknown'))
@@ -127,6 +126,7 @@ function Room({ d, shared }: { d: Row; shared?: Shared }) {
   const r = d.report, c = r.content, room = d.showroom, v = c.inspected_vehicle, b = d.booking as Row | undefined, src = shared?.src ?? fileUrl, ev = v.fuel === 'ev', notes = textsIn(d, lang)?.notes ?? null
   const spots = useMemo(() => showroomOf(c.sections, room.spots), [c, room]), n = useMemo(() => tally(c.sections), [c]), at = useMemo(() => new Map(spots.map((s) => [s.part, s])), [spots])
   const [mode, setMode] = useState<Mode>('all'), [part, setPart] = useState<Part | null>(null), [level, setLevel] = useState<Level | null>(null), [color, setColor] = useState<string>(room.color ?? room.model?.color ?? 'silver'), [talk, setTalk] = useState<Talk[]>([]), [all, setAll] = useState(false), [full, setFull] = useState(false), [aim, setAim] = useState(0)
+  const live = !!b?.id && !shared && !d.preview && !!d.ai?.open, made = useRoomAi(live ? b!.id : undefined, shared ? undefined : d.ai), chat = useTalk(b?.id, d.ai?.chat), talks = live && d.ai.chat.max > 0
   const top = useRef<HTMLDivElement>(null), pc = usePc(), model = (room.model ?? null) as Row | null
   // 이용 통계. 미리보기는 세지 않는다
   const place: Place = shared ? 'shared' : b ? 'own' : 'example', off = !!d.preview, note = useCallback((name: Parameters<typeof seen>[1], more = {}) => { if (!off) seen(place, name, { ...(place === 'own' ? { booking: b!.id } : {}), ...(model ? { model: model.id } : {}), ...more }) }, [off, place, b, model])
@@ -155,20 +155,22 @@ function Room({ d, shared }: { d: Row; shared?: Shared }) {
   const filter = (l: Level) => { const next = level === l ? null : l; setPart(null); setAll(false); setLevel(next); setMode(next && next !== 'ok' ? 'faults' : 'all') }
   const ask = (x: Talk) => setTalk((o) => [...o, x])
   const askPart = (s: Spot) => {
+    const toChat = () => { setFull(false); setTimeout(() => document.getElementById('chat')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60) }
+    if (talks) { chat.send(t('sr.qp', { v: w.part(s.part) })); return toChat() }
     const name = w.part(s.part), look = s.items.filter((x) => x.level !== 'ok')
     ask({ q: t('sr.qp', { v: name }), a: look.length ? t('sr.ap', { v: look.map((x) => [w.name(x.item), w.brief(x.item)].filter(Boolean).join(': ')).join('. ') }) : t('sr.ap_ok', { v: name, n: s.items.length }), parts: [s.part] })
-    setFull(false); setTimeout(() => document.getElementById('chat')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60)
+    toChat()
   }
   // 목록: 고른 상태만. 고르지 않았으면 결함을 위험한 순서로
   const found = useMemo(() => { const seen = new Map<string, { f: Found; parts: Part[] }>(); for (const s of spots) for (const f of s.items) if (level ? f.level === level : BAD.includes(f.level)) { const o = seen.get(f.item.code); if (o) o.parts.push(s.part); else seen.set(f.item.code, { f, parts: [s.part] }) } return [...seen.values()].sort((a, b) => LEVELS.indexOf(a.f.level) - LEVELS.indexOf(b.f.level)) }, [spots, level])
   const list = all ? found : found.slice(0, 8), advice = adviceOf(c.result.grade, n), now = part ? at.get(part) : undefined
-  const points = (k: string, items: [string, Part?][]) => <div className={'pts ' + k}><h3>{t(`sr.ai_${k}`)}</h3><ul>{items.map(([x, p]) => <li key={x}><span>{t(`sr.ai_${x}`, { v: sum })}</span>{p && <button type="button" className="link" onClick={() => go(p)}>{t('sr.in3d')}</button>}</li>)}</ul></div>
+  const points = (k: string, items: [string, Part?][]) => <div className={k === 'deal' ? 'pts' : 'pts ' + k}><h3>{t(`sr.ai_${k}`)}</h3><ul>{items.map(([x, p]) => <li key={x}><span>{t(`sr.ai_${x}`, { v: sum })}</span>{p && <button type="button" className="link" onClick={() => go(p)}>{t('sr.in3d')}</button>}</li>)}</ul></div>
   const seeResult = <><FileText size={20} aria-hidden /> {t('sr.see_result')}</>, results = useRef<HTMLElement>(null)
   return <div className="showroom">
     <div className="sleft"><header className="carhead"><div className="cname"><h2>{carTitle(v)} {v.year}</h2><span className="okchip"><Check size={16} strokeWidth={2.6} aria-hidden /> {t('sr.done')}</span></div><p>{[c.odometer != null && `${c.odometer.toLocaleString(LOCALE[lang])} km`, t(`fuel.${v.fuel}`), room.gear && t(`sr.gear_${room.gear}`), room.color && t(`sr.c_${room.color}`)].filter(Boolean).join(' · ')}</p>
       <dl><div><dt>{t('sr.date')}</dt><dd>{date(c.inspected_at)}</dd></div>{!shared && <div><dt>{t('sr.city')}</dt><dd>{room.city ? t(`ck.city_${room.city.toLowerCase()}`) : L(room, 'region')}</dd></div>}{room.price && <div><dt>{t('sr.price')}</dt><dd>{money(room.price)}</dd></div>}</dl></header>
       <div className="stagebox" ref={top}><div className="views" role="group" aria-label={t('sr.views')}>{VIEWS.filter((m) => m !== 'faults').map((m) => <button key={m} type="button" aria-pressed={mode === m || (m === 'all' && mode === 'faults')} onClick={() => view(m)}>{t(`sr.v_${m === 'engine' && ev ? 'ev' : m}`)}</button>)}</div>
-        <Car model={model} onLoad={(ok, ms) => note(ok ? 'ready' : 'failed', ok ? { ms } : {})} w={w} still={still} aim={aim} full={full} setFull={setFull} spots={spots} shown={shown} mode={mode} part={part} tint={part ? null : tint} color={color} setColor={setColor} onPick={pick} onReset={() => view('all')} onFaults={(on) => view(on ? 'faults' : 'all')} sheet={now && <Detail src={src} s={now} d={d} w={w} onClose={close} onAsk={d.example ? () => { setPart(null); askPart(now) } : undefined} />} />
+        <Car model={model} onLoad={(ok, ms) => note(ok ? 'ready' : 'failed', ok ? { ms } : {})} w={w} still={still} aim={aim} full={full} setFull={setFull} spots={spots} shown={shown} mode={mode} part={part} tint={part ? null : tint} color={color} setColor={setColor} onPick={pick} onReset={() => view('all')} onFaults={(on) => view(on ? 'faults' : 'all')} sheet={now && <Detail src={src} s={now} d={d} w={w} onClose={close} onAsk={d.example || (talks && chat.left > 0 && !chat.busy) ? () => { setPart(null); askPart(now) } : undefined} />} />
         {mode !== 'photos' && <ul className="legend">{(['caution', 'repair', 'danger', 'unknown'] as Level[]).filter((l) => l !== 'danger' || n.danger).map((l) => <li key={l}><Dot l={l} /> {t(`sr.l_${l}`)}</li>)}</ul>}
         {mode !== 'photos' && <details className="kind"><summary><Info size={17} aria-hidden /> <span>{t('sr.differs', { v: model ? t(model.kind === 'own' ? 'sr.kind_own' : `sr.body_${model.body}`, { v: carTitle(v) }) : t('sr.kind_common') })}{b && !room.color && (!model || model.conf.paint) && ` ${t('sr.no_color', { v: t(`sr.c_${model?.color ?? 'silver'}`) })}`}{b && room.color && model && !model.conf.paint && ` ${t('sr.no_paint')}`}</span></summary><p>{t(model?.kind === 'own' ? 'sr.kind_own_d' : model && b ? 'sr.kind_body_d' : b ? 'sr.kind_real' : 'sr.kind_d')}</p></details>}
         <div className="see2"><button type="button" className="btn alt" onClick={() => view(mode === 'photos' ? 'all' : 'photos')}>{mode === 'photos' ? <><Rotate3d size={20} aria-hidden /> {t('sr.see_3d')}</> : <><Camera size={20} aria-hidden /> {t('sr.see_photos')}</>}</button>
@@ -177,12 +179,13 @@ function Room({ d, shared }: { d: Row; shared?: Shared }) {
       {n.danger > 0 && <p className="alarm" role="alert"><OctagonAlert size={22} aria-hidden /> {t('sr.danger', { n: n.danger })}</p>}
       <section ref={results}><h2>{t('sr.result')}</h2><p className="small muted">{t('sr.result_d')}</p><div className="counts">{(['ok', 'caution', 'repair', 'danger', 'unknown'] as Level[]).map((l) => <button key={l} type="button" className={l} aria-pressed={level === l} disabled={!n[l]} onClick={() => filter(l)}><Dot l={l} /><b>{n[l]}</b><span>{t(`sr.l_${l}`)}</span></button>)}</div></section>
       <section className="scorebox"><h2>{t('sr.score')}</h2><GradeMark r={c.result} brief /></section>
-      {b ? <Guide d={d} spots={spots} w={w} sum={sum} advice={advice} go={go} /> : <section className="ai"><h2><Sparkles size={24} aria-hidden /> {t('sr.ai')}</h2><small className="muted">{t('sr.ai_sample')}</small><p className="advice">{t(`sr.adv_${advice}`)}</p><p>{t('sr.ai_lead')}</p>
+      {b ? made.body ? <AiView body={made.body} d={d} sum={sum} advice={advice} go={go} name={w.part} /> : <>{made.wait && <p className="aiwait" role="status"><Sparkles size={20} aria-hidden /> {t('sr.ai_wait')}</p>}<Guide d={d} spots={spots} w={w} sum={sum} advice={advice} go={go} /></> : <section className="ai"><h2><Sparkles size={24} aria-hidden /> {t('sr.ai')}</h2><small className="muted">{t('sr.ai_sample')}</small><p className="advice">{t(`sr.adv_${advice}`)}</p><p>{t('sr.ai_lead')}</p>
         {points('good', [['good1', 'engine'], ['good2', 'transmission'], ['good3', 'aircon']])}{points('before', [['before1', 'tire_fl'], ['before2', 'door_fl'], ['before3', 'underbody']])}
         <details><summary>{t('sr.ai_open')}</summary>{points('bad', [['bad1', 'tire_fr'], ['bad2', 'door_fl'], ['bad3', 'windshield']])}{points('safe', [['safe1', 'tire_fl']])}{points('after', [['after1', 'tire_fl'], ['after2', 'battery']])}{points('deal', [['deal1']])}{points('miss', [['miss1', 'underbody']])}</details><p className="small muted">{t('sr.ai_note')}</p></section>}
       <section className="founds"><h2>{level ? t('sr.list', { v: t(`sr.l_${level}`) }) : t('sr.found')} <small>{found.length}</small></h2>{list.length ? <ul>{list.map(({ f, parts }) => <li key={f.item.code}><button type="button" onClick={() => go(parts[0]!)} aria-label={`${w.name(f.item)}, ${t(`sr.l_${f.level}`)}, ${t('sr.in3d')}`}><Dot l={f.level} size={17} /><span><b>{w.name(f.item)}</b>{w.brief(f.item) && <span className="brief">{w.brief(f.item)}</span>}<span className="where">{parts.map((p) => w.part(p)).join(', ')}</span></span><Rotate3d size={20} aria-hidden /></button></li>)}</ul> : <p>{t('sr.list_none')}</p>}
         {!all && found.length > list.length && <button type="button" className="btn alt" onClick={() => setAll(true)}>{t('sr.more', { n: found.length - list.length })}</button>}</section>
       {b && c.base_photos.length > 0 && <section><h2><Camera size={24} aria-hidden /> {t('sr.shots')} <small>{c.base_photos.length}</small></h2><div className="carshots">{c.base_photos.map((p: Row) => <a key={p.file} href={src(p.file)} target="_blank" rel="noopener"><img src={src(p.file)} alt="" loading="lazy" /><span>{t(p.item === 'engine' && ev ? 'cr.p_frunk' : `cr.p_${p.item}`)}</span></a>)}</div><Missed list={c.skipped} /></section>}
+      {talks && <AskAi ai={chat} go={go} name={w.part} />}
       {!b && <Chat w={w} sum={sum} talk={talk} ask={ask} go={go} />}
       {shared ? <button type="button" className="btn wide" onClick={shared.onReport}><FileText size={20} aria-hidden /> {t('sr.report')}</button> : !d.preview && <Link className="btn wide" to={b ? `/bookings/${b.id}/report` : '/example'}><FileText size={20} aria-hidden /> {t('sr.report')}</Link>}
       {b && !shared && !d.preview && <ShareButton id={b.id} />}
@@ -192,8 +195,8 @@ function Room({ d, shared }: { d: Row; shared?: Shared }) {
 }
 /** 주소에 예약이 있으면 그 예약의 쇼룸, 없으면 예시 */
 export default function Showroom() {
-  const { id } = useParams(), { t } = useApp()
-  return <Page title={t('sr.title')} sub={id ? '' : t('sr.sub')} tag={id ? undefined : t('sr.badge')}><Load q={useApi(id ? `/check/bookings/${id}/showroom` : '/check/example')}>{(d) => <Room key={id ?? ''} d={d} />}</Load></Page>
+  const { id } = useParams(), { t, lang } = useApp()
+  return <Page title={t('sr.title')} sub={id ? '' : t('sr.sub')} tag={id ? undefined : t('sr.badge')}><Load q={useApi(id ? `/check/bookings/${id}/showroom?lang=${lang}` : '/check/example')}>{(d) => <Room key={(id ?? '') + lang} d={d} />}</Load></Page>
 }
 /** 관리자가 보는 고객의 쇼룸 */
 export const AdminRoom = ({ d }: { d: Row }) => <Room d={d} />

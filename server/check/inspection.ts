@@ -9,6 +9,7 @@ import { audit, fail, must, notify, one, pool, q, settings, track, tx, type Db, 
 import { dropFiles, saveImage, unlinkAll } from '../files.ts'
 import { idOf, money, need, text, uuid } from '../http.ts'
 import { aiOpen, aiStatus, customerHere, queueTranslation, reserveDraft, writeDraft, targetLang } from './ai.ts'
+import { queueAnalysis, roomAi } from './analysis.ts'
 import { CHECK_ROW, lockCheck, moveCheck } from './bookings.ts'
 import { expertOf } from './expert.ts'
 import { matchModel, modelOf, pinModel, viewModel } from './models3d.ts'
@@ -67,6 +68,8 @@ export async function forgetCustomer(db: Db, userId: string): Promise<string[]> 
   const mine = 'booking_id IN (SELECT id FROM check_bookings WHERE user_id=$1)'
   await db.query(`UPDATE check_reports SET private='{}' WHERE ${mine}`, [userId])
   await db.query(`UPDATE check_inspections SET plate='',vin='' WHERE ${mine}`, [userId])
+  await db.query(`DELETE FROM check_ai_chats WHERE ${mine}`, [userId])
+  await db.query(`DELETE FROM check_analyses WHERE status<>'done' AND ${mine}`, [userId])
   await db.query(`UPDATE check_translations SET status='failed',hidden=true WHERE status='waiting' AND ${mine}`, [userId])
   return dropFiles(db, (await q(`SELECT file_id AS id FROM check_photos WHERE ${mine} AND item=ANY($2) UNION ALL SELECT id FROM files WHERE kind IN ('check_dispute','user_photo') AND owner_id=$1 UNION ALL SELECT f.id FROM files f JOIN check_reviews r ON r.id=f.ref_id WHERE f.kind='check_review' AND r.user_id=$1`, [userId, PLATE_PHOTOS.map((p) => 'base:' + p)], db)).map((p) => p.id))
 }
@@ -245,6 +248,7 @@ export default async function (app: FastifyInstance) {
       await db.query('INSERT INTO check_reports (booking_id,edition,content,private,reason,signed_name,signature) VALUES ($1,$2,$3,$4,$5,$6,$7)', [b.id, n, content, { plate: i.plate, vin: i.vin }, x.reason, x.name, x.signature])
       await db.query(`UPDATE check_inspections SET ai_draft='' WHERE booking_id=$1`, [b.id])
       await queueTranslation(db, b.id, n, i.lang)
+      await queueAnalysis(db, b.id, n)
       if (n === 1) await pinModel(db, b.id, content.inspected_vehicle)
       if (n > 1) {
         await db.query(`UPDATE check_inspections SET revising_at=NULL, revise_requested_at=NULL, revise_note='' WHERE booking_id=$1`, [b.id])
@@ -293,7 +297,9 @@ export default async function (app: FastifyInstance) {
     const u = need(req), b = must(await one(`${CHECK_ROW} WHERE b.id=$1 AND b.user_id=$2`, [idOf(req), u.id]))
     const { report, translation, drawn } = await reportFor(b.id)
     await track(pool, 'check_showroom_viewed', u, b.id)
+    const l = z.object({ lang: lang.default('vi') }).parse(req.query).lang
     return {
+      ai: await roomAi(b.id, report!.edition, l),
       report: { edition: report!.edition, at: report!.at, content: report!.content }, translation, drawn,
       showroom: { ...roomOf(report!.content, b), model: await modelOf(b.id) },
       booking: { id: b.id, expert_id: b.expert_id, expert_name: b.expert_name, expert_photo: b.expert_photo, reviewed: b.reviewed, can_review: b.status === 'completed' && !b.reviewed },
@@ -303,7 +309,7 @@ export default async function (app: FastifyInstance) {
     const u = need(req, 'admin', 'super_admin')
     const r = await reportFor(idOf(req), editionOf(req))
     await audit(pool, u.id, 'pii.read_check_report', idOf(req), { edition: r.report!.edition }, req.ip)
-    return { ...r, translation_state: await one('SELECT status,hidden,lang,texts,dropped,tries FROM check_translations WHERE booking_id=$1 AND edition=$2', [idOf(req), r.report!.edition]) ?? null }
+    return { ...r, translation_state: await one('SELECT status,hidden,lang,texts,dropped,tries FROM check_translations WHERE booking_id=$1 AND edition=$2', [idOf(req), r.report!.edition]) ?? null, analyses: await q('SELECT lang,status,hidden FROM check_analyses WHERE booking_id=$1 AND edition=$2 ORDER BY lang', [idOf(req), r.report!.edition]) }
   })
   app.get('/api/admin/check/ai', async (req) => { need(req, 'admin', 'super_admin'); return aiStatus() })
   app.post('/api/admin/check/bookings/:id/translation', async (req) => {

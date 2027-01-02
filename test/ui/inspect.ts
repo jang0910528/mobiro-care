@@ -148,10 +148,10 @@ try {
     const text = await c.locator('.report').innerText() + await c.locator('.report').textContent()
     for (const x of ['안전 항목 이상으로', '앞쪽 패드가 거의', '900.000', '확인 범위 내 흔적 미발견', '측정값: 1.8 mm', '위치: 오른쪽 앞 타이어', '트렁크 (잠겨 있거나 열리지 않음)', '품질 보증이 아닙니다', '검토를 받기 전']) need(text.includes(x), '리포트에 없음: ' + x)
     need(!text.includes('무사고'), '무사고라고 단정함'); need(text.includes('전문가 현장 촬영'), '현장 대표 사진 표시가 없음')
-    // 같은 검수가 쇼룸에도 나온다: 전문가가 고른 색, 현장 사진, AI가 쓰지 않은 글
-    await c.goto(link); await c.getByRole('link', { name: 'AI 3D 쇼룸 보기' }).click(); await c.locator('.showroom').waitFor(); const room = await c.locator('.showroom').innerText()
-    for (const x of ['갈색', '자동변속기', '61,500 km', '현장 사진', '구매 참고', '앞쪽 패드가 거의', 'AI가 쓴 글이 아니며']) need(room.includes(x), '쇼룸에 없음: ' + x)
-    need(!/AI 분석|예시|AI에게/.test(room.replace('AI가 쓴 글이 아니며', '')), '실제 쇼룸에 예시나 AI 글이 나옴'); await c.waitForLoadState('networkidle'); await check(c, 'r2-showroom', true)
+    // 같은 검수가 쇼룸에도 나온다: 전문가가 고른 색, 현장 사진, AI 분석과 따로 있는 전문가 의견
+    await c.goto(link); await c.getByRole('link', { name: 'AI 3D 쇼룸 보기' }).click(); await c.locator('.showroom .prosay').waitFor(); const room = await c.locator('.showroom').innerText()
+    for (const x of ['갈색', '자동변속기', '61,500 km', '현장 사진', 'MOBIRO AI 분석', '앞쪽 패드가 거의', 'AI 차량 상담']) need(room.includes(x), '쇼룸에 없음: ' + x)
+    need(!/예시|구매 참고/.test(room), '실제 쇼룸에 예시나 구매 참고가 겹쳐 나옴'); await c.waitForLoadState('networkidle'); await check(c, 'r2-showroom', true)
     await c.locator('.founds li button', { hasText: '앞쪽 패드가 거의' }).click(); await c.locator('.spot .files img').first().waitFor(); await c.locator('.spot .icon').click()
     await c.goto(link); await c.getByRole('button', { name: '후기 쓰기' }).click(); await c.locator('.starpick input').nth(4).check(); await c.locator('dialog .chip').first().click(); await c.locator('dialog textarea').fill('꼼꼼하게 봐 주셨습니다'); await c.locator('dialog .check input').check(); await c.locator('dialog input[type=file]').setInputFiles([await jpg(21), await jpg(22)]); await c.locator('dialog .thumb').nth(1).waitFor(); await check(c, 'r3-review'); await c.locator('dialog button[type=submit]').click(); await toast(c)
     // 사진은 눌러 크게 보고, 쓴 후기는 고친다

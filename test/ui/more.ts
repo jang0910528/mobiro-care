@@ -107,7 +107,7 @@ try {
     await admin('/performance?test=1'); const line = a.locator('.kperf tbody tr', { hasText: 'Chuyên gia Demo 3' }); await line.waitFor(); need(!/^0/.test(await line.locator('td').nth(2).innerText()), '완료 건수가 없음'); await a.getByLabel('정렬').selectOption('unpaid'); await check(a, 'x12-perf'); await line.click({ position: { x: 20, y: 12 } }); await sheet.locator('.kbasis li').first().waitFor(); need(await sheet.locator('.kfacts > div').count() === 10, '실적 항목이 열 개가 아님'); await check(a, 'x12-perf-one'); await shut()
     await a.getByLabel('시작일').fill('2020-01-01'); await a.getByLabel('종료일').fill('2020-01-31'); await a.waitForFunction(() => [...document.querySelectorAll('.kperf tbody tr td:nth-child(3)')].every((x) => x.textContent === '0')).catch(() => problems.push('기간을 바꿔도 실적이 그대로임'))
     await admin('/bookings?q=K-DEMO7'); await a.locator('.xbcard').first().click(); await a.getByRole('button', { name: '리포트 보기' }).click(); await a.locator('dialog .next.calm', { hasText: '자동 번역' }).waitFor(); await check(a, 'x13-translation')
-    await admin('/settings'); await a.locator('#ai p').first().waitFor(); await has(a, /이번 달 500회 중/, 'AI 사용량'); await check(a, 'x14-settings')
+    await admin('/settings'); await a.locator('#ai p').first().waitFor(); await has(a, /이번 달 3000회 중/, 'AI 사용량'); await check(a, 'x14-settings')
   })
   await step('화면 크기와 두 언어', async () => {
     const [cs, as] = [await c.context().storageState(), await a.context().storageState()]

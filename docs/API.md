@@ -237,11 +237,19 @@
 | `POST /api/check/pro/bookings/:id/inspection/revise` | 로그인 | 발행한 리포트 고치기 시작 | `{ device }` |
 | `GET /api/check/pro/bookings/:id/report` | 로그인 | 담당 전문가가 보는 리포트 |  |
 | `GET /api/check/bookings/:id/report` | 로그인 | 고객이 보는 리포트와 지난 판 |  |
-| `GET /api/check/bookings/:id/showroom` | 로그인 | 발행한 리포트로 여는 고객의 AI 3D 쇼룸. 번호판과 서명은 뺀다 |  |
+| `GET /api/check/bookings/:id/showroom` | 로그인 | 발행한 리포트로 여는 고객의 AI 3D 쇼룸. 번호판과 서명은 뺀다 | `{ lang: lang.default('vi') }` |
 | `GET /api/admin/check/bookings/:id/report` | 운영 관리자 | 관리자가 보는 리포트 |  |
-| `GET /api/admin/check/ai` | 운영 관리자 | AI 사용 가능 여부와 이번 달 사용량 |  |
+| `GET /api/admin/check/ai` | 운영 관리자 | AI 사용 가능 여부, 이번 달 종류별 사용량과 예상 비용, 만들지 못한 번역과 분석 |  |
 | `POST /api/admin/check/bookings/:id/translation` | 운영 관리자 | 번역 만들기, 숨기기, 다시 보이기 | `{ edition: z.number().int().min(1), action: z.enum(['retry', 'hide', 'show']) }` |
 | `POST /api/admin/check/bookings/:id/request-revision` | 운영 관리자 | 전문가에게 리포트 보완 요청 | `{ note: text(500, 2) }` |
+
+## CHECK AI 분석·상담
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `POST /api/check/bookings/:id/analysis` | 로그인 | 쇼룸의 AI 분석. 없으면 그 언어로 만들고 상태와 내용을 준다. 예약한 고객만 | `{ lang }` |
+| `POST /api/check/bookings/:id/chat` | 로그인 | AI 차량 상담. 그 차의 검수 기록으로만 답하고 남은 횟수를 준다. 예약한 고객만 | `{ q: text(300, 2), lang }` |
+| `POST /api/admin/check/bookings/:id/analysis` | 운영 관리자 | AI 분석 다시 만들기, 숨기기, 보이기 | `{ edition: z.number().int().min(1), lang, action: z.enum(['retry', 'hide', 'show']) }` |
 
 ## CHECK PDF·공유
 
@@ -263,7 +271,7 @@
 |---|---|---|---|
 | `POST /api/check/showroom-events` | 공개 | 쇼룸 이용 기록. 계정은 남기지 않고, 내 예약의 쇼룸만 예약 번호와 함께 남긴다 | `{ visit: uuid, place: z.enum(['home', 'example', 'own', 'shared']), name: z.enum(NAMES), booking: uuid.nullish(), part: z.enum(PARTS).nullish(), ms: z.number().int().min(0).max(36e5).nullish(), model: uuid.nullish() }` |
 | `GET /api/admin/check/showrooms` | 운영 관리자 | 쇼룸 목록과 상태 | `{ q: z.string().max(80).default(''), state: z.enum(['', 'wait', 'ready', 'failed']).default('') }` |
-| `GET /api/admin/check/showrooms/:id` | 운영 관리자 | 쇼룸 미리보기, 부위 연결, 열린 기록, 공유 |  |
+| `GET /api/admin/check/showrooms/:id` | 운영 관리자 | 쇼룸 미리보기, 부위 연결, 열린 기록, 공유 | `{ lang: z.enum(LANGS).default('ko') }` |
 | `PUT /api/admin/check/showrooms/:id/model` | 운영 관리자 | 쇼룸의 3D 모델 바꾸기 | `{ model_id: uuid.nullable(), reason: text(200) }` |
 | `GET /api/admin/check/showroom-stats` | 운영 관리자 | 쇼룸 이용 통계 | `{ from: z.iso.date(), to: z.iso.date(), test: z.enum(['0', '1']).default('0') }` |
 

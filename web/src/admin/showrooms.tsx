@@ -34,7 +34,7 @@ function List() {
     {id && <One id={id} close={() => { setId(''); q.reload() }} />}</>
 }
 function One({ id, close }: { id: string; close: () => void }) {
-  const { t, L, date, toast } = useApp(), q = useApi(`/admin/check/showrooms/${id}`), models = useApi<Row[]>('/admin/check/3d'), [see, setSee] = useState(false)
+  const { t, L, lang, date, toast } = useApp(), q = useApi(`/admin/check/showrooms/${id}?lang=${lang}`), models = useApi<Row[]>('/admin/check/3d'), [see, setSee] = useState(false)
   return <Sheet title={t('sa.t_list')} onClose={close}><Load q={q}>{(d) => { const m = d.showroom.model as Row | null, best = d.best as Row | null, v = d.report.content.inspected_vehicle
     return <><h3>{carTitle(v)} {v.year}, {d.booking.code}</h3><Btn onClick={() => setSee(true)}>{t('sa.preview')}</Btn>
       <dl className="info">{([['sa.state', d.loads.failed && !d.loads.ready ? t('sa.s_failed') : t('sa.s_ready')], ['sa.edition', `${t('cr.edition', { n: d.report.edition })}, ${date(d.report.at, { time: true })}`], ['sa.model', m ? `${m.name} v${m.version}` : t('sa.base')], ['sa.photos', d.photos], ['sa.map', t('sa.map_v', { n: d.map.linked, p: d.map.paper })], ['sa.opens', d.loads.opens], ['sa.loads', t('sa.loads_v', { n: d.loads.ready, f: d.loads.failed })], ['sa.shares', d.shares.filter((s: Row) => s.state === 'open').length], ['sa.ai', t('sa.ai_none')]] as [string, ReactNode][]).map(([k, x]) => <div key={k}><dt>{t(k)}</dt><dd>{x}</dd></div>)}</dl>

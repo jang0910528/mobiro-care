@@ -43,3 +43,4 @@
 .pgrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; gap: 12px } .pgrow > .kchart:last-child { max-height: 290px; overflow-y: auto }
 .desk.adm .ptab { width: 100%; margin: 0; border-collapse: collapse; background: none; box-shadow: none } .desk.adm .ptab :is(th, td) { padding: 8px 0; border: 0; text-align: right; font-weight: 400; vertical-align: top } .desk.adm .ptab :is(th, td):first-child { text-align: left } .desk.adm .ptab tbody tr { border-top: 1px solid #edf0f6 } .ptab thead th { color: #5a6475; font-size: .875rem } .ptab small { display: block; color: #5a6475; font-size: .8125rem }
 @media (max-width: 860px) { .pbar .kpick { padding-inline: 0 } }
+.analyses li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px }

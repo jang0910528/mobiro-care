@@ -27,7 +27,7 @@
 | CHECK 테스트 회원 | `check_member_tests` | 회원 수에서 빼기로 한 회원. `users.is_test`는 데모 정리 때 지우는 기준이라 실제 가입자에게 쓰지 않음 |
 | CHECK 방문 | `check_visits`, `check_visit_tests` | 방문 한 번에 한 줄: 나라·도시, 인입경로, 본 화면과 시간, 기기. 회원과 접속 주소는 남기지 않음. 400일 뒤 지움. `check_visit_tests`에 적힌 기기는 통계에서 뺌. `bot`은 자동 접속으로 의심하는 까닭이며 `no`는 관리자가 실제 손님으로 되돌린 것 |
 | CHECK 상담 | `check_consults`, `check_partners` | 동의 문구의 판, 제휴사별 동의, 전달과 취소 시각. 끝나고 90일 뒤 적은 내용을 지움 |
-| CHECK AI | `check_ai_uses`, `check_translations` | 월 사용량, 판과 언어별 번역. 리포트 원문은 바뀌지 않음 |
+| CHECK AI | `check_ai_uses`, `check_translations`, `check_analyses`, `check_ai_chats` | 사용량, 판과 언어별 번역과 쇼룸 분석, 고객의 상담 대화(개인정보를 가린 글, 탈퇴하면 지움). 리포트 원문은 바뀌지 않음 |
 
 ## DB가 직접 막는 것
 

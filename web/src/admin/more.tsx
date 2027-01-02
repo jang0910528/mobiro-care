@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { carTitle, CONSULT_KINDS } from '../../../shared/check.ts'
 import { api, useAction, useApi, useApp, type Row } from '../lib.tsx'
+import { LANGS, LANG_NAME } from '../../../shared/lang.ts'
 import { Btn, Form, Load, Sheet, Status } from '../ui.tsx'
 import { Summary, useAsked, type Asked, type Detail } from './summary.tsx'
 import { H, Table } from './ui.tsx'
@@ -68,8 +69,8 @@ function Partners({ close }: { close: () => void }) {
 export function AiPanel() {
   const { t } = useApp()
   const q = useApi('/admin/check/ai')
-  return <section className="panel" id="ai"><h2>{t('cai.title')}</h2><Load q={q}>{(s) => <>{!s.ready && <p className="note warn">{t('cai.no_key')}</p>}<p>{t('cai.used', { n: s.used, max: s.limit })}</p>{s.ready && s.open && s.used >= s.limit && <p className="note warn">{t('cai.full')}</p>}
-    {s.failed.length > 0 && <><h3>{t('cai.failed')}</h3><ul className="plain">{s.failed.map((f: Row) => <li key={f.booking_id + f.edition}><Link className="link" to={`/check/bookings?q=${f.code}`}>{f.code}</Link> {f.vehicle.make} {f.vehicle.model}, {t('cr.edition', { n: f.edition })}</li>)}</ul><p className="note">{t('cai.failed_how')}</p></>}</>}</Load></section>
+  return <section className="panel" id="ai"><h2>{t('cai.title')}</h2><Load q={q}>{(s) => <>{!s.ready && <p className="note warn">{t('cai.no_key')}</p>}<p>{t('cai.used', { n: s.used, max: s.limit })}{s.cost != null && ` ${t('cai.cost', { v: s.cost.toFixed(2) })}`}</p>{s.kinds.length > 0 && <ul className="plain">{s.kinds.map((k: Row) => <li key={k.kind}><b>{t(`cai.k_${k.kind}`)}</b>: {t('cai.row', { a: k.today, b: k.n, c: k.failed })}</li>)}</ul>}{s.chat.cars > 0 && <p>{t('cai.chats', { n: s.chat.cars, v: (s.chat.n / s.chat.cars).toFixed(1) })}</p>}{s.ready && s.open && s.used >= s.limit && <p className="note warn">{t('cai.full')}</p>}
+    {s.failed.length > 0 && <><h3>{t('cai.failed')}</h3><ul className="plain">{s.failed.map((f: Row) => <li key={f.booking_id + f.edition}><Link className="link" to={`/check/bookings?q=${f.code}`}>{f.code}</Link> {f.vehicle.make} {f.vehicle.model}, {t('cr.edition', { n: f.edition })}</li>)}</ul><p className="note">{t('cai.failed_how')}</p></>}{s.unmade.length > 0 && <><h3>{t('cai.unmade')}</h3><ul className="plain">{s.unmade.map((f: Row) => <li key={f.booking_id + f.lang}><Link className="link" to={`/check/bookings?q=${f.code}`}>{f.code}</Link> {f.vehicle.make} {f.vehicle.model}, {LANG_NAME[f.lang as 'vi']}</li>)}</ul><p className="note">{t('cai.unmade_how')}</p></>}</>}</Load></section>
 }
 /** 리포트 위에서 자동 번역을 다시 하거나 숨긴다 */
 export function Translation({ id, d, reload }: { id: string; d: Row; reload: () => void }) {
@@ -77,4 +78,11 @@ export function Translation({ id, d, reload }: { id: string; d: Row; reload: () 
   const { busy, run } = useAction(), s = d.translation_state, ai = useApi('/admin/check/ai')
   const act = (action: string) => run(async () => { await api('POST', `/admin/check/bookings/${id}/translation`, { edition: d.report.edition, action }); reload() }, t('ok.saved'))
   return <div className="next calm"><p><b>{t('cai.tr')}</b></p><p>{t(s ? (s.hidden ? 'cai.tr_hidden' : `cai.tr_${s.status}`) : 'cai.tr_none')}{s?.dropped > 0 && ` ${t('cai.dropped', { n: s.dropped })}`}</p><div className="actions">{s && s.status !== 'waiting' && <button type="button" className="link" disabled={busy} onClick={() => act(s.hidden ? 'show' : 'hide')}>{t(s.hidden ? 'cai.show' : 'cai.hide')}</button>}{ai.data?.ready && ai.data.open && s?.status !== 'waiting' && <button type="button" className="link" disabled={busy} onClick={() => act('retry')}>{t(s ? 'cai.retry' : 'cai.make')}</button>}</div></div>
+}
+/** 쇼룸의 AI 분석을 언어마다 다시 만들거나 숨긴다 */
+export function Analyses({ id, d, reload }: { id: string; d: Row; reload: () => void }) {
+  const { t } = useApp(), { busy, run } = useAction(), ai = useApi('/admin/check/ai'), on = ai.data?.ready && ai.data.open
+  const act = (lang: string, action: string) => run(async () => { await api('POST', `/admin/check/bookings/${id}/analysis`, { edition: d.report.edition, lang, action }); reload() }, t('ok.saved'))
+  return <div className="next calm analyses"><p><b>{t('sr.ai')}</b></p><ul className="plain">{LANGS.map((l) => { const a = d.analyses.find((x: Row) => x.lang === l), k = a ? (a.hidden ? 'hidden' : a.status) : 'none'
+    return <li key={l}>{LANG_NAME[l]}: {t(`cai.an_${k}`)}{a?.status === 'done' && <> <button type="button" className="link" disabled={busy} onClick={() => act(l, a.hidden ? 'show' : 'hide')}>{t(a.hidden ? 'cai.an_show' : 'cai.an_hide')}</button></>}{on && a?.status !== 'waiting' && <> <button type="button" className="link" disabled={busy} onClick={() => act(l, 'retry')}>{t(a ? 'cai.an_retry' : 'cai.an_make')}</button></>}</li> })}</ul></div>
 }
