@@ -15,6 +15,7 @@ import { Members } from './members.tsx'
 import { Performance } from './performance.tsx'
 import { Visits } from './visits.tsx'
 import { ThisMonth } from './summary.tsx'
+import { People } from './people.tsx'
 import { Terms } from './terms.tsx'
 import { ModelEdit } from './model3d.tsx'
 
@@ -29,7 +30,7 @@ function Todo() {
   return <><H title={t('cka.todo')} /><Load q={q}>{(d) => { const has = Object.entries(links).filter(([k]) => d[k]), none = Object.entries(links).filter(([k]) => !d[k]), one = ([k, to]: [string, string]) => <Link key={k} to={to} className={d[k] ? 'has' : ''}><b>{d[k]}</b><span>{t(`cka.t_${k}`)}</span></Link>
     return <><h2>{t('an.todo_now')}</h2>{has.length ? <div className="todo">{has.map(one)}</div> : <p className="todo none">{t('an.todo_none')}</p>}{none.length > 0 && <details className="todos"><summary>{t('an.todo_rest', { n: none.length })}</summary><div className="todo">{none.map(one)}</div></details>}</> }}</Load>
     {s.data && p.data && !s.data.check_open && <div className="note warn"><b>{t('cka.closed')}</b><ul className="plain">{!s.data.check_bank && <li>{t('cka.need_bank')} <Link className="link" to="/check/settings">{t('cka.settings')}</Link></li>}{!p.data.classes.some((c: Row) => c.price) && <li>{t('cka.need_price')} <Link className="link" to="/check/prices">{t('cka.prices')}</Link></li>}<li>{t('cka.need_open')} <Link className="link" to="/check/settings">{t('cka.settings')}</Link></li></ul></div>}
-    <ThisMonth />
+    <People /><ThisMonth />
     <div className="split"><h2>{t('cka.recent')}</h2><Link className="link" to="/check/bookings">{t('ck.see_all')}</Link></div><Load q={recent} empty={<p>{t('empty.data')}</p>}>{(d: Row[]) => <BookingCards rows={d.slice(0, 8)} leave={() => { kept = scrollY }} />}</Load></>
 }
 function Prices() {

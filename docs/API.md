@@ -323,6 +323,12 @@
 | `PUT /api/admin/check/visits/:id/real` | 운영 관리자 | 자동 접속으로 잘못 본 손님을 되돌려 센다 |  |
 | `GET /api/admin/check/visits.csv` | 운영 관리자 | 방문 기록 파일 |  |
 
+## CHECK 회원 현황
+
+| 메서드·경로 | 권한 | 설명 | 입력 |
+|---|---|---|---|
+| `GET /api/admin/check/people` | 운영 관리자 | 지금 일반 회원과 활동 중인 전문가의 수, 일별(unit=day, at=YYYY-MM)·월별(month, at=YYYY)·연도별(year) 가입과 누적. 탈퇴한 사람은 뺀다 |  |
+
 ## CHECK 회원·접속
 
 | 메서드·경로 | 권한 | 설명 | 입력 |
