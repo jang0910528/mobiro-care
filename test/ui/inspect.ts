@@ -159,6 +159,7 @@ try {
     const ex = await c.locator('.report').innerText(); for (const x of ['90.8', '구매 고려', '안전 항목 미확인으로 B등급 제한', '정상 항목 비율', '88.3%', '총 120개', '예시 이미지', '1.800.000', '2.700.000 ~ 4.200.000', '이상 및 주의 항목', '전체 검수 항목 120개']) need(ex.includes(x), '예시에 없음: ' + x)
     // 할 일의 종류와 문장이 따로 나오고, 위쪽 버튼으로 바로 간다
     need((await c.locator('.tobuy em').allInnerTexts()).join() === '교체 필요,사유 확인,추가 점검,추가 점검', '확인 사항의 종류: ' + await c.locator('.tobuy em').allInnerTexts()); const todo = await c.locator('.tobuy').innerText(); for (const x of ['앞 타이어를 교체하세요.', '왼쪽 앞문 재도장 사유를 판매자에게 확인하세요.', '추가로 점검하세요.', '리프트가 없어']) need(todo.includes(x), '확인 사항에 없음: ' + x)
+    need((await c.locator('.tobuy .act-ask .coat').innerText()).replace(/\s+/g, ' ') === '도막 두께 비교 왼쪽 앞문 230 µm 다른 패널 110~130 µm' && await c.locator('.tobuy .coat').count() === 1, '확인 사항에 도막 그래프가 없음'); need(await c.locator('.issue .coat').count() === 1, '항목 상세에 도막 그래프가 없음')
     await c.getByRole('button', { name: '구매 전 확인 사항 4건 보기' }).click(); await c.waitForFunction(() => { const b = document.querySelector('.opinion')!.getBoundingClientRect(); return b.top > 0 && b.top < innerHeight / 2 })
     need(await c.evaluate(() => { const b = (s: string) => document.querySelector(s)!.getBoundingClientRect(); return b('.signed .ink p').right <= b('.signed .ink svg').left }), '서명이 이름 오른쪽에 없음')
     need((await c.locator('.issue:not(.miss) .ptile :is(img, svg)').count()) === 6, '부품 그림이 6개가 아님')

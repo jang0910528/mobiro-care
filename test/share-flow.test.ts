@@ -44,6 +44,13 @@ describe('PDF', () => {
     assert.ok(!/[가-힣]/.test(en) && !/Rò nước|không phải/.test(en))
     for (const t of [ko, vi, en]) assert.ok(!/\bcr\.|undefined|NaN|\{\w+\}/.test(t))
   })
+  it('도막 두께를 적었으면 그래프가 들어간다', async () => {
+    const x = await published(adm, e, { answers: { ...BAD, body4: { answer: 'caution', phrases: [], note: 'Cửa trước trái dày 230 µm, các tấm khác 110 đến 130 µm.' } } }), d = await reportFor(x.id)
+    d.report!.content.sections.flatMap((s: any) => s.items).find((i: any) => i.code === 'body4').spots = ['door_fl']
+    const coat = outline(d, 'ko', await wordsFor('ko')).filter((b) => b.kind === 'coat')
+    assert.deepEqual(coat, [{ kind: 'coat', text: '도막 두께 비교', rows: [{ name: '왼쪽 앞문', low: 230, high: 230, own: true }, { name: '다른 패널', low: 110, high: 130, own: false }] }])
+    const r = await raw(x.c, `/check/bookings/${x.id}/report.pdf?lang=ko`); assert.equal(r.statusCode, 200); if (process.env.PDF_OUT) (await import('node:fs')).writeFileSync(process.env.PDF_OUT, r.rawPayload)
+  })
   it('사진이 100장이어도 10MB를 넘지 않고, 지워진 사진과 그림글자가 있어도 만든다', async () => {
     const image = () => sharp({ create: { width: 1600, height: 1200, channels: 3, background: '#888', noise: { type: 'gaussian', mean: 128, sigma: 40 } } as any }).png().toBuffer()
     const many = Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`body${i + 1}`, { answer: 'defect', note: 'Hỏng 🚗 𝒳' }]))

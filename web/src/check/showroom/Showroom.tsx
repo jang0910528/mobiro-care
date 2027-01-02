@@ -6,7 +6,7 @@ import { carTitle } from '../../../../shared/check.ts'
 import { costOf, digest, type ReportItem } from '../../../../shared/inspection.ts'
 import { adviceOf, LEVELS, showroomOf, tally, VIEW_PARTS, VIEWS, type Found, type Level, type Part, type Spot, type View } from '../../../../shared/showroom.ts'
 import { fileUrl, useApi, useApp, type Row, textsIn } from '../../lib.tsx'
-import { paintOf, type Range } from '../../../../shared/paint.ts'
+import { paintOf } from '../../../../shared/paint.ts'
 import { toBuy, todoText } from '../../../../shared/tobuy.ts'
 import { LOCALE, say } from '../../../../shared/lang.ts'
 import { Page } from '../../shell.tsx'
@@ -14,6 +14,7 @@ import { Load } from '../../ui.tsx'
 import vios from '../parts/vios.webp'
 import { usePc } from '../Pc.tsx'
 import { ShareButton } from '../Share.tsx'
+import { Coat } from '../Coat.tsx'
 import { Face } from '../Experts.tsx'
 import { Facts, GradeMark, Missed, ReportPics, Said } from '../Report.tsx'
 import sedan from './sedan.glb?url'
@@ -78,12 +79,6 @@ function Car({ model, onLoad, w, still, spots, shown, mode, part, tint, color, s
   </div>
 }
 
-/** 도막 두께: 0에서 시작하는 막대 둘. 범위는 낮은 값까지 진하게, 높은 값까지 연하게 */
-function Coat({ name, own, others }: { name: string; own: Range; others: Range | null }) {
-  const { t } = useApp(), max = Math.max(own[1], others?.[1] ?? 0) * 1.04, text = (r: Range) => `${r[0] === r[1] ? r[0] : r.join('~')} µm`
-  const bar = (label: string, r: Range, k: string) => <div className={k}><dt>{label}</dt><dd><span className="coatbar" aria-hidden><i style={{ width: `${r[1] / max * 100}%` }} /><i style={{ width: `${r[0] / max * 100}%` }} /></span><b>{text(r)}</b></dd></div>
-  return <div className="coat"><h3>{t(others ? 'sr.coat' : 'sr.coat_one')}</h3><dl>{bar(name, own, 'own')}{others && bar(t('sr.others'), others, 'others')}</dl></div>
-}
 /** 누른 부위의 결과: 휴대폰은 아래, PC는 차 오른쪽. 전문가 의견이 먼저, 정상 항목은 접어 둔다 */
 function Detail({ s, d, w, src, onClose, onAsk }: { src: (id: string) => string; s: Spot; d: Row; w: Words; onClose: () => void; onAsk?: () => void }) {
   const { t, lang } = useApp(), c = d.report.content, head = useRef<HTMLHeadingElement>(null), from = useRef(0)
@@ -97,7 +92,7 @@ function Detail({ s, d, w, src, onClose, onAsk }: { src: (id: string) => string;
     return <article key={i.code}><div className="opin"><MessageCircleMore size={25} aria-hidden /><div><p className="by">{t('sr.say')}{look.length > 1 && <span className={'lvname ' + level}>{t(`sr.l_${level}`)}</span>}</p><h3>{title}</h3>{!paint && title !== w.name(i) && <p className="what">{w.name(i)}</p>}
       {short ? <p>{t('sr.thicker', { v: here })}</p> : tr ? <p className="pre">{tr}</p> : <Said text={i.note} from={c.lang} />}{todo && <p>{todoText(todo, lang, t)}</p>}<Facts i={paint ? { ...i, measure: '' } : i} />{w.range(i) && <p className="worth">{t('cr.cost_one', { v: w.range(i) })}</p>}
       {(tr || short) && <details className="orig2"><summary>{tr && !short ? `${t('cr.auto')} ` : ''}{t('cr.see_original')}<ChevronDown size={16} aria-hidden /></summary><p className="pre small muted" lang={c.lang}>{i.note}</p></details>}</div></div>
-      {paint && <Coat name={here} {...paint} />}<ReportPics ids={i.photos} src={src} /></article>
+      {paint && <Coat i={i} />}<ReportPics ids={i.photos} src={src} /></article>
   }
   return <aside className="spot" aria-label={w.part(s.part)}><header onTouchStart={(e) => { from.current = e.touches[0]!.clientY }} onTouchEnd={(e) => { if (e.changedTouches[0]!.clientY - from.current > 50) onClose() }}><i className="grab" aria-hidden /><h2 ref={head} tabIndex={-1}>{w.part(s.part)}</h2><b className={'lvchip ' + s.level}>{(() => { const I = ICON[s.level]; return <I size={17} strokeWidth={2.2} aria-hidden /> })()} {t(`sr.l_${s.level}`)}</b><button type="button" className="icon" aria-label={t('sr.close')} onClick={onClose}><X size={24} /></button></header>
     <div className="sbody" key={s.part}>{look.map(view)}{ok.length > 0 && <details className="fines" open={!look.length}><summary><Dot l="ok" /> {t('sr.oks', { n: ok.length })}<ChevronDown size={22} aria-hidden /></summary><p>{ok.map((x) => w.name(x.item)).join(', ')}</p></details>}{look.length > 0 && d.example && <p className="small muted">{t('cr.shot_example')}</p>}</div>

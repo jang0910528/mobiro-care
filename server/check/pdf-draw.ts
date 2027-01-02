@@ -56,6 +56,17 @@ async function draw(): Promise<Buffer> {
       b.parts.forEach((p, k) => { const at = M + (k * W) / b.parts.length; doc.rect(at, y + 17, 7, 7).fill(BAR[p.answer]); doc.font('r').fontSize(8.5).fillColor(INK).text(clean(doc, p.name), at + 11, y + 15, { width: W / b.parts.length - 12, height: 12, ellipsis: true }) })
       doc.y = y + 34
     }
+    else if (b.kind === 'coat') {
+      const max = Math.max(...b.rows.map((r) => r.high)) * 1.04, left = 120, w = 240
+      room(22 + b.rows.length * 17); write(b.text, { bold: true, size: 9, gap: 3 })
+      for (const r of b.rows) {
+        const y = doc.y, c = r.own ? '#dc8b1c' : '#5b7fc0', bar = (n: number, o: number) => doc.roundedRect(M + left, y + 2, (n / max) * w, 8, 4).fillOpacity(o).fill(c).fillOpacity(1)
+        doc.roundedRect(M + left, y + 2, w, 8, 4).fill('#e6e9f0'); bar(r.high, .45); bar(r.low, 1)
+        doc.font('r').fontSize(9).fillColor(INK).text(clean(doc, r.name), M, y, { width: left - 10, height: 12, ellipsis: true }); doc.font('b').fontSize(9).text(clean(doc, `${r.low === r.high ? r.low : `${r.low}~${r.high}`} µm`), M + left + w + 12, y, { width: 100, lineBreak: false })
+        doc.x = M; doc.y = y + 17
+      }
+      doc.y += 5
+    }
     else if (b.kind === 'row') pair(b.text, b.side, { left: 90 })
     else if (b.kind === 'table') {
       // 두 칸으로 나누어 짧게

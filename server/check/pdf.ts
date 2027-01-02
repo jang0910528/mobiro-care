@@ -5,6 +5,7 @@ import vi from '../../shared/i18n/vi.json' with { type: 'json' }
 import en from '../../shared/i18n/en.json' with { type: 'json' }
 import { bookedCar, carTitle, CHECK_TZ } from '../../shared/check.ts'
 import { costOf, digest, SHARES, type ReportItem } from '../../shared/inspection.ts'
+import { paintOf } from '../../shared/paint.ts'
 import { toBuy, todoText } from '../../shared/tobuy.ts'
 import { cfg, fail, q, type Row } from '../core.ts'
 import { ensure } from '../files.ts'
@@ -22,6 +23,7 @@ export type Block =
   | { kind: 'grade'; text: string; side: string; sub: string }
   | { kind: 'item'; text: string; side: string; sub: string; answer: string }
   | { kind: 'bar'; parts: { answer: string; n: number; name: string }[] }
+  | { kind: 'coat'; text: string; rows: { name: string; low: number; high: number; own: boolean }[] }
   | { kind: 'row'; text: string; side: string }
   | { kind: 'table'; text: string; rows: { name: string; side: string; answer: string }[] }
   | { kind: 'photos'; ids: string[]; labels?: string[] }
@@ -39,8 +41,9 @@ export function outline(d: Row, lang: Lang, t: Words): Block[] {
   const said = (text: string, translated?: string) => !other || !text ? text : translated ? `${translated} ${t('cr.auto')}\n${t('cr.original')} ${text}` : `${text} ${t(`cr.wrote_${c.lang}`)}`
   const name = (i: Row) => nameIn(i as ReportItem, lang)
   const item = (i: ReportItem): Block[] => {
-    const cost = costOf(i)
-    return [{ kind: 'item', text: name(i), side: t(`cr.a_${i.answer}`), answer: i.answer, sub: [i.phrases.map((p) => say(p, lang)).join(', '), i.spots?.length ? t('cr.spots', { v: i.spots.map((p) => t(`sr.p_${p}`)).join(', ') }) : '', i.measure ? t('cr.measure', { v: i.measure }) : '', said(i.note, tr?.notes?.[i.code]), i.recheck ? t('cr.recheck') : '', cost ? t('cr.cost_one', { v: range(cost) }) : ''].filter(Boolean).join('\n') }, ...(i.photos.length ? [{ kind: 'photos' as const, ids: i.photos }] : [])]
+    const cost = costOf(i), p = i.answer === 'caution' || i.answer === 'defect' ? paintOf(i) : null
+    return [{ kind: 'item', text: name(i), side: t(`cr.a_${i.answer}`), answer: i.answer, sub: [i.phrases.map((p) => say(p, lang)).join(', '), i.spots?.length ? t('cr.spots', { v: i.spots.map((p) => t(`sr.p_${p}`)).join(', ') }) : '', i.measure ? t('cr.measure', { v: i.measure }) : '', said(i.note, tr?.notes?.[i.code]), i.recheck ? t('cr.recheck') : '', cost ? t('cr.cost_one', { v: range(cost) }) : ''].filter(Boolean).join('\n') },
+      ...(p ? [{ kind: 'coat' as const, text: t(p.others ? 'sr.coat' : 'sr.coat_one'), rows: [{ name: t(i.spots?.length === 1 ? `sr.p_${i.spots[0]}` : 'sr.here'), low: p.own[0], high: p.own[1], own: true }, ...(p.others ? [{ name: t('sr.others'), low: p.others[0], high: p.others[1], own: false }] : [])] }] : []), ...(i.photos.length ? [{ kind: 'photos' as const, ids: i.photos }] : [])]
   }
   add({ kind: 'title', text: `${carTitle(v)} ${v.year}` }, { kind: 'text', text: [c.odometer != null && `${c.odometer.toLocaleString('vi-VN')} km`, t('fuel.' + v.fuel), t('cr.inspected', { at: day(c.inspected_at) })].filter(Boolean).join(', ') })
   if (r.private.plate || r.private.vin) add({ kind: 'text', text: [r.private.plate, r.private.vin].filter(Boolean).join(', ') })

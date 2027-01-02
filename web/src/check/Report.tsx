@@ -9,6 +9,8 @@ import { Page } from '../shell.tsx'
 import { Load } from '../ui.tsx'
 import { GroupIcon, PartImage } from './parts.tsx'
 import vios from './parts/vios.webp'
+import { Coat } from './Coat.tsx'
+import { paintOf } from '../../../shared/paint.ts'
 import { ReportTools } from './Share.tsx'
 import './report.css'
 import { bookedCar, carTitle } from '../../../shared/check.ts'
@@ -48,7 +50,9 @@ function Opinion({ text, tr, from }: { text: string; tr?: string; from: string }
 /** 구매 전 확인 사항: 할 일의 종류, 할 일, 전문가가 적은 근거 */
 function ToBuy({ list, rest, why }: { list: Todo[]; rest: number; why: (i: ReportItem) => string }) {
   const { t, lang } = useApp(), [all, setAll] = useState(false), FIRST = 8
-  return <><h3>{t('cr.tobuy')}</h3>{list.length ? <ul className="tobuy">{list.slice(0, all ? undefined : FIRST).map((x) => <li key={x.act + x.items[0]!.code} className={'act-' + x.act}><em>{t(`cr.act_${x.act}`)}</em><div><b>{todoText(x, lang, t)}</b>{why(x.items[0]!) && <p>{why(x.items[0]!)}</p>}</div></li>)}</ul> : <p>{t('cr.tobuy_none')}</p>}
+  // 숫자뿐인 메모는 그래프로 대신한다
+  const graph = (x: Todo) => x.items[0]!.answer !== 'unknown' && !!paintOf(x.items[0]!)?.others
+  return <><h3>{t('cr.tobuy')}</h3>{list.length ? <ul className="tobuy">{list.slice(0, all ? undefined : FIRST).map((x) => <li key={x.act + x.items[0]!.code} className={'act-' + x.act}><em>{t(`cr.act_${x.act}`)}</em><div><b>{todoText(x, lang, t)}</b>{why(x.items[0]!) && !(graph(x) && paintOf(x.items[0]!)?.bare) && <p>{why(x.items[0]!)}</p>}</div>{graph(x) && <Coat i={x.items[0]!} />}</li>)}</ul> : <p>{t('cr.tobuy_none')}</p>}
     {!all && list.length > FIRST && <button type="button" className="btn line wide" onClick={() => setAll(true)}>{t('cr.tobuy_more', { n: list.length - FIRST })}</button>}{rest > 0 && <p className="small muted">{t('cr.tobuy_rest', { n: rest })}</p>}</>
 }
 type View = { d: Row; onEdition?: (n: number) => void; src?: (id: string) => string }
@@ -61,7 +65,8 @@ export function Report({ d, onEdition, src = fileUrl }: View) {
   /** 접힌 줄에 보일 한 줄 설명. 번역이 있으면 번역을 쓴다 */
   const brief = (i: ReportItem) => [i.phrases.map((p) => say(p, lang)).join(', '), noteOf(i)].filter(Boolean).join(' · ')
   const mark = (i: ReportItem) => changed.has(i.code) && <span className="mark">{t('cr.changed')}</span>
-  const more = (i: ReportItem) => <>{i.phrases.length > 0 && <p>{i.phrases.map((p) => say(p, lang)).join(', ')}</p>}<Facts i={i} spots /><Said text={i.note} tr={tr?.notes?.[i.code]} from={c.lang} />{costOf(i) && <p className="small">{t('cr.cost_one', { v: range(costOf(i)) })}</p>}<Pics ids={i.photos} src={src} /></>
+  const bad = (i: ReportItem) => i.answer === 'caution' || i.answer === 'defect'
+  const more = (i: ReportItem) => <>{i.phrases.length > 0 && <p>{i.phrases.map((p) => say(p, lang)).join(', ')}</p>}<Facts i={bad(i) && paintOf(i) ? { ...i, measure: '' } : i} spots /><Said text={i.note} tr={tr?.notes?.[i.code]} from={c.lang} />{bad(i) && <Coat i={i} />}{costOf(i) && <p className="small">{t('cr.cost_one', { v: range(costOf(i)) })}</p>}<Pics ids={i.photos} src={src} /></>
   const item = (i: ReportItem) => <li key={i.code} className={'ritem ' + i.answer}><div className="between"><b>{L(i, 'name')}{mark(i)}</b><span className="ans">{t(`cr.a_${i.answer}`)}</span></div>{more(i)}</li>
   const group = new Map<string, string>(c.sections.flatMap((s: Row) => s.items.map((i: Row) => [i.code, s.code])))
   const issue = (i: ReportItem) => <details key={i.code} className={'issue ' + i.answer}><summary><PartImage item={i.code} group={group.get(i.code) ?? ''} />
