@@ -1,9 +1,10 @@
 // CHECK 품질 관리: 리포트와 문제 제기, 후기, 체크리스트 판, 사진 용량
 import { useState } from 'react'
 import { CONFIRM_DAYS, payFor } from '../../../shared/check.ts'
-import { BASE_PHOTOS, WEIGHTS, type Checklist, type Section } from '../../../shared/inspection.ts'
+import { BASE_PHOTOS, REVIEW_KEYWORDS, REVIEW_PHOTOS, REVIEW_SOURCES, WEIGHTS, type Checklist, type Section } from '../../../shared/inspection.ts'
+import { ReviewPics } from '../check/ReviewPics.tsx'
 import { DisputeView, ReportView } from '../check/Report.tsx'
-import { api, ApiError, useAction, useApi, useApp, type Row } from '../lib.tsx'
+import { api, ApiError, isoDay, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { Btn, Form, Load, Sheet, Stars, Status } from '../ui.tsx'
 import { Translation } from './more.tsx'
 import { Choose, ChooseExpert, More, usePut } from './filters.tsx'
@@ -27,7 +28,7 @@ export function Quality({ b, dispute, review, net, done }: { b: Row; dispute: Ro
         const kept = Math.max(0, Math.min(held - (v.outcome === 'refund' ? Number(v.refund) || 0 : 0), b.total))
         return <table className="ledger"><tbody><tr><th>{t('cpo.kept_now')}</th><td>{money(kept)}</td></tr><tr className="sum"><th>{t('cpo.box')}</th><td>{money(payFor({ share: b.share, total: b.total, kept, override: v.custom ? Number(v.pay) || 0 : null }))}</td></tr></tbody></table>
       }}</Form></Box>}
-    {review && <Box title={t('cv.title')}><Stars value={review.rating} /><p className="pre">{review.body}</p></Box>}
+    {review && <Box title={t('cv.title')}><Stars value={review.rating} /><p className="pre">{review.body}</p><ReviewPics ids={review.photos} />{review.edited_at && <p className="small muted">{t('cv.edited')}</p>}</Box>}
     {open && <AdminReport id={b.id} close={() => setOpen(false)} />}
   </>
 }
@@ -40,14 +41,31 @@ function AdminReport({ id, close }: { id: string; close: () => void }) {
 export function Reviews() {
   const { t, date, toast } = useApp()
   const [sp, ask] = usePut(), status = sp.get('status') ?? '', q = useApi<Row[]>(`/admin/check/reviews?${sp}`)
-  const [r, setR] = useState<Row | null>(null)
+  const [r, setR] = useState<Row | null>(null), [form, setForm] = useState<Row | null>(null)
   const put = async (id: string, hidden: boolean, reason = '') => { await api('POST', `/admin/check/reviews/${id}`, { hidden, reason }); toast(t('ok.saved')); setR(null); q.reload() }
   const { busy, run } = useAction()
-  return <><H title={t('ckq.reviews')} /><form className="filters"><select aria-label={t('f.status')} value={status} onChange={(e) => ask({ status: e.target.value })}><option value="">{t('all')}</option>{['reported', 'visible', 'hidden'].map((x) => <option key={x} value={x}>{t(`ckq.r_${x}`)}</option>)}</select></form>
+  return <><H title={t('ckq.reviews')}><Btn onClick={() => setForm({})}>{t('ckq.rv_add')}</Btn></H><form className="filters"><select aria-label={t('f.status')} value={status} onChange={(e) => ask({ status: e.target.value })}><option value="">{t('all')}</option>{['reported', 'visible', 'hidden'].map((x) => <option key={x} value={x}>{t(`ckq.r_${x}`)}</option>)}</select></form>
     <More keys={['rating', 'expert']}><Choose k="rating" name={t('cv.stars')} list={[5, 4, 3, 2, 1].map((n) => [String(n), t('cv.star_n', { n })] as const)} /><ChooseExpert /></More>
-    <Load q={q} empty={<p>{t(sp.size ? 'af.none' : 'empty.data')}</p>}>{(d: Row[]) => <ul className="entries bare">{d.map((x) => <li key={x.id}><div className="split"><span><Stars value={x.rating} /> {x.customer}, {t('actor.expert')} {x.expert}, {x.code}</span><Status s={x.status} ns="ckqr" /></div><p className="pre">{x.body}</p>{x.reply && <p className="note pre">{t('cv.expert_said')} {x.reply}</p>}{x.report_reason && <p className="note warn">{t('ckq.report_reason')} {x.report_reason}</p>}{x.hide_reason && <p className="note">{t('ckq.hide_reason')} {x.hide_reason}</p>}<small>{date(x.created_at, { time: true })}</small>
-      <div className="actions">{x.status !== 'hidden' && <button type="button" className="link" onClick={() => setR(x)}>{t('ckq.hide')}</button>}{x.status !== 'visible' && <button type="button" className="link" disabled={busy} onClick={() => run(() => put(x.id, false))}>{t(x.status === 'hidden' ? 'ckq.show' : 'ckq.keep')}</button>}</div></li>)}</ul>}</Load>
-    {r && <Sheet title={t('ckq.hide')} onClose={() => setR(null)}><Form submit={t('ckq.hide')} fields={[{ k: 'reason', label: t('f.reason'), type: 'area', req: true, hint: t('ckq.hide_hint') }]} onSubmit={(v) => put(r.id, true, v.reason)} /></Sheet>}</>
+    <Load q={q} empty={<p>{t(sp.size ? 'af.none' : 'empty.data')}</p>}>{(d: Row[]) => <ul className="entries bare">{d.map((x) => <li key={x.id}><div className="split"><span><Stars value={x.rating} /> {[x.customer, x.expert && `${t('actor.expert')} ${x.expert}`, x.code ?? `${x.manual.make} ${x.manual.model}`].filter(Boolean).join(', ')}</span><Status s={x.status} ns="ckqr" /></div>{x.manual && <p className="bymobiro">{t('ckq.rv_by', { s: t(`ckq.src_${x.manual.source}`) })}</p>}<p className="pre">{x.body}</p><ReviewPics ids={x.photos} />{x.reply && <p className="note pre">{t('cv.expert_said')} {x.reply}</p>}{x.report_reason && <p className="note warn">{t('ckq.report_reason')} {x.report_reason}</p>}{x.hide_reason && <p className="note">{t('ckq.hide_reason')} {x.hide_reason}</p>}<small>{date(x.created_at, { time: !x.manual })}{x.edited_at && ` · ${t('cv.edited')}`}</small>
+      <div className="actions">{x.manual && <button type="button" className="link" onClick={() => setForm(x)}>{t('edit')}</button>}{x.status !== 'hidden' && <button type="button" className="link" onClick={() => setR(x)}>{t('ckq.hide')}</button>}{x.status !== 'visible' && <button type="button" className="link" disabled={busy} onClick={() => run(() => put(x.id, false))}>{t(x.status === 'hidden' ? 'ckq.show' : 'ckq.keep')}</button>}</div></li>)}</ul>}</Load>
+    {r && <Sheet title={t('ckq.hide')} onClose={() => setR(null)}><Form submit={t('ckq.hide')} fields={[{ k: 'reason', label: t('f.reason'), type: 'area', req: true, hint: t('ckq.hide_hint') }]} onSubmit={(v) => put(r.id, true, v.reason)} /></Sheet>}
+    {form && <AddReview r={form} close={() => setForm(null)} done={() => { setForm(null); toast(t('ckq.rv_ok')); q.reload() }} />}</>
+}
+/** 앱 밖에서 받은 후기를 올리거나 고친다 */
+function AddReview({ r, close, done }: { r: Row; close: () => void; done: () => void }) {
+  const { t } = useApp(), cat = useApi('/check/catalog'), people = useApi<Row[]>('/admin/check/experts?status=approved,suspended'), m: Row = r.manual ?? {}
+  return <Sheet title={t(r.id ? 'ckq.rv_edit' : 'ckq.rv_add')} onClose={close}><p className="note">{t('ckq.rv_how')}</p><Load q={cat}>{(c) => <Load q={people} empty={null}>{(ps: Row[]) => {
+    const makes = [...new Set<string>([...c.models.map((x: Row) => x.make), ...(m.make ? [m.make] : [])])]
+    return <Form submit={t(r.id ? 'ckq.rv_save' : 'ckq.rv_do')} init={{ make: '', source: '', ...m, rating: r.rating ?? '', expert_id: r.expert_id, keywords: r.keywords, body: r.body, photos: r.photos, confirmed: !!r.id, date: r.created_at ? new Date(r.created_at).toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }) : isoDay() }} fields={[
+      { k: 'name', label: t('ckq.rv_name'), req: true, hint: t('ckq.rv_name_d') },
+      { k: 'make', label: t('ckq.rv_make'), type: 'select', req: true, half: true, opts: makes.map((x) => [x, x]) }, { k: 'model', label: t('ckq.rv_model'), req: true, half: true }, { k: 'year', label: t('f.year'), type: 'int', half: true, min: 1980, max: 2100 },
+      { k: 'expert_id', label: t('actor.expert'), type: 'select', opts: ps.filter((e) => !e.is_test).map((e) => [e.id, e.name]), hint: t('ckq.rv_expert_d') },
+      { k: 'rating', label: t('cv.stars'), type: 'select', req: true, half: true, opts: [5, 4, 3, 2, 1].map((n) => [n, t('cv.star_n', { n })]) }, { k: 'date', label: t('ckq.rv_date'), type: 'date', req: true, half: true, max: isoDay() },
+      { k: 'keywords', label: t('cv.keywords'), type: 'multi', opts: REVIEW_KEYWORDS.map((k) => [k, t(`cv.k_${k}`)]) }, { k: 'body', label: t('cv.body'), type: 'area', req: true },
+      { k: 'photos', label: t('cv.photos'), type: 'files', kind: 'check_review', max: REVIEW_PHOTOS, hint: t('cv.photos_d', { n: REVIEW_PHOTOS }) },
+      { k: 'source', label: t('ckq.rv_source'), type: 'select', req: true, opts: REVIEW_SOURCES.map((x) => [x, t(`ckq.src_${x}`)]) },
+      { k: 'confirmed', label: t('ckq.rv_sure'), type: 'check', req: true }]} onSubmit={async (v) => { await (r.id ? api('PUT', `/admin/check/reviews/${r.id}`, v) : api('POST', '/admin/check/reviews', v)); done() }} />
+  }}</Load>}</Load></Sheet>
 }
 export function Checklists() {
   const { t, date, toast } = useApp()

@@ -102,7 +102,7 @@ export function Form({ fields, init = {}, submit, onSubmit, children, foot }: { 
     try {
       for (const file of Array.from(files)) {
         const r = await upload(f.kind!, file)
-        setV((o) => ({ ...o, [f.k]: f.type === 'photo' ? r.id : [...o[f.k], r].slice(0, 8) }))
+        setV((o) => ({ ...o, [f.k]: f.type === 'photo' ? r.id : [...o[f.k], r].slice(0, Number(f.max ?? 8)) }))
       }
     } catch (e) { setBad({ msg: t('err.' + (e as ApiError).code), fields: [f.k] }) } finally { setUploading((n) => n - 1) }
   }

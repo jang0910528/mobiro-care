@@ -176,7 +176,7 @@
 | `GET /api/check/catalog` | 공개 | 차급별 지금 가격과 정상가, 할인 여부, 차종, 부가 서비스 가격, 취소 수수료 |  |
 | `GET /api/check/experts` | 공개 | 조건(차종, 지역, 날짜)에 맞는 승인된 전문가와 예상 금액 | `{ model: z.coerce.number().int().optional(), make: z.string().trim().max(40).optional(), region: z.coerce.number().int().optional(), date: day.optional(), ev: z.string().optional(), sort: z.enum(['recommended', 'career', 'new', 'rating']).default('recommended') }` |
 | `GET /api/check/experts/:id` | 공개 | 전문가 소개 |  |
-| `GET /api/check/reviews` | 공개 | 검수를 마친 고객이 남긴 후기 최신순 60건. 이름은 첫 글자만, 숨긴 후기와 시험 예약은 빠진다 | `{ stars: z.enum(['5', '4', 'low']).optional(), make: z.string().trim().max(40).default('') }` |
+| `GET /api/check/reviews` | 공개 | 검수를 마친 고객이 남긴 후기와 관리자가 받아 올린 후기(by_mobiro) 최신순 60건. 사진 포함. 이름은 첫 글자만, 숨긴 후기와 시험 예약은 빠진다 | `{ stars: z.enum(['5', '4', 'low']).optional(), make: z.string().trim().max(40).default('') }` |
 | `GET /api/check/experts/:id/days` | 공개 | 60일 안에서 빈 시간이 있는 날 |  |
 | `GET /api/check/experts/:id/slots` | 공개 | 날짜별 예약 가능 시간 | `{ date: day }` |
 
@@ -353,10 +353,13 @@
 | `POST /api/check/pro/bookings/:id/dispute-reply` | 로그인 | 문제 제기에 답변 | `{ reply: text(2000, 2) }` |
 | `POST /api/check/bookings/:id/dispute-result` | 로그인 | 문제 제기에 대한 고객의 확인. 해결됐으면 완료되고, 아니면 관리자의 할 일에 올라간다 | `{ solved: z.boolean(), note: text(1000).default('') }` |
 | `POST /api/admin/check/bookings/:id/resolve` | 운영 관리자. 돈을 바꾸면 비밀번호 재확인 | 문제 제기 결정. 환불하거나 pay로 전문가 지급액을 정하면 비밀번호 재확인 | `{ outcome: z.enum(['keep', 'revise', 'refund']), refund: money, pay: money.nullish(), note: text(1000, 2) }` |
-| `POST /api/check/bookings/:id/review` | 로그인 | 후기 쓰기 | `{ rating: z.number().int().min(1).max(5), keywords: z.array(z.enum(REVIEW_KEYWORDS)).max(3), body: text(2000), share_result: z.boolean() }` |
+| `POST /api/check/bookings/:id/review` | 로그인 | 후기 쓰기 |  |
+| `PUT /api/check/bookings/:id/review` | 로그인 | 쓴 고객이 후기를 고침(별점, 글, 사진 5장까지). 숨긴 후기는 고칠 수 없음 |  |
 | `POST /api/check/pro/reviews/:id/reply` | 로그인 | 후기에 답글(한 번) | `{ reply: text(1000, 2) }` |
 | `POST /api/check/pro/reviews/:id/report` | 로그인 | 부적절한 후기 신고 | `{ reason: text(500, 2) }` |
 | `GET /api/admin/check/reviews` | 운영 관리자 | 후기 목록 | `{ status: z.enum(['', 'visible', 'reported', 'hidden']).default(''), rating: z.coerce.number().int().min(1).max(5).optional(), expert: z.uuid().optional() }` |
+| `POST /api/admin/check/reviews` | 운영 관리자 | 앱 밖에서 받은 후기 등록. 실제 고객의 후기이고 공개에 동의했다는 확인 필요. 전문가 평균 별점에는 넣지 않음 |  |
+| `PUT /api/admin/check/reviews/:id` | 운영 관리자 | 관리자가 등록한 후기 고치기 |  |
 | `POST /api/admin/check/reviews/:id` | 운영 관리자 | 후기 숨기기·다시 보이기 | `{ hidden: z.boolean(), reason: text(500) }` |
 
 ## CHECK 체크리스트

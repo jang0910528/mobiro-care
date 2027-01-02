@@ -1414,7 +1414,7 @@
  "ck.pick_where": "Choose where the car is",
  "ck.pick_when": "Choose a date to visit",
  "cv.home": "Inspection reviews",
- "cv.home_d": "Written by customers whose inspection is complete.",
+ "cv.home_d": "Reviews from customers who used our inspection.",
  "cv.year": "{y} model",
  "cv.none": "No reviews yet.",
  "nt.check_review_ask": "How was inspection {code}? Leave an honest review to help the next customer.",
@@ -1600,5 +1600,15 @@
  "ci.cam_none": "The camera did not open",
  "ci.cam_none_how": "Close any other app that is using the camera and try again. You can also use the phone camera or the gallery.",
  "ci.cam_phone": "Use the phone camera",
- "sr.whole": "Photos showing this part"
+ "sr.whole": "Photos showing this part",
+ "cv.photos": "Photos",
+ "cv.photos_d": "Up to {n}. Anyone can see them with your review. Please avoid faces, plates and phone numbers.",
+ "cv.photo_n": "Review photo {n}",
+ "cv.edit": "Edit review",
+ "cv.edit_do": "Save changes",
+ "cv.edit_ok": "Review updated",
+ "cv.edited": "Edited",
+ "cv.by_mobiro": "Customer review posted by Mobiro",
+ "cv.by_mobiro_s": "posted by Mobiro",
+ "err.review_future": "The review date cannot be in the future."
 }

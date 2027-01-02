@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { idOf, need, uuid } from './http.ts'
 import { audit, cfg, fail, must, one, pool, q, type Db } from './core.ts'
 
-const KINDS = ['vehicle', 'quote', 'shop_photo', 'shop_doc', 'product', 'extra', 'receipt', 'review', 'banner', 'expert_cert', 'expert_doc', 'expert_photo', 'check_dispute', 'user_photo', 'check_3d_image'] as const
+const KINDS = ['vehicle', 'quote', 'shop_photo', 'shop_doc', 'product', 'extra', 'receipt', 'review', 'banner', 'expert_cert', 'expert_doc', 'expert_photo', 'check_dispute', 'user_photo', 'check_3d_image', 'check_review'] as const
 const PUBLIC = ['shop_photo', 'product', 'review', 'banner', 'expert_photo', 'check_3d_image']
 const dir = resolve(cfg.uploads)
 
@@ -60,6 +60,8 @@ export async function sendFile(reply: FastifyReply, f: any) {
 }
 async function canRead(f: any, u: any): Promise<boolean> {
   if (PUBLIC.includes(f.kind) && f.ref_id) return true
+  // 후기 사진은 누구나 본다. 후기를 숨기면 사진도 닫힌다
+  if (f.kind === 'check_review' && f.ref_id && await one(`SELECT 1 FROM check_reviews WHERE id=$1 AND status<>'hidden'`, [f.ref_id])) return true
   if (!u) return false
   if (f.owner_id === u.id || ['admin', 'super_admin'].includes(u.role)) return true
   if (!f.ref_id) return false
@@ -111,7 +113,7 @@ export default async function (app: FastifyInstance) {
     if (['shop_doc', 'expert_cert', 'expert_doc'].includes(f.kind) && f.owner_id !== req.user!.id) await audit(pool, req.user!.id, 'pii.read_document', f.id, { kind: f.kind, ref: f.ref_id }, req.ip)
     const full = await ensure(f.path)
     const size = (await stat(full).catch(() => fail(404, 'not_found'))).size
-    reply.header('content-type', f.mime).header('accept-ranges', 'bytes').header('cache-control', PUBLIC.includes(f.kind) ? 'public, max-age=86400' : 'private, no-store')
+    reply.header('content-type', f.mime).header('accept-ranges', 'bytes').header('cache-control', PUBLIC.includes(f.kind) ? 'public, max-age=86400' : f.kind === 'check_review' ? 'private, max-age=600' : 'private, no-store')
     if (f.mime === 'application/pdf') reply.header('content-disposition', 'attachment; filename="document.pdf"')
     const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '') // iOS 영상 재생은 Range 응답이 필요
     if (m) {

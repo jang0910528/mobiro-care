@@ -16,7 +16,7 @@
 | CHECK 전문가 | `check_experts`, `check_expert_regions` | 회원 한 명당 전문가 정보 하나, 지역별 출장비 |
 | CHECK 예약 | `check_bookings`, `check_booking_events` | 신청 당시 금액과 모비로 이용료율을 고정 |
 | CHECK 검수 | `check_checklists`, `check_inspections`, `check_answers`, `check_photos` | 체크리스트는 판 단위로 보관. 답은 기기가 매긴 순번이 더 큰 것만 받아 재전송해도 결과가 같음 |
-| CHECK 리포트 | `check_reports`, `check_disputes`, `check_reviews` | 발행한 판은 수정·삭제 불가. 회원이 탈퇴하면 번호판과 차대번호(`private`)만 비움 |
+| CHECK 리포트 | `check_reports`, `check_disputes`, `check_reviews` | 발행한 판은 수정·삭제 불가. 회원이 탈퇴하면 번호판과 차대번호(`private`)만 비움. 관리자가 올린 후기는 예약과 회원 없이 `check_reviews.manual`에 이름, 차, 받은 곳이 있음 |
 | CHECK 장부 | `check_ledger`, `check_bank_refs` | 입금·환불·지급 기록은 추가만 가능. 정정은 반대 금액으로 |
 | CHECK 정산 | `check_payouts`, `check_payout_items`, `check_debits` | 전문가별로 묶은 송금과 예약별 금액, 다음 지급에서 뺄 금액. 되돌리는 표시만 한 번 가능. 지급 대기 금액은 저장하지 않고 장부에서 계산 |
 | CHECK 3D 쇼룸 | `check_3d_models`, `check_showrooms` | 모델은 `family`와 `version`으로 묶고, 켠 적이 있는 버전은 파일과 맞춤 값을 바꾸지 않음. 쇼룸은 발행할 때 고른 모델을 지킴(행이 없으면 기본 세단). 이용 기록은 `events`의 `sr_…`, 예시 쇼룸은 `settings`의 `check_example` |

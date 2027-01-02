@@ -1,4 +1,5 @@
 import { WorkHours } from './WorkHours.tsx'
+import { ReviewPics } from './ReviewPics.tsx'
 import { ArrowUpFromLine, BadgeCheck, BatteryCharging, CalendarDays, Camera, Calendar, Car, ChevronDown, ChevronRight, Clock, Droplet, GraduationCap, Info, Layers, MapPin, ShieldCheck, Snowflake, Star, Stethoscope, Thermometer, Wrench, X, Zap, type LucideIcon } from 'lucide-react'
 import { MakePick } from './MakePick.tsx'
 import { useEffect, useState } from 'react'
@@ -80,7 +81,7 @@ export function Review({ r }: { r: Row }) {
   const { t, date } = useApp()
   return <article className="creview"><div className="rline"><span className="five" role="img" aria-label={`${r.rating}/5`}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={24} className={n <= r.rating ? 'on' : ''} aria-hidden />)}</span><time className="muted">{date(r.created_at)}</time></div>
     <p className="rcar"><MakeLogo make={r.make ?? ''} /><b>{r.model}</b></p>
-    <p className="pre">{r.body}</p>{r.keywords.length > 0 && <ul className="tags">{r.keywords.map((k: string) => <li key={k}>{t(`cv.k_${k}`)}</li>)}</ul>}<p className="small muted">{[r.author, r.grade && t('cv.result', { g: r.grade, n: r.defects })].filter(Boolean).join(' • ')}</p>{r.reply && <p className="note pre"><b>{t('cv.expert_said')}</b> {r.reply}</p>}</article>
+    <p className="pre">{r.body}</p><ReviewPics ids={r.photos} />{r.keywords.length > 0 && <ul className="tags">{r.keywords.map((k: string) => <li key={k}>{t(`cv.k_${k}`)}</li>)}</ul>}<p className="small muted">{[r.author, r.edited && t('cv.edited'), r.grade && t('cv.result', { g: r.grade, n: r.defects })].filter(Boolean).join(' • ')}</p>{r.by_mobiro && <p className="bymobiro">{t('cv.by_mobiro')}</p>}{r.reply && <p className="note pre"><b>{t('cv.expert_said')}</b> {r.reply}</p>}</article>
 }
 export function Expert() {
   const { id } = useParams()

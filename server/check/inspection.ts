@@ -68,7 +68,7 @@ export async function forgetCustomer(db: Db, userId: string): Promise<string[]> 
   await db.query(`UPDATE check_reports SET private='{}' WHERE ${mine}`, [userId])
   await db.query(`UPDATE check_inspections SET plate='',vin='' WHERE ${mine}`, [userId])
   await db.query(`UPDATE check_translations SET status='failed',hidden=true WHERE status='waiting' AND ${mine}`, [userId])
-  return dropFiles(db, (await q(`SELECT file_id AS id FROM check_photos WHERE ${mine} AND item=ANY($2) UNION ALL SELECT id FROM files WHERE kind IN ('check_dispute','user_photo') AND owner_id=$1`, [userId, PLATE_PHOTOS.map((p) => 'base:' + p)], db)).map((p) => p.id))
+  return dropFiles(db, (await q(`SELECT file_id AS id FROM check_photos WHERE ${mine} AND item=ANY($2) UNION ALL SELECT id FROM files WHERE kind IN ('check_dispute','user_photo') AND owner_id=$1 UNION ALL SELECT f.id FROM files f JOIN check_reviews r ON r.id=f.ref_id WHERE f.kind='check_review' AND r.user_id=$1`, [userId, PLATE_PHOTOS.map((p) => 'base:' + p)], db)).map((p) => p.id))
 }
 
 export default async function (app: FastifyInstance) {

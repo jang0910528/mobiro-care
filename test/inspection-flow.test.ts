@@ -380,6 +380,35 @@ describe('후기와 추천', () => {
     // 다음 시험의 평점에 섞이지 않게 지운다
     await q('DELETE FROM check_reviews WHERE booking_id=$1', [y.id])
   })
+  it('사진을 붙여 쓰고 고친다. 뺀 사진은 지워지고 숨기면 사진도 닫힌다', async () => {
+    const x = await published(), guest = new Client(), up = async (c: Client) => (await c.upload('check_review', await png())).json.id as string
+    const [a, b, d] = [await up(x.c), await up(x.c), await up(x.c)], other = await up(e)
+    assert.equal((await guest.get('/files/' + a)).status, 404)
+    err(await review(x, { photos: [other] }), 400, 'invalid_file'); err(await review(x, { photos: [a, b, a, b, a, b] }), 400, 'invalid_input')
+    assert.equal(await one('SELECT 1 FROM check_reviews WHERE booking_id=$1', [x.id]), undefined)
+    assert.equal((await review(x, { photos: [a, b] })).status, 200); assert.equal((await guest.get('/files/' + a)).status, 200)
+    const put = (c: Client, over = {}) => c.put(`/check/bookings/${x.id}/review`, { rating: 2, keywords: [], body: 'Sửa lại', share_result: true, photos: [b, d], ...over })
+    err(await put(e), 404, 'not_found'); assert.equal((await put(x.c)).status, 200)
+    const mine = (await x.c.get(`/check/bookings/${x.id}`)).json.review; assert.deepEqual([mine.rating, mine.body, !!mine.edited_at], [2, 'Sửa lại', true]); assert.deepEqual(new Set(mine.photos.map((p: any) => p.id)), new Set([b, d]))
+    assert.equal((await guest.get('/files/' + a)).status, 404); assert.equal(await one('SELECT 1 FROM files WHERE id=$1', [a]), undefined)
+    const seen = (await guest.get('/check/experts/' + e.expertId)).json.reviews.find((r: any) => r.id === mine.id); assert.deepEqual([seen.edited, seen.by_mobiro, seen.photos.length], [true, false, 2])
+    await adm.ok('POST', `/admin/check/reviews/${mine.id}`, { hidden: true, reason: 'x' }); assert.equal((await guest.get('/files/' + b)).status, 404); assert.equal((await x.c.get('/files/' + b)).status, 200); err(await put(x.c), 409, 'invalid_transition')
+    await q('DELETE FROM check_reviews WHERE booking_id=$1', [x.id])
+  })
+  it('관리자가 앱 밖에서 받은 후기를 올린다. 표시가 붙고 평균 별점에는 들어가지 않는다', async () => {
+    const guest = new Client(), pic = (await adm.upload('check_review', await png())).json.id, card = async () => (await guest.get('/check/experts/' + e.expertId)).json, was = (await card()).expert.stats
+    const v = { name: 'Nguyễn Văn An', make: 'Mazda', model: 'CX-5', year: 2020, expert_id: e.expertId, rating: 5, keywords: ['kind'], body: 'Rất hài lòng', photos: [pic], source: 'zalo', date: '2026-01-05', confirmed: true }
+    err(await guest.post('/admin/check/reviews', v), 401, 'login_required'); assert.equal((await e.post('/admin/check/reviews', v)).status, 403)
+    err(await adm.post('/admin/check/reviews', { ...v, confirmed: false }), 400, 'invalid_input'); err(await adm.post('/admin/check/reviews', { ...v, date: '2099-01-01' }), 400, 'review_future')
+    const { id } = await adm.ok('POST', '/admin/check/reviews', v), find = async (s = '') => (await guest.get('/check/reviews' + s)).json
+    const got = (await find('?make=Mazda')).reviews; assert.equal(got.length, 1); assert.deepEqual([got[0].author, got[0].model, got[0].year, got[0].by_mobiro, got[0].photos], ['N**', 'Mazda CX-5', 2020, true, [pic]]); assert.ok((await find()).makes.includes('Mazda')); assert.ok(!JSON.stringify(got).includes('Văn An'))
+    assert.equal((await guest.get('/files/' + pic)).status, 200); const now = await card(); assert.deepEqual(now.expert.stats, was); assert.ok(now.reviews.some((r: any) => r.id === id))
+    await adm.ok('PUT', `/admin/check/reviews/${id}`, { ...v, expert_id: null, rating: 4, photos: [] }); assert.equal((await find('?make=Mazda')).reviews[0].rating, 4); assert.ok(!(await card()).reviews.some((r: any) => r.id === id))
+    const own = await published(); await review(own); const rid = (await one('SELECT id FROM check_reviews WHERE booking_id=$1', [own.id]))!.id; err(await adm.put(`/admin/check/reviews/${rid}`, v), 404, 'not_found'); await q('DELETE FROM check_reviews WHERE id=$1', [rid])
+    const l = (await adm.get('/admin/check/reviews')).json.find((r: any) => r.id === id); assert.deepEqual([l.customer, l.code, l.manual.source], ['Nguyễn Văn An', null, 'zalo'])
+    assert.equal((await one(`SELECT count(*)::int AS n FROM audit_logs WHERE target=$1 AND action IN ('check_review.add','check_review.edit')`, [id]))!.n, 2)
+    await adm.ok('POST', `/admin/check/reviews/${id}`, { hidden: true, reason: 'x' }); assert.equal((await find('?make=Mazda')).reviews.length, 0); await q('DELETE FROM check_reviews WHERE id=$1', [id])
+  })
   it('완료된 예약에 한 번 쓰고 이름과 등급 공개를 지킨다', async () => {
     const r = await ready()
     err(await review(r), 409, 'invalid_transition')

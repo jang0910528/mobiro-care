@@ -1,4 +1,5 @@
 import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, ClipboardCheck, ClipboardList, Clock, FileCheck, History, MapPin, MessageCircleMore, MessageSquareText, Phone, Star, Store, UserRound, Wallet, type LucideIcon } from 'lucide-react'
+import { ReviewPics } from './ReviewPics.tsx'
 import QR from 'qrcode'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
@@ -7,7 +8,7 @@ import { Page } from '../shell.tsx'
 import { MakeLogo } from './Brand.tsx'
 import { Face } from './Experts.tsx'
 import { Btn, Form, Load, Sheet, Stars } from '../ui.tsx'
-import { REVIEW_KEYWORDS } from '../../../shared/inspection.ts'
+import { REVIEW_KEYWORDS, REVIEW_PHOTOS } from '../../../shared/inspection.ts'
 import { Breakdown } from './Book.tsx'
 import { Cost } from './Home.tsx'
 import { Consults } from './Consult.tsx'
@@ -123,7 +124,7 @@ function After({ b, dispute, review, reload }: { b: Row; dispute: Row | null; re
   const [sheet, setSheet] = useState('')
   const [stars, setStars] = useState(0)
   const { busy, run } = useAction()
-  const canDispute = b.status === 'completed' && !dispute && Date.now() < Date.parse(b.dispute_until), send = async (path: string, v: Row, ok: string) => { await api('POST', `/check/bookings/${b.id}/${path}`, v); setSheet(''); toast(ok); reload() }
+  const canDispute = b.status === 'completed' && !dispute && Date.now() < Date.parse(b.dispute_until), send = async (path: string, v: Row, ok: string, how = 'POST') => { await api(how, `/check/bookings/${b.id}/${path}`, v); setSheet(''); toast(ok); reload() }
   return <>
     {b.expert_phone && <section><Head icon={Phone}>{t('ck.consult')}</Head><p>{t('ck.consult_d', { at: date(b.call_until, { time: true }) })}</p><a className="btn line" href={`tel:${b.expert_phone}`}>{t('ck.call_expert')}</a></section>}
     {dispute && <section id="dispute"><Head icon={MessageSquareText}>{t('cd.title')}</Head><DisputeView d={dispute} />
@@ -131,11 +132,11 @@ function After({ b, dispute, review, reload }: { b: Row; dispute: Row | null; re
         <div className="two">{b.dispute_answered && !dispute.unsolved_at && <Btn kind="line" onClick={() => setSheet('unsolved')}>{t('cd.unsolved')}</Btn>}<Btn kind={b.dispute_answered && !dispute.unsolved_at ? '' : 'line'} onClick={() => setSheet('solved')}>{t('cd.solved')}</Btn></div></>}</section>}
     {sheet === 'solved' && <Sheet title={t('cd.solved')} onClose={() => setSheet('')}><p>{t('cd.solved_ask')}</p><Btn className="wide" busy={busy} onClick={() => run(() => send('dispute-result', { solved: true }, t('cd.solved_ok')))}>{t('cd.solved_do')}</Btn></Sheet>}
     {sheet === 'unsolved' && <Sheet title={t('cd.unsolved')} onClose={() => setSheet('')}><p>{t('cd.unsolved_how')}</p><Form submit={t('send')} fields={[{ k: 'note', label: t('cd.unsolved_note'), type: 'area' }]} onSubmit={(v) => send('dispute-result', { solved: false, note: v.note ?? '' }, t('cd.unsolved_ok'))} /></Sheet>}
-    {review ? <section><Head icon={Star}>{t('cv.mine')}</Head><Stars value={review.rating} /><p className="pre">{review.body}</p>{review.reply && <p className="note pre"><b>{t('cv.expert_said')}</b> {review.reply}</p>}{review.status === 'hidden' && <p className="note">{t('cv.is_hidden')} {review.hide_reason}</p>}</section>
+    {review ? <section><Head icon={Star}>{t('cv.mine')}</Head><Stars value={review.rating} /><p className="pre">{review.body}</p><ReviewPics ids={review.photos} />{review.edited_at && <p className="small muted">{t('cv.edited')}</p>}{review.reply && <p className="note pre"><b>{t('cv.expert_said')}</b> {review.reply}</p>}{review.status === 'hidden' && <p className="note">{t('cv.is_hidden')} {review.hide_reason}</p>}{review.status !== 'hidden' && <Btn kind="line" onClick={() => { setStars(review.rating); setSheet('review') }}>{t('cv.edit')}</Btn>}</section>
       : b.status === 'completed' && <section id="review"><Head icon={Star}>{t('cv.ask')}</Head><Btn kind="line" onClick={() => setSheet('review')}>{t('cv.write')}</Btn></section>}
     {canDispute && <section><p className="small muted">{t('cd.until', { at: date(b.dispute_until, { time: true }) })}</p><button type="button" className="link" onClick={() => setSheet('dispute')}>{t('cd.open')}</button></section>}
     {sheet === 'dispute' && <Sheet title={t('cd.open')} onClose={() => setSheet('')}><p>{t('cd.how')}</p><Form submit={t('cd.send')} fields={[{ k: 'reason', label: t('cd.reason'), type: 'area', req: true }, { k: 'photos', label: t('cd.photos'), type: 'files', kind: 'check_dispute' }]} onSubmit={(v) => send('dispute', v, t('cd.sent'))} /></Sheet>}
-    {sheet === 'review' && <Sheet title={t('cv.write')} onClose={() => setSheet('')}><fieldset className="starpick"><legend>{t('cv.stars')}</legend>{[1, 2, 3, 4, 5].map((n) => <label key={n}><input type="radio" name="stars" checked={stars === n} onChange={() => setStars(n)} aria-label={t('cv.star_n', { n })} /><Star size={34} fill={n <= stars ? 'currentColor' : 'none'} aria-hidden /></label>)}</fieldset><Form submit={t('cv.send')} fields={[{ k: 'keywords', label: t('cv.keywords'), type: 'multi', opts: REVIEW_KEYWORDS.map((k) => [k, t(`cv.k_${k}`)]) }, { k: 'body', label: t('cv.body'), type: 'area' }, { k: 'share_result', label: t('cv.share'), type: 'check' }]} onSubmit={(v) => { if (!stars) throw new ApiError('stars_required'); return send('review', { ...v, rating: stars }, t('cv.sent')) }}></Form></Sheet>}
+    {sheet === 'review' && <Sheet title={t(review ? 'cv.edit' : 'cv.write')} onClose={() => setSheet('')}><fieldset className="starpick"><legend>{t('cv.stars')}</legend>{[1, 2, 3, 4, 5].map((n) => <label key={n}><input type="radio" name="stars" checked={stars === n} onChange={() => setStars(n)} aria-label={t('cv.star_n', { n })} /><Star size={34} fill={n <= stars ? 'currentColor' : 'none'} aria-hidden /></label>)}</fieldset><Form submit={t(review ? 'cv.edit_do' : 'cv.send')} init={review ?? {}} fields={[{ k: 'keywords', label: t('cv.keywords'), type: 'multi', opts: REVIEW_KEYWORDS.map((k) => [k, t(`cv.k_${k}`)]) }, { k: 'body', label: t('cv.body'), type: 'area' }, { k: 'photos', label: t('cv.photos'), type: 'files', kind: 'check_review', max: REVIEW_PHOTOS, hint: t('cv.photos_d', { n: REVIEW_PHOTOS }) }, { k: 'share_result', label: t('cv.share'), type: 'check' }]} onSubmit={(v) => { if (!stars) throw new ApiError('stars_required'); return send('review', { ...v, rating: stars }, t(review ? 'cv.edit_ok' : 'cv.sent'), review ? 'PUT' : 'POST') }}></Form></Sheet>}
   </>
 }
 /** 예약이 지나온 단계. 최신이 맨 위다. 취소와 불참은 회색 점이고, 저절로 취소됐으면 이유를, 사람이 취소했으면 누가 했는지 보인다 */

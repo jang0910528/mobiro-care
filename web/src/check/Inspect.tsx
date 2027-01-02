@@ -8,6 +8,7 @@ import { say } from '../../../shared/lang.ts'
 import { Page } from '../shell.tsx'
 import { Btn, Form, Sheet, Stars } from '../ui.tsx'
 import { MakeLogo } from './Brand.tsx'
+import { ReviewPics } from './ReviewPics.tsx'
 import { AddSheet, Camera as PhoneCamera, Take, Viewer } from './Camera.tsx'
 import { GroupIcon } from './parts.tsx'
 import guide from './parts/shots.webp'
@@ -325,7 +326,7 @@ export function FieldPanel({ b, dispute, review, reload }: { b: Row; dispute: Ro
     {b.revise_requested_at && <div className="next"><b>{t('ci.revise_asked')}</b><span className="pre">{b.revise_note}</span></div>}
     {b.published_at && <section><h2>{t('cr.title')}</h2><div className="two"><Link className="btn line" to={`/bookings/${b.id}/report`}>{t('cr.open')}</Link>{canRevise && <Btn kind="line" busy={busy} onClick={() => run(async () => { await field(b.id, me!.id).revise(); nav(`/inspect/${b.id}`) })}>{t('ci.revise')}</Btn>}</div></section>}
     {dispute && <section><h2>{t('cd.title')}</h2><DisputeView d={dispute} />{b.status === 'disputed' && <Btn kind="line" onClick={() => setSheet('dispute')}>{t(dispute.reply ? 'cd.reply_edit' : 'cd.reply')}</Btn>}</section>}
-    {review && <section><h2>{t('cv.title')}</h2><Stars value={review.rating} /><p className="pre">{review.body}</p>{review.reply ? <p className="note pre">{review.reply}</p> : <Btn kind="line" onClick={() => setSheet('reply')}>{t('cv.reply')}</Btn>}{review.status === 'visible' && <button type="button" className="link" onClick={() => setSheet('report')}>{t('cv.report')}</button>}{review.status !== 'visible' && <p className="note">{t(`cv.is_${review.status}`)}</p>}</section>}
+    {review && <section><h2>{t('cv.title')}</h2><Stars value={review.rating} /><p className="pre">{review.body}</p><ReviewPics ids={review.photos} />{review.edited_at && <p className="small muted">{t('cv.edited')}</p>}{review.reply ? <p className="note pre">{review.reply}</p> : <Btn kind="line" onClick={() => setSheet('reply')}>{t('cv.reply')}</Btn>}{review.status === 'visible' && <button type="button" className="link" onClick={() => setSheet('report')}>{t('cv.report')}</button>}{review.status !== 'visible' && <p className="note">{t(`cv.is_${review.status}`)}</p>}</section>}
     {sheet && <Sheet title={t(sheet === 'dispute' ? 'cd.reply' : sheet === 'reply' ? 'cv.reply' : 'cv.report')} onClose={() => setSheet('')}><Form submit={t('send')} init={{ x: sheet === 'dispute' ? dispute?.reply : '' }} fields={[{ k: 'x', label: t(sheet === 'report' ? 'f.reason' : 'ci.memo'), type: 'area', req: true }]} onSubmit={async (v) => {
       if (sheet === 'dispute') await api('POST', `/check/pro/bookings/${b.id}/dispute-reply`, { reply: v.x })
       else await api('POST', `/check/pro/reviews/${review!.id}/${sheet}`, sheet === 'reply' ? { reply: v.x } : { reason: v.x })

@@ -15,9 +15,9 @@ const RATING = `(SELECT avg(r.rating) FROM check_reviews r WHERE ${REAL} AND r.e
 const RECENT = `(SELECT count(*) FROM check_bookings b JOIN check_inspections i ON i.booking_id=b.id WHERE b.expert_id=e.id AND b.status='completed' AND b.is_test=e.is_test AND i.published_at>now()-interval '90 days') DESC`
 const REGIONS = `(SELECT json_agg(json_build_object('region_id',r.region_id,'travel_fee',${travelFee('r')},'name_ko',g.name_ko,'name_vi',g.name_vi,'city',g.city) ORDER BY g.sort) FROM check_expert_regions r JOIN regions g ON g.id=r.region_id WHERE r.expert_id=e.id AND g.active) AS regions`
 // 이름은 첫 글자만, 등급은 고객이 동의했을 때만 보인다
-const REVIEW = `SELECT r.id,r.rating,r.keywords,r.body,r.reply,r.created_at,left(cu.name,1)||'**' AS author,b.vehicle->>'make' AS make,CASE WHEN starts_with(lower(b.vehicle->>'model'),lower(b.vehicle->>'make')) THEN '' ELSE (b.vehicle->>'make')||' ' END||(b.vehicle->>'model') AS model,
-    (i.vehicle->>'year')::int AS year,CASE WHEN r.share_result THEN p.content->'result'->>'grade' END AS grade, CASE WHEN r.share_result THEN (p.content->'result'->'counts'->>'defect')::int END AS defects
-  FROM check_reviews r JOIN check_bookings b ON b.id=r.booking_id JOIN users cu ON cu.id=r.user_id LEFT JOIN check_inspections i ON i.booking_id=b.id LEFT JOIN LATERAL (SELECT content FROM check_reports WHERE booking_id=b.id ORDER BY edition DESC LIMIT 1) p ON true`
+const REVIEW = `SELECT r.id,r.rating,r.keywords,r.body,r.reply,r.created_at,left(coalesce(r.manual->>'name',cu.name),1)||'**' AS author,c.make,CASE WHEN starts_with(lower(c.model),lower(c.make)) THEN '' ELSE c.make||' ' END||c.model AS model,
+    coalesce(r.manual->>'year',i.vehicle->>'year')::int AS year,r.manual IS NOT NULL AS by_mobiro,r.edited_at IS NOT NULL AS edited,(SELECT coalesce(json_agg(f.id ORDER BY f.created_at),'[]') FROM files f WHERE f.kind='check_review' AND f.ref_id=r.id) AS photos,CASE WHEN r.share_result THEN p.content->'result'->>'grade' END AS grade, CASE WHEN r.share_result THEN (p.content->'result'->'counts'->>'defect')::int END AS defects
+  FROM check_reviews r LEFT JOIN check_bookings b ON b.id=r.booking_id LEFT JOIN users cu ON cu.id=r.user_id CROSS JOIN LATERAL (SELECT coalesce(r.manual->>'make',b.vehicle->>'make') AS make,coalesce(r.manual->>'model',b.vehicle->>'model') AS model) c LEFT JOIN check_inspections i ON i.booking_id=b.id LEFT JOIN LATERAL (SELECT content FROM check_reports WHERE booking_id=b.id ORDER BY edition DESC LIMIT 1) p ON true`
 
 export default async function (app: FastifyInstance) {
   app.get('/api/check/catalog', async () => {
@@ -66,15 +66,15 @@ export default async function (app: FastifyInstance) {
   })
   app.get('/api/check/experts/:id', async (req) => ({
     expert: must(await one(`SELECT ${CARD},${STATS},${REGIONS},e.hours FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1 AND ${LIVE_EXPERT}`, [idOf(req)])),
-    reviews: await q(`${REVIEW} WHERE r.expert_id=$1 AND b.is_test=(SELECT is_test FROM check_experts WHERE id=$1) AND r.status<>'hidden' ORDER BY r.created_at DESC LIMIT 50`, [idOf(req)]),
+    reviews: await q(`${REVIEW} WHERE r.expert_id=$1 AND (r.manual IS NOT NULL OR b.is_test=(SELECT is_test FROM check_experts WHERE id=$1)) AND r.status<>'hidden' ORDER BY r.created_at DESC LIMIT 50`, [idOf(req)]),
   }))
-  // 홈의 후기. 검수를 마친 고객이 글을 남긴 것만, 별점으로 고르지 않고 최신순으로 보인다. 시험 예약은 뺀다
+  // 홈의 후기. 검수를 마친 고객이 글을 남긴 것과 관리자가 받아 올린 것을(by_mobiro), 별점으로 고르지 않고 최신순으로 보인다. 시험 예약은 뺀다
   app.get('/api/check/reviews', async (req) => {
     const f = z.object({ stars: z.enum(['5', '4', 'low']).optional(), make: z.string().trim().max(40).default('') }).parse(req.query)
-    const shown = `r.status<>'hidden' AND NOT b.is_test AND btrim(r.body)<>''`
+    const shown = `r.status<>'hidden' AND NOT coalesce(b.is_test,false) AND btrim(r.body)<>''`
     return {
-      reviews: await q(`${REVIEW} WHERE ${shown} AND ${{ all: 'true', 5: 'r.rating=5', 4: 'r.rating=4', low: 'r.rating<=3' }[f.stars ?? 'all']} AND ($1='' OR b.vehicle->>'make'=$1) ORDER BY r.created_at DESC LIMIT 60`, [f.make]),
-      makes: (await q(`SELECT DISTINCT b.vehicle->>'make' AS make FROM check_reviews r JOIN check_bookings b ON b.id=r.booking_id WHERE ${shown} ORDER BY 1`)).map((x) => x.make).filter(Boolean),
+      reviews: await q(`${REVIEW} WHERE ${shown} AND ${{ all: 'true', 5: 'r.rating=5', 4: 'r.rating=4', low: 'r.rating<=3' }[f.stars ?? 'all']} AND ($1='' OR c.make=$1) ORDER BY r.created_at DESC LIMIT 60`, [f.make]),
+      makes: (await q(`SELECT DISTINCT coalesce(r.manual->>'make',b.vehicle->>'make') AS make FROM check_reviews r LEFT JOIN check_bookings b ON b.id=r.booking_id WHERE ${shown} ORDER BY 1`)).map((x) => x.make).filter(Boolean),
     }
   })
   app.get('/api/check/experts/:id/days', async (req) => ({ days: await checkDays(pool, must(await one(`SELECT e.* FROM check_experts e JOIN users u ON u.id=e.user_id WHERE e.id=$1 AND ${LIVE_EXPERT}`, [idOf(req)]))) }))

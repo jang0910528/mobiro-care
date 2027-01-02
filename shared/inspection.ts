@@ -30,6 +30,9 @@ export const PHOTOS_PER_ITEM = 6
 export const PHOTOS_PER_JOB = 100
 /** 현장 사진의 긴 쪽(픽셀). 확대해도 흠집이 보이게 다른 사진(1600)보다 크게 둔다 */
 export const PHOTO_SIZE = 2048
+export const REVIEW_PHOTOS = 5
+/** 관리자가 올리는 후기를 받은 곳 */
+export const REVIEW_SOURCES = ['zalo', 'phone', 'meet', 'facebook', 'etc'] as const
 export const REVIEW_KEYWORDS = ['kind', 'detailed', 'thorough'] as const
 export const RULES = 1
 export const START_BEFORE = 3600e3

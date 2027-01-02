@@ -87,7 +87,7 @@ export function Camera({ title, one, has, max, busy, add, onClose }: { title: st
 }
 
 /** 전체 화면으로 보기. 사진을 누르면 확대되고 밀어서 다른 곳을 본다 */
-export function Viewer({ title, url, n, all, onMove, onSwap, onDrop, onClose }: { title: string; url: string; n: number; all: number; onMove: (by: number) => void; onSwap: () => void; onDrop: () => void; onClose: () => void }) {
+export function Viewer({ title, url, n, all, onMove, onSwap, onDrop, onClose }: { title: string; url: string; n: number; all: number; onMove: (by: number) => void; onSwap?: () => void; onDrop?: () => void; onClose: () => void }) {
   const { t } = useApp(), box = useRef<HTMLDialogElement>(null), pane = useRef<HTMLDivElement>(null), [big, setBig] = useState(false)
   useEffect(() => { const d = box.current!; if (!d.open) d.showModal() }, [])
   useEffect(() => setBig(false), [url])
@@ -98,7 +98,7 @@ export function Viewer({ title, url, n, all, onMove, onSwap, onDrop, onClose }: 
   return <dialog ref={box} className="camera viewer" aria-label={title} onCancel={(e) => { e.preventDefault(); onClose() }}>
     <header><button type="button" className="icon" aria-label={t('close')} onClick={onClose}><X size={24} /></button><b>{title}</b><span className="nshot">{all > 1 && `${n + 1}/${all}`}</span></header>
     <div className="finderbox"><div ref={pane} className={'zoompane' + (big ? ' big' : '')}><button type="button" aria-label={t(big ? 'ci.zoom_out' : 'ci.zoom_in')} onClick={zoom}><img className="bigshot" src={url || undefined} alt={title} /></button></div>
-      {all > 1 && !big && <><button type="button" className="icon turn l" aria-label={t('ci.before')} disabled={!n} onClick={() => onMove(-1)}><ChevronLeft size={26} /></button><button type="button" className="icon turn r" aria-label={t('ci.after')} disabled={n + 1 >= all} onClick={() => onMove(1)}><ChevronRight size={26} /></button></>}</div>
-    <footer><div className="two"><button type="button" className="btn line" onClick={onDrop}><Trash2 size={20} aria-hidden /> {t('ci.drop')}</button><button type="button" className="btn" onClick={onSwap}><RefreshCw size={20} aria-hidden /> {t('ci.swap')}</button></div></footer>
+      {all > 1 && !big && <><button type="button" className="icon shotnav l" aria-label={t('ci.before')} disabled={!n} onClick={() => onMove(-1)}><ChevronLeft size={26} /></button><button type="button" className="icon shotnav r" aria-label={t('ci.after')} disabled={n + 1 >= all} onClick={() => onMove(1)}><ChevronRight size={26} /></button></>}</div>
+    {onDrop && onSwap && <footer><div className="two"><button type="button" className="btn line" onClick={onDrop}><Trash2 size={20} aria-hidden /> {t('ci.drop')}</button><button type="button" className="btn" onClick={onSwap}><RefreshCw size={20} aria-hidden /> {t('ci.swap')}</button></div></footer>}
   </dialog>
 }
