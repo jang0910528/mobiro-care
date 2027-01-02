@@ -2,6 +2,7 @@ import { CalendarDays, Camera, Check, ChevronRight, CircleHelp, ClipboardCheck, 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { ANSWERS, grade, itemsFor, MORE_PHOTOS, PHOTOS_PER_ITEM, sectionsFor, shotsFor, SHOTS, SKIPS, START_BEFORE, type Item } from '../../../shared/inspection.ts'
+import { isPaint } from '../../../shared/paint.ts'
 import { api, ApiError, useAction, useApi, useApp, type Row } from '../lib.tsx'
 import { say } from '../../../shared/lang.ts'
 import { Page } from '../shell.tsx'
@@ -152,7 +153,7 @@ function Card({ f, j, item, n, lack, show }: { f: Field; j: Job; item: Item; n: 
     <h3><span><i>{n}</i>{L(item, 'name')}</span><span className={'weight ' + item.weight}>{t(`cr.w_${item.weight}`)}</span></h3><p className="small muted">{L(item, 'how')}</p>
     <div className={'answers' + (item.na ? ' five' : '')} role="group" aria-label={L(item, 'name')}>{ANSWERS.filter((x) => x !== 'na' || item.na).map((x) => <button type="button" key={x} className={x} aria-pressed={a?.answer === x} onClick={() => f.answer(item, { answer: x })}><AnswerIcon x={x} />{t(`cr.a_${x}`)}</button>)}</div>
     {bad && <div className="chips">{sec.phrases.map((p) => <label key={p.code} className="chip"><input type="checkbox" checked={a.phrases.includes(p.code)} onChange={(e) => f.answer(item, { phrases: e.target.checked ? [...a.phrases, p.code] : a.phrases.filter((x) => x !== p.code) })} />{say(p, lang)}</label>)}</div>}
-    {bad && <Spots f={f} j={j} item={item} />}{bad && <label className="field">{t('ci.measure')}<Text maxLength={60} name="measure" placeholder={t('ci.measure_hint')} value={a.measure ?? ''} onSave={(measure) => f.answer(item, { measure })} /></label>}
+    {bad && <Spots f={f} j={j} item={item} />}{bad && <label className="field">{t('ci.measure')}<Text maxLength={60} name="measure" placeholder={t(isPaint(item.code) ? 'ci.measure_paint' : 'ci.measure_hint')} value={a.measure ?? ''} onSave={(measure) => f.answer(item, { measure })} /></label>}
     {a?.answer && a.answer !== 'na' && (a.answer !== 'ok' || a.note) && <label className="field">{t(a.answer === 'unknown' ? 'ci.reason' : 'ci.memo')}<Text area maxLength={1000} value={a.note} onSave={(note) => f.answer(item, { note })} /><small className="muted">{t('ci.no_names')}</small></label>}
     {bad && <div className="two"><Money label={t('ci.cost_min')} value={a.cost_min} onSave={(cost_min) => f.answer(item, { cost_min })} /><Money label={t('ci.cost_max')} value={a.cost_max} onSave={(cost_max) => f.answer(item, { cost_max })} /></div>}
     {(a?.answer || shotsOf(j, item.code).length > 0) && <Shoot f={f} j={j} item={item.code} label={L(item, 'name')} />}

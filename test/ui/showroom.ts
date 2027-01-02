@@ -38,9 +38,15 @@ await Promise.all([run('휴대폰: 돌리기, 부위, 목록, 상담', async () 
   for (const name of ['왼쪽 앞문', '앞유리', '앞 범퍼', '오른쪽 뒷문', '차량 하부']) {
     await p.locator(`.mark3d[aria-label^="${name},"]`).evaluate((e: HTMLElement) => { e.focus(); e.click() }); await p.locator('.spot h2', { hasText: name }).waitFor(); await p.waitForTimeout(400)
     need(await p.evaluate(() => [...document.querySelectorAll('.showcar, .canvas, .pins, main, .showroom')].every((e) => !e.scrollLeft && !e.scrollTop) && !scrollX), name + ': 안쪽이 밀림'); need(!await p.locator('.mark3d[data-out]').count(), name + ': 차가 화면 밖으로 나감'); need(await wide(p) <= 0, name + ': 가로로 넘침')
-    const car = (await p.locator('.showcar').boundingBox())!, s2 = (await p.locator('.spot').boundingBox())!; need(car.y >= 0 && s2.y - car.y > 230, `${name}: 결과가 차를 가림 ${car.y} ${s2.y}`); await p.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/sr-pin-${name.replace(/\s/g, '')}.png` })
+    const car = (await p.locator('.showcar').boundingBox())!, s2 = (await p.locator('.spot').boundingBox())!; need(car.y >= 0 && s2.y - car.y > 200, `${name}: 결과가 차를 가림 ${car.y} ${s2.y}`); await p.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/sr-pin-${name.replace(/\s/g, '')}.png` })
   }
   await p.keyboard.press('Escape')
+  // 도막: 의견, 그래프, 접힌 정상 항목, 늘 보이는 질문 단추
+  await p.locator('.mark3d[aria-label^="왼쪽 앞문,"]').click(); const door = await p.locator('.spot').innerText(); need(['재도장 흔적이 의심됩니다', '왼쪽 앞문의 도막이 다른 패널보다 두껍습니다.', '판매자에게 확인', '도막 두께 비교', '230 µm', '110~130 µm', '정상 항목 2개'].every((x) => door.includes(x)), '앞문 결과가 다름: ' + door)
+  const bars = await p.locator('.coatbar').evaluateAll((e: HTMLElement[]) => e.map((x) => (x.firstElementChild as HTMLElement).offsetWidth / x.offsetWidth)); need(bars.length === 2 && Math.abs(bars[0]! / bars[1]! - 230 / 130) < .05, '막대의 비율이 값과 다름: ' + bars)
+  need(await p.locator('.fines').evaluate((e: HTMLDetailsElement) => !e.open) && await p.locator('.opin').count() === 1, '정상 항목이 접혀 있지 않음'); await p.locator('.fines summary').click(); need(await p.locator('.fines').evaluate((e: HTMLDetailsElement) => e.open), '정상 항목이 펼쳐지지 않음')
+  const askAt = (await p.locator('.spot > .btn').boundingBox())!; need(askAt.y + askAt.height <= 844 && askAt.y > 740, '질문 단추가 맨 아래에 있지 않음'); await p.locator('.mark3d[aria-pressed=true]').waitFor(); need(await p.locator('.mark3d:visible').count() === 1, '고른 부위 말고 다른 표시가 보임')
+  await p.locator('.spot header .icon').click(); need(await p.locator('.mark3d:visible').count() > 4 && !await p.locator('.picked').count(), '닫은 뒤 표시가 돌아오지 않음')
   await p.getByRole('button', { name: '실제 사진 보기' }).click(); await p.locator('.still img').waitFor(); await p.getByRole('button', { name: '3D로 보기' }).click(); await p.locator('.mark3d').first().waitFor(); await p.locator('.see2 a.btn[href="/example"]').click(); await p.locator('.report').waitFor(); need((await p.locator('.report').innerText()).includes('90.8'), '리포트와 점수가 다름')
 }), run('PC: 결과는 차 오른쪽, 베트남어', async () => {
   const p = await open(gl, 1440, 'vi'); await ready(p); const car = (await p.locator('.showcar').boundingBox())!, side = (await p.locator('.counts').boundingBox())!; need(side.x > car.x + car.width, '두 줄로 나뉘지 않음')

@@ -1,15 +1,16 @@
 // AI 3D 쇼룸. 리포트와 같은 자료를 받아 차의 부위에 붙인다. 예시 차량은 누구나, 실제 차량은 예약한 고객만 연다.
-import { ArrowRight, Box, Camera, CarFront, Check, ClipboardCheck, CircleQuestionMark, FileText, Info, Maximize, MessageCircle, Minimize, Minus, OctagonAlert, Plus, Rotate3d, RotateCcw, Sparkles, TriangleAlert, UserRound, Wrench, X } from 'lucide-react'
+import { ArrowRight, Box, Camera, CarFront, Check, ChevronDown, ClipboardCheck, CircleQuestionMark, FileText, Info, Maximize, MessageCircle, MessageCircleMore, Minimize, Minus, OctagonAlert, Plus, Rotate3d, RotateCcw, Sparkles, TriangleAlert, UserRound, Wrench, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { carTitle } from '../../../../shared/check.ts'
 import { costOf, digest, type ReportItem } from '../../../../shared/inspection.ts'
 import { adviceOf, LEVELS, showroomOf, tally, VIEW_PARTS, VIEWS, type Found, type Level, type Part, type Spot, type View } from '../../../../shared/showroom.ts'
 import { fileUrl, useApi, useApp, type Row, textsIn } from '../../lib.tsx'
+import { paintOf, type Range } from '../../../../shared/paint.ts'
+import { toBuy, todoText } from '../../../../shared/tobuy.ts'
 import { LOCALE, say } from '../../../../shared/lang.ts'
 import { Page } from '../../shell.tsx'
 import { Load } from '../../ui.tsx'
-import { PartImage } from '../parts.tsx'
 import vios from '../parts/vios.webp'
 import { usePc } from '../Pc.tsx'
 import { ShareButton } from '../Share.tsx'
@@ -33,7 +34,7 @@ type Words = { part: (p: Part) => string; name: (i: ReportItem) => string; brief
 /** 3D 차와 그 위의 표시. 3D를 열 수 없으면 사진을 보인다 */
 function Car({ model, onLoad, w, still, spots, shown, mode, part, tint, color, setColor, onPick, onReset, onFaults, sheet, full, setFull, aim }: { model: Row | null; onLoad: (ok: boolean, ms: number) => void; w: Words; still: { src?: string; note: string; sample: boolean }; aim: number; full: boolean; setFull: (on: boolean) => void; spots: Spot[]; shown: Part[]; mode: Mode; part: Part | null; tint: Map<Part, string> | null; color: string; setColor: (c: string) => void; onPick: (p: Part) => void; onReset: () => void; onFaults: (on: boolean) => void; sheet: ReactNode }) {
   const { t } = useApp(), pc = usePc()
-  const box = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null), els = useRef(new Map<Part, HTMLElement>()), pick = useRef(onPick)
+  const root = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null), els = useRef(new Map<Part, HTMLElement>()), pick = useRef(onPick)
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading'), [got, setGot] = useState(0), [spin, setSpin] = useState(false)
   pick.current = onPick
   useEffect(() => {
@@ -46,15 +47,21 @@ function Car({ model, onLoad, w, still, spots, shown, mode, part, tint, color, s
   }, [])
   const ready = state === 'ready'
   useEffect(() => { if (ready) stage.current?.paint(color) }, [ready, color])
-  useEffect(() => { if (ready) stage.current?.tint(tint) }, [ready, tint])
-  useEffect(() => { if (ready) stage.current?.insets(part && pc ? 352 : 0, part && !pc && full ? Math.round(innerHeight * .46) : UNDER) }, [ready, part, pc, full])
+  // 색을 바꾸면 고른 부위의 노란색도 새 색에서 다시 섞는다
+  useEffect(() => { if (ready) stage.current?.tint(tint, part) }, [ready, tint, part, color])
+  useEffect(() => {
+    if (!ready) return
+    // 휴대폰: 결과 창이 덮는 만큼 차를 위로 올린다
+    const card = root.current!, spot = part && !pc ? card.querySelector('.spot') : null, top = full ? 0 : parseFloat(getComputedStyle(card).scrollMarginTop) || 0
+    stage.current?.insets(part && pc ? 352 : 0, spot ? Math.max(0, card.clientHeight - (spot.getBoundingClientRect().top - top)) : UNDER)
+  }, [ready, part, pc, full])
   useEffect(() => { if (ready && mode !== 'photos') { if (part) stage.current?.focus(part); else stage.current?.view(mode) } }, [ready, mode, part, aim])
   useEffect(() => { if (ready) stage.current?.spin(spin) }, [ready, spin])
   useEffect(() => { if (ready) stage.current?.pins(new Map(els.current)) }, [ready, shown])
-  useEffect(() => { document.documentElement.classList.toggle('noscroll', full); const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && full) setFull(false) }; addEventListener('keydown', esc); return () => { removeEventListener('keydown', esc); document.documentElement.classList.remove('noscroll') } }, [full, setFull])
+  useEffect(() => { document.documentElement.classList.toggle('noscroll', full || (!!part && !pc)); const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && full) setFull(false) }; addEventListener('keydown', esc); return () => { removeEventListener('keydown', esc); document.documentElement.classList.remove('noscroll') } }, [full, setFull, part, pc])
   const tool = (I: ComponentType<{ size?: number }>, name: string, go: () => void, on?: boolean) => <button type="button" aria-label={t(name)} title={t(name)} aria-pressed={on} onClick={go}><I size={20} /></button>
   const level = new Map(spots.map((s) => [s.part, s.level]))
-  return <div className={'showcar' + (full ? ' full' : '')} data-state={state}>
+  return <div ref={root} className={'showcar' + (full ? ' full' : '') + (part ? ' picked' : '')} data-state={state}>
     <div className="canvas" ref={box} role="group" aria-label={t('sr.stage')}>
       {ready && mode !== 'photos' && <div className="pins">{shown.map((p) => { const l = level.get(p)!; return <button key={p} type="button" ref={(e) => { if (e) els.current.set(p, e); else els.current.delete(p) }} className={'mark3d ' + l} aria-pressed={part === p} aria-label={`${w.part(p)}, ${t(`sr.l_${l}`)}`} onClick={() => onPick(p)}><Dot l={l} /><span>{w.part(p)}</span></button> })}</div>}
     </div>
@@ -71,17 +78,30 @@ function Car({ model, onLoad, w, still, spots, shown, mode, part, tint, color, s
   </div>
 }
 
-/** 누른 부위의 결과: 휴대폰은 아래, PC는 차 오른쪽 */
+/** 도막 두께: 0에서 시작하는 막대 둘. 범위는 낮은 값까지 진하게, 높은 값까지 연하게 */
+function Coat({ name, own, others }: { name: string; own: Range; others: Range | null }) {
+  const { t } = useApp(), max = Math.max(own[1], others?.[1] ?? 0) * 1.04, text = (r: Range) => `${r[0] === r[1] ? r[0] : r.join('~')} µm`
+  const bar = (label: string, r: Range, k: string) => <div className={k}><dt>{label}</dt><dd><span className="coatbar" aria-hidden><i style={{ width: `${r[1] / max * 100}%` }} /><i style={{ width: `${r[0] / max * 100}%` }} /></span><b>{text(r)}</b></dd></div>
+  return <div className="coat"><h3>{t(others ? 'sr.coat' : 'sr.coat_one')}</h3><dl>{bar(name, own, 'own')}{others && bar(t('sr.others'), others, 'others')}</dl></div>
+}
+/** 누른 부위의 결과: 휴대폰은 아래, PC는 차 오른쪽. 전문가 의견이 먼저, 정상 항목은 접어 둔다 */
 function Detail({ s, d, w, src, onClose, onAsk }: { src: (id: string) => string; s: Spot; d: Row; w: Words; onClose: () => void; onAsk?: () => void }) {
-  const { t, lang } = useApp(), c = d.report.content, head = useRef<HTMLHeadingElement>(null)
+  const { t, lang } = useApp(), c = d.report.content, head = useRef<HTMLHeadingElement>(null), from = useRef(0)
   const notes = textsIn(d, lang)?.notes ?? null, look = s.items.filter((x) => x.level !== 'ok'), ok = s.items.filter((x) => x.level === 'ok')
   useEffect(() => { head.current?.focus({ preventScroll: true }) }, [s.part])
   useEffect(() => { const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); onClose() } }; addEventListener('keydown', esc, true); return () => removeEventListener('keydown', esc, true) }, [onClose])
-  return <aside className="spot" aria-label={w.part(s.part)}><header><Dot l={s.level} size={18} /><h2 ref={head} tabIndex={-1}>{w.part(s.part)}</h2><b className={'lvname ' + s.level}>{t(`sr.l_${s.level}`)}</b><button type="button" className="icon" aria-label={t('sr.close')} onClick={onClose}><X size={22} /></button></header>
-    <div className="sbody">{look.map(({ item: i, section, level }) => <article key={i.code}><figure><PartImage item={i.code} group={section} /><figcaption>{t('sr.pic')}</figcaption></figure><div><p className="between"><b>{w.name(i)}</b><span className={'lvname ' + level}>{t(`sr.l_${level}`)}</span></p>{i.phrases.length > 0 && <p>{i.phrases.map((p) => say(p, lang)).join(', ')}</p>}<Facts i={i} /><Said text={i.note} tr={notes?.[i.code]} from={c.lang} />{w.range(i) && <p className="worth">{t('cr.cost_one', { v: w.range(i) })}</p>}<ReportPics ids={i.photos} src={src} /></div></article>)}
-      {look.length > 0 && d.example && <p className="small muted">{t('cr.shot_example')}</p>}
-      {ok.length > 0 && <details open={!look.length}><summary><Dot l="ok" /> {t('sr.oks', { n: ok.length })}</summary><p className="small">{ok.map((x) => w.name(x.item)).join(', ')}</p></details>}</div>
-    {onAsk && <button type="button" className="btn alt" onClick={onAsk}><Sparkles size={18} aria-hidden /> {t('sr.ask')}</button>}</aside>
+  const view = ({ item: i, section, level }: Found) => {
+    const paint = paintOf(i), here = i.spots?.length === 1 ? w.part(i.spots[0] as Part) : t('sr.here'), thick = !!paint?.others && paint.own[0] > paint.others[1], short = !!paint?.bare && thick
+    const repaint = i.phrases.length === 1 && /재도장/.test(i.phrases[0]!.ko), title = repaint ? t('sr.repaint') : i.phrases.map((p) => say(p, lang)).join(', ') || w.name(i), todo = toBuy([{ code: section, items: [i] }]).list[0]
+    const tr = c.lang !== lang ? notes?.[i.code] : undefined
+    return <article key={i.code}><div className="opin"><MessageCircleMore size={25} aria-hidden /><div><p className="by">{t('sr.say')}{look.length > 1 && <span className={'lvname ' + level}>{t(`sr.l_${level}`)}</span>}</p><h3>{title}</h3>{!paint && title !== w.name(i) && <p className="what">{w.name(i)}</p>}
+      {short ? <p>{t('sr.thicker', { v: here })}</p> : tr ? <p className="pre">{tr}</p> : <Said text={i.note} from={c.lang} />}{todo && <p>{todoText(todo, lang, t)}</p>}<Facts i={paint ? { ...i, measure: '' } : i} />{w.range(i) && <p className="worth">{t('cr.cost_one', { v: w.range(i) })}</p>}
+      {(tr || short) && <details className="orig2"><summary>{tr && !short ? `${t('cr.auto')} ` : ''}{t('cr.see_original')}<ChevronDown size={16} aria-hidden /></summary><p className="pre small muted" lang={c.lang}>{i.note}</p></details>}</div></div>
+      {paint && <Coat name={here} {...paint} />}<ReportPics ids={i.photos} src={src} /></article>
+  }
+  return <aside className="spot" aria-label={w.part(s.part)}><header onTouchStart={(e) => { from.current = e.touches[0]!.clientY }} onTouchEnd={(e) => { if (e.changedTouches[0]!.clientY - from.current > 50) onClose() }}><i className="grab" aria-hidden /><h2 ref={head} tabIndex={-1}>{w.part(s.part)}</h2><b className={'lvchip ' + s.level}>{(() => { const I = ICON[s.level]; return <I size={17} strokeWidth={2.2} aria-hidden /> })()} {t(`sr.l_${s.level}`)}</b><button type="button" className="icon" aria-label={t('sr.close')} onClick={onClose}><X size={24} /></button></header>
+    <div className="sbody" key={s.part}>{look.map(view)}{ok.length > 0 && <details className="fines" open={!look.length}><summary><Dot l="ok" /> {t('sr.oks', { n: ok.length })}<ChevronDown size={22} aria-hidden /></summary><p>{ok.map((x) => w.name(x.item)).join(', ')}</p></details>}{look.length > 0 && d.example && <p className="small muted">{t('cr.shot_example')}</p>}</div>
+    {onAsk && <button type="button" className="btn" onClick={onAsk}><Sparkles size={20} aria-hidden /> {t('sr.ask')}</button>}</aside>
 }
 
 /** 미리 등록한 답. 부위 이름은 버튼이 되어 3D로 이어진다 */

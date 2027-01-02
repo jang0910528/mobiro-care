@@ -1,7 +1,7 @@
 // 3D 무대. React를 모른다: 차를 띄우고, 카메라를 옮기고, 부위의 화면 위치를 알려 준다.
 import {
   ACESFilmicToneMapping, BackSide, Box3, BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, MathUtils, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
-  PCFShadowMap, PerspectiveCamera, PlaneGeometry, PointLight, PMREMGenerator, Raycaster, Scene, ShadowMaterial, SphereGeometry, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Material, type Object3D,
+  PCFShadowMap, PerspectiveCamera, PlaneGeometry, PointLight, PMREMGenerator, Raycaster, Scene, ShaderMaterial, ShadowMaterial, SphereGeometry, NotEqualStencilFunc, ReplaceStencilOp, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Material, type Object3D,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -46,7 +46,7 @@ function underShade() {
   const m = new Mesh(new PlaneGeometry(5.3, 2.75), new MeshBasicMaterial({ map: new CanvasTexture(c), transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .004; return m
 }
 export type Stage = {
-  view: (v: View) => void; focus: (p: Part) => void; paint: (name: string) => void; spin: (on: boolean) => void; zoom: (by: number) => void; tint: (levels: Map<Part, string> | null) => void
+  view: (v: View) => void; focus: (p: Part) => void; paint: (name: string) => void; spin: (on: boolean) => void; zoom: (by: number) => void; /** 상태별 색. mark는 고른 부위: 차는 그대로 두고 그 부위만 노랗게 칠하고 테두리를 두른다 */ tint: (levels: Map<Part, string> | null, mark?: Part | null) => void
   /** 화면 위의 표시를 차에 붙인다. 뒤에 가려진 것은 data-back이 붙는다 */
   pins: (els: Map<Part, HTMLElement>) => void; insets: (right: number, bottom: number) => void; dispose: () => void
   /** 파일 속 이름과 재질, 크기(길이·높이·너비). 관리자가 모델을 맞출 때 쓴다 */
@@ -54,7 +54,7 @@ export type Stage = {
 }
 export async function openStage(box: HTMLElement, url: string | ArrayBuffer, on: { progress: (n: number) => void; pick: (p: Part) => void; lost: () => void; hit?: (h: { names: string[]; at: V3; out: V3 }) => void }, signal: AbortSignal, fit?: Fit | null): Promise<Stage> {
   const small = matchMedia('(max-width: 700px)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const gl = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
+  const gl = new WebGLRenderer({ antialias: true, alpha: true, stencil: true, powerPreference: 'high-performance' })
   const bin: { dispose: () => void }[] = [gl]
   let ro: ResizeObserver | undefined, io: IntersectionObserver | undefined, orbit: OrbitControls | undefined, raf = 0, dead = false
   const dispose = () => { if (dead) return; dead = true; cancelAnimationFrame(raf); ro?.disconnect(); io?.disconnect(); orbit?.dispose(); scene.traverse((o) => { const m = o as Mesh; m.geometry?.dispose(); for (const x of [m.material].flat()) if (x) { for (const v of Object.values(x)) if ((v as { isTexture?: boolean } | null)?.isTexture) (v as unknown as { dispose: () => void }).dispose(); (x as Material).dispose() } }); for (const b of bin) b.dispose(); gl.forceContextLoss(); gl.domElement.remove() }
@@ -171,21 +171,33 @@ export async function openStage(box: HTMLElement, url: string | ArrayBuffer, on:
     raf = requestAnimationFrame(frame)
 
     const extra: Material[] = []; bin.push({ dispose: () => extra.forEach((m) => m.dispose()) })
-    const old = new Map<Mesh, Material | Material[]>()
+    const old = new Map<Mesh, Material | Material[]>(), rims: Mesh[] = []
     return {
       names: [...all.keys()], mats: [...mat0], size,
       view: (v) => { moved = false; show(v) }, focus: (x) => { moved = false; show(x) }, dispose, spin: (o) => { spinning = o; dirty = true },
       zoom: (by) => { const d = cam.position.clone().sub(orbit!.target), l = MathUtils.clamp(d.length() * by, orbit!.minDistance, orbit!.maxDistance); moved = true; fly = { a: cam.position.clone(), b: orbit!.target.clone().add(d.setLength(l)), ta: orbit!.target.clone(), tb: orbit!.target.clone(), t: calm ? 1 : .35 } },
       paint: (name) => { const l = PAINTS[name] ?? PAINTS.white; skin.color.set(l.color); skin.metalness = l.metal; dirty = true },
       pins: (els) => { pins = els; dirty = true }, insets: (r, b) => { if (r === right && b === bottom) return; right = r; bottom = b; resize(); if (!moved) show(now) },
-      tint: (levels) => {
-        for (const [m, x] of old) m.material = x; old.clear(); extra.splice(0).forEach((m) => m.dispose())
+      tint: (levels, mark) => {
+        for (const [m, x] of old) m.material = x; old.clear(); rims.splice(0).forEach((m) => m.removeFromParent()); extra.splice(0).forEach((m) => m.dispose())
         if (levels) {
           const ghost = new MeshStandardMaterial({ color: 0xb4bcc6, transparent: true, opacity: .16, depthWrite: false, roughness: .6 }); extra.push(ghost)
           const lit = new Map<string, Material>(); for (const [part, c] of levels) for (const x of fit ? [part] : made(part)) if (!lit.has(x)) { const m = new MeshStandardMaterial({ color: c, roughness: .45, emissive: c, emissiveIntensity: .28 }); extra.push(m); lit.set(x, m) }
           car.traverse((o) => { const m = o as Mesh; if (!m.isMesh) return; let top: Object3D = m; while (top.parent && top.parent !== car) top = top.parent; old.set(m, m.material); const glass = (m.material as Material).transparent; const key = fit ? partOf(m) ?? '' : top.name; m.material = lit.has(key) && !glass ? lit.get(key)! : ghost })
         }
-        car.traverse((o) => { const m = o as Mesh; if (m.isMesh) m.castShadow = !(m.material as Material).transparent }); gl.shadowMap.needsUpdate = dirty = true
+        if (mark) {
+          const own = new Set(fit ? [mark] : made(mark)), yellow = new Color('#f5b62e'), hit: Mesh[] = []
+          car.traverse((o) => { const m = o as Mesh; if (!m.isMesh) return; let top: Object3D = m; while (top.parent && top.parent !== car) top = top.parent; if (own.has(fit ? partOf(m) ?? '' : top.name)) hit.push(m) })
+          const made2 = new Map<Material, Material>()
+          for (const m of hit) { const from = m.material as MeshStandardMaterial; let to = made2.get(from) as MeshStandardMaterial | undefined
+            if (!to) { to = from.clone(); to.color.lerp(yellow, from.transparent ? .85 : .68); if (from.transparent) to.opacity = Math.max(.5, from.opacity); else if (to.emissive) { to.emissive.set('#ffb800'); to.emissiveIntensity = .3; to.emissiveMap = null } Object.assign(to, { stencilWrite: true, stencilRef: 1, stencilZPass: ReplaceStencilOp }); made2.set(from, to); extra.push(to) }
+            old.set(m, from); m.material = to }
+          // 테두리: 같은 모양을 몇 픽셀씩 옮겨 그리고 부위 안쪽은 비운다
+          const px = 2.2, size3 = new Vector2(box.clientWidth, box.clientHeight)
+          for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, rim = new ShaderMaterial({ uniforms: { off: { value: new Vector2(Math.cos(a) * px * 2, Math.sin(a) * px * 2).divide(size3) } }, vertexShader: 'uniform vec2 off; void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.xy += off * gl_Position.w; gl_Position.z -= .0016 * gl_Position.w; }', fragmentShader: 'void main() { gl_FragColor = vec4(.91, .55, .02, 1.); }', transparent: true, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: NotEqualStencilFunc }); extra.push(rim)
+            for (const m of hit) { const c = new Mesh(m.geometry, rim); c.renderOrder = 9; c.raycast = () => {}; c.userData.rim = true; m.add(c); rims.push(c) } }
+        }
+        car.traverse((o) => { const m = o as Mesh; if (m.isMesh) m.castShadow = !m.userData.rim && !(m.material as Material).transparent }); gl.shadowMap.needsUpdate = dirty = true
       },
     }
   } catch (e) { dispose(); throw e }
