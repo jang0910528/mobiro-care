@@ -242,7 +242,7 @@
 .home .intro .hmark { display: block; margin-bottom: 5px; color: #2450d6; font-size: .6875rem; font-weight: 700; letter-spacing: .16em; line-height: 1.3 } .home .intro h1 { font-weight: 800; letter-spacing: -.03em } .home .intro p { color: #2b3550 }
 @media (max-width: 599px) { .home > .intro { padding: 10px 14px } .home .intro > div { width: 52% } .home .intro h1 { font-size: clamp(.8125rem, 4.1vw, 1.1875rem); line-height: 1.3 } .home .intro p { font-size: .75rem } }
 @media (min-width: 600px) { .home .intro > div { width: 42% } .home .intro .hmark { margin-bottom: 12px; font-size: clamp(.8125rem, 1.4vw, 1.0625rem) } }
-@media (max-width: 599px) { :lang(ko) .home .intro h1 { font-size: clamp(1rem, 5.1vw, 1.5rem) } }
+@media (max-width: 599px) { :lang(ko) .home .intro h1 { font-size: clamp(.875rem, 4.5vw, 1.5rem) } .home .intro h1 { white-space: pre } :lang(ko) .home .intro p { white-space: nowrap } }
 /* 배너 바로 아래의 할인 줄 */
 .app .ipromo { display: flex; align-items: center; gap: 11px; min-height: 52px; margin: 10px 16px 0; padding: 8px 12px 8px 16px; border-radius: 16px; background: #fcf6d2; color: #0b1b45; font-weight: 600; line-height: 1.35; text-decoration: none } .ipromo > svg { flex: none; color: #2f5fef; rotate: -12deg } .ipromo .what { flex: 1; min-width: 0 } .ipromo .what b { color: #2450d6; font-weight: 800; white-space: nowrap } .ipromo .see { flex: none; display: flex; align-items: center; gap: 2px; color: #2450d6; font-size: .9375rem }
 @media (max-width: 599px) { .app .ipromo { gap: 9px; font-size: .9375rem } .ipromo .see { font-size: .875rem; gap: 0 } }
