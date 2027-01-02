@@ -73,6 +73,17 @@ export default async function (app: FastifyInstance) {
     return done
   })
   app.get('/api/check/pro/agreed', async (req) => ({ need: await needPro(need(req).id) }))
+  /** 서약서가 생기기 전부터 활동한 전문가의 서약. 한 사람에 한 번만 남는다 */
+  app.post('/api/check/pro/pledge', async (req) => {
+    const u = need(req)
+    z.object({ agree: z.literal(true) }).parse(req.body)
+    await expertOf(req)
+    await tx(async (db) => {
+      await db.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE', [u.id])
+      if ((await needPro(u.id, db)).includes('pro_pledge')) await agreePro(db, u.id, ['pro_pledge'])
+    })
+    return { ok: true }
+  })
   app.get('/api/check/pro/profile', async (req) => {
     const { expert } = await expertOf(req)
     return { expert, regions: await expertRegions(expert.id), certs: await filesOf('expert_cert', expert.id), docs: await filesOf('expert_doc', expert.id), photos: await filesOf('expert_photo', expert.id) }

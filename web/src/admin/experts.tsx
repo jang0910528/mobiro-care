@@ -15,7 +15,7 @@ import { label } from './terms.tsx'
 import { H } from './ui.tsx'
 
 const WAITING = 'applied,reviewing', TABS = [['all', ''], ['waiting', WAITING], ['approved', 'approved'], ['unfinished', 'unfinished']] as const
-const FILTERS = ['status', 'region', 'ev'], REASON = ['needs_info', 'rejected', 'suspended']
+const FILTERS = ['status', 'region', 'ev', 'pledge'], REASON = ['needs_info', 'rejected', 'suspended']
 const Face = ({ id }: { id?: string | null }) => <span className="xface">{id ? <img src={fileUrl(id)} alt="" loading="lazy" decoding="async" /> : <UserRound size={30} strokeWidth={1.6} aria-hidden />}</span>
 
 export function Experts() {
@@ -32,7 +32,7 @@ export function Experts() {
 function List({ q, counts, list, leave }: { q: { data?: Row[]; error?: any; reload: () => void }; counts?: Row; list: URLSearchParams; leave: () => void }) {
   const { t } = useApp(), [sp] = useSearchParams(), term = sp.get('q'), n = FILTERS.filter((k) => sp.get(k)).length
   return <><H title={t('cx.title')} /><Counts tabs={TABS} ns="cx" counts={counts} />
-    <Find hint={t('cx.search')} keys={FILTERS} n={n}><Choose k="status" name={t('f.status')} list={[[WAITING, t('cx.n_waiting')], ...['applied', 'reviewing', 'approved', 'needs_info', 'rejected', 'suspended'].map((x) => [x, t('ss.' + x)] as const), ['unfinished', t('cx.n_unfinished')]]} /><ChooseRegion /><Choose k="ev" name={t('ck.ev_cars')} list={[['1', t('af.ev_yes')], ['0', t('af.ev_no')]]} /></Find>
+    <Find hint={t('cx.search')} keys={FILTERS} n={n}><Choose k="status" name={t('f.status')} list={[[WAITING, t('cx.n_waiting')], ...['applied', 'reviewing', 'approved', 'needs_info', 'rejected', 'suspended'].map((x) => [x, t('ss.' + x)] as const), ['unfinished', t('cx.n_unfinished')]]} /><ChooseRegion /><Choose k="ev" name={t('ck.ev_cars')} list={[['1', t('af.ev_yes')], ['0', t('af.ev_no')]]} /><Choose k="pledge" name={t('pl.f')} list={[['1', t('pl.f_yes')], ['0', t('pl.f_no')]]} /></Find>
     <Load q={q} empty={<p>{t(n || term ? 'af.none' : 'empty.data')}</p>}>{(d: Row[]) => <div className="xlist">{d.map((e) => <Card key={e.id} e={e} list={list} leave={leave} />)}</div>}</Load></>
 }
 function Card({ e, list, leave }: { e: Row; list: URLSearchParams; leave: () => void }) {
@@ -42,7 +42,7 @@ function Card({ e, list, leave }: { e: Row; list: URLSearchParams; leave: () => 
     <span className="xname"><b>{e.name}</b><Badge s={e.status} /></span>
     <span>{e.phone ?? t('cx.no_phone')}</span>
     <span>{left ? t('mb.unfinished_state') : `${t('cx.years', { n: e.career_years })} · ${!areas.length ? t('cx.no_region') : areas.length > 2 ? t('cx.more_regions', { list: areas.slice(0, 2).join(', '), n: areas.length - 2 }) : areas.join(', ')}`}</span>
-    <small>{t(left ? 'cx.joined' : 'cx.registered', { at: date(e.created_at) })}{e.is_test && ` · ${t('test')}`}</small></span><ChevronRight size={22} aria-hidden /></Link>
+    <small>{t(left ? 'cx.joined' : 'cx.registered', { at: date(e.created_at) })} · <span className={e.pledged ? 'plyes' : 'plno'}>{t(e.pledged ? 'pl.f_yes' : 'pl.f_no')}</span>{e.is_test && ` · ${t('test')}`}</small></span><ChevronRight size={22} aria-hidden /></Link>
 }
 /** 신청과 검토 중은 모두 심사를 기다리는 것이라 목록에서는 한 이름으로 부른다 */
 const Badge = ({ s }: { s: string }) => { const { t } = useApp(); return s === 'unfinished' || WAITING.includes(s) ? <span className={'status ' + (s === 'unfinished' ? 'off' : 'warn')}>{t(s === 'unfinished' ? 'cx.n_unfinished' : 'cx.n_waiting')}</span> : <Status s={s} ns="ss" /> }
@@ -60,7 +60,7 @@ function Expert({ id, back, reload }: { id: string; back: () => void; reload: ()
     const bank = !e.bank_account ? '' : e.bank_confirmed_at ? 'ok' : e.bank_note ? 'rejected' : 'waiting', review = <Review key="review" e={e} done={() => { q.reload(); reload() }} />, wait = WAITING.includes(e.status)
     return <>
       <div className="xbox xhero"><a className="xpic" href={photos.length ? fileUrl(photos.at(-1).id) : undefined} target="_blank" rel="noopener" aria-label={t('cp.photo')}><Face id={photos.at(-1)?.id} /></a>
-        <div><p className="xname"><b>{e.name}</b><Status s={e.status} ns="ss" />{e.is_test && <small>{t('test')}</small>}</p><p>{e.phone ?? t('cx.no_phone')}</p><p className="xdates"><small>{t('cx.registered', { at: date(e.created_at) })}</small>{e.approved_at && <small>{t('cx.approved_at', { at: date(e.approved_at) })}</small>}</p></div>
+        <div><p className="xname"><b>{e.name}</b><Status s={e.status} ns="ss" />{e.is_test && <small>{t('test')}</small>}</p><p>{e.phone ?? t('cx.no_phone')}</p><p className="xdates"><small>{t('cx.registered', { at: date(e.created_at) })}</small>{e.approved_at && <small>{t('cx.approved_at', { at: date(e.approved_at) })}</small>}<small className={agreed.some((x: Row) => x.type === 'pro_pledge') ? 'plyes' : 'plno'}>{t(agreed.some((x: Row) => x.type === 'pro_pledge') ? 'pl.f_yes' : 'pl.f_no')}</small></p></div>
         <ul>{[[t('cp.years'), t('cx.n_years', { n: e.career_years })], [t('cx.done'), t('cx.n_done', { n: stats.completed })], [t('cx.rating'), stats.rating ? `★ ${stats.rating} (${stats.reviews})` : '-'], [t('cx.areas'), t('cx.n_areas', { n: regions.length })]].map(([k, v]) => <li key={k}><span>{k}</span><b>{v}</b></li>)}</ul>
         <div className="xlinks">{e.phone && <a className="btn line" href={`tel:${e.phone}`}><Phone size={18} aria-hidden />{t('cx.call')}</a>}<Link className="btn line" to={`/check/performance?expert=${e.id}${e.is_test ? '&test=1' : ''}`}>{t('kp.see')}</Link></div></div>
       <div className="xcols">

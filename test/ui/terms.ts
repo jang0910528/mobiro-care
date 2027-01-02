@@ -1,6 +1,7 @@
 // 관리자의 약관·동의: 고친 글이 가입 화면에 나오고, 앞의 글을 볼 수 있다. 데모 서버 필요
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
+import pg from 'pg'
 const { chromium } = createRequire(import.meta.url)('playwright')
 const CHECK = process.env.CHECK_URL || 'http://check.localhost:4000', OUT = process.env.SHOTS || 'test/ui/shots', password = process.env.DEMO_PASSWORD!
 mkdirSync(OUT, { recursive: true })
@@ -42,11 +43,24 @@ try {
   await x.goto(CHECK + '/expert/apply'); await x.getByRole('button', { name: '신청서 작성하기' }).click(); const box = x.locator('.aform .agree:not(.pledge)'); await box.waitFor(); need(await box.locator('input').count() === 3, '신청서의 동의 칸이 셋이 아님'); await box.scrollIntoViewIfNeeded(); await x.screenshot({ path: OUT + '/terms-apply-390.png' })
   await box.locator('.see').first().click(); await x.locator('dialog .legal h3', { hasText: '1. 전문가 약관' }).waitFor(); await x.keyboard.press('Escape'); await box.locator('.all input').check(); need(await box.locator('input:checked').count() === 3, '전체 동의가 안 됨'); need(!await x.locator('.aform .pledge input').isChecked(), '서약은 따로 체크해야 함'); await x.locator('.aform .pledge').scrollIntoViewIfNeeded(); await x.screenshot({ path: OUT + '/terms-pledge-apply-390.png' })
   await x.evaluate(async (b: string) => { await fetch('/api/auth/logout', { method: 'POST' }); await fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: b }) }, JSON.stringify({ email: 'chuyengia1@demo.care', password })); await x.goto(CHECK + '/expert/profile'); await x.locator('.pset a', { hasText: '약관' }).waitFor(); await x.screenshot({ path: OUT + '/terms-me-390.png', fullPage: true }); await x.locator('.pset a', { hasText: '약관' }).click(); await x.locator('.legalbox h3', { hasText: '1. 전문가 약관' }).waitFor(); need(await x.locator('.legalbox').count() === 4 && !await x.locator('.note.warn').count() && await wide(x) <= 0, '전문가의 약관 화면'); await x.screenshot({ path: OUT + '/terms-pro-390.png' })
+  // 서약서가 생기기 전부터 활동한 전문가: 앱을 열면 어느 화면이든 서약서가 먼저 나오고, 서약하면 보던 화면으로 이어지며 다시 묻지 않는다
+  const db = new pg.Client(process.env.DATABASE_URL); await db.connect(); const forget = (email: string) => db.query(`DELETE FROM consents WHERE type='pro_pledge' AND user_id=(SELECT id FROM users WHERE email=$1)`, [email])
+  for (const [w, l, mail] of [[390, 'ko', 'chuyengia2@demo.care'], [320, 'vi', 'chuyengia2@demo.care'], [1280, 'en', 'chuyengia2@demo.care']] as const) {
+    await forget(mail); const g = await page(w, l); await g.goto(CHECK + '/guide'); await g.evaluate(async (b: string) => { await fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: b }) }, JSON.stringify({ email: mail, password }))
+    await g.goto(CHECK + '/expert/payouts'); await g.locator('.plgate').waitFor(); need(!await g.locator('.tabs').count(), w + ': 서약 전에 메뉴가 보임'); need(await g.locator('.plgate .legal h3').count() === 7 && await g.locator('.pltext').evaluate((e: Element) => e.scrollHeight <= e.clientHeight + 1), w + ': 서약서 본문이 다 보이지 않음')
+    need(await wide(g) <= 0, w + ': 서약 화면이 옆으로 넘침'); await g.screenshot({ path: `${OUT}/terms-gate-${w}.png`, fullPage: true }); await g.locator('.plgate form button[type=submit]').click(); await g.waitForTimeout(200); need(await g.locator('.plgate').count() === 1, w + ': 체크하지 않고 넘어감')
+    await g.locator('.plgate .pledge input').check(); await g.locator('.plgate form button[type=submit]').click(); await g.locator('.tabs').waitFor(); need(/\/expert\/payouts$/.test(g.url()), w + ': 보던 화면이 아님'); await g.reload(); await g.locator('.tabs').waitFor(); need(!await g.locator('.plgate').count(), w + ': 서약을 다시 물음'); await g.context().close()
+  }
+  await forget('chuyengia3@demo.care'); await db.end()
   // 서약 명단: 서약 전과 서약함이 나뉘고, 이름을 누르면 전문가 상세에서 일시와 버전을 본다
   await a.evaluate(async (b: string) => { await fetch('/api/auth/logout', { method: 'POST' }); await fetch('/api/auth/email/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: b }) }, JSON.stringify({ name: 'Thợ Cam Kết', lang: 'vi', terms: true, privacy: true, marketing: false, pledge: true, as: 'expert', email: `camket${Date.now()}@demo.care`, password: 'mat-khau-dai-12', phone: '0901234567' }))
   for (const [w, l] of [[1360, 'ko'], [390, 'ko'], [320, 'vi']] as const) {
     const m = await admin(w, l); await m.goto(CHECK + '/admin/check/terms?doc=pro_pledge'); const tabs = m.locator('.satabs:not(.tmform *) button'), rows = m.locator('tr', { has: m.locator('.plid') }); await rows.first().waitFor(); const n = await rows.count(); await m.screenshot({ path: `${OUT}/terms-pledges-${w}.png`, fullPage: true }); need(await wide(m) <= 0, w + ': 명단이 옆으로 넘침'); need(!/\b(pl|tm|ss|cx)\.[a-z_]+/.test(await m.locator('body').innerText()), w + ': 명단 번역 누락')
     await tabs.nth(1).click(); need(await rows.count() >= 1 && await rows.count() < n && await rows.filter({ hasText: 'Thợ Cam Kết' }).count() === 1, w + ': 서약한 사람이 나오지 않음'); await tabs.nth(2).click(); await rows.first().locator('a').click(); await m.locator('.xcols .plid').waitFor(); await m.locator('.xbox', { has: m.locator('.plid') }).screenshot({ path: `${OUT}/terms-pledge-box-${w}.png` }); need(await wide(m) <= 0, w + ': 상세가 옆으로 넘침'); await m.close()
+  }
+  { // 전문가 관리: 카드에 서약 여부가 보이고 필터로 서약 전만 볼 수 있다
+    const m = await admin(390); await m.goto(CHECK + '/admin/check/experts'); await m.locator('.xpcard').first().waitFor(); need(await m.locator('.xpcard .plno').count() === 1 && await m.locator('.xpcard .plyes').count() >= 2, '카드의 서약 여부가 다름'); await m.screenshot({ path: OUT + '/terms-cards-390.png' })
+    await m.goto(CHECK + '/admin/check/experts?pledge=0'); await m.locator('.xpcard').first().waitFor(); need(await m.locator('.xpcard').count() === 1 && await m.locator('.xpcard .plno').count() === 1, '서약 전만 보는 필터'); await m.context().close()
   }
   for (const [w, l] of [[390, 'ko'], [320, 'vi']] as const) { const m = await admin(w, l); need(await wide(m) <= 0, w + ': 옆으로 넘침'); need((await m.locator('.tmdocs button').first().boundingBox())!.height < 90, w + ': 문서 고르는 칸이 눌림'); need(!/\btm\.[a-z_]+/.test(await m.locator('body').innerText()), w + ': 번역 누락'); await m.screenshot({ path: `${OUT}/terms-${w}.png`, fullPage: true }) }
 } catch (e) { problems.push((e as Error).message.slice(0, 400)) }

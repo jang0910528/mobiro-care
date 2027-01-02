@@ -21,6 +21,7 @@ import { leaveSafely, tidyWorker } from './store.ts'
 import { carName, Left, usePolling } from './Bookings.tsx'
 import { Seg } from './parts.tsx'
 import { Welcome } from './Welcome.tsx'
+import { needPledge, Pledge } from './Pledge.tsx'
 import { BANKS } from '../../../shared/banks.ts'
 import { BankPage, PayLine, Payouts } from './Payouts.tsx'
 import { ApplyForm, Banner, by, JobList, Renew, Who } from './pro-parts.tsx'
@@ -179,6 +180,7 @@ function Shell() {
   useEffect(() => { if (!me) setChose(false) }, [me])
   // 전문가로 등록되지 않은 사람에게는 신규 신청을 고르기 전까지 어느 주소에서나 첫 화면을 보인다
   if (!me || (expert === null && !chose && !applying(me.id))) return <div className="app pro flat"><Welcome start={() => { startApply(); setChose(true); go('/apply', { replace: true }) }} /></div>
+  if (needPledge(expert, loc.pathname)) return <div className="app pro flat"><Pledge /></div>
   const tabs = [['/', House, 'nav.home'], ['/bookings', ClipboardList, 'cp.jobs'], ['/working', ListChecks, 'cp.tab_work'], ['/payouts', Banknote, 'cpo.title'], ['/profile', IdCard, 'cp.profile']] as const
   const menu = !loc.pathname.startsWith('/inspect/') && <nav className="tabs" aria-label="Menu">{tabs.map(([to, I, k]) => <NavLink key={to} to={to} end={to === '/'}><I size={23} strokeWidth={1.8} aria-hidden /><span>{t(k)}</span></NavLink>)}</nav>
   return <div className={'app pro' + (/^\/inspect\/|\/report$/.test(loc.pathname) ? '' : ' flat')}>{pc && menu && <PcSide>{menu}</PcSide>}<Routes>

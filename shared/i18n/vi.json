@@ -3137,7 +3137,7 @@
  "ck.legal_pro_pledge_body": "BẢN CAM KẾT HOẠT ĐỘNG CỦA CHUYÊN GIA MOBIRO CHECK\nKhi hoạt động với tư cách chuyên gia kỹ thuật của Mobiro Check, tôi cam kết nghiêm túc thực hiện các điều sau.\n\nĐiều 1. Không giao dịch trực tiếp\nVới khách hàng được kết nối qua Mobiro, tôi sẽ không giao dịch trực tiếp ngoài nền tảng hoặc lôi kéo khách làm như vậy, trong lần kiểm tra đầu tiên cũng như các lần kiểm tra bổ sung sau này.\n\nĐiều 2. Không thanh toán bên ngoài\nTrừ phí đi lại được Mobiro cho phép riêng, tôi sẽ không yêu cầu khách hàng thanh toán trực tiếp hoặc đòi thêm bất kỳ chi phí nào khác.\n\nĐiều 3. Bảo vệ thông tin cá nhân\nTôi sẽ không sử dụng thông tin cá nhân và số liên lạc của khách hàng ngoài mục đích kiểm tra xe, và không cung cấp cho bên thứ ba.\n\nĐiều 4. Kiểm tra công bằng và trung thực\nTôi sẽ không giao dịch tiền bạc hoặc thỏa thuận không chính đáng với người bán xe, và sẽ cung cấp kết quả kiểm tra khách quan, chính xác.\n\nĐiều 5. Trách nhiệm và nghĩa vụ của chuyên gia\nTôi sẽ đúng giờ hẹn, kiểm tra tận tâm, nhập kết quả chính xác và phục vụ khách hàng thân thiện.\n\nĐiều 6. Xử lý khi vi phạm\nTôi xác nhận và đồng ý rằng nếu vi phạm bản cam kết này, Mobiro có thể áp dụng các biện pháp theo chính sách vận hành, như tạm ngừng hoạt động, hủy tư cách thành viên và cấm sử dụng vĩnh viễn.",
  "legal.pro_pledge": "Bản cam kết hoạt động",
  "consent.s_pro_pledge": "Tôi đã đọc toàn bộ bản cam kết trên, đồng ý và cam kết nghiêm túc thực hiện.",
- "tm.where_pro_pledge": "Bản cam kết bắt buộc, hiện đầy đủ nội dung một lần khi chuyên gia đăng ký. Bên dưới là ai đã cam kết, khi nào và theo phiên bản nào.",
+ "tm.where_pro_pledge": "Bắt buộc một lần khi chuyên gia đăng ký. Chuyên gia đang hoạt động sẽ xác nhận một lần khi mở ứng dụng. Bên dưới là ai đã cam kết, khi nào và theo phiên bản nào.",
  "pl.h": "Danh sách cam kết",
  "pl.all": "Tất cả {n}",
  "pl.yes": "Đã cam kết {n}",
@@ -3150,5 +3150,14 @@
  "pl.none": "Chưa đồng ý",
  "pl.empty": "Không có chuyên gia nào.",
  "pl.box": "Cam kết và đồng ý điều khoản",
- "pl.see": "Xem bản cam kết"
+ "pl.see": "Xem bản cam kết",
+ "consent.pledge_h": "Xác nhận bản cam kết",
+ "consent.pledge_d": "Vui lòng xác nhận riêng với điều khoản. Cần cam kết thì mới nộp hồ sơ chuyên gia được.",
+ "pl.gate_h": "Vui lòng xác nhận bản cam kết",
+ "pl.gate_d": "Mọi chuyên gia Mobiro Check đều cam kết một lần. Đọc nội dung bên dưới và cam kết để tiếp tục sử dụng ngay.",
+ "pl.gate_go": "Cam kết và tiếp tục",
+ "pl.saved": "Đã lưu cam kết.",
+ "pl.f": "Cam kết",
+ "pl.f_yes": "Đã cam kết",
+ "pl.f_no": "Chưa cam kết"
 }

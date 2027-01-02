@@ -92,7 +92,7 @@ describe('전문가 가입과 심사', () => {
     const mine = await c.ok('GET', '/check/pro/profile')
     assert.deepEqual([mine.expert.hours, mine.regions.map((r: any) => [r.region_id, r.travel_fee]), mine.expert.bank_account, mine.expert.bank_confirmed_at], [plan.hours, [[5, 50_000]], '00112233', null])
     assert.equal((await adm.ok('GET', '/admin/check/todo')).accounts, accounts) // 승인하기 전에는 계좌 확인 일감이 아니다
-    assert.deepEqual((await c.get('/me')).json.expert, { id, status: 'applied' })
+    assert.deepEqual((await c.get('/me')).json.expert, { id, status: 'applied', pledged: true })
     err(await c.post('/check/pro/apply', { ...expertProfile, docs: [] }), 409, 'already_applied')
     for (const status of ['needs_info', 'rejected', 'suspended']) err(await adm.post(`/admin/check/experts/${id}`, { status }), 400, 'reason_required')
     await adm.ok('POST', `/admin/check/experts/${id}`, { status: 'needs_info', note: 'Ảnh mờ' })

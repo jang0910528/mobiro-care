@@ -84,7 +84,13 @@ describe('약관과 동의 문구 고치기', () => {
     assert.equal((await e.c.get('/admin/check/pledges')).status, 403)
     // 서약서가 생기기 전에 승인된 전문가는 서약 전으로 맨 위에 나온다
     const old = await expert(boss); await q(`DELETE FROM consents WHERE type='pro_pledge' AND user_id=(SELECT user_id FROM check_experts WHERE id=$1)`, [old.expertId]); const top = (await list())[0]; assert.deepEqual([top.expert_id, top.at, top.status], [old.expertId, null, 'approved'])
+    // 그 전문가가 앱을 열어 서약하면 한 번만 남고 서약함으로 바뀐다
+    const pledged = async () => (await old.ok('GET', '/me')).expert.pledged, listed = async (v: string) => (await staff.ok('GET', `/admin/check/experts?all=1&pledge=${v}`)).some((x: any) => x.id === old.expertId)
+    assert.equal(await pledged(), false); assert.deepEqual([await listed('0'), await listed('1')], [true, false]); assert.equal((await old.post('/check/pro/pledge', { agree: false })).status, 400)
     const d = await staff.ok('GET', `/admin/check/experts/${old.expertId}`); assert.ok(!d.agreed.some((x: any) => x.type === 'pro_pledge'))
+    await Promise.all([1, 2].map(() => old.ok('POST', '/check/pro/pledge', { agree: true }))); assert.equal(await pledged(), true); assert.deepEqual([await listed('0'), await listed('1')], [false, true])
+    assert.equal(Number((await one(`SELECT count(*) n FROM consents WHERE type='pro_pledge' AND user_id=(SELECT user_id FROM check_experts WHERE id=$1)`, [old.expertId]))!.n), 1); assert.equal((await list()).find((x) => x.expert_id === old.expertId).version, 'check-2')
+    assert.notEqual((await (await customer()).post('/check/pro/pledge', { agree: true })).status, 200) // 전문가가 아니면 할 수 없다
   })
   it('고객으로 가입한 사람은 전문가를 신청할 때 전문가용에 동의해야 한다', async () => {
     const c = await customer(), cert = (await c.upload('expert_cert', await png())).json.id, body = { ...expertProfile, certs: [cert], agree: undefined }

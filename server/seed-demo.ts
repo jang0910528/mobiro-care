@@ -1,4 +1,6 @@
 // 화면 확인용 데모 데이터. 모두 is_test=true 이므로 실제 통계에서 제외된다. 운영환경에서는 실행되지 않는다.
+import { termsVersion } from './check/terms.ts'
+import { PRO_DOCS } from '../shared/check.ts'
 import { randomBytes } from 'node:crypto'
 import { addDays, cfg, hashPassword, localDate, localToUtc, one, pool, q, tx, type Row } from './core.ts'
 import { insertBooking, move, type User } from './bookings.ts'
@@ -97,6 +99,7 @@ for (const [i, [years, brands, ev, regions]] of ([[12, ['Toyota', 'Honda'], fals
   const e = (await one(`INSERT INTO check_experts (user_id,intro,career_years,career,certificates,brands,equipment,ev,not_dealer,hours,status,approved_at,is_test)
     VALUES ($1,'Hồ sơ mẫu để xem thử giao diện.',$2,'Kỹ thuật viên sửa chữa ô tô (dữ liệu mẫu)','Kỹ sư ô tô (dữ liệu mẫu)',$3,$4,$5,true,$6,'approved',now(),true) RETURNING id`, [u.id, years, brands, ['paint_gauge', 'scanner', 'tread_gauge', ...(ev ? ['battery_tester'] : [])], ev, hours]))!
   for (const [n, r] of regions.entries()) await q('INSERT INTO check_expert_regions VALUES ($1,$2,$3)', [e.id, r, n * 50_000])
+  for (const doc of PRO_DOCS) await q('INSERT INTO consents (user_id,type,version,granted) VALUES ($1,$2,$3,true)', [u.id, doc, await termsVersion(doc, true)])
   checkers.push({ id: e.id, region: regions[0] })
 }
 await addDemoPhotos()

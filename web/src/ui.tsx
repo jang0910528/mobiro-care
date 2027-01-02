@@ -162,6 +162,7 @@ export function Agree({ docs: every, v, put }: { docs: AgreeDoc[]; v: Row; put: 
     {docs.map((d) => <div key={d.k}><label className="check"><input type="checkbox" checked={!!v[d.k]} required={d.req} onChange={(e) => put({ [d.k]: e.target.checked })} /><span><b className={d.req ? 'must' : ''}>{t(d.req ? 'consent.req' : 'consent.opt')}</b> {d.label}</span></label><button type="button" className="see" aria-label={`${t('legal.' + d.doc)} ${t('consent.see')}`} onClick={() => setDoc(d.doc!)}><ChevronRight size={22} aria-hidden /></button></div>)}
     {opt && <p>{t('consent.opt_note')}</p>}
     {doc && <Sheet title={t('legal.' + doc)} onClose={() => setDoc('')}><LegalText body={t(`ck.legal_${doc}_body`)} /><Btn className="wide" onClick={() => setDoc('')}>{t('close')}</Btn></Sheet>}</div>}
+    {pledge && docs.length > 0 && <div className="plhead"><h3>{t('consent.pledge_h')}</h3><p>{t('consent.pledge_d')}</p></div>}
     {pledge && <div className="agree pledge" role="group" aria-label={t('legal.pro_pledge')}><div className="pltext" tabIndex={0} role="region" aria-label={t('legal.pro_pledge')}><LegalText body={t('ck.legal_pro_pledge_body')} /></div>
       <div><label className="check"><input type="checkbox" checked={!!v[pledge.k]} required onChange={(e) => put({ [pledge.k]: e.target.checked })} /><span><b className="must">{t('consent.req')}</b> {pledge.label}</span></label></div></div>}</>
 }

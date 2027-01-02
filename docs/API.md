@@ -207,6 +207,7 @@
 |---|---|---|---|
 | `POST /api/check/pro/apply` | 로그인 | 전문가 심사 신청 |  |
 | `GET /api/check/pro/agreed` | 로그인 | 전문가 신청에 더 동의해야 하는 항목 |  |
+| `POST /api/check/pro/pledge` | 로그인 | 활동 중인 전문가의 활동 서약. 한 번만 남음 | `{ agree: z.literal(true) }` |
 | `GET /api/check/pro/profile` | 로그인 | 내 전문가 정보 |  |
 | `PUT /api/check/pro/profile` | 로그인 | 내 정보 수정. 경력·자격이 바뀌면 다시 심사 |  |
 | `PUT /api/check/pro/photo` | 로그인 | 고객에게 보이는 사진만 바꿈 | `{ photo: uuid }` |

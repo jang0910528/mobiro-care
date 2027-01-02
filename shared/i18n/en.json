@@ -1542,5 +1542,11 @@
  "ck.again": "Book again",
  "ck.legal_pro_pledge_body": "MOBIRO CHECK Expert Pledge\nAs a vehicle expert working with Mobiro Check, I pledge to follow the rules below in good faith.\n\nArticle 1. No direct deals\nWith customers I meet through Mobiro, I will not make or encourage direct deals outside the platform, for the first inspection or for any later inspection.\n\nArticle 2. No outside payments\nExcept for travel fees that Mobiro has separately allowed, I will not ask customers to pay me directly or ask for any extra charge.\n\nArticle 3. Protection of personal information\nI will not use customers' personal information or contact details for anything other than the inspection, or give them to third parties.\n\nArticle 4. Fair and honest inspection\nI will not make financial deals or improper arrangements with vehicle sellers, and I will provide objective and accurate inspection results.\n\nArticle 5. Responsibilities of the expert\nI will keep to appointment times, inspect with care, record accurate results and treat customers kindly.\n\nArticle 6. Consequences of a breach\nI understand and agree that if I break this pledge, Mobiro may act under its operating policy, including suspension, loss of membership and a permanent ban.",
  "legal.pro_pledge": "Activity pledge",
- "consent.s_pro_pledge": "I have read the whole pledge above, agree to it and promise to follow it in good faith."
+ "consent.s_pro_pledge": "I have read the whole pledge above, agree to it and promise to follow it in good faith.",
+ "consent.pledge_h": "Expert pledge",
+ "consent.pledge_d": "Please confirm this separately from the terms. You need to agree before you can apply as an expert.",
+ "pl.gate_h": "Please confirm the expert pledge",
+ "pl.gate_d": "Every Mobiro Check expert agrees once. Read the pledge below and agree to carry on.",
+ "pl.gate_go": "Agree and continue",
+ "pl.saved": "Your pledge has been saved."
 }

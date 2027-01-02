@@ -61,7 +61,7 @@ export async function me(req: FastifyRequest) {
   const u = req.user
   if (!u) return { user: null }
   const shop = await one('SELECT s.id, s.name, s.status, m.role FROM shop_members m JOIN shops s ON s.id=m.shop_id WHERE m.user_id=$1', [u.id])
-  const expert = (await one('SELECT id, status FROM check_experts WHERE user_id=$1', [u.id])) ?? null
+  const expert = (await one(`SELECT id, status, EXISTS (SELECT 1 FROM consents c WHERE c.user_id=$1 AND c.type='pro_pledge' AND c.granted) AS pledged FROM check_experts WHERE user_id=$1`, [u.id])) ?? null
   const unread = (await one(`SELECT count(*) n FROM notifications WHERE user_id=$1 AND read_at IS NULL AND ${NOTICE_HERE('$2')} AND ${NOTICE_FOR('$3')}`, [u.id, isCheck(req), NOTICE_APP.parse((req.query as any)?.app) ?? null]))!.n
   return { user: { id: u.id, name: u.name, phone: u.phone, contactPhone: (u as any).contact_phone, email: u.email, lang: u.lang, country: u.country, role: u.role, marketing: u.marketing_consent, hasPassword: !!u.password_hash, photo: (await one(`SELECT id FROM files WHERE kind='user_photo' AND ref_id=$1`, [u.id]))?.id ?? null }, shop, expert, unread }
 }

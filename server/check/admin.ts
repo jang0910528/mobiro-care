@@ -44,18 +44,19 @@ export default async function (app: FastifyInstance) {
     return { ...await one(`SELECT (SELECT count(*) FROM check_experts WHERE status IN ('applied','reviewing')) AS experts, (SELECT count(*) FROM check_reviews WHERE status='reported') AS reviews, ${Object.entries(TODO).map(([k, w]) => `count(*) FILTER (WHERE ${w}) AS ${k}`).join(', ')} FROM check_bookings b`), ...await payoutTodo(), ...await consultTodo(), ...await aiTodo() }
   })
   // all=1이면 전문가로 가입만 하고 신청서를 내지 않은 사람(unfinished)도 함께 준다. 목록의 연락처는 가운데를 가리고, 전체 번호는 열람 기록이 남는 상세에서만 준다
+  const PLEDGED = `EXISTS (SELECT 1 FROM consents c WHERE c.user_id=x.uid AND c.type='pro_pledge' AND c.granted)`
   app.get('/api/admin/check/experts', async (req) => {
     need(req, ...A)
-    const f = filters.extend({ region, ev: z.enum(['1', '0']).optional(), all: z.literal('1').optional() }).parse(req.query)
+    const f = filters.extend({ region, ev: z.enum(['1', '0']).optional(), pledge: z.enum(['1', '0']).optional(), all: z.literal('1').optional() }).parse(req.query)
     return (await q(`WITH x AS (
-        SELECT e.id,u.name,u.phone,u.contact_phone,e.status,e.career_years,e.ev,e.is_test,e.created_at FROM check_experts e JOIN users u ON u.id=e.user_id
-        UNION ALL SELECT u.id,u.name,u.phone,u.contact_phone,'unfinished',NULL,NULL,u.is_test,u.created_at FROM users u WHERE ${LIVE} AND ${KINDS.unfinished})
-      SELECT id,name,coalesce(phone,contact_phone) AS phone,status,career_years,is_test,created_at,
+        SELECT e.id,u.id AS uid,u.name,u.phone,u.contact_phone,e.status,e.career_years,e.ev,e.is_test,e.created_at FROM check_experts e JOIN users u ON u.id=e.user_id
+        UNION ALL SELECT u.id,u.id,u.name,u.phone,u.contact_phone,'unfinished',NULL,NULL,u.is_test,u.created_at FROM users u WHERE ${LIVE} AND ${KINDS.unfinished})
+      SELECT id,name,coalesce(phone,contact_phone) AS phone,status,career_years,is_test,created_at,${PLEDGED} AS pledged,
         (SELECT array_agg(g.name_vi ORDER BY g.sort) FROM check_expert_regions r JOIN regions g ON g.id=r.region_id WHERE r.expert_id=x.id) AS regions,
         (SELECT p.id FROM files p WHERE p.kind='expert_photo' AND p.ref_id=x.id ORDER BY p.created_at DESC LIMIT 1) AS photo
       FROM x WHERE ($1::text IS NULL OR name ILIKE $1 OR phone ILIKE $1 OR contact_phone ILIKE $1) AND (status=ANY(string_to_array($2,',')) OR ($2='' AND ($5 OR status<>'unfinished')))
-        AND ($3::int IS NULL OR EXISTS (SELECT 1 FROM check_expert_regions r WHERE r.expert_id=x.id AND r.region_id=$3)) AND ($4::bool IS NULL OR ev=$4)
-      ORDER BY created_at DESC,id LIMIT 300`, [like(f.q), f.status, f.region ?? null, f.ev ? f.ev === '1' : null, f.all === '1'])).map((e) => ({ ...e, phone: e.phone && hidePhone(e.phone) }))
+        AND ($3::int IS NULL OR EXISTS (SELECT 1 FROM check_expert_regions r WHERE r.expert_id=x.id AND r.region_id=$3)) AND ($4::bool IS NULL OR ev=$4) AND ($6::bool IS NULL OR ${PLEDGED}=$6)
+      ORDER BY created_at DESC,id LIMIT 300`, [like(f.q), f.status, f.region ?? null, f.ev ? f.ev === '1' : null, f.all === '1', f.pledge ? f.pledge === '1' : null])).map((e) => ({ ...e, phone: e.phone && hidePhone(e.phone) }))
   })
   app.get('/api/admin/check/experts/counts', async (req) => {
     need(req, ...A)
