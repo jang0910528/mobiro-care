@@ -1,5 +1,5 @@
-// 전문가 앱의 예약 카드와 예약 상태 표시. 홈, 예약, 진행 관리와 전체 이력이 같은 카드를 쓴다
-import { CalendarDays, Check, ChevronRight, CircleAlert, CircleX, Clock, MapPin, UserRound } from 'lucide-react'
+// 전문가 앱의 예약 카드와 예약 상태 표시. 예약 탭은 자세한 카드, 홈과 진행 탭은 짧은 카드를 쓴다
+import { CalendarDays, Check, ChevronRight, Clock, MapPin, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useApp, type Row } from '../lib.tsx'
@@ -12,7 +12,6 @@ export const groupOf = (b: Row): 'new' | 'work' | 'done' | 'off' => (['requested
 export const todoOf = (b: Row) => revising(b) ? 'revise' : answered(b) ? `wait_${b.dispute_step}` : ['requested', 'confirmed', 'inspecting', 'reporting', 'disputed'].includes(b.status) ? b.status as string : ''
 /** 문제 제기에 답을 남겨 고객이나 모비로의 확인을 기다리는 예약 */
 const answered = (b: Row) => b.status === 'disputed' && b.dispute_answered
-const urgent = (todo: string) => ['disputed', 'revise'].includes(todo)
 
 /** 상태 이름표. 색은 홈의 네 칸과 같다: 접수 파랑, 진행 주황, 완료 초록, 취소 회색. 문제 제기만 빨강 */
 export const Badge = ({ b }: { b: Row }) => { const { t } = useApp(); return <span className={`status es-${b.status === 'disputed' ? 'bad' : groupOf(b)}`}>{t(`cst.${b.status}`)}</span> }
@@ -48,42 +47,32 @@ export function useOff() {
 }
 
 const STEPS = ['confirmed', 'inspecting', 'reporting', 'completed']
-/** 진행 중인 예약이 어디까지 왔는지와 지금 해야 할 일 */
-function Progress({ b }: { b: Row }) {
-  const { t, date } = useApp()
+/** 진행 중인 예약이 어디까지 왔는지. 상세 맨 위에 둔다 */
+export function Progress({ b }: { b: Row }) {
+  const { t } = useApp()
   // done: 마친 단계 수. 확정은 이미 된 일이고, 문제 제기와 보완은 네 단계를 모두 지난 뒤에 온다
-  const todo = todoOf(b), done = urgent(todo) || b.status === 'disputed' ? 4 : b.status === 'confirmed' ? 1 : STEPS.indexOf(b.status), now = done === 4 ? 3 : Math.max(STEPS.indexOf(b.status), 0)
-  return <><span className="prog">{STEPS.map((s, i) => <i key={s} className={(i < done ? 'past' : '') + (i === now ? ' now' : '')} aria-current={i === now ? 'step' : undefined}><em aria-hidden>{i < done && <Check size={14} strokeWidth={3.5} />}</em>{t(`cp.p_${s}`)}</i>)}</span>
-    {(urgent(todo) || todo === 'reporting') && <span className={'wnote' + (urgent(todo) ? ' hot' : '')}><CircleAlert size={19} aria-hidden />{t(`cp.do_${todo}`, { at: b.report_due ? date(b.report_due, { time: true }) : '' })}</span>}</>
-}
-/** 카드 아래의 금액. 완료된 예약은 문제 제기 기간이 끝나야 금액이 확정된다 */
-function Money({ b }: { b: Row }) {
-  const { t, money } = useApp()
-  const fixed = b.pay && ['ready', 'paid', 'none'].includes(b.pay.state), end = groupOf(b) === 'done'
-  return <span className={'emoney' + (end && !fixed ? ' wait' : '')}><span>{t(end ? fixed ? 'cp.pay_fixed' : 'cp.pay_wait' : 'cp.share')}</span><b>{money(end && b.pay ? b.pay.amount : b.share)}</b></span>
+  const done = revising(b) || b.status === 'disputed' ? 4 : b.status === 'confirmed' ? 1 : STEPS.indexOf(b.status), now = done === 4 ? 3 : Math.max(STEPS.indexOf(b.status), 0)
+  return <div className="prog">{STEPS.map((s, i) => <i key={s} className={(i < done ? 'past' : '') + (i === now ? ' now' : '')} aria-current={i === now ? 'step' : undefined}><em aria-hidden>{i < done && <Check size={14} strokeWidth={3.5} />}</em>{t(`cp.p_${s}`)}</i>)}</div>
 }
 const Line = ({ icon: I, children, strong }: { icon: typeof MapPin; children: ReactNode; strong?: boolean }) => <span className={'eline' + (strong ? ' strong' : '')}><I size={18} strokeWidth={1.8} aria-hidden /><span>{children}</span></span>
 
-/** 예약 카드 하나. 카드 어디를 눌러도 예약 상세로 간다. reload는 답할 시간이 지났을 때 목록을 새로 받는다 */
+/** 예약 탭의 카드: 답을 기다리는 신청과 입금 대기. 받을지 정하는 데 필요한 금액과 마감이 있다. 카드 어디를 눌러도 상세로 간다. reload는 답할 시간이 지났을 때 목록을 새로 받는다 */
 export function JobCard({ b, reload }: { b: Row; reload?: () => void }) {
-  const { t, L, date } = useApp()
-  const g = groupOf(b), todo = todoOf(b), ask = b.status === 'requested', m = useLeft(ask ? b.accept_by : null, reload), off = useOff()(b)
-  return <Link className={'job ecard' + (g === 'work' ? ' wcard' : '')} to={`/bookings/${b.id}`}>
+  const { t, L, date, money } = useApp(), ask = b.status === 'requested', m = useLeft(ask ? b.accept_by : null, reload)
+  return <Link className="job ecard" to={`/bookings/${b.id}`}>
     <span className="ehead"><span className="mpic"><MakeLogo make={b.vehicle.make} /></span><span className="ename"><span className="etags"><Badge b={b} /></span><b>{carName(b)}</b></span><ChevronRight className="ego" size={20} aria-hidden /></span>
-    <span className="elines"><Line icon={CalendarDays} strong>{date(b.slot_start, { time: true, long: ['new', 'work'].includes(g) })}</Line><Line icon={MapPin}>{L(b, 'region')} · {t(`ck.mode_${b.mode}`)}</Line><Line icon={UserRound}>{b.user_name}</Line></span>
-    {g === 'work' && <Progress b={b} />}
-    {g === 'off' ? <span className="ewhy"><CircleX size={18} strokeWidth={1.8} aria-hidden /><span>{off.title}{off.text && !['accept_timeout', 'pay_timeout', 'slot_passed'].includes(b.cancel_reason) && <small>{off.text}</small>}</span></span> : <Money b={b} />}
-    {ask ? <><span className="edue"><DueChip m={m} />{date(b.accept_by, { time: true })}</span><span className={'btn' + (m ? '' : ' shut')} aria-disabled={!m || undefined}>{t(m ? 'cp.act_requested' : 'cp.due_over')}</span></>
-      : todo && todo !== 'confirmed' && <span className={'wdo' + (urgent(todo) ? ' hot' : '')}>{t(`cp.act_${todo}`)}<ChevronRight size={20} aria-hidden /></span>}
+    <span className="elines"><Line icon={CalendarDays} strong>{date(b.slot_start, { time: true, long: true })}</Line><Line icon={MapPin}>{L(b, 'region')} · {t(`ck.mode_${b.mode}`)}</Line><Line icon={UserRound}>{b.user_name}</Line></span>
+    <span className="emoney"><span>{t('cp.share')}</span><b>{money(b.share)}</b></span>
+    {ask && <><span className="edue"><DueChip m={m} />{date(b.accept_by, { time: true })}</span><span className={'btn' + (m ? '' : ' shut')} aria-disabled={!m || undefined}>{t(m ? 'cp.act_requested' : 'cp.due_over')}</span></>}
     <span className="ecode">{t('f.code')} {b.code}</span></Link>
 }
-
-/** 홈의 짧은 카드: 로고, 차(연식은 뺀다), 상태, 일시, 지역만. 나머지는 눌러서 상세에서 본다. 새 신청은 상태 대신 답할 시간이 얼마나 남았는지 보인다 */
+const year = (v: string | number) => new Date(new Date(v).getTime() + 7 * 3600e3).getUTCFullYear()
+/** 홈과 진행 탭의 짧은 카드: 로고, 차(연식은 뺀다), 상태, 일시, 지역만. 나머지는 눌러서 상세에서 본다. 새 신청은 상태 대신 답할 시간이 얼마나 남았는지 보인다. 올해가 아닌 날짜에는 연도를 붙인다 */
 export function BriefCard({ b, reload }: { b: Row; reload?: () => void }) {
   const { t, L, date } = useApp(), ask = b.status === 'requested', m = useLeft(ask ? b.accept_by : null, reload)
   return <Link className="job ecard bcard" to={`/bookings/${b.id}`}><span className="mpic"><MakeLogo make={b.vehicle.make} /></span>
     <span className="bcbody"><span className="bchead"><b>{b.vehicle.make} {b.vehicle.model}</b>{ask ? <DueChip m={m} /> : revising(b) ? <span className="status es-bad">{t('cp.act_revise')}</span> : answered(b) ? <span className="status es-work">{t(`cp.act_${todoOf(b)}`)}</span> : <Badge b={b} />}</span>
-      <Line icon={CalendarDays} strong>{date(b.slot_start, { time: true, long: true })}</Line><Line icon={MapPin}>{L(b, 'region')} · {t(`ck.mode_${b.mode}`)}</Line></span><ChevronRight className="ego" size={20} aria-hidden /></Link>
+      <Line icon={CalendarDays} strong>{date(b.slot_start, { time: true, long: year(b.slot_start) === year(Date.now()) })}</Line><Line icon={MapPin}>{L(b, 'region')} · {t(`ck.mode_${b.mode}`)}</Line></span><ChevronRight className="ego" size={20} aria-hidden /></Link>
 }
 
 /** 진행 기록: 무엇이 언제 바뀌었고 누가 왜 바꿨는지. 고객의 예약 이력처럼 최신순이다 */

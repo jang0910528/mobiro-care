@@ -50,7 +50,7 @@ await Promise.all([
   run('홈: 많아도 묶음마다 다섯 건만 보이고 나머지는 그 탭에서 본다', async () => {
     const many = (code: string, n: number) => Array.from({ length: n }, (_, i) => ({ ...data.of(code), id: data.of(code).id.slice(0, -4) + (code === 'K-NEW1' ? 'a0' : 'b0') + String(i).padStart(2, '0'), code: code + i, slot_start: new Date(Date.now() + (i - 20) * 864e5).toISOString() }))
     const { p } = await open(390, 'ko', [...many('K-NEW1', 7), ...many('K-OFF1', 12)]); await p.goto(CHECK + '/expert/?tab=off'); await p.locator('.bcard').first().waitFor(); need(await p.locator('.bcard').count() === 5, '취소가 다섯 건보다 많이 보임'); need(await p.locator('.pcount .off b').innerText() === '12', '취소 건수가 다름'); await look(p, 'home-many')
-    const at = await p.locator('.bcard .strong').allInnerTexts(), day = (i: number) => new Date(Date.now() + (i - 20) * 864e5 + 7 * 3600e3).getUTCDate() + '일'; need(at[0].includes(day(11)) && at[4].includes(day(7)), '최근 취소가 위에 없음: ' + at)
+    const at = await p.locator('.bcard .strong').allInnerTexts(), day = (i: number) => { const d = new Date(Date.now() + (i - 20) * 864e5 + 7 * 3600e3), n = String(d.getUTCDate()).padStart(2, '0'); return d.getUTCFullYear() === new Date(Date.now() + 7 * 3600e3).getUTCFullYear() ? n + '일' : `${d.getUTCFullYear()}. ${String(d.getUTCMonth() + 1).padStart(2, '0')}. ${n}.` }; need(at[0].includes(day(11)) && at[4].includes(day(7)), '최근 취소가 위에 없음: ' + at)
     await p.goto(CHECK + '/expert/?tab=new'); await p.locator('.bcard').first().waitFor(); need(await p.locator('.bcard').count() === 5, '새 신청이 다섯 건보다 많이 보임'); await p.getByRole('link', { name: '전체 7건 보기' }).click(); await p.waitForURL(/expert\/bookings/); await p.locator('.ecard .btn').first().waitFor(); need(await p.locator('.ecard').count() === 7, '예약 탭에 모두 나오지 않음'); need(flat(await p.locator('.ecard').first().innerText()).includes('예상 정산금액 545.000 ₫'), '예약 탭 카드에 금액이 없음'); await p.context().close()
   }),
   run('응답 기한이 지나면 단추가 막히고 목록을 새로 받는다', async () => {
@@ -58,7 +58,7 @@ await Promise.all([
     await p.locator('.ecard .btn.shut', { hasText: '응답 기한이 지났습니다' }).waitFor({ timeout: 25_000 }); await p.waitForTimeout(300); need(seen.list > n, '기한이 지났는데 예약을 새로 받지 않음'); await p.context().close()
   }),
   run('상세: 정산 내역과 접는 진행 기록', async () => {
-    const { p } = await open(390); await p.goto(CHECK + '/expert/bookings/' + data.of('K-WORK1').id); await p.locator('.earn').waitFor(); await look(p, 'detail')
+    const { p } = await open(390); await p.goto(CHECK + '/expert/bookings/' + data.of('K-WORK1').id); await p.locator('.earn').waitFor(); await look(p, 'detail'); need(flat(await p.locator('.bdetail .prog').innerText()) === '확정 검수 리포트 완료' && await p.locator('.prog .past').count() === 1, '상세에 진행 단계가 없음')
     const t = flat(await p.locator('.esum').innerText()); need(t.startsWith('정산 내역 기본 검수비 790.000 ₫ 계약서 작성 동행 200.000 ₫ 출장비 50.000 ₫ 모비로 이용료 (50%) -495.000 ₫ 예상 정산금액 545.000 ₫ 출장비는 모비로 이용료 부과 대상에서 제외됩니다.'), '정산 내역이 다름: ' + t)
     need(flat(await p.locator('.bhead').innerText()).includes('동행 검수 · 계약서 작성 동행'), '위 카드에 검수 방식이 없음'); need((await p.locator('.info').innerText()).includes('1,212km'), '주행거리 단위가 없음')
     const log = p.locator('.efoldcard'); need(flat(await log.innerText()) === '진행 기록 (3)' && !(await log.locator('li').first().isVisible()), '진행 기록이 처음부터 펼쳐짐')
@@ -75,9 +75,10 @@ await Promise.all([
   }),
   run('진행 관리: 찾기, 초기화, 카드와 돌아온 자리', async () => {
     const { p } = await open(390); await p.goto(CHECK + '/expert/working?tab=done'); await p.locator('.ecard').first().waitFor()
-    const done = (await p.locator('.emoney').allInnerTexts()).map(flat).join('|'); need(done === '확정 정산금액 474.000 ₫|정산 확정 대기 474.000 ₫', '완료 카드의 금액이 다름: ' + done); await look(p, 'work-done')
+    const brief = async (at: string, n: number) => { const c = p.locator('.ecard'); need(await c.count() === n && await p.locator('.bcard').count() === n, `${at}: 카드가 짧지 않거나 건수가 다름 ${await c.count()}`); const t = flat((await c.allInnerTexts()).join(' ')); for (const x of ['Khách', '정산', '예약번호', '기한 초과']) need(!t.includes(x), `${at} 카드에 ${x}`); const tall = await c.evaluateAll((l: Element[]) => Math.max(...l.map((x) => x.getBoundingClientRect().height))); need(tall <= 100, `${at} 카드가 높음 ${tall}`) }
+    await brief('완료', 2); await look(p, 'work-done'); await p.getByRole('tab', { name: '진행', exact: false }).first().click(); await p.locator('.bcard', { hasText: 'Tucson' }).waitFor(); await brief('진행', 3); await look(p, 'work-now')
     need(await rgb(p.locator('.pseg [aria-selected=true]'), 'background-color') === 'rgb(49, 95, 245)', '고른 탭이 브랜드 색이 아님')
-    await p.getByRole('tab', { name: '취소' }).click(); await p.locator('.ewhy').first().waitFor(); need(!(await p.locator('.emoney').count()), '취소 카드에 금액이 보임'); await look(p, 'work-off')
+    await p.getByRole('tab', { name: '취소' }).click(); await p.locator('.bcard', { hasText: 'Camry' }).waitFor(); await brief('취소', 3); await look(p, 'work-off')
     await p.getByRole('tab', { name: '전체 이력' }).click(); await p.locator('.hist .ecard').first().waitFor(); need((await p.locator('.hfind input').boundingBox()).height === 48 && (await p.locator('.hfind select').boundingBox()).height === 48, '찾는 칸의 높이가 48이 아님')
     await p.getByLabel('검색').fill('없는차'); await p.getByRole('button', { name: '필터 초기화' }).click(); await p.locator('.hist .ecard').first().waitFor(); need(await p.getByLabel('검색').inputValue() === '', '초기화해도 검색어가 남음')
     await p.getByLabel('검색').fill('Khách'); await p.waitForURL(/q=/); await p.locator('.hist .ecard').first().waitFor(); await look(p, 'work-history'); await p.evaluate(() => scrollTo(0, 900)); await p.waitForTimeout(200); const y = await p.evaluate(() => scrollY)

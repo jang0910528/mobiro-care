@@ -73,7 +73,7 @@ try {
     // 지금은 신청할 때 연식, 연료, 주행거리를 묻지 않는다
     await q(`UPDATE check_bookings b SET vehicle=vehicle||'{"year":null,"fuel":null,"mileage":null}' FROM check_experts x JOIN users u ON u.id=x.user_id WHERE x.id=b.expert_id AND u.email='chuyengia2@demo.care' AND b.status='confirmed'`)
     await e.goto(CHECK + '/expert'); await login(e, 'chuyengia2@demo.care')
-    await e.locator('.pcount').waitFor(); await e.goto(CHECK + '/expert/working'); await e.locator('.wcard', { hasText: 'Vios' }).first().click(); await e.getByRole('button', { name: '현장 준비' }).waitFor(); await check(e, 'i1-confirmed', true)
+    await e.locator('.pcount').waitFor(); await e.goto(CHECK + '/expert/working'); await e.locator('.bcard', { hasText: 'Vios' }).first().click(); await e.getByRole('button', { name: '현장 준비' }).waitFor(); await check(e, 'i1-confirmed', true)
     path = new URL(e.url()).pathname; id = path.split('/').pop()!
     await e.getByRole('button', { name: '현장 준비' }).click(); await e.getByText('준비했습니다. 통신이 없어도').waitFor({ timeout: 15000 })
   })
@@ -163,7 +163,7 @@ try {
   await step('전문가 답변, 관리자 결정, 새 판', async () => {
     await e.goto(CHECK + '/expert/bookings/' + id); await e.getByRole('button', { name: '답변 남기기' }).click(); await e.locator('dialog textarea').fill('다시 확인하겠습니다'); await e.locator('dialog button[type=submit]').click(); await toast(e); await check(e, 'i12-dispute', true)
     // 답한 뒤에는 빨간 할 일이 사라지고 고객의 확인을 기다린다
-    await e.goto(CHECK + '/expert/?tab=work'); await e.getByText('답변을 마친 문의').waitFor(); need(await e.locator('.bcard .es-work', { hasText: '고객 확인 중' }).count() === 1, '답한 문의가 확인 중으로 보이지 않음'); await check(e, 'i13-waiting', true); await e.goto(CHECK + '/expert/working'); await e.locator('.wcard', { hasText: '고객 확인 중' }).waitFor(); await check(e, 'i14-waiting', true); await e.goto(CHECK + '/expert/bookings/' + id)
+    await e.goto(CHECK + '/expert/?tab=work'); await e.getByText('답변을 마친 문의').waitFor(); need(await e.locator('.bcard .es-work', { hasText: '고객 확인 중' }).count() === 1, '답한 문의가 확인 중으로 보이지 않음'); await check(e, 'i13-waiting', true); await e.goto(CHECK + '/expert/working'); await e.locator('.bcard', { hasText: '고객 확인 중' }).waitFor(); await check(e, 'i14-waiting', true); await e.goto(CHECK + '/expert/bookings/' + id)
     await c.goto(CHECK + '/bookings'); await c.locator('.mact.answer', { hasText: '답변 확인하기' }).click(); need(new URL(c.url()).pathname === new URL(link).pathname, '답변 확인하기가 다른 곳으로 감'); await c.getByRole('button', { name: '해결됐어요' }).waitFor(); await check(c, 'r7-answer', true)
     await c.getByRole('button', { name: '아직 해결 안 됐어요' }).click(); await c.locator('dialog textarea').fill('타이어 사진이 없습니다'); await check(c, 'r8-unsolved'); await c.locator('dialog button[type=submit]').click(); await toast(c); await c.getByText('모비로가 내용을 확인하고').waitFor()
     const a = await open(1280, 860, 'ko', 'block'); await a.goto(CARE + '/admin/'); await login(a, 'admin@demo.care'); await a.goto(CARE + '/admin/check'); await a.locator('.todo').first().waitFor(); await check(a, 'm1-todo')
